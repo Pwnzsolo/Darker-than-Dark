@@ -1,5 +1,6 @@
 # Lewter
-\n_Repository name is the original WIP name; the working title is now **Lewter**._
+
+_Repository name is the original WIP name; the working title is now **Lewter**._
 
 Working title. A first-/third-person PvPvE extraction game set in the sunken kingdom of Vael. KnightShyft Studios.
 
