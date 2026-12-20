@@ -1,0 +1,56 @@
+# Spec: Classes v0.1
+
+Version 0.1 · 2026-12-20 · Owner: Lead
+Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`. Validated in CI by `backend/gamedata/classes.go`.
+
+## 1. Rules that keep classes distinct and fair
+- **Same attribute budget** (75 points across Might, Agility, Will, Vigor, Wits). Classes differ in *how* they spend it, not how much they have.
+- **Different resources** so each class plays to a different rhythm:
+  - Warrior: **Stamina**, which regenerates fast and is spent constantly. Fight in bursts and manage breath.
+  - Mage: **Resonance**, 6 prepared charges with no regen in combat, restored by meditating in quiet places. Every spell is a decision.
+  - Rogue: **Focus**, built while hidden (Unlit) and spent on burst or escape. Rewards patience.
+  - Ranger: **Stamina + physical ammo**. Rope and flare arrows are items that must be carried, crafted or looted.
+- **6 abilities per class, 3 equipped.** Exactly one *signature* ability that ties the class to the Light & Dark system.
+- **8 perks per class, 4 equipped**, all sidegrades. No perk is strictly better than another.
+- **Equipment rules** come from armour and weapon families: Mage wears cloth only, Rogue cloth/leather, Ranger up to mail, Warrior up to plate. Heavier armour means more noise and slower movement.
+
+## 2. Class identities
+
+| | Warrior | Mage | Rogue | Ranger |
+|---|---|---|---|---|
+| Team job | Hold space, protect the loud moments | Reshape the fight, control light | Get in first, open locked loot | Know where everyone is, finish from range |
+| Signature | **Hold the Line**: planted damage reduction for allies behind | **Kindle**: create or snuff light anywhere | **Unlit**: near-invisible in darkness | **Read the Signs**: see recent tracks and blood |
+| Light & Dark relation | Doesn't care; brings the torch | Controls it | Needs darkness | Lights targets for others (flare) |
+| Strong against | Rogues caught in the open, melee monsters | Groups, Warriors in plate (lightning), Gloamstalkers | Mages and Rangers alone in the dark | Warriors at range, anyone they've tracked |
+| Weak against | Kiting Rangers, magic | Rogue ambush, rushdown | Light, Warriors who brace | Close quarters, Rogues |
+| Paths | Bulwark (control) / Reaver (damage) | Pyre / Frost / Storm (pick 2 per raid) | Assassin / Infiltrator | Marksman / Trapper |
+
+## 3. Synergies (designed combos)
+1. **The Lift Defence:** Warrior's *Hold the Line* + Mage's *Ward* dome make the loud Lift extraction survivable against a third party.
+2. **Light trap:** Ranger's *Flare Arrow* lights a room, revealing enemies; Mage's *Chain Lightning* punishes the plate-wearers inside; Rogue *Snuffs* the area to escape.
+3. **Locked vault:** Rogue opens a Sealed Gate cache (*Light Fingers*); Warrior *Braces* the only door while the team loots.
+4. **The hunt:** Ranger *Reads the Signs* to find a team; Rogue scouts Unlit; Rogue *Ambush* plus Ranger *Pinning Shot* to start the fight.
+5. **Frozen crossing:** Mage *Frost Lance* freezes a flooded crypt into a shortcut; Ranger's *Rope Arrow* opens a private climb that nobody else knows about.
+6. **Monster bait:** Warrior *War Cry* holds the Bulwark's attention while the Rogue flanks it (it can only be hurt from the side or back).
+
+## 4. Counter-play guarantees
+- Every stealth tool has a light counter (torch, Kindle, Flare Arrow).
+- Every control tool has a cooldown long enough that it can't be chained solo (no lock-down longer than 2 s from one player).
+- Every burst tool has a tell: Ambush requires positioning, Chain Lightning has a 900 ms cast, heavy attacks have a 600 ms+ wind-up.
+
+## 5. Balance targets (to measure in M3 playtests)
+| Matchup (equal gear, Common tier) | Target time-to-kill |
+|---|---|
+| Any melee vs unarmoured | 4–6 light hits |
+| Warrior (plate) vs Warrior (plate) | 8–12 s of trading |
+| Rogue Ambush from Unlit vs Mage | Survivable (≤ 70% health) if the Mage reacts |
+| Ranger headshot (War Bow) vs leather | ≤ 3 headshots |
+
+Rule: no class should win more than 55% of even 1v1s across all matchups, and each class should beat at least one other class more than 50% of the time.
+
+## 6. Progression (unlock order)
+Level 1: signature + 2 abilities + 2 perks. One more ability or perk every 2 levels up to level 15. All unlocks are sidegrades, so a level-15 character has **more options**, not more power.
+
+## 7. Open questions
+- Should Mage's Resonance be restorable from potions (convenience vs. tension)? Proposed: no.
+- Friendly fire on Chain Lightning and Flame Wall: yes at 50% damage (matches melee).

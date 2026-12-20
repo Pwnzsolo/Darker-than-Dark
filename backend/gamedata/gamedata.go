@@ -68,6 +68,7 @@ func readTable(dir, rel string) (*Table, error) {
 // Data is the full design data set.
 type Data struct {
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
+	Classes, Abilities, Perks                                                           *Table
 
 	TemplateByID map[string]Row
 	FamilyGroup  map[string][]string // group -> template families
@@ -89,6 +90,9 @@ func Load(dir string) (*Data, error) {
 		{&d.Families, "Loot/families.csv"},
 		{&d.Enemies, "Enemies/enemies.csv"},
 		{&d.Attacks, "Combat/attacks.csv"},
+		{&d.Classes, "Classes/classes.csv"},
+		{&d.Abilities, "Classes/abilities.csv"},
+		{&d.Perks, "Classes/perks.csv"},
 	}
 	for _, f := range files {
 		t, err := readTable(dir, f.rel)
@@ -267,6 +271,7 @@ func (d *Data) Validate() []string {
 			bad("attacks: %s needs non-negative windup and positive active window", r["id"])
 		}
 	}
+	errs = append(errs, d.validateClasses()...)
 	sort.Strings(errs)
 	return errs
 }

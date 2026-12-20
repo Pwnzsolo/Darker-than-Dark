@@ -51,3 +51,60 @@ func TestLootCurveTargets(t *testing.T) {
 		t.Errorf("source value ladder broken: boss %.0f, elite %.0f, basic %.0f (each tier should be >3x the next)", boss, elite, basic)
 	}
 }
+
+func TestEquipRules(t *testing.T) {
+	d := load(t)
+	class := map[string]Row{}
+	for _, c := range d.Classes.Rows {
+		class[c["id"]] = c
+	}
+	cases := []struct {
+		class, item string
+		want        bool
+	}{
+		{"warrior", "arm_breastplate", true},
+		{"mage", "arm_breastplate", false},
+		{"mage", "arm_leather_jerkin", false},
+		{"rogue", "arm_leather_jerkin", true},
+		{"ranger", "arm_hauberk", true},
+		{"rogue", "arm_hauberk", false},
+		{"mage", "wpn_ash_staff", true},
+		{"warrior", "wpn_short_bow", false},
+		{"rogue", "wpn_arming_sword", true},
+		{"mage", "jwl_signet", true},
+	}
+	for _, c := range cases {
+		if got := d.CanEquip(class[c.class], d.TemplateByID[c.item]); got != c.want {
+			t.Errorf("%s equip %s = %v, want %v", c.class, c.item, got, c.want)
+		}
+	}
+}
+
+func TestValidatorCatchesBrokenClassData(t *testing.T) {
+	d := load(t)
+	d.Classes.Rows[0]["might"] = "99"                     // breaks attribute budget
+	d.Abilities.Rows[0]["signature"] = "0"                // warrior loses its signature
+	d.TemplateByID["arm_breastplate"]["classes"] = "mage" // mage can't wear plate
+	errs := d.Validate()
+	want := []string{"attributes sum", "signature abilities", "cannot be equipped by any class"}
+	for _, w := range want {
+		found := false
+		for _, e := range errs {
+			if contains(e, w) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("validator did not report %q; got %v", w, errs)
+		}
+	}
+}
+
+func contains(s, sub string) bool {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return true
+		}
+	}
+	return false
+}

@@ -1,0 +1,5 @@
+id,name,role,resource,resource_max,resource_regen,might,agility,will,vigor,wits,base_health,move_speed,armor_families,weapon_families,ability_slots,perk_slots
+warrior,Warrior,Frontline / space control,stamina,100,25,20,12,8,22,13,130,300,cloth|leather|mail|plate,sword|sword_2h|axe|mace|mace_2h|shield|shield_light,3,4
+mage,Mage,Battlefield control / utility,resonance,6,0,6,12,25,12,20,90,300,cloth,staff|focus|tome|dagger,3,4
+rogue,Rogue,Infiltration / burst,focus,100,0,12,25,8,12,18,95,320,cloth|leather,dagger|sword|crossbow|shield_light,3,4
+ranger,Ranger,Information / ranged pressure,stamina,100,25,14,20,9,14,18,105,310,cloth|leather|mail,bow|bow_heavy|crossbow|dagger,3,4

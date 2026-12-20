@@ -7,6 +7,7 @@ Design data as CSV, the single source of truth for numbers. Unreal imports these
 | `Items/` | `rarities.csv` (6 tiers), `item_templates.csv` (weapons, armour, jewellery, consumables, valuables), `affixes.csv` (rolled properties) |
 | `Loot/` | `loot_tables.csv` (what each source can drop), `rarity_weights.csv` (rarity odds by source and layer), `families.csv` |
 | `Enemies/` | `enemies.csv` (Sunken Abbey roster) |
+| `Classes/` | `classes.csv` (stats, resources, allowed gear), `abilities.csv` (6 per class), `perks.csv` (8 per class) |
 | `Combat/` | `attacks.csv` (attack timings, stamina, damage multipliers) |
 
 After any change: `cd backend && go run ./cmd/datacheck -data ../Data -report ../docs/balance/LOOT_REPORT.md && go test ./gamedata`. CI rejects data that breaks references or the loot-curve targets in `backend/gamedata/gamedata_test.go`.
