@@ -1,0 +1,8 @@
+id,name,role,tier,health,armor_phys,armor_mag,move_speed,damage,attack_interval_s,aggro_sense,light_response,weakness,loot_table,source_tier,xp,notes
+en_hollowed,Hollowed,melee,basic,60,4,0,280,12,1.8,sound,neutral,head,lt_hollowed,monster_basic,10,Wanders; investigates noises; slow swarmer
+en_lampwraith,Lampwraith,light_hunter,basic,45,0,8,420,10,1.5,light,seeks,magic|fire,lt_hollowed,monster_basic,15,Drawn to light sources and snuffs them; ignores players in darkness
+en_bonewright,Bonewright Archer,ranged,basic,50,6,0,300,14,2.4,sight,neutral,blunt,lt_bonewright,monster_basic,15,Keeps 10-20 m; retreats to cover when approached
+en_choir_sister,Choir Sister,caster_support,elite,90,4,14,300,16,3.0,sound,avoids,interrupt,lt_choir_sister,monster_elite,35,Buffs nearby undead; priority target; flees light
+en_gloamstalker,Gloamstalker,stealth,elite,80,6,6,480,22,1.6,sound,avoids,light,lt_gloamstalker,monster_elite,40,Invisible in darkness; revealed and slowed in light
+en_bulwark,Ossuary Bulwark,defensive,elite,220,24,6,240,26,2.6,sight,neutral,flank|stagger,lt_bulwark,monster_elite,60,Frontal shield blocks all; must be flanked or staggered
+en_abbess,The Abbess Below,boss,boss,2400,18,18,320,40,2.2,all,controls,light_phases,lt_abbess,boss,500,Multi-phase; plunges arena into darkness; summons Hollowed

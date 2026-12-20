@@ -1,0 +1,28 @@
+id,name,stat,min,max,unit,families,classes,weight,exclusive_group
+afx_might,of Might,might,1,3,flat,any,any,100,attr_primary
+afx_agility,of Agility,agility,1,3,flat,any,any,100,attr_primary
+afx_will,of Will,will,1,3,flat,any,any,100,attr_primary
+afx_vigor,of Vigor,vigor,1,3,flat,any,any,100,attr_vigor
+afx_wits,of Wits,wits,1,3,flat,any,any,100,attr_wits
+afx_max_health,Hale,max_health,4,12,flat,any,any,90,health
+afx_phys_dmg,Keen,physical_damage,2,6,flat,sword|sword_2h|axe|mace|mace_2h|dagger|bow|bow_heavy|crossbow,any,80,damage_flat
+afx_phys_dmg_pct,Brutal,physical_damage_pct,3,8,pct,sword_2h|mace_2h|axe|bow_heavy,warrior|ranger,50,damage_pct
+afx_magic_power,Arcane,magic_power,3,8,pct,staff|focus|tome|jewelry|cloth,mage,70,damage_pct
+afx_attack_speed,Swift,attack_speed_pct,2,5,pct,sword|axe|dagger|bow|crossbow,any,50,speed
+afx_headshot,Precise,headshot_damage_pct,5,12,pct,bow|bow_heavy|crossbow,ranger,40,
+afx_backstab,Treacherous,backstab_damage_pct,6,15,pct,dagger,rogue,40,
+afx_armor,Reinforced,armor_phys,2,6,flat,cloth|leather|mail|plate|shield|shield_light,any,100,armor
+afx_magic_resist,Warded,armor_mag,2,6,flat,cloth|leather|mail|plate|jewelry|shield,any,80,armor_mag
+afx_move_speed,Fleet,move_speed_pct,1,3,pct,feet|leather|cloth,any,40,speed_move
+afx_quiet,Muffled,noise_reduction,1,1,flat,leather|mail|plate,any,35,
+afx_stamina,Enduring,max_stamina,5,12,flat,any,warrior|rogue|ranger,60,
+afx_stamina_regen,Tireless,stamina_regen_pct,4,10,pct,any,warrior|rogue|ranger,40,
+afx_resonance,Resonant,max_resonance,1,1,flat,staff|focus|tome|jewelry,mage,30,
+afx_cast_speed,Fluent,cast_speed_pct,3,8,pct,staff|focus|tome|cloth|jewelry,mage,50,speed_cast
+afx_dark_vision,Gloam-eyed,dark_vision,1,2,flat,head|jewelry,any,25,
+afx_light_radius,Bright,light_radius_pct,10,25,pct,light,any,60,
+afx_interaction,Deft,interaction_speed_pct,5,12,pct,hands|jewelry,any,50,
+afx_lockpick,Picklock's,lockpick_speed_pct,10,20,pct,hands|jewelry,rogue,30,
+afx_tracking,Hunter's,track_duration_pct,10,25,pct,head|jewelry,ranger,30,
+afx_block,Stalwart,block_efficiency_pct,4,10,pct,shield|shield_light|gauntlets,warrior,50,
+afx_carry,Burdened,carry_capacity_kg,2,5,flat,bag|chest,any,40,

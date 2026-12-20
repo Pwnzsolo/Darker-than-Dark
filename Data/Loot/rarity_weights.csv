@@ -1,0 +1,17 @@
+source_tier,layer,worn,common,fine,rare,relic,legendary
+container_small,1,360,500,120,20,3,0
+container_small,2,180,450,260,90,18,2
+container_small,3,120,400,300,140,36,4
+container_large,1,200,480,240,65,14,1
+container_large,2,70,330,350,180,60,10
+container_large,3,40,260,370,230,86,14
+monster_basic,1,450,440,95,13,2,0
+monster_basic,2,280,440,200,62,16,2
+monster_basic,3,200,420,240,100,35,5
+monster_elite,1,0,300,400,220,70,10
+monster_elite,2,0,180,380,300,120,20
+monster_elite,3,0,100,350,350,160,40
+boss,3,0,0,150,400,350,100
+sealed_cache,1,0,150,400,330,110,10
+sealed_cache,2,0,40,280,390,240,50
+sealed_cache,3,0,0,200,400,300,100

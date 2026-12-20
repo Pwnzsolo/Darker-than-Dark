@@ -1,0 +1,6 @@
+family_group,template_families
+weapons,sword|sword_2h|axe|mace|mace_2h|dagger|bow|bow_heavy|crossbow|staff|focus|shield|shield_light|tome
+armor,cloth|leather|mail|plate
+jewelry,jewelry
+consumables,light|fuel|heal|tool|ammo|ammo_special
+valuables,valuable

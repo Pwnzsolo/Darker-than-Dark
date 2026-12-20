@@ -3,7 +3,7 @@
 Version 0.1 · 2026-12-20 · Task T-010 · Owner: Lead · Implementer: Gameplay worker + PC session
 Depends on: D-001 (UE 5.9 + GAS), D-006 (1P/3P camera), TECHNICAL_ARCHITECTURE §3.3
 
-All numbers are **starting values** in `Data/Combat/*.csv`, never in code.
+All numbers are **starting values**. The source of truth is `Data/Combat/attacks.csv` and `Data/Items/item_templates.csv` (Arming Sword: 18 base damage, heavy ×2.2 = ~40), never code.
 
 ---
 

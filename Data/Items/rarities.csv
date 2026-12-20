@@ -1,0 +1,7 @@
+rarity,id,name,affixes_min,affixes_max,affix_roll_floor,value_mult,base_power_mult,color_hex
+0,worn,Worn,0,0,0.00,0.5,0.90,8A8478
+1,common,Common,0,0,0.00,1.0,1.00,D8D2C4
+2,fine,Fine,1,1,0.00,2.5,1.00,6FAF5A
+3,rare,Rare,2,2,0.20,6.0,1.00,4F86C6
+4,relic,Relic,3,3,0.40,15.0,1.00,B266D6
+5,legendary,Legendary,3,4,0.60,40.0,1.00,E0A43A

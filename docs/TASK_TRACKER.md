@@ -18,3 +18,4 @@ Status: `todo` · `doing` · `review` · `done` · `blocked`
 | T-010 | Melee combat design spec (M1) → specs/SPEC_M1_MELEE_COMBAT.md | Lead | review | T-004 (D-006) | Spec reviewed by Michael |
 | T-011 | Item instance + ledger design spec → specs/SPEC_ITEM_LEDGER.md; implemented in backend/ledger, tests L1–L6 pass (L5 at 10,000 raids: 0 dupes) | Lead | review | | Spec with anti-dupe test plan |
 | T-012 | Copy docs to C:\Users\Pwnso\OneDrive\Desktop\KnightShyft Studios\Darker than Dark | Lead | blocked | PC online | All docs present in folder |
+| T-013 | Game data v0.1: items, rarities, affixes, loot tables, enemies, attacks (`/Data`) + validator, loot-curve tests and balance report (`docs/balance/LOOT_REPORT.md`) | Lead | done | | CI validates data; curve targets pass |

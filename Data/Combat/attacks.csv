@@ -1,0 +1,15 @@
+id,family,kind,windup_ms,active_ms,recovery_ms,chain_window_ms,stamina,damage_mult,stagger_ms
+sword_light,sword,light,280,150,300,120,10,1.00,0
+sword_heavy,sword,heavy,600,200,500,0,25,2.20,400
+sword_2h_light,sword_2h,light,360,170,380,120,14,1.00,0
+sword_2h_heavy,sword_2h,heavy,760,220,620,0,32,1.70,450
+axe_light,axe,light,300,150,320,120,11,1.00,0
+axe_heavy,axe,heavy,640,200,520,0,26,1.70,400
+mace_light,mace,light,320,150,330,120,11,1.00,100
+mace_heavy,mace,heavy,660,200,540,0,27,1.60,500
+mace_2h_light,mace_2h,light,480,200,480,100,18,1.00,200
+mace_2h_heavy,mace_2h,heavy,950,250,750,0,38,1.60,650
+dagger_light,dagger,light,180,110,220,140,6,1.00,0
+dagger_heavy,dagger,heavy,420,150,380,0,16,1.80,250
+shield_bash,shield,special,200,120,400,0,15,0.40,350
+parry,any,defense,0,150,0,0,0,0.00,600
