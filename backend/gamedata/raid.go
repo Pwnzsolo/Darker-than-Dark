@@ -16,7 +16,7 @@ func LoadRaid(dir string) (*RaidData, error) {
 	for _, f := range []struct {
 		dst **Table
 		rel string
-	}{{&r.Timeline, "Raid/raid_timeline.csv"}, {&r.Extractions, "Raid/extractions.csv"}, {&r.Murk, "Raid/murk.csv"}} {
+	}{{&r.Timeline, "Raid/raid_timeline.csv"}, {&r.Extractions, "Raid/extractions.csv"}, {&r.Murk, "Raid/raid_rules.csv"}} {
 		t, err := readTable(dir, f.rel)
 		if err != nil {
 			return nil, err

@@ -1,7 +1,7 @@
 # Spec: Raid Timeline, Rising Murk and Extraction
 
 Version 0.1 · 2026-12-20 · Owner: Lead
-Data: `Data/Raid/raid_timeline.csv`, `extractions.csv`, `murk.csv` (validated in CI).
+Data: `Data/Raid/raid_timeline.csv`, `extractions.csv`, `raid_rules.csv` (validated in CI).
 Depends on: GDD §5 (D-015), SPEC_ITEM_LEDGER (commit on extraction)
 
 ## 1. The shape of a raid (28 minutes)
@@ -51,7 +51,7 @@ min  0      6        10      14            18   20      22   24   26     28
 | # | Test | Pass |
 |---|---|---|
 | R1 | Timeline events fire at data-driven times on the server; clients can't skip | Server log matches `raid_timeline.csv` ±1 s |
-| R2 | Player in Murk takes ramping damage; dies in < 30 s if they stay | Matches `murk.csv` |
+| R2 | Player in Murk takes ramping damage; dies in < 30 s if they stay | Matches `raid_rules.csv` |
 | R3 | Rope Climb refuses players over 30 kg and is interrupted by damage | Functional test |
 | R4 | Sealed Gate consumes exactly one key from the user's raid inventory | Ledger shows key destroyed at close |
 | R5 | Last Light extracts everyone inside the circle at completion and nobody outside | Functional test, 4 clients |
