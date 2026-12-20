@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,13 +24,27 @@ type Allocator interface {
 }
 
 // LocalAllocator points every raid at one fixed server address (local development and tests).
-type LocalAllocator struct{ Address string }
+// It remembers each raid's token so a locally run dedicated server can fetch it (dev only).
+type LocalAllocator struct {
+	Address string
+	tokens  sync.Map // raid id -> token
+}
 
-func (a LocalAllocator) Allocate(context.Context, uuid.UUID, string, int) (string, error) {
+func (a *LocalAllocator) Allocate(_ context.Context, raidID uuid.UUID, token string, _ int) (string, error) {
 	if a.Address == "" {
 		return "", errors.New("online: no local raid server address configured")
 	}
+	a.tokens.Store(raidID, token)
 	return a.Address, nil
+}
+
+// Token returns the raid token issued for a raid (development use only).
+func (a *LocalAllocator) Token(raidID uuid.UUID) (string, bool) {
+	v, ok := a.tokens.Load(raidID)
+	if !ok {
+		return "", false
+	}
+	return v.(string), true
 }
 
 // Service is the backend game logic.

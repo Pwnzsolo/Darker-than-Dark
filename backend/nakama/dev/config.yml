@@ -1,0 +1,26 @@
+# Local development config. run-local.sh fills in @@PG@@ (user:pass@host:port) and @@OUT@@.
+# DEV_MODE=1 exposes dev_raid_token; never use these keys or DEV_MODE outside a developer machine or CI.
+name: lewter-dev
+data_dir: @@OUT@@/data
+logger:
+  level: info
+  stdout: true
+database:
+  address:
+    - @@PG@@/nakama?sslmode=disable
+runtime:
+  path: @@OUT@@/modules
+  http_key: dev-http-key
+  env:
+    - LEDGER_DSN=postgres://@@PG@@/nakama?sslmode=disable&search_path=ledger
+    - RAID_TOKEN_SECRET=dev-secret-0123456789abcdef
+    - LOCAL_RAID_SERVER=127.0.0.1:7777
+    - DEV_MODE=1
+socket:
+  server_key: dev-server-key
+session:
+  encryption_key: dev-session-key-0123456789
+  refresh_encryption_key: dev-refresh-key-0123456789
+matchmaker:
+  interval_sec: 1
+  max_intervals: 2
