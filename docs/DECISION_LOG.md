@@ -1,0 +1,23 @@
+# Decision Log
+
+Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superseded**
+
+| ID | Date | Decision | Status | Rationale |
+|---|---|---|---|---|
+| D-001 | 2026-12-20 | Engine: Unreal Engine 5.9, C++ first, GAS | Proposed | Fidelity, mature dedicated servers, genre fit, royalty-free to $1M. See TECHNICAL_ARCHITECTURE §1 |
+| D-002 | 2026-12-20 | Backend: self-hosted Nakama + PostgreSQL + Go ledger modules | Proposed | Free, testable in cloud containers, no lock-in for item security |
+| D-003 | 2026-12-20 | Source control: private GitHub repo, Git LFS with locking | Proposed | Agent-native workflow; Perforce as fallback |
+| D-004 | 2026-12-20 | Hosting for playtests: Edgegap on-demand | Proposed | ~$0.069/vCPU-hr, per-minute billing, free trial |
+| D-005 | 2026-12-20 | Work-in-progress title: **Lewter**. Final commercial title decided before any public announcement, after a trademark check | Accepted (Creative Director) | Distinct from "Darker than Dark" (R-06) |
+| D-006 | 2026-12-20 | Both perspectives: first-person and third-person over-the-shoulder, switchable by the player. Anti-peek: other players are only shown when the *character's eyes* can see them, not the camera | Accepted (Creative Director) | Player choice and gear visibility; anti-peek rule keeps stealth fair and also defeats wallhacks (R-08). Needs full-body animation quality in both views |
+| D-007 | 2026-12-20 | Server crash: escrowed loadout returned, nothing gained | Proposed | Fair to players; prevents crash-exploits for loot |
+| D-008 | 2026-12-20 | Team size max 3; separate solo/duo/trio queues | Proposed | Balance and fairness |
+| D-009 | 2026-12-20 | Seasonal wipes with persistent cosmetics | Accepted (Creative Director) | Economy freshness |
+| D-010 | 2026-12-20 | Buy-to-play at USD 10 or less; purchases are cosmetic or just-for-fun only; money never affects gameplay | Accepted (Creative Director) | Company rule: not greedy, quality first |
+| D-011 | 2026-12-20 | Multiplayer from the first prototype (roadmap revision) | Accepted (routine) | Avoids costly retrofit |
+| D-012 | 2026-12-20 | Default UE replication now, Iris evaluated in M6 | Accepted (routine) | Iris is experimental in 5.9 |
+| D-013 | 2026-12-20 | Gameplay code in C++, Blueprints only for content | Accepted (routine) | Agents can read/diff/test text |
+| D-014 | 2026-12-20 | Docs live in project files until a repo exists, then move to `/docs` in the repo | Accepted (routine) | Coordinator asked not to create a repo without approval |
+| D-015 | 2026-12-20 | Signature identity: Light & Dark, Rising Murk, physical extractions (Lift, Rope Climb, Sealed Gate, Last Light) | Accepted provisionally (Creative Director: "see where you take it") | To be proven in greybox playtests M1–M2; revisit if not fun |
+| D-016 | 2026-12-20 | Setting: sunken kingdom of Vael, the Murk, Lanternhold hub | Accepted as starting point (Creative Director) | Can be refined as lore develops |
+| D-017 | 2026-12-20 | Two-account setup: this account on the laptop, partner account + human teammate on the desktop; coordination via Git and cloud storage only | Accepted (Creative Director) | Doubles capacity; makes the shared repo urgent |

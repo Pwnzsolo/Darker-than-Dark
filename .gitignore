@@ -1,0 +1,23 @@
+# Unreal
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/*/
+!Build/*/*.ico
+.vs/
+*.sln
+*.VC.db
+*.opensdf
+*.sdf
+*.suo
+*.xcworkspace
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+# Backend
+backend/**/bin/
+backend/**/.env
+.env
+# OS
+.DS_Store
+Thumbs.db
