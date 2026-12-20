@@ -49,3 +49,31 @@ func mac(secret []byte, payload string) string {
 	h.Write([]byte(payload))
 	return base64.RawURLEncoding.EncodeToString(h.Sum(nil))
 }
+
+// SignPlayerTicket issues the join ticket a client presents to its raid server, binding player to raid.
+func SignPlayerTicket(secret []byte, raidID, playerID uuid.UUID, expires time.Time) string {
+	payload := fmt.Sprintf("%s.%s.%d", raidID, playerID, expires.Unix())
+	return payload + "." + mac(secret, "ticket:"+payload)
+}
+
+// VerifyPlayerTicket checks a join ticket and returns the raid and player it is bound to.
+func VerifyPlayerTicket(secret []byte, ticket string, now time.Time) (raidID, playerID uuid.UUID, err error) {
+	parts := strings.Split(ticket, ".")
+	if len(parts) != 4 {
+		return uuid.Nil, uuid.Nil, ErrBadToken
+	}
+	payload := strings.Join(parts[:3], ".")
+	if !hmac.Equal([]byte(mac(secret, "ticket:"+payload)), []byte(parts[3])) {
+		return uuid.Nil, uuid.Nil, ErrBadToken
+	}
+	exp, perr := strconv.ParseInt(parts[2], 10, 64)
+	if perr != nil || now.Unix() > exp {
+		return uuid.Nil, uuid.Nil, ErrBadToken
+	}
+	r, e1 := uuid.Parse(parts[0])
+	p, e2 := uuid.Parse(parts[1])
+	if e1 != nil || e2 != nil {
+		return uuid.Nil, uuid.Nil, ErrBadToken
+	}
+	return r, p, nil
+}

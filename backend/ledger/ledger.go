@@ -579,3 +579,42 @@ func (s *Store) CountFlags(ctx context.Context, reason string) (int, error) {
 	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM security_flags WHERE reason = $1`, reason).Scan(&n)
 	return n, err
 }
+
+// ItemView is the client-facing view of an item.
+type ItemView struct {
+	ItemID     uuid.UUID      `json:"item_id"`
+	TemplateID string         `json:"template_id"`
+	Rarity     int            `json:"rarity"`
+	Affixes    map[string]any `json:"affixes"`
+	Quantity   int            `json:"quantity"`
+	Owner      uuid.UUID      `json:"owner"`
+}
+
+// ListStash returns a player's stash.
+func (s *Store) ListStash(ctx context.Context, owner uuid.UUID) ([]ItemView, error) {
+	return s.listItems(ctx, `owner_id = $1 AND location = 'stash'`, owner)
+}
+
+// ListRaidEscrow returns every item escrowed in a raid (what the raid server spawns players with).
+func (s *Store) ListRaidEscrow(ctx context.Context, raidID uuid.UUID) ([]ItemView, error) {
+	return s.listItems(ctx, `location = 'escrow' AND location_ref = $1`, raidID.String())
+}
+
+func (s *Store) listItems(ctx context.Context, where string, arg any) ([]ItemView, error) {
+	rows, err := s.pool.Query(ctx, `SELECT item_id, template_id, rarity, affixes, quantity, owner_id FROM items WHERE `+where+` ORDER BY created_at, item_id`, arg)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ItemView{}
+	for rows.Next() {
+		var v ItemView
+		var raw []byte
+		if err := rows.Scan(&v.ItemID, &v.TemplateID, &v.Rarity, &raw, &v.Quantity, &v.Owner); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal(raw, &v.Affixes)
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
