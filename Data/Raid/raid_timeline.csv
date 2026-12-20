@@ -1,0 +1,10 @@
+time_s,event,layer,notes
+0,raid_start,0,Teams enter at layer 1 spawn points; descents open
+360,rope_climbs_open,0,Rope Climb anchors drop their ropes on all layers
+600,murk_warning,3,Bells toll; fog creeps from the Wellspring; descents into layer 3 seal
+840,murk_swallow,3,Layer 3 is swallowed by the Murk
+1080,murk_warning,2,Descents into layer 2 seal
+1320,murk_swallow,2,Layer 2 is swallowed by the Murk
+1440,last_light_warning,1,Players told the beacon will light in 2 minutes
+1560,last_light,1,One beacon lights at a random Last Light site on layer 1
+1680,raid_end,0,Anyone still inside is lost to the Murk

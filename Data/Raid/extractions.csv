@@ -1,0 +1,5 @@
+type,channel_s,arrival_s,capacity,max_carry_kg,uses,cooldown_s,noise_radius_m,interruptible,requires,leads_to,notes
+lift,10,30,4,0,0,180,80,0,,surface,Call takes 30 s to arrive (loud on every layer above); 10 s to board; whole team and full packs
+rope_climb,12,0,1,30,0,20,10,1,,up_one_layer|surface_from_layer_1,Quiet; one climber at a time; damage interrupts; over 30 kg carried cannot climb
+sealed_gate,5,0,4,0,1,0,0,0,use_gate_key,surface,Key is consumed; gate stays open 10 s for the team; silent
+last_light,20,0,0,0,1,0,200,0,,surface,Everyone inside the 8 m radius when the 20 s channel completes extracts; channel pauses while no player is inside

@@ -20,3 +20,6 @@ Status: `todo` · `doing` · `review` · `done` · `blocked`
 | T-012 | Copy docs to C:\Users\Pwnso\OneDrive\Desktop\KnightShyft Studios\Darker than Dark | Lead | blocked | PC online | All docs present in folder |
 | T-013 | Game data v0.1: items, rarities, affixes, loot tables, enemies, attacks (`/Data`) + validator, loot-curve tests and balance report (`docs/balance/LOOT_REPORT.md`) | Lead | done | | CI validates data; curve targets pass |
 | T-014 | Class kits v0.1: 4 classes, 24 abilities, 32 perks (`Data/Classes`) + equip rules, validator and spec (`docs/specs/SPEC_CLASSES.md`) | Lead | done | | CI validates budgets, signatures, equip rules, starter kits |
+| T-015 | Raid timeline, Murk and extraction rules (`Data/Raid`, `SPEC_RAID_AND_EXTRACTION.md`) + validator | Lead | done | | CI validates warnings and ordering |
+| T-016 | Sunken Abbey map layout spec (`SPEC_MAP_SUNKEN_ABBEY.md`) | Lead | review | | Michael review; greybox in M2 |
+| T-017 | Abbey enemy behaviour spec (`SPEC_ENEMIES_ABBEY.md`) | Lead | review | | Michael review |

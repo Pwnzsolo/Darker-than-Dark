@@ -1,0 +1,6 @@
+param,value,unit,notes
+damage_start,5,hp_per_s,Damage per second on entering the Murk
+damage_ramp,1,hp_per_s_per_10s,Damage increases every 10 s spent inside
+light_radius_mult,0.5,mult,All light sources shrink inside the Murk
+monster_damage_mult,1.3,mult,Monsters inside or touched by the Murk deal more damage
+warning_lead_s,240,s,Time between warning and swallow

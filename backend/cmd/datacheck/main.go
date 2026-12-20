@@ -29,6 +29,17 @@ func main() {
 		}
 		os.Exit(1)
 	}
+	raid, err := gamedata.LoadRaid(*dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if errs := raid.Validate(); len(errs) > 0 {
+		for _, e := range errs {
+			fmt.Fprintln(os.Stderr, "ERROR:", e)
+		}
+		os.Exit(1)
+	}
 	fmt.Println("data OK")
 	if *report != "" {
 		if err := os.WriteFile(*report, []byte(d.Report(*runs)), 0o644); err != nil {
