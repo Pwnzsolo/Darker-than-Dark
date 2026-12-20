@@ -38,7 +38,7 @@ min  0      6        10      14            18   20      22   24   26     28
 **Ranger Rope Arrow:** fired into an extraction shaft, it creates a private Rope Climb for 90 s. This gives Rangers a niche as escape artists.
 
 ## 4. Death, downed state and bodies
-- **Proposal ⚑ (needs playtest):** in duos and trios, a player reaching 0 HP is **downed** for 30 s (crawl, no actions); a teammate revives with an 8 s channel. Finishing a downed player takes one heavy attack. Solo queue: no downed state.
+- **Decided (D-020):** in duos and trios, a player reaching 0 HP is **downed** for 60 s (crawl, no actions); a teammate revives with an 8 s channel. Finishing a downed player takes one heavy attack. Solo queue: no downed state.
 - Bodies keep all gear, lootable by anyone, until the layer is swallowed or the raid ends.
 - Extraction commit happens at the moment of extraction (SPEC_ITEM_LEDGER §3); a player who extracts can't be affected by anything later in the raid.
 

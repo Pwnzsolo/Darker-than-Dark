@@ -4,3 +4,5 @@ damage_ramp,1,hp_per_s_per_10s,Damage increases every 10 s spent inside
 light_radius_mult,0.5,mult,All light sources shrink inside the Murk
 monster_damage_mult,1.3,mult,Monsters inside or touched by the Murk deal more damage
 warning_lead_s,240,s,Time between warning and swallow
+downed_duration_s,60,s,Duos and trios only (D-020)
+revive_channel_s,8,s,Teammate revive time
