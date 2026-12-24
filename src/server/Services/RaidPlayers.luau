@@ -133,7 +133,7 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 end
 
 local function giveKit(inv: Inventory.Inventory)
-	for _, k in Config.Kit do
+	for _, k: any in Config.Kit do
 		local item =
 			{ uid = RaidPlayers.newUid(), templateId = k.template, rarity = 1, quantity = k.quantity or 1 }
 		if k.bag then
@@ -231,7 +231,7 @@ function RaidPlayers.step(now: number, dt: number)
 
 			local hum = c.model:FindFirstChildOfClass("Humanoid")
 			if hum then
-				local base = c.model:GetAttribute("BaseSpeed") or 10
+				local base = (c.model:GetAttribute("BaseSpeed") :: number?) or 10
 				local f = c.fighter
 				local moving = hum.MoveDirection.Magnitude > 0.1
 				local sprint = Controls.held(player, "Sprint")
@@ -250,8 +250,11 @@ function RaidPlayers.step(now: number, dt: number)
 				local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if moving and root and now >= rp.nextStep then
 					rp.nextStep = now + (if sprint then 300 else 450)
-					local radius =
-						Hollowed.footstepRadius(Db.ai, c.model:GetAttribute("ArmorNoise") or 0, sprint)
+					local radius = Hollowed.footstepRadius(
+						Db.ai,
+						(c.model:GetAttribute("ArmorNoise") :: number?) or 0,
+						sprint
+					)
 					Noise.emit(root.Position, radius, c.model)
 				end
 			end

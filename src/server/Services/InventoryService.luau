@@ -13,7 +13,7 @@ local InventoryService = {}
 local last: { [Player]: number } = {}
 
 -- Consumables: health restored on use (prototype values; move to data with the healing system).
-local HEAL = { use_bandage = 20, use_healing_draught = 50 }
+local HEAL: { [string]: number } = { use_bandage = 20, use_healing_draught = 50 }
 
 -- Pick the slot an item goes into: the matching free slot, else the first matching slot.
 local function slotFor(inv: Inventory.Inventory, t: any): string?

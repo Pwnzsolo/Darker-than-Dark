@@ -44,7 +44,7 @@ for _, row in Palettes do
 		range = math.min(row.range_m * STUDS_PER_M, 60),
 		flicker = row.flicker,
 		shadows = row.shadows == 1,
-	})
+	}) :: Palette
 end
 
 function Lights.palette(id: string?): Palette
@@ -496,15 +496,16 @@ local function tint(model: Model, kind: string, palette: Palette, burns: boolean
 		elseif d:IsA("Light") and d.Name == "Light" then
 			d.Color = palette.light
 			d.Brightness = palette.brightness
-			d.Range = palette.range
+			local ranged = d :: any -- PointLight and SpotLight both have Range
+			ranged.Range = palette.range
 			-- only the big fires cast shadows; small lights would cost frames for little look
 			local casts = palette.shadows and SHADOW_KINDS[kind] == true
 			d.Shadows = casts
 			d:SetAttribute("CastsShadow", casts)
 			if SMALL_KINDS[kind] then
-				d.Range = palette.range * 0.6
+				ranged.Range = palette.range * 0.6
 			elseif RANGE_CAP[kind] then
-				d.Range = math.min(palette.range * (RANGE_CAP[kind] :: number), 60)
+				ranged.Range = math.min(palette.range * (RANGE_CAP[kind] :: number), 60)
 			end
 			if d:IsA("SpotLight") then
 				d.Brightness = palette.brightness * 1.3 -- spots lose the back half; keep rooms readable

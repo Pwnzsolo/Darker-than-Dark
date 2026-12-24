@@ -166,7 +166,7 @@ function Feel.start()
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		for m, a in actors do
-			local phase = m:GetAttribute("CombatPhase") or "idle"
+			local phase = (m:GetAttribute("CombatPhase") :: string?) or "idle"
 			if phase ~= a.lastPhase then
 				a.lastPhase = phase
 				onPhase(a, phase)
@@ -193,7 +193,7 @@ function Feel.start()
 				if speed > 2 and now >= a.nextStep then
 					a.nextStep = now + math.clamp(5 / speed, 0.28, 0.6)
 					local list = Sounds.footsteps
-					local noise = m:GetAttribute("ArmorNoise") or 0
+					local noise = (m:GetAttribute("ArmorNoise") :: number?) or 0
 					-- heard as far as the same noise rule the monsters use, times player hearing
 					local radius = Hollowed.footstepRadius(Db.ai, noise, speed > 20)
 						* (Db.ai.player_hearing_mult or 2)

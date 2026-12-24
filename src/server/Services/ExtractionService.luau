@@ -59,13 +59,13 @@ local function add(part: Instance)
 	if not part:IsA("BasePart") then
 		return
 	end
-	local kind = part:GetAttribute("Kind") or "lift"
+	local kind = (part:GetAttribute("Kind") :: string?) or "lift"
 	local row = Db.extractions[kind]
 	if not row then
 		warn("[Lewter] unknown extraction kind", kind)
 		return
 	end
-	local point = Extraction.new(row, raidStart + (part:GetAttribute("OpensAt") or 0))
+	local point = Extraction.new(row, raidStart + ((part:GetAttribute("OpensAt") :: number?) or 0))
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = PROMPT[kind] or "Use"
 	pp.ObjectText = if kind == "lift" then "Lift" else "Rope"
@@ -92,7 +92,7 @@ local function add(part: Instance)
 			RaidPlayers.notify(player, "Stand on the platform first.")
 			return
 		end
-		local carry = if rp.combatant then rp.combatant.model:GetAttribute("CarryKg") or 0 else 0
+		local carry = if rp.combatant then (rp.combatant.model:GetAttribute("CarryKg") :: number?) or 0 else 0
 		local ok, why = Extraction.use(point, rp, carry, time())
 		if not ok then
 			RaidPlayers.notify(player, "Can't: " .. tostring(why))
