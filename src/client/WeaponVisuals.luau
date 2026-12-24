@@ -59,11 +59,11 @@ local GRIP = {
 	block = CFrame.new(0, 0, -0.4) * A(rad(-10), 0, rad(80)),
 	windup_left = CFrame.new(0, 0, 0) * A(rad(20), 0, rad(-70)),
 	windup_right = CFrame.new(0, 0, 0) * A(rad(20), 0, rad(70)),
-	windup_overhead = CFrame.new(0, 0, 0) * A(rad(40), 0, 0),
+	windup_overhead = CFrame.new(0, 0, 0) * A(rad(-150), 0, 0),
 	active_left = CFrame.new(0, 0, -0.3) * A(rad(-180), 0, 0),
 	active_right = CFrame.new(0, 0, -0.3) * A(rad(-180), 0, 0),
 	active_overhead = CFrame.new(0, 0, -0.3) * A(rad(-160), 0, 0),
-	recovery = CFrame.new(0, -0.2, -0.2) * A(rad(-80), 0, 0),
+	recovery = CFrame.new(0, -0.2, -0.2) * A(rad(-140), 0, 0),
 	stagger = CFrame.new(0, -0.4, 0.2) * A(rad(-140), 0, 0),
 }
 
