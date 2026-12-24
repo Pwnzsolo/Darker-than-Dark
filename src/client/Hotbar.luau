@@ -6,6 +6,8 @@
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
+local Screen = require(script.Parent:WaitForChild("Screen"))
+
 local Hotbar = {}
 
 local FONT = Enum.Font.Merriweather
@@ -21,7 +23,7 @@ local BELT_KEYS =
 	{ Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five }
 local ABILITY_LABELS = { "Q", "E", "R", "Z", "X" }
 
-type Slot = { frame: TextButton, name: TextLabel, count: TextLabel, info: SlotInfo? }
+type Slot = { frame: TextButton, key: TextLabel, name: TextLabel, count: TextLabel, info: SlotInfo? }
 local slots: { [string]: { Slot } } = { ability = {}, belt = {} }
 
 -- Called with ("ability" | "belt", index 1-5) when a slot is used by key or tap.
@@ -52,7 +54,6 @@ local function makeSlot(parent: Instance, x: number, key: string, ultimate: bool
 	k.TextSize = 13
 	k.TextColor3 = DIM
 	k.Text = key
-	k.Visible = UserInputService.KeyboardEnabled
 	k.Parent = b
 	local name = Instance.new("TextLabel")
 	name.BackgroundTransparency = 1
@@ -75,7 +76,12 @@ local function makeSlot(parent: Instance, x: number, key: string, ultimate: bool
 	count.Text = ""
 	count.Parent = b
 	b.Parent = parent
-	return { frame = b, name = name, count = count, info = nil }
+	return { frame = b, key = k, name = name, count = count, info = nil }
+end
+
+-- On touch an empty slot is only in the way, so it stays hidden until something fills it.
+local function showSlot(slot: Slot)
+	slot.frame.Visible = slot.info ~= nil or not Screen.touch()
 end
 
 -- Fill or empty a slot.
@@ -87,6 +93,7 @@ function Hotbar.set(kind: string, index: number, info: SlotInfo?)
 	slot.info = info
 	slot.name.Text = if info then info.name else ""
 	slot.count.Text = if info and info.count and info.count > 1 then tostring(info.count) else ""
+	showSlot(slot)
 end
 
 local function press(kind: string, index: number)
@@ -102,22 +109,21 @@ function Hotbar.start()
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.Parent = player:WaitForChild("PlayerGui")
-	local width = 10 * SLOT + 9 * GAP + 18 -- a wider gap between abilities and belt
 	local bar = Instance.new("Frame")
 	bar.BackgroundTransparency = 1
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Size = UDim2.fromOffset(width, SLOT)
-	bar.Position = UDim2.new(0.5, 0, 1, -34)
 	bar.Parent = gui
+	local scale = Instance.new("UIScale")
+	scale.Parent = bar
 	for i = 1, 5 do
-		local slot = makeSlot(bar, (i - 1) * (SLOT + GAP), ABILITY_LABELS[i], i == 5)
+		local slot = makeSlot(bar, 0, ABILITY_LABELS[i], i == 5)
 		slot.frame.Activated:Connect(function()
 			press("ability", i)
 		end)
 		slots.ability[i] = slot
 	end
 	for i = 1, 5 do
-		local slot = makeSlot(bar, 5 * (SLOT + GAP) + 18 + (i - 1) * (SLOT + GAP), tostring(i), false)
+		local slot = makeSlot(bar, 0, tostring(i), false)
 		slot.frame.Activated:Connect(function()
 			press("belt", i)
 		end)
@@ -137,11 +143,32 @@ function Hotbar.start()
 			press("belt", b)
 		end
 	end)
-	-- only in the dungeon
+	-- One row; on phones two short rows (belt above abilities) between the thumbstick and the buttons.
+	Screen.watch(function()
+		local touch = Screen.touch()
+		local rows = touch and Screen.small()
+		local step = SLOT + GAP
+		for i = 1, 5 do
+			local ability, belt = slots.ability[i], slots.belt[i]
+			ability.key.Visible, belt.key.Visible = not touch, not touch
+			showSlot(ability)
+			showSlot(belt)
+			ability.frame.Position = UDim2.fromOffset((i - 1) * step, if rows then step else 0)
+			-- in one row, a wider gap between abilities and belt
+			belt.frame.Position = UDim2.fromOffset((i - 1) * step + (if rows then 0 else 5 * step + 18), 0)
+		end
+		bar.Size = if rows
+			then UDim2.fromOffset(5 * step - GAP, 2 * step - GAP)
+			else UDim2.fromOffset(10 * step - GAP + 18, SLOT)
+		scale.Scale = if rows then 0.85 else 1
+		bar.Position = UDim2.new(0.5, 0, 1, if touch then -10 else -34) -- the keyboard hint sits below
+	end)
+	-- only in the dungeon, and not over an open window
 	local function place()
-		bar.Visible = player:GetAttribute("Place") ~= "town"
+		bar.Visible = player:GetAttribute("Place") ~= "town" and player:GetAttribute("UiOpen") ~= true
 	end
 	player:GetAttributeChangedSignal("Place"):Connect(place)
+	player:GetAttributeChangedSignal("UiOpen"):Connect(place)
 	place()
 end
 

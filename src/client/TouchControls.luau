@@ -4,7 +4,9 @@
 -- server reads them the same way (shared/Controls). Inventory and camera call the client's own
 -- toggles. Roblox's thumbstick and jump button stay as they are. Shown only on touch devices.
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+
+local Screen = require(script.Parent:WaitForChild("Screen"))
 
 local TouchControls = {}
 
@@ -78,9 +80,6 @@ end
 
 -- `toggles`: client actions the buttons call (open the bag, switch camera).
 function TouchControls.start(toggles: { inventory: () -> (), view: () -> () })
-	if not UserInputService.TouchEnabled then
-		return
-	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LewterTouch"
 	gui.ResetOnSpawn = false
@@ -88,28 +87,52 @@ function TouchControls.start(toggles: { inventory: () -> (), view: () -> () })
 	gui.DisplayOrder = 5
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-	-- right thumb: a big attack button with block, sprint and dodge around it
-	local attack = button(gui, "Attack", 96, UDim2.new(1, -110, 1, -190))
+	-- right thumb: everything sits in an arc around Roblox's jump button. Offsets are from its centre.
+	local attack = button(gui, "Attack", 88, UDim2.new())
 	bindAction(attack, "Attack")
-	local block = button(gui, "Block", 68, UDim2.new(1, -210, 1, -150))
+	local block = button(gui, "Block", 64, UDim2.new())
 	bindAction(block, "Block")
-	local sprint = button(gui, "Sprint", 60, UDim2.new(1, -200, 1, -250))
+	local sprint = button(gui, "Sprint", 56, UDim2.new())
 	bindAction(sprint, "Sprint")
-	-- small buttons up the right edge
-	local bag = button(gui, "Bag", 52, UDim2.new(1, -46, 0.42, 0))
+	local bag = button(gui, "Bag", 48, UDim2.new())
 	bag.Activated:Connect(function()
 		toggles.inventory()
 	end)
-	local view = button(gui, "View", 52, UDim2.new(1, -46, 0.42, 62))
+	local view = button(gui, "View", 48, UDim2.new())
 	view.Activated:Connect(function()
 		toggles.view()
+	end)
+	local places: { { b: TextButton, size: number, x: number, y: number } } = {
+		{ b = attack, size = 88, x = -92, y = -38 },
+		{ b = block, size = 64, x = -4, y = -92 },
+		{ b = sprint, size = 56, x = -82, y = -124 },
+		{ b = bag, size = 48, x = 24, y = -156 },
+		{ b = view, size = 48, x = -34, y = -164 },
+	}
+	Screen.watch(function()
+		gui.Enabled = Screen.touch()
+		-- where Roblox puts the jump button: 70 px in the corner on phones, 120 px further in on tablets
+		local small = Screen.small()
+		local jump = if small then Vector2.new(-60, -55) else Vector2.new(-110, -150)
+		local spread, grow = if small then 1 else 1.5, if small then 1 else 1.35
+		for _, p in places do
+			p.b.Position = UDim2.new(1, jump.X + p.x * spread, 1, jump.Y + p.y * spread)
+			p.b.Size = UDim2.fromOffset(p.size * grow, p.size * grow)
+		end
+	end)
+
+	-- A chest at your feet puts its prompt behind the hotbar, which would take the tap: lift prompts above it.
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		if Screen.touch() and Screen.small() then
+			prompt.UIOffset = Vector2.new(0, 90)
+		end
 	end)
 
 	-- hide the fight buttons while a window is open, so taps reach the window
 	local player = Players.LocalPlayer
 	local function ui()
 		local open = player:GetAttribute("UiOpen") == true
-		for _, b in { attack, block, sprint } do
+		for _, b in { attack, block, sprint, view } do
 			b.Visible = not open
 		end
 	end
