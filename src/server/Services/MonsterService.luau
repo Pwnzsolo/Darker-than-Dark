@@ -443,7 +443,13 @@ function MonsterService.think(now: number)
 				end
 				intent = Bonewright.step(m.brain, Db.ai, now, pos, noises, targets)
 				if intent.rattle then
-					Noise.emit(root.Position, Db.ai.bonewright_rattle_m, model)
+					-- the rattle calls Hollowed to the player it spotted, not to the archer
+					local spotted = m.brain.goal
+					Noise.emit(
+						if spotted then toStuds(spotted) else root.Position,
+						Db.ai.bonewright_rattle_m,
+						model
+					)
 				end
 			else
 				intent = Hollowed.step(m.brain, Db.ai, now, pos, noises, players)
