@@ -18,6 +18,7 @@ export type Loadout = {
 	equipped: { [string]: string }, -- slot -> uid
 	abilities: { string },
 	perks: { string },
+	ultimate: string?,
 }
 
 export type Hub = {
@@ -62,7 +63,7 @@ export type ClassView = {
 	progress: number, -- 0 to 1; 1 at the cap
 }
 
-export type ChoiceView = { -- an ability or a perk
+export type ChoiceView = { -- an ability, an ultimate or a perk
 	id: string,
 	name: string,
 	description: string,
@@ -80,6 +81,7 @@ export type View = {
 	classes: { ClassView },
 	abilities: { ChoiceView },
 	perks: { ChoiceView },
+	ultimates: { ChoiceView }, -- one can be picked
 	abilitySlots: number,
 	perkSlots: number,
 	ready: boolean,
@@ -132,7 +134,7 @@ end
 -- What a new class starts with fills every slot (D-027), so it is also the default pick.
 local function starting(classId: string, db: Db): Loadout
 	local first = Progression.unlocked(classId, 1, db.progression)
-	return { equipped = {}, abilities = first.abilities, perks = first.perks }
+	return { equipped = {}, abilities = first.abilities, perks = first.perks, ultimate = first.ultimates[1] }
 end
 
 local function copy(hub: Hub): (Hub, Loadout)
@@ -173,16 +175,26 @@ end
 function HubModel.withProfile(hub: Hub, profile: Profile.Profile, db: Db): Hub
 	local out: Hub = { profile = profile, classId = hub.classId, loadouts = {} }
 	for classId, old in hub.loadouts do
-		local new: Loadout = { equipped = {}, abilities = old.abilities, perks = old.perks }
+		local new = table.clone(old)
+		new.equipped = {}
 		for slot, uid in old.equipped do
 			if usable(profile, uid) then
 				new.equipped[slot] = uid
 			end
 		end
 		local level = levelOf(profile, classId)
-		if not Progression.validLoadout(classId, level, new.abilities, new.perks, db.progression) then
+		if
+			not Progression.validLoadout(
+				classId,
+				level,
+				new.abilities,
+				new.perks,
+				new.ultimate,
+				db.progression
+			)
+		then
 			local first = starting(classId, db)
-			new.abilities, new.perks = first.abilities, first.perks
+			new.abilities, new.perks, new.ultimate = first.abilities, first.perks, first.ultimate
 		end
 		out.loadouts[classId] = new
 	end
@@ -258,15 +270,21 @@ function HubModel.pickClass(hub: Hub, classId: string): (Hub?, string?)
 	return out, nil
 end
 
--- Pick abilities and perks for the current class. The reason comes from Progression.validLoadout.
-function HubModel.pick(hub: Hub, abilities: { string }, perks: { string }, db: Db): (Hub?, string?)
+-- Pick abilities, perks and the ultimate for the current class. The reason comes from Progression.validLoadout.
+function HubModel.pick(
+	hub: Hub,
+	abilities: { string },
+	perks: { string },
+	ultimate: string?,
+	db: Db
+): (Hub?, string?)
 	local level = levelOf(hub.profile, hub.classId)
-	local ok, err = Progression.validLoadout(hub.classId, level, abilities, perks, db.progression)
+	local ok, err = Progression.validLoadout(hub.classId, level, abilities, perks, ultimate, db.progression)
 	if not ok then
 		return nil, err
 	end
 	local out, mine = copy(hub)
-	mine.abilities, mine.perks = table.clone(abilities), table.clone(perks)
+	mine.abilities, mine.perks, mine.ultimate = table.clone(abilities), table.clone(perks), ultimate
 	return out, nil
 end
 
@@ -287,7 +305,14 @@ function HubModel.canQueue(hub: Hub, db: Db): (boolean, string?)
 		end
 	end
 	local level = levelOf(hub.profile, hub.classId)
-	return Progression.validLoadout(hub.classId, level, mine.abilities, mine.perks, db.progression)
+	return Progression.validLoadout(
+		hub.classId,
+		level,
+		mine.abilities,
+		mine.perks,
+		mine.ultimate,
+		db.progression
+	)
 end
 
 -- The uids to give RaidLedger.escrow.
@@ -389,13 +414,15 @@ local function itemView(hub: Hub, uid: string, rotated: boolean, db: Db): ItemVi
 	}
 end
 
--- Every ability or perk of the class in the order it unlocks.
-local function choices(hub: Hub, rows: { [string]: any }, picked: { string }, db: Db): { ChoiceView }
+-- Every ability, ultimate or perk of the class in the order it unlocks.
+local function choices(hub: Hub, slot: string, picked: { string }, db: Db): { ChoiceView }
 	local level = levelOf(hub.profile, hub.classId)
+	local rules = db.progression.rules
 	local out = {}
 	for _, u in db.progression.unlocks[hub.classId] do
-		local row = rows[u.unlock]
-		if row then
+		local ability = rules.abilities[u.unlock]
+		local row = ability or rules.perks[u.unlock]
+		if (if ability then ability.slot else "perk") == slot then
 			table.insert(out, {
 				id = u.unlock,
 				name = row.name,
@@ -414,7 +441,6 @@ end
 function HubModel.view(hub: Hub, db: Db): View
 	local profile, mine = hub.profile, hub.loadouts[hub.classId]
 	local class = db.profile.classes[hub.classId]
-	local rules = db.progression.rules
 	local ready, blocked = HubModel.canQueue(hub, db)
 	local view: View = {
 		gold = profile.gold,
@@ -422,8 +448,9 @@ function HubModel.view(hub: Hub, db: Db): View
 		overflow = {},
 		equipped = {},
 		classes = {},
-		abilities = choices(hub, rules.abilities, mine.abilities, db),
-		perks = choices(hub, rules.perks, mine.perks, db),
+		abilities = choices(hub, "ability", mine.abilities, db),
+		perks = choices(hub, "perk", mine.perks, db),
+		ultimates = choices(hub, "ultimate", { mine.ultimate :: any }, db),
 		abilitySlots = class.ability_slots,
 		perkSlots = class.perk_slots,
 		ready = ready,
