@@ -75,13 +75,21 @@ in SPEC_CLASSES.
 
 ## 6. Town Square (D-033)
 
-Where players arrive after extracting (lift or rope) and leave from for the next raid. Activities:
+Where players arrive after extracting (lift or rope) and leave from for the next raid.
+
+**Setting (Michael, 2026-12-24):** not a dungeon space. A small, quaint village that sprang up when the
+dungeon was discovered: an outdoor square in daylight with a fountain, market stalls and nice-looking
+timber-framed houses, an inn, trees and lamp posts, with the old stone dungeon entrance (scaffolding,
+excavators' tents) at the end of the road just outside the village. Lighting switches per player:
+daylight in the village, darkness in the dungeon.
+
+Activities:
 
 - **Stash** (your saved items), **merchants** to buy and sell loot, a **crafter** (bags, potions,
   belt items), a **smith** for repairs and upgrades (upgrades stay inside the affix budget, so they
   never create raw power beyond found gear), a **party board** to form parties of up to 4, and the
   **raid gate** to queue.
-- First version: a greybox plaza in the same Roblox place as the dungeon, so it works unpublished.
+- First version: built from parts in the same Roblox place as the dungeon, so it works unpublished.
   Separate places for town and raids (TeleportService) and saving between sessions (DataStores) only
   work in a published experience, which waits on the Roblox group (D-023).
 - Rules for prices, recipes, upgrades and parties in `Core/Merchant`, `Core/Crafting`,

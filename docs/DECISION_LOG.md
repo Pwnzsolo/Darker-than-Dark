@@ -67,7 +67,7 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 **Status:** Accepted (Creative Director)
 
 ## D-033 · Town Square hub (2026-12-24)
-**Decision:** extraction takes players to a Town Square with stash, merchants, crafting, smith, party board and the raid gate. First built in the same place as the dungeon so it works unpublished; separate places and saved progress need a published experience, which waits on the Roblox group (D-023).
+**Decision:** extraction takes players to a Town Square, an outdoor village that grew up around the newly found dungeon (Michael: "a small village square, some markets and nice looking buildings for a quaint village that popped up when the dungeon was discovered"), with stash, merchants, crafting, smith, party board and the raid gate. First built in the same place as the dungeon so it works unpublished; separate places and saved progress need a published experience, which waits on the Roblox group (D-023).
 **Status:** Accepted (Creative Director)
 
 ## D-034 · Ancestry instead of races (2026-12-24)

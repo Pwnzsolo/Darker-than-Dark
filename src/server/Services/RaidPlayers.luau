@@ -170,6 +170,7 @@ end
 local function inTown(rp: RaidPlayer, character: Model)
 	rp.state = "town"
 	rp.combatant = nil
+	rp.player:SetAttribute("Place", "town") -- the client switches to daylight (client/Ambience)
 	rp.inventory = Inventory.new(Db.items, Db.classes[Config.Class])
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if root then
@@ -226,7 +227,8 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		return
 	end
 	local class = Db.classes[Config.Class]
-	character:SetAttribute("ArrivedAt", time()) -- monsters give a fresh arrival a moment (MonsterService)
+	character:SetAttribute("ArrivedAt", time())
+	rp.player:SetAttribute("Place", "raid") -- monsters give a fresh arrival a moment (MonsterService)
 	rp.inventory = Inventory.new(Db.items, class)
 	giveKit(rp.inventory)
 	rp.state = "alive"
