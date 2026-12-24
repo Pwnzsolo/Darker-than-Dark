@@ -4,6 +4,7 @@ lt_container_small,item_family,consumables,35,1,2,1,2
 lt_container_small,item_family,armor,20,1,1,1,2
 lt_container_small,item_family,weapons,10,1,1,1,2
 lt_container_small,item,val_gold_coins,40,5,25,1,2
+lt_container_small,item_family,materials,15,1,3,1,2
 lt_container_small,nothing,,25,0,0,1,2
 lt_container_large,item_family,valuables,25,1,1,2,4
 lt_container_large,item_family,armor,30,1,1,2,4
@@ -11,9 +12,11 @@ lt_container_large,item_family,weapons,25,1,1,2,4
 lt_container_large,item_family,jewelry,8,1,1,2,4
 lt_container_large,item_family,consumables,20,1,3,2,4
 lt_container_large,item,val_gold_coins,30,15,60,2,4
+lt_container_large,item_family,materials,12,2,4,2,4
 lt_hollowed,item,val_gold_coins,30,2,10,0,1
 lt_hollowed,item_family,consumables,15,1,1,0,1
 lt_hollowed,item_family,armor,8,1,1,0,1
+lt_hollowed,item_family,materials,8,1,2,0,1
 lt_hollowed,nothing,,47,0,0,0,1
 lt_bonewright,item,use_arrows,40,5,15,0,1
 lt_bonewright,item_family,weapons,10,1,1,0,1

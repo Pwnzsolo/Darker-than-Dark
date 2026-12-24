@@ -13,7 +13,7 @@ import (
 // listColumns are pipe-separated CSV columns emitted as Luau arrays.
 var listColumns = map[string]bool{
 	"classes": true, "families": true, "armor_families": true, "weapon_families": true,
-	"template_families": true, "leads_to": true, "themes": true,
+	"template_families": true, "leads_to": true, "buys": true, "inputs": true, "themes": true,
 }
 
 // textColumns are never converted to numbers even if they look numeric.
@@ -44,6 +44,10 @@ var LuauSources = map[string]string{
 	"Classes/Unlocks.luau":     "Classes/unlocks.csv",
 	"Raid/RaidTimeline.luau":   "Raid/raid_timeline.csv",
 	"Raid/Extractions.luau":    "Raid/extractions.csv",
+	"Town/Merchants.luau":      "Town/merchants.csv",
+	"Town/Stock.luau":          "Town/stock.csv",
+	"Town/Recipes.luau":        "Town/recipes.csv",
+	"Town/TownRules.luau":      "Town/town_rules.csv",
 	"Profile/Rules.luau":       "Profile/rules.csv",
 	"Raid/RaidRules.luau":      "Raid/raid_rules.csv",
 	"World/LightPalettes.luau": "World/light_palettes.csv",

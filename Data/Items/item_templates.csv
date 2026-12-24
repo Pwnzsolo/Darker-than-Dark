@@ -53,3 +53,8 @@ val_candlestick,Silver Candlestick,loot,valuable,any,1.0,1,2,35,0,0,0,0,0,0,0,0,
 val_reliquary,Gilded Reliquary,loot,valuable,any,2.0,2,2,180,0,0,0,0,0,0,0,0,1
 val_saints_bone,Saint's Finger Bone,loot,valuable,any,0.1,1,1,90,0,0,0,0,0,0,0,0,1
 val_murk_crystal,Murk Crystal,loot,valuable,any,0.5,1,1,320,0,0,0,0,0,0,0,0,1
+mat_linen,Linen Scraps,loot,material,any,0.1,1,1,3,0,0,0,0,0,0,0,0,10
+mat_leather,Leather Scraps,loot,material,any,0.2,1,1,4,0,0,0,0,0,0,0,0,10
+mat_iron,Iron Scraps,loot,material,any,0.4,1,1,5,0,0,0,0,0,0,0,0,10
+mat_herbs,Gravewort,loot,material,any,0.05,1,1,5,0,0,0,0,0,0,0,0,10
+mat_vial,Glass Vial,loot,material,any,0.1,1,1,4,0,0,0,0,0,0,0,0,10

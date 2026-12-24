@@ -9,6 +9,7 @@ Design data as CSV, the single source of truth for numbers. Unreal imports these
 | `Enemies/` | `enemies.csv` (Sunken Abbey roster) |
 | `Classes/` | `classes.csv` (stats, resources, allowed gear), `abilities.csv` (6 per class), `perks.csv` (8 per class), `effects.csv` (what each ability does, as numbers), `class_rules.csv` (casting, trap and loadout rules), `xp_curve.csv` and `xp_rules.csv` (levels 1 to 15), `unlocks.csv` (what each level opens) |
 | `Raid/` | `raid_timeline.csv` (28-min raid, Murk phases, Last Light), `extractions.csv`, `raid_rules.csv` |
+| `Town/` | `merchants.csv` (who buys what, and prices), `stock.csv` (what they sell), `recipes.csv` (crafting), `town_rules.csv` (restock timer, smith costs, party limits) |
 | `World/` | `light_palettes.csv` (light colours), `layout_rules.csv`, `layout_kinds.csv`, `layout_packs.csv` (raid layout generator) |
 | `Combat/` | `attacks.csv` (attack timings, stamina, damage multipliers), `projectiles.csv` (arrow and bolt flight) |
 

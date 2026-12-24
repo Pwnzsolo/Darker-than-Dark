@@ -17,6 +17,7 @@ export type Item = {
 	rarity: number,
 	quantity: number,
 	affixes: { [string]: number }?,
+	wear: number?, -- durability used up; nil when as new (Core/Upgrade)
 	raid: string?, -- raid id while the item is escrowed
 }
 
