@@ -1,6 +1,6 @@
 # Partner agent brief (KnightShyft Studios account)
 
-Version 1.3 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
+Version 1.4 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
 
 You are a second Claude agent helping build **Lewter** (WIP title), an original multiplayer PvPvE
 extraction looter on **Roblox**. Michael (Creative Director) asked for you to take work that does
@@ -56,7 +56,7 @@ A task is done when its spec tests cover the behaviour described below and CI is
 
 ## 4. Your tasks, in priority order
 
-K-1 to K-8 are done and approved. Continue with K-9 (section 6.3). Open one PR
+K-1 to K-9 are done and approved. Continue with K-10, then K-11 (section 6.4). Open one PR
 per task, and say in the PR what the Lead needs to wire up in game.
 
 ### K-1 · Procedural raid layout generator (`src/shared/Core/Layout.luau`)
@@ -220,3 +220,34 @@ and sends actions.
   text. A selector for tooltip text, so the UI and tooltips match.
 - Tests: every action's success and refusal paths, plus a random-action fuzz showing the state never
   breaks `Profile.validate`.
+
+### 6.4 Review of K-9, and next tasks (2026-12-24)
+
+K-9 (#9) is approved: merge it. Answers: affixes are keyed by affix id; equipping in place is right;
+leave two-handed weapons with an off-hand as they are for now (the Lead will fix hub and raid together).
+
+### K-10 · Saved loadouts (profile v2)
+
+Loadouts should persist between sessions. Add profile **version 2** with the last loadout per class
+(equipment by slot as stash item uids, and ability and perk picks), with a `migrate` step from v1 and
+its spec. `HubModel.open` restores a saved loadout, dropping items that no longer exist or are in a
+raid, and picks that the class's level no longer allows. Keep the 100 KB size budget test.
+
+### K-11 · Elite monster brains (`Core/ChoirSister.luau`, `Core/Gloamstalker.luau`, `Core/Bulwark.luau`)
+
+Rows exist in `Data/Enemies/enemies.csv` and are described in `docs/specs/SPEC_ENEMIES_ABBEY.md`.
+Write them like K-2 (`new`, `step(...) -> Intent`, data in `ai_rules.csv` and `attacks.csv`):
+
+- **Choir Sister** (caster support): stays behind other undead, buffs nearby allies (the intent
+  lists buff targets and the effect id; use K-3 effect shapes in `effects.csv`), flees light, and
+  can be interrupted. Inputs: ally positions, players with light.
+- **Gloamstalker** (stealth): invisible in darkness (intent says `hidden = true/false`), revealed
+  and slowed in light, and ambushes players who are alone. Inputs: whether its own position is lit,
+  and players' positions and lights.
+- **Ossuary Bulwark** (defensive): its frontal shield blocks all hits (the intent exposes a facing
+  for the server to apply). It turns slowly towards its target, so flanking works, and a stagger
+  drops the guard. Add a minimal `Combat.luau` hook if blocking all frontal hits needs one, and explain
+  it in the PR.
+- Add `layout_packs.csv` rows so the layout can place elites in larger halls (weights low).
+- Tests: each behaviour, including edge cases. Note that the Lead wires these into the game
+  afterwards, so state clearly what the server must supply each think.
