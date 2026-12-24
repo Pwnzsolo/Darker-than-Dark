@@ -55,6 +55,12 @@ Each attack is a GAS ability driven by a data row:
 - AI enemies are not rewound (they live on the server).
 - Hit confirmation is replicated; clients play hit VFX/sounds only on confirmation, except a local "swing whoosh" that is always predicted.
 
+### Projectiles (`Core/Projectile.luau`, `Data/Combat/projectiles.csv`)
+- Arrows and bolts fly with constant gravity up to a maximum range. The server raycasts the segment flown each step.
+- A player's projectile starts where the shooter stood when they let go: their recorded position `rewindMs` ago, under the same cap as melee. It isn't moved ahead to catch up, so targets get its whole flight to react.
+- Hits use the same zones, armour and friendly fire as melee. Head hits always count.
+- A frontal guard stops a projectile for stamina, but can't parry it. "Frontal" is judged from the projectile's flight, not from where the shooter is now.
+
 ## 6. Stamina
 - Max 100, regen 25/s after 800 ms of no spend. At 0: cannot block, sprint, or heavy attack; light attacks still possible (desperation).
 - Plate armour adds +20% stamina cost on all actions (weight class matters).

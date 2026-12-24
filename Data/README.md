@@ -9,6 +9,6 @@ Design data as CSV, the single source of truth for numbers. Unreal imports these
 | `Enemies/` | `enemies.csv` (Sunken Abbey roster) |
 | `Classes/` | `classes.csv` (stats, resources, allowed gear), `abilities.csv` (6 per class), `perks.csv` (8 per class) |
 | `Raid/` | `raid_timeline.csv` (28-min raid, Murk phases, Last Light), `extractions.csv`, `raid_rules.csv` |
-| `Combat/` | `attacks.csv` (attack timings, stamina, damage multipliers) |
+| `Combat/` | `attacks.csv` (attack timings, stamina, damage multipliers), `projectiles.csv` (arrow and bolt flight) |
 
 After any change: `cd backend && go run ./cmd/datacheck -data ../Data -report ../docs/balance/LOOT_REPORT.md && go test ./gamedata`. CI rejects data that breaks references or the loot-curve targets in `backend/gamedata/gamedata_test.go`.

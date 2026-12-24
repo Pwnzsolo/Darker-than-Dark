@@ -248,6 +248,8 @@ function Combat.resolveHit(
 		-- A held hit (lag compensation, T-035): contact was claimed earlier with Combat.claimHit,
 		-- and is judged now with the attack as it was then.
 		held: any?,
+		-- An arrow or bolt (Core/Projectile): a guard blocks it but cannot parry it.
+		projectile: boolean?,
 	}
 ): HitResult
 	local now = hit.now
@@ -285,7 +287,7 @@ function Combat.resolveHit(
 	local raw = hit.weaponDamage * a.damage_mult * mult
 
 	if defender.blocking and hit.inFront then
-		if now - defender.blockSince <= rules.p.parry_window_ms then
+		if not hit.projectile and now - defender.blockSince <= rules.p.parry_window_ms then
 			local parry = rules.attacks.parry
 			Combat.stagger(attacker, rules, if parry then parry.stagger_ms else 600, now)
 			return { kind = "parried", damage = 0 }
