@@ -23,7 +23,7 @@ export type Combatant = {
 	player: Player?,
 	-- input edge tracking (players) or AI intents
 	attackHeldSince: number?,
-	wantBlock: boolean,
+	wantBlock: boolean, -- block button state last step; a new block needs a fresh press
 	swingDir: string,
 	checkedWall: boolean,
 	onDeath: ((Combatant, Combatant?) -> ())?,
@@ -112,7 +112,10 @@ end
 
 function Combatants.setBlock(c: Combatant, want: boolean, now: number)
 	local f = c.fighter
-	if want and not f.blocking then
+	local pressed = want and not c.wantBlock
+	c.wantBlock = want
+	-- Only a fresh press raises the guard, so a broken guard stays down until the button is released.
+	if pressed and not f.blocking then
 		if f.phase == "windup" then
 			Combat.feint(f, rules, now)
 		else
@@ -181,7 +184,8 @@ local function swing(c: Combatant, now: number)
 	for _, part in parts do
 		local model = part:FindFirstAncestorOfClass("Model")
 		local target = model and byModel[model :: Model]
-		if target and target ~= c and not target.fighter.dead then
+		local sameMonsters = target and c.player == nil and target.player == nil
+		if target and target ~= c and not target.fighter.dead and not sameMonsters then
 			local z = zoneOf(part)
 			local cur = best[target]
 			if cur == nil or ZONE_RANK[z] > ZONE_RANK[cur] or (z == "head" and not horizontal) then

@@ -52,3 +52,4 @@ M0 tasks T-005, T-007, T-008, T-009 and T-012 were Unreal-specific and are close
 | T-032 | Streaming radius + server-gated footstep audio (from T-031) | Lead | todo | T-030 | Other characters disappear beyond ~45 m in playtest |
 | T-033 | Lag compensation (rewind) for player-vs-player hits | Lead | todo | T-030 | C1 swing matrix at 150 ms |
 | T-034 | 4-player playtest + Michael feel check (C6) | Michael + Lead | todo | T-030 | Sign-off or change list |
+| T-035 | Parry feel under latency: measured ~100 ms input-to-guard delay locally; revisit window/rewind with T-033 | Lead | todo | T-033 | Parry succeeds reliably at 150 ms simulated latency |
