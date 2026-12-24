@@ -27,8 +27,14 @@ local function insideOf(part: BasePart): { RaidPlayers.RaidPlayer }
 		local c = rp.combatant
 		local root = c and c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if rp.state == "alive" and root then
+			-- Footprint check with generous height: anyone standing on (or jumping above) the platform.
 			local p = part.CFrame:PointToObjectSpace(root.Position)
-			if math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y + 4 and math.abs(p.Z) <= half.Z then
+			if
+				math.abs(p.X) <= half.X + 0.5
+				and p.Y >= -half.Y - 2
+				and p.Y <= half.Y + 10
+				and math.abs(p.Z) <= half.Z + 0.5
+			then
 				table.insert(out, rp)
 			end
 		end
@@ -51,6 +57,8 @@ local function add(part: Instance)
 	pp.ActionText = PROMPT[kind] or "Use"
 	pp.ObjectText = if kind == "lift" then "Lift" else "Rope"
 	pp.HoldDuration = 1
+	pp.KeyboardKeyCode = Enum.KeyCode.F -- E is for loot; bodies on the platform must not steal the prompt
+	pp.GamepadKeyCode = Enum.KeyCode.ButtonY
 	pp.RequiresLineOfSight = false
 	pp.Parent = part
 	local site: Site = { part = part, point = point, prompt = pp }
@@ -60,6 +68,14 @@ local function add(part: Instance)
 			return
 		end
 		if not table.find(insideOf(part), rp) then
+			local root = rp.combatant and rp.combatant.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if game:GetService("RunService"):IsStudio() then
+				print(
+					"[Lewter] not on platform:",
+					if root then part.CFrame:PointToObjectSpace(root.Position) else "no root",
+					part.Size
+				)
+			end
 			RaidPlayers.notify(player, "Stand on the platform first.")
 			return
 		end

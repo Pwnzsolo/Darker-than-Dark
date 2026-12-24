@@ -240,6 +240,7 @@ function Combatants.post()
 		if hum then
 			hum.Health = 0
 		end
+		k.c.model:SetAttribute("Health", 0)
 		if k.c.onDeath then
 			k.c.onDeath(k.c, k.by)
 		end

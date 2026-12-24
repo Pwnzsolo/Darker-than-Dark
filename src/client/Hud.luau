@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local StarterGui = game:GetService("StarterGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Db = require(Shared.Data.Db)
@@ -120,6 +121,12 @@ local function row(list: Instance, it: any, onClick: (() -> ())?)
 end
 
 function Hud.start()
+	-- Our HUD replaces Roblox's player list (it eats Tab), health bar and backpack. Chat stays.
+	for _, t in { Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack } do
+		pcall(function()
+			StarterGui:SetCoreGuiEnabled(t, false)
+		end)
+	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LewterHud"
 	gui.ResetOnSpawn = false
@@ -133,7 +140,7 @@ function Hud.start()
 	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
 	local hint = label(
 		gui,
-		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · Tab bag · Q close",
+		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · E search · F lift · Tab bag · Q close",
 		UDim2.new(0.6, 0, 0, 18),
 		UDim2.new(0.2, 0, 1, -24)
 	)
@@ -145,8 +152,23 @@ function Hud.start()
 	local openBox: string? = nil
 	local openBoxPos: Vector3? = nil
 
+	-- An invisible modal button frees the mouse while a window is open (works in first person too).
+	local modal = Instance.new("TextButton")
+	modal.Size = UDim2.fromOffset(0, 0)
+	modal.BackgroundTransparency = 1
+	modal.Text = ""
+	modal.Modal = true
+	modal.Visible = false
+	modal.Parent = gui
 	local function setUi()
-		player:SetAttribute("UiOpen", lootFrame.Visible or bagFrame.Visible)
+		local open = lootFrame.Visible or bagFrame.Visible
+		player:SetAttribute("UiOpen", open)
+		modal.Visible = open
+		-- clicks in a window must not swing the sword: switch gameplay input off while it's open
+		local ctx = player:FindFirstChild("Controls")
+		if ctx and ctx:IsA("InputContext") then
+			ctx.Enabled = not open
+		end
 	end
 	local function closeLoot()
 		lootFrame.Visible = false
@@ -223,7 +245,14 @@ function Hud.start()
 			h:Destroy()
 		end)
 		if target == player.Character and damage > 0 then
+			noticeToken += 1
+			local mine = noticeToken
 			notice.Text = string.format("-%d", math.floor(damage + 0.5))
+			task.delay(1.2, function()
+				if noticeToken == mine then
+					notice.Text = ""
+				end
+			end)
 		end
 	end)
 
@@ -247,6 +276,9 @@ function Hud.start()
 		end
 		local hum = c:FindFirstChildOfClass("Humanoid")
 		local hp = c:GetAttribute("Health")
+		if hum and hum.Health <= 0 then
+			hp = 0
+		end
 		local maxHp = if hum then hum.MaxHealth else 100
 		health.Size = UDim2.fromScale(math.clamp((hp or maxHp) / maxHp, 0, 1), 1)
 		stamina.Size = UDim2.fromScale(math.clamp((c:GetAttribute("Stamina") or 100) / 100, 0, 1), 1)

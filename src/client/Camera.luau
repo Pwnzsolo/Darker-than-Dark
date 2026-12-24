@@ -28,10 +28,18 @@ local function apply()
 	end
 end
 
+local currentRotation: Enum.RotationType? = nil
+local function setRotation(r: Enum.RotationType)
+	if currentRotation ~= r then
+		currentRotation = r
+		pcall(function()
+			UserSettings():GetService("UserGameSettings").RotationType = r
+		end)
+	end
+end
+
 function CameraView.start()
-	pcall(function()
-		UserSettings():GetService("UserGameSettings").RotationType = Enum.RotationType.CameraRelative
-	end)
+	setRotation(Enum.RotationType.CameraRelative)
 	player.CharacterAdded:Connect(function()
 		task.wait()
 		apply()
@@ -48,9 +56,11 @@ function CameraView.start()
 		if player:GetAttribute("UiOpen") then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 			UserInputService.MouseIconEnabled = true
+			setRotation(Enum.RotationType.MovementRelative)
 		else
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 			UserInputService.MouseIconEnabled = false
+			setRotation(Enum.RotationType.CameraRelative)
 		end
 	end)
 	apply()
