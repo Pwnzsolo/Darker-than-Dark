@@ -163,7 +163,9 @@ function Hud.start()
 	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
 	local hint = label(
 		gui,
-		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · F search · G lift/rope · Tab inventory",
+		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+			then ""
+			else "LMB attack (hold: heavy) · RMB block · Shift sprint · V view · F search · G lift/rope · Tab inventory",
 		UDim2.new(0.6, 0, 0, 18),
 		UDim2.new(0.2, 0, 1, -24)
 	)
@@ -210,6 +212,16 @@ function Hud.start()
 	local function closeBag()
 		bagFrame.Visible = false
 		setUi()
+	end
+	-- Tab (and the touch Bag button): open the bag, or close whatever is open
+	function Hud.toggleBag()
+		if bagFrame.Visible or lootFrame.Visible then
+			closeLoot()
+			closeBag()
+		else
+			bagFrame.Visible = true
+			setUi()
+		end
 	end
 	lootFrame, lootList = panel(gui, "", UDim2.new(1, -350, 0.5, -180), closeLoot)
 	local inventory = InventoryUi.create(gui, closeBag)
@@ -326,14 +338,7 @@ function Hud.start()
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Tab then
-			-- Tab opens the bag, or closes whatever is open
-			if bagFrame.Visible or lootFrame.Visible then
-				closeLoot()
-				closeBag()
-			else
-				bagFrame.Visible = true
-				setUi()
-			end
+			Hud.toggleBag()
 		end
 	end)
 	-- Roblox keeps Esc for its own menu; opening it closes our windows, so the screen is clear after.
