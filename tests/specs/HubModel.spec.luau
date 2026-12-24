@@ -86,6 +86,7 @@ return function(T)
 			local mine = hub.loadouts[class.id]
 			T.eq(#mine.abilities, class.ability_slots)
 			T.eq(#mine.perks, class.perk_slots)
+			T.ok(mine.ultimate)
 		end
 		T.eq(#Hub.raidItems(hub), 0)
 	end)
@@ -149,7 +150,7 @@ return function(T)
 	T.test("each class keeps its own gear and picks", function()
 		local sword = item("wpn_arming_sword")
 		local hub = ok(Hub.equip(Hub.open(owning({ sword }), db), sword.uid, nil, db))
-		hub = ok(Hub.pick(hub, { "war_cleave" }, {}, db))
+		hub = ok(Hub.pick(hub, { "war_cleave" }, {}, "war_standfast", db))
 		hub = ok(Hub.pickClass(hub, "mage"))
 		T.eq(#Hub.raidItems(hub), 0)
 		hub = ok(Hub.pickClass(hub, "warrior"))
@@ -161,12 +162,12 @@ return function(T)
 	T.test("picks follow Progression.validLoadout and the class's level", function()
 		local p = Profile.new(1, profileDb)
 		local hub = Hub.open(p, db)
-		T.eq((select(2, Hub.pick(hub, { "war_war_cry" }, {}, db))), "locked war_war_cry")
-		T.eq((select(2, Hub.pick(hub, { "mag_ward" }, {}, db))), "mag_ward belongs to another class")
+		T.eq((select(2, Hub.pick(hub, { "war_bloodrush" }, {}, nil, db))), "locked war_bloodrush")
+		T.eq((select(2, Hub.pick(hub, { "mag_ward" }, {}, nil, db))), "mag_ward belongs to another class")
 		p.classes.warrior.level = 5
 		hub = Hub.withProfile(hub, p, db)
-		local mine = { "war_war_cry" }
-		hub = ok(Hub.pick(hub, mine, {}, db))
+		local mine = { "war_bloodrush" }
+		hub = ok(Hub.pick(hub, mine, {}, nil, db))
 		table.insert(mine, "war_brace")
 		T.eq(#hub.loadouts.warrior.abilities, 1, "the caller's list is not shared")
 	end)
@@ -248,6 +249,9 @@ return function(T)
 		end
 		T.eq(#v.abilities, 6)
 		T.eq(#v.perks, 8)
+		T.eq(#v.ultimates, 2)
+		T.eq(v.ultimates[1].picked, true)
+		T.eq(v.ultimates[2].unlocked, false)
 		T.eq(v.perks[5].id, "war_unbreakable")
 		T.eq(v.perks[5].unlocked, true)
 		T.eq(v.perks[6].unlocked, false)
@@ -330,7 +334,9 @@ return function(T)
 				return "class", Hub.pickClass(hub, any(classes))
 			elseif roll <= 97 then
 				local c = hub.classId
-				return "pick", Hub.pick(hub, some(c, rules.abilities, 12), some(c, rules.perks, 12), db)
+				local ultimate = some(c, rules.abilities, 1)[1]
+				return "pick",
+					Hub.pick(hub, some(c, rules.abilities, 12), some(c, rules.perks, 12), ultimate, db)
 			end
 			-- Something happens outside the hub: loot, losses, items stuck in a raid or freed, a level.
 			local p = table.clone(hub.profile)
@@ -374,7 +380,9 @@ return function(T)
 			assert(valid, why)
 			for classId, l in hub.loadouts do
 				local level = hub.profile.classes[classId].level
-				assert(Progression.validLoadout(classId, level, l.abilities, l.perks, progressionDb))
+				assert(
+					Progression.validLoadout(classId, level, l.abilities, l.perks, l.ultimate, progressionDb)
+				)
 				local seen = {}
 				for slot, u in l.equipped do
 					assert(not seen[u], "one item in two slots")

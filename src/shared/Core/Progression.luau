@@ -125,22 +125,28 @@ function Progression.unlocked(
 	classId: string,
 	level: number,
 	db: Db
-): { abilities: { string }, perks: { string } }
-	local out = { abilities = {}, perks = {} }
+): { abilities: { string }, ultimates: { string }, perks: { string } }
+	local out = { abilities = {}, ultimates = {}, perks = {} }
 	for _, u in db.unlocks[classId] or {} do
 		if u.level <= level then
-			table.insert(if db.rules.abilities[u.unlock] then out.abilities else out.perks, u.unlock)
+			local a = db.rules.abilities[u.unlock]
+			local list = if a == nil
+				then out.perks
+				elseif a.slot == "ultimate" then out.ultimates
+				else out.abilities
+			table.insert(list, u.unlock)
 		end
 	end
 	return out
 end
 
--- May a class at this level take these abilities and perks into a raid? Empty slots are fine.
+-- May a class at this level take these abilities, perks and ultimate into a raid? Empty slots are fine.
 function Progression.validLoadout(
 	classId: string,
 	level: number,
 	abilities: { string },
 	perks: { string },
+	ultimate: string?,
 	db: Db
 ): (boolean, string?)
 	local class = db.classes[classId]
@@ -150,6 +156,7 @@ function Progression.validLoadout(
 	local rules = db.rules
 	local problem = Abilities.checkLoadout(abilities, rules.abilities, classId, class.ability_slots)
 		or Abilities.checkLoadout(perks, rules.perks, classId, class.perk_slots)
+		or Abilities.checkUltimate(ultimate, rules, classId)
 	if problem then
 		return false, problem
 	end
@@ -168,7 +175,9 @@ function Progression.validLoadout(
 		end
 		return nil
 	end
-	problem = check(abilities, have.abilities, rules.abilities) or check(perks, have.perks, rules.perks)
+	problem = check(abilities, have.abilities, rules.abilities)
+		or check(perks, have.perks, rules.perks)
+		or check({ ultimate :: any }, have.ultimates, rules.abilities)
 	if problem == nil and pathCount > rules.p.max_paths then
 		problem = "too many paths"
 	end
