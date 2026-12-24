@@ -239,7 +239,29 @@ local function corpseOf(source: Model?, floorY: number, position: Vector3): Mode
 	local hand = copy:FindFirstChild("RightHand") or copy:FindFirstChild("Right Arm")
 	if t and hand and hand:IsA("BasePart") then
 		local weapon = ItemModels.build(t)
-		weapon:PivotTo(hand.CFrame * CFrame.Angles(math.rad(-90), 0, 0))
+		-- lay it flat on the floor beside the hand, pointing from head to feet
+		local flat = Vector3.new(1, 0, 1)
+		local head = copy:FindFirstChild("Head") :: BasePart?
+		local lf = copy:FindFirstChild("LeftFoot") or copy:FindFirstChild("Left Leg")
+		local rf = copy:FindFirstChild("RightFoot") or copy:FindFirstChild("Right Leg")
+		local torso = copy:FindFirstChild("LowerTorso") or copy:FindFirstChild("Torso")
+		local dir = Vector3.new(math.sin(yaw), 0, math.cos(yaw))
+		if head and lf and rf and lf:IsA("BasePart") and rf:IsA("BasePart") then
+			local d = (((lf.Position + rf.Position) / 2 - head.Position) * flat)
+			if d.Magnitude > 0.1 then
+				dir = d.Unit
+			end
+		end
+		local side = dir:Cross(Vector3.yAxis)
+		if torso and torso:IsA("BasePart") then
+			local s2 = (hand.Position - torso.Position) * flat
+			s2 -= dir * s2:Dot(dir)
+			if s2.Magnitude > 0.1 then
+				side = s2.Unit
+			end
+		end
+		local pos = Vector3.new(hand.Position.X, floorY + 0.1, hand.Position.Z) + side * 0.7
+		weapon:PivotTo(CFrame.fromMatrix(pos, dir:Cross(Vector3.yAxis), dir))
 		weapon.Parent = copy
 	end
 	-- a dropped torch keeps guttering beside the body for a while
