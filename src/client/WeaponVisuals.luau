@@ -80,6 +80,8 @@ local function poseKey(m: Model): (string, string)
 	local dir = (m:GetAttribute("SwingDir") :: string?) or "left"
 	if m:GetAttribute("Blocking") then
 		return "block", "block"
+	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") == "en_bonewright" then
+		return "draw", phase
 	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") then
 		return "idle", phase -- monsters use the slash animation (Feel.luau); don't fight it
 	elseif phase == "windup" or phase == "active" then

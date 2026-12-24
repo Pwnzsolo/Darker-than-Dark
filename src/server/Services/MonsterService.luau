@@ -49,6 +49,33 @@ local function toStuds(v: Hollowed.Vec): Vector3
 	return Vector3.new(v.x * S, v.y * S, v.z * S)
 end
 
+-- A curved bow with its string, held across the palm: upright once the arm is raised to shoot
+-- (client Poses "draw"). Points are in the hand's space: -Y runs along the fingers, Z along the bow.
+local function addBow(model: Model, hand: BasePart)
+	local WOOD, STRING = Color3.fromRGB(92, 64, 40), Color3.fromRGB(220, 214, 196)
+	local function piece(a: Vector3, b: Vector3, thick: number, color: Color3)
+		local p = Instance.new("Part")
+		p.Name = "Bow"
+		p.Size = Vector3.new(thick, thick, (b - a).Magnitude + 0.05)
+		p.Color = color
+		p.Material = if color == WOOD then Enum.Material.Wood else Enum.Material.Fabric
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.CFrame = hand.CFrame * CFrame.lookAt((a + b) / 2, b, Vector3.xAxis)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = hand, p
+		weld.Parent = p
+		p.Parent = model
+	end
+	for _, s in { 1, -1 } do
+		piece(Vector3.new(0, -0.2, 0), Vector3.new(0, -0.05, 1.1 * s), 0.24, WOOD)
+		piece(Vector3.new(0, -0.05, 1.1 * s), Vector3.new(0, 0.55, 2 * s), 0.17, WOOD)
+	end
+	piece(Vector3.new(0, 0.55, 2), Vector3.new(0, 0.55, -2), 0.05, STRING)
+end
+
 -- The Hollowed use the free "Skeletal Warrior" model (assets/ASSETS.md); fallback is a default rig.
 local function buildModel(row: any): Model
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -88,23 +115,13 @@ local function buildModel(row: any): Model
 			if d:IsA("SurfaceAppearance") then
 				d:Destroy()
 			elseif d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
-				d.Color = Color3.fromRGB(226, 218, 196)
+				d.Color = Color3.fromRGB(120, 110, 90) -- lights wash paler, smooth bones out to flat white
+				d.Material = Enum.Material.Limestone
 			end
 		end
 		local hand = model:FindFirstChild("LeftHand") or model:FindFirstChild("Left Arm")
 		if hand and hand:IsA("BasePart") then
-			local bow = Instance.new("Part")
-			bow.Name = "Bow"
-			bow.Size = Vector3.new(0.2, 4.2, 0.3)
-			bow.Color = Color3.fromRGB(92, 64, 40)
-			bow.Material = Enum.Material.Wood
-			bow.CanCollide = false
-			bow.Massless = true
-			bow.CFrame = hand.CFrame * CFrame.new(0, -0.2, -0.3)
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1 = hand, bow
-			weld.Parent = bow
-			bow.Parent = model
+			addBow(model, hand)
 		end
 	end
 	if row.id == "en_lampwraith" then
@@ -398,7 +415,12 @@ function MonsterService.think(now: number)
 				end
 			elseif m.kind == "bonewright" then
 				-- it sees a player in line of sight who is close or carries a lit torch
+				-- (arrows pass through other monsters, so those don't block its view either)
 				local targets = {}
+				local seeThrough: { Instance } = {}
+				for other in monsters do
+					table.insert(seeThrough, other)
+				end
 				for _, t in players do
 					local character = t.id :: Model
 					local tRoot = character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -407,7 +429,9 @@ function MonsterService.think(now: number)
 						local near = (tRoot.Position - root.Position).Magnitude
 							<= Db.ai.bonewright_retreat_m * S
 						if near or character:GetAttribute("TorchLit") == true then
-							sightRay.FilterDescendantsInstances = { model, character }
+							local filter = table.clone(seeThrough)
+							table.insert(filter, character)
+							sightRay.FilterDescendantsInstances = filter
 							visible = workspace:Raycast(
 								root.Position,
 								tRoot.Position - root.Position,
@@ -430,6 +454,9 @@ function MonsterService.think(now: number)
 				hum:MoveTo(root.Position)
 			end
 			local f = m.combatant.fighter
+			if m.aimAt and f.phase == "windup" and not intent.moveTo then
+				turnTo(root, m.aimAt) -- a standing archer keeps facing its target while it draws
+			end
 			hum.WalkSpeed = (m.row.move_speed / 100 * S) * (if intent.state == "wander" then 0.5 else 1)
 			-- the archer's brain spaces its own shots
 			local rested = m.kind == "bonewright" or now - m.lastAttack >= m.row.attack_interval_s

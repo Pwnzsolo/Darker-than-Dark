@@ -128,6 +128,15 @@ Poses.POSE = (
 			lShoulder = { -10, 0, -35 },
 			lElbow = { 45 },
 		}),
+		-- side-on, bow arm at the target, string hand at the cheek
+		draw = P({
+			waist = { 0, -50, 0 },
+			neck = { 0, 45, 0 },
+			lShoulder = { 90, 0, -45 },
+			lElbow = { 5 },
+			rShoulder = { 0, -26, 95 },
+			rElbow = { 145 },
+		}),
 		-- overlay added on top of the current pose when hit, fading over a quarter second
 		flinch = P({
 			waist = { 18, 8, 0 },
