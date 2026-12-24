@@ -67,6 +67,8 @@ func readTable(dir, rel string) (*Table, error) {
 
 // Data is the full design data set.
 type Data struct {
+	Projectiles *Table
+
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
 	Classes, Abilities, Perks, CombatRules, CarryRules, Bags, LightPalettes             *Table
 	Effects, ClassRules                                                                 *Table
@@ -93,6 +95,7 @@ func Load(dir string) (*Data, error) {
 		{&d.Families, "Loot/families.csv"},
 		{&d.Enemies, "Enemies/enemies.csv"},
 		{&d.Attacks, "Combat/attacks.csv"},
+		{&d.Projectiles, "Combat/projectiles.csv"},
 		{&d.CombatRules, "Combat/combat_rules.csv"},
 		{&d.Classes, "Classes/classes.csv"},
 		{&d.Abilities, "Classes/abilities.csv"},
@@ -341,6 +344,8 @@ func (d *Data) Validate() []string {
 			bad("enemies: %s needs positive health and damage", r["id"])
 		}
 	}
+
+	errs = append(errs, d.validateProjectiles()...)
 
 	monsters := map[string]bool{} // monster attacks use the enemy id without "en_" as family
 	for _, r := range d.Enemies.Rows {

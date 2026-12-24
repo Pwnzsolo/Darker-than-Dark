@@ -14,5 +14,6 @@ require("./specs/Hollowed.spec")(T)
 require("./specs/Bonewright.spec")(T)
 require("./specs/Lampwraith.spec")(T)
 require("./specs/LagComp.spec")(T)
+require("./specs/Projectile.spec")(T)
 
 process.exit(if T.run() == 0 then 0 else 1)
