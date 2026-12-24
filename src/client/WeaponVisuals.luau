@@ -188,6 +188,12 @@ local function attach(character: Model)
 	character.Destroying:Connect(function()
 		rigs[character] = nil
 	end)
+	character:GetAttributeChangedSignal("Hidden"):Connect(function()
+		if character:GetAttribute("Hidden") and rig.weapon then
+			rig.weapon:Destroy()
+			rig.weapon, rig.grip, rig.trail = nil, nil, nil
+		end
+	end)
 end
 
 function WeaponVisuals.start()
