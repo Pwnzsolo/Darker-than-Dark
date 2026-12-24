@@ -1,0 +1,5 @@
+param,value,unit,notes
+hit_interrupt_cast_ms,500,ms,Casts at least this long are interrupted by any damaging hit; shorter ones only by a stagger
+unlit_focus_per_s,5,focus,Focus gained per second while hidden by Unlit
+armed_shot_s,10,s,How long a prepared arrow (Pinning Shot) waits for the next shot
+max_traps,1,traps,Traps one player can have placed at a time (Trap Expert adds one)
