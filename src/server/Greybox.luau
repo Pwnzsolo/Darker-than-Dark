@@ -310,6 +310,16 @@ function Greybox.build(): Folder
 	for _, id in layout.spawns do
 		spawnRooms[id] = true
 	end
+	-- rooms one door from an entrance: no archers there, so nobody is shot as they arrive
+	local nextToSpawn: { [number]: boolean } = {}
+	for _, d in layout.doors do
+		if spawnRooms[d.a] then
+			nextToSpawn[d.b] = true
+		end
+		if spawnRooms[d.b] then
+			nextToSpawn[d.a] = true
+		end
+	end
 	local half = cell / 2
 	for _, room in layout.rooms do
 		local cx, cz = Layout.centre(layout, room)
@@ -380,7 +390,11 @@ function Greybox.build(): Folder
 			sp.Transparency = 1
 			sp.CanCollide = false
 			sp.CanQuery = false
-			sp:SetAttribute("Enemy", pk.enemy)
+			local enemy = pk.enemy
+			if enemy == "en_bonewright" and nextToSpawn[room.id] then
+				enemy = "en_hollowed"
+			end
+			sp:SetAttribute("Enemy", enemy)
 			sp:SetAttribute("Count", pk.count)
 			-- the room's floor box: idle monsters wander only inside it (MonsterService)
 			sp:SetAttribute("RoomCentre", centre)
