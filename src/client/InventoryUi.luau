@@ -53,6 +53,11 @@ local function text(parent: Instance, s: string, size: number, color: Color3?): 
 	return l
 end
 
+local DROP_HINT = if game:GetService("UserInputService").TouchEnabled
+		and not game:GetService("UserInputService").MouseEnabled
+	then "Hold to drop"
+	else "Right-click to drop"
+
 -- `action` replaces the click hint where a click does something else (a chest: take it).
 local function describe(it: any, action: string?): string
 	local t = Db.items.templates[it.templateId]
@@ -78,7 +83,7 @@ local function describe(it: any, action: string?): string
 		.. "\n"
 		.. table.concat(bits, "  ·  ")
 		.. "\n"
-		.. (action or hint .. "  ·  Right-click to drop")
+		.. (action or hint .. "  ·  " .. DROP_HINT)
 end
 InventoryUi.describe = describe
 
@@ -213,7 +218,31 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 			b.Parent = bagArea
 			local icon = ItemIcon.create(b, it, it.rotated)
 			icon.ZIndex = 2
+			-- touch has no right-click: a long press drops the item instead
+			local pressId, dropped = 0, false
+			b.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.Touch then
+					pressId += 1
+					local mine = pressId
+					dropped = false
+					task.delay(0.6, function()
+						if pressId == mine and b.Parent then
+							dropped = true
+							action:FireServer("drop", it.uid)
+						end
+					end)
+				end
+			end)
+			b.InputEnded:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.Touch then
+					pressId += 1 -- released before the long press: cancel it
+				end
+			end)
 			b.Activated:Connect(function()
+				if dropped then
+					dropped = false
+					return
+				end
 				action:FireServer("use", it.uid)
 			end)
 			b.MouseButton2Click:Connect(function()
