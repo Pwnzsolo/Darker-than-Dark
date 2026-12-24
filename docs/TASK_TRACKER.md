@@ -34,7 +34,21 @@ M0 tasks T-005, T-007, T-008, T-009 and T-012 were Unreal-specific and are close
 | T-019 | Rojo project, `rokit.toml`, StyLua/Selene/strict config | Lead | done | | Files in repo; CI format + lint green |
 | T-020 | CSV → Luau generator (`-luau`, `-luau-check`) | Lead | done | T-018 | 14 modules generated; CI fails if stale |
 | T-021 | Pure Luau core: Rng, Loot, RaidLedger + Lune tests | Lead | done | T-020 | 12 tests pass incl. 10,000-raid fuzz with 0 duplicates |
-| T-022 | CI workflow `ci.yml` replacing backend CI | Lead | review | T-018 | Green on main |
+| T-022 | CI workflow `ci.yml` replacing backend CI | Lead | done | T-018 | Green on main |
 | T-023 | Rewrite architecture, roadmap, build, risk docs for Roblox | Lead | done | | Docs v2.0 |
-| T-024 | Connect Studio on laptop: Rokit, Rojo, Studio MCP; 2-client boot playtest | Lead + Michael | todo | T-019 | Boot messages print on server and clients |
+| T-024 | Connect Studio on laptop: Rokit, Rojo, Studio MCP; 2-client boot playtest (done; Studio MCP toggle pending, Michael) | Lead + Michael | done | T-019 | Boot messages print on server and clients |
 | T-025 | KnightShyft Studios Roblox group | Michael | blocked | 100 Robux | Group exists; needed before R2 |
+
+## R1 · First Blood
+
+| ID | Task | Owner | Status | Depends on | Acceptance criteria |
+|---|---|---|---|---|---|
+| T-026 | Combat core (`Core/Combat`) + `combat_rules.csv` | Lead | done | | 13 tests incl. C3 parry window, C5 stamina |
+| T-027 | Raid inventory (`Core/Inventory`) + `carry_rules.csv`, `bags.csv` | Lead | done | | 9 tests: class rules, grid, stacks, bag swaps, weight, bodies |
+| T-028 | Extraction state machines (`Core/Extraction`) | Lead | done | | 4 tests: Lift timings/capacity, Rope weight/interrupt |
+| T-029 | Hollowed brain (`Core/Hollowed`) + `ai_rules.csv` | Lead | done | | 5 tests: hearing range, sneaking, chase, give up |
+| T-030 | Server services: Combatants, RaidPlayers, Loot, Extraction, Monsters, Noise; client HUD, camera, telegraphs; code-built greybox | Lead | review | T-026..29 | Runs in a 2-player Studio playtest without script errors |
+| T-031 | Anti-ESP research spike | Lead | done | | `docs/research/ANTI_ESP_SPIKE.md` |
+| T-032 | Streaming radius + server-gated footstep audio (from T-031) | Lead | todo | T-030 | Other characters disappear beyond ~45 m in playtest |
+| T-033 | Lag compensation (rewind) for player-vs-player hits | Lead | todo | T-030 | C1 swing matrix at 150 ms |
+| T-034 | 4-player playtest + Michael feel check (C6) | Michael + Lead | todo | T-030 | Sign-off or change list |
