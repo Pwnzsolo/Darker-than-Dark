@@ -1,0 +1,420 @@
+--!strict
+-- What is saved for a player (K-6): stash, gold, class progress, cosmetics and settings. Pure: no Roblox
+-- services. The server loads and saves these tables with session-locked DataStores; they hold only
+-- strings, numbers, booleans and tables with string keys or plain lists, so they survive JSON.
+--
+-- A Profile is also a RaidLedger.Profile (userId, items, activeRaid), so RaidLedger.escrow, join and
+-- recover work on it directly. An item in a raid keeps its place in the stash, so it always fits when a
+-- crashed raid gives it back.
+--
+-- Functions that change a profile return a changed copy and leave the original alone. Save the copy or
+-- drop it: there is no half-applied state.
+local Inventory = require("./Inventory")
+local RaidLedger = require("./RaidLedger")
+
+local Profile = {}
+
+Profile.VERSION = 1
+
+export type Spot = { x: number, y: number, rotated: boolean }
+
+export type Profile = {
+	version: number,
+	userId: number,
+	items: { [string]: RaidLedger.Item }, -- by uid
+	activeRaid: string?,
+	stash: { [string]: Spot }, -- by uid
+	overflow: { string }, -- uids that did not fit in the stash; nothing is thrown away
+	gold: number,
+	classes: { [string]: { level: number, xp: number } },
+	cosmetics: { [string]: boolean }, -- owned ids, always starting "cos_"; never anything that affects play
+	settings: { [string]: any }, -- flat: strings, numbers and booleans
+}
+
+export type Db = {
+	items: Inventory.Db,
+	p: { [string]: number },
+	classes: { [string]: any },
+	maxRarity: number,
+}
+
+-- What a raid did to one player's items. Build it with Profile.raidResult.
+export type RaidResult = {
+	raidId: string,
+	userId: number,
+	ended: boolean, -- the raid is over for this player (extracted, or it closed)
+	kept: { { uid: string, quantity: number } }, -- their own items, brought back out; arrows get used up
+	gained: { RaidLedger.Item }, -- looted from others or found
+	lost: { string }, -- taken by others, or destroyed
+}
+
+type Step = (raw: any) -> any
+
+-- Build the lookups from Inventory.db and the generated Profile/Rules, Classes and Rarities tables.
+function Profile.db(items: Inventory.Db, ruleRows: { any }, classRows: { any }, rarityRows: { any }): Db
+	local db: Db = { items = items, p = {}, classes = {}, maxRarity = 0 }
+	for _, r in ruleRows do
+		db.p[r.param] = r.value
+	end
+	for _, c in classRows do
+		db.classes[c.id] = c
+	end
+	for _, r in rarityRows do
+		db.maxRarity = math.max(db.maxRarity, r.rarity)
+	end
+	return db
+end
+
+local function deepCopy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = deepCopy(x)
+	end
+	return out
+end
+
+function Profile.new(userId: number, db: Db): Profile
+	local p: Profile = {
+		version = Profile.VERSION,
+		userId = userId,
+		items = {},
+		activeRaid = nil,
+		stash = {},
+		overflow = {},
+		gold = 0,
+		classes = {},
+		cosmetics = {},
+		settings = {},
+	}
+	for id in db.classes do
+		p.classes[id] = { level = 1, xp = 0 }
+	end
+	return p
+end
+
+-- Migration --------------------------------------------------------------------------------------
+
+-- MIGRATIONS[n] turns a version n profile into version n + 1 (it may change the copy it is given). When
+-- the shape of Profile changes: raise VERSION, add the step here, and add a saved example of the old
+-- version to the tests.
+local MIGRATIONS: { [number]: Step } = {}
+
+-- Run the steps from a profile's version up to `target`. Profile.migrate with the steps spelled out.
+function Profile.runMigrations(raw: any, steps: { [number]: Step }, target: number): (any?, string?)
+	if type(raw) ~= "table" or type(raw.version) ~= "number" or raw.version < 1 or raw.version % 1 ~= 0 then
+		return nil, "not a profile"
+	end
+	if raw.version > target then
+		return nil, "saved by a newer version"
+	end
+	local p = deepCopy(raw)
+	for v = raw.version, target - 1 do
+		local step = steps[v]
+		if step == nil then
+			return nil, "no migration from version " .. v
+		end
+		p = step(p)
+		p.version = v + 1
+	end
+	return p, nil
+end
+
+-- Bring a saved profile up to date. On an error keep the player out and don't save: the data is either
+-- broken or newer than this server. Run Profile.validate on the result.
+function Profile.migrate(raw: any): (Profile?, string?)
+	return Profile.runMigrations(raw, MIGRATIONS, Profile.VERSION)
+end
+
+-- Stash ------------------------------------------------------------------------------------------
+
+-- The stash as an Inventory grid. Fails on anything outside the grid or overlapping.
+local function buildGrid(p: Profile, db: Db): (Inventory.Grid?, string?)
+	local g = Inventory.grid.new(db.p.stash_w, db.p.stash_h)
+	for uid, spot in p.stash do
+		local item = p.items[uid]
+		if item == nil then
+			return nil, "stash place without an item: " .. uid
+		end
+		local t = db.items.templates[item.templateId]
+		if not Inventory.grid.put(g, item :: any, t, spot.x, spot.y, spot.rotated) then
+			return nil, "outside the stash or overlapping: " .. uid
+		end
+	end
+	return g, nil
+end
+
+-- Give every item without a place one: the free spots first, then the overflow. Biggest items go first.
+local function settle(p: Profile, db: Db)
+	local g = assert(buildGrid(p, db))
+	local loose: { RaidLedger.Item } = {}
+	for uid, item in p.items do
+		if p.stash[uid] == nil then
+			table.insert(loose, item)
+		end
+	end
+	local function area(item: RaidLedger.Item): number
+		local t: any = db.items.templates[item.templateId]
+		return t.grid_w * t.grid_h
+	end
+	table.sort(loose, function(a: RaidLedger.Item, b: RaidLedger.Item): boolean
+		local sizeA: number, sizeB: number = area(a), area(b)
+		if sizeA == sizeB then
+			return a.uid < b.uid
+		end
+		return sizeA > sizeB
+	end)
+	p.overflow = {}
+	for _, item in loose do
+		if Inventory.grid.firstFit(g, item :: any, db.items.templates[item.templateId]) then
+			local spot = g.placed[item.uid]
+			p.stash[item.uid] = { x = spot.x, y = spot.y, rotated = spot.rotated }
+		else
+			table.insert(p.overflow, item.uid)
+		end
+	end
+end
+
+-- Move an item to a cell of the stash, from the overflow or elsewhere in the stash. Items in a raid stay
+-- where they are.
+function Profile.move(
+	profile: Profile,
+	db: Db,
+	uid: string,
+	x: number,
+	y: number,
+	rotated: boolean
+): (Profile?, string?)
+	local item = profile.items[uid]
+	if item == nil then
+		return nil, "not_owned"
+	end
+	if item.raid ~= nil then
+		return nil, "in_raid"
+	end
+	local p: Profile = deepCopy(profile)
+	p.stash[uid] = { x = x, y = y, rotated = rotated }
+	if buildGrid(p, db) == nil then
+		return nil, "does_not_fit"
+	end
+	settle(p, db)
+	return p, nil
+end
+
+-- Players clear their overflow before the next raid, which keeps the saved profile small.
+function Profile.canQueue(profile: Profile): boolean
+	return #profile.overflow == 0 and profile.activeRaid == nil
+end
+
+-- Validation -------------------------------------------------------------------------------------
+
+local function isInt(v: any, lo: number, hi: number): boolean
+	return type(v) == "number" and v >= lo and v <= hi and v % 1 == 0
+end
+
+local function checkItem(uid: any, item: any, db: Db): string?
+	if type(uid) ~= "string" or uid == "" or type(item) ~= "table" then
+		return "bad item entry"
+	end
+	if item.uid ~= uid then
+		return "item id does not match its key: " .. uid -- the same item stored twice
+	end
+	local t = db.items.templates[item.templateId]
+	if t == nil then
+		return "unknown item template on " .. uid
+	end
+	if not isInt(item.quantity, 1, t.stack_max) then
+		return "bad quantity on " .. uid
+	end
+	if not isInt(item.rarity, 0, db.maxRarity) then
+		return "bad rarity on " .. uid
+	end
+	if item.raid ~= nil and type(item.raid) ~= "string" then
+		return "bad raid mark on " .. uid
+	end
+	if item.affixes ~= nil then
+		if type(item.affixes) ~= "table" then
+			return "bad affixes on " .. uid
+		end
+		for k, v in item.affixes do
+			if type(k) ~= "string" or type(v) ~= "number" or v ~= v or math.abs(v) == math.huge then
+				return "bad affixes on " .. uid
+			end
+		end
+	end
+	return nil
+end
+
+-- Is this a possible state? Run it after migrate and before every save.
+function Profile.validate(profile: any, db: Db): (boolean, string?)
+	local p = profile
+	if type(p) ~= "table" or p.version ~= Profile.VERSION then
+		return false, "wrong version"
+	end
+	for _, field in { "items", "stash", "overflow", "classes", "cosmetics", "settings" } do
+		if type(p[field]) ~= "table" then
+			return false, "missing " .. field
+		end
+	end
+	if type(p.userId) ~= "number" or p.userId % 1 ~= 0 then
+		return false, "bad userId" -- test players in Studio have negative ids
+	end
+	if p.activeRaid ~= nil and type(p.activeRaid) ~= "string" then
+		return false, "bad activeRaid"
+	end
+	if not isInt(p.gold, 0, db.p.max_gold) then
+		return false, "bad gold"
+	end
+
+	for uid, item in p.items do
+		local err = checkItem(uid, item, db)
+		if err then
+			return false, err
+		end
+	end
+	for uid, spot in p.stash do
+		if
+			type(spot) ~= "table" or not (isInt(spot.x, 1, db.p.stash_w) and isInt(spot.y, 1, db.p.stash_h))
+		then
+			return false, "outside the stash: " .. tostring(uid)
+		end
+		if type(spot.rotated) ~= "boolean" then
+			return false, "bad stash place: " .. tostring(uid)
+		end
+	end
+	local _, gridErr = buildGrid(p, db)
+	if gridErr then
+		return false, gridErr
+	end
+	local over: { [string]: boolean } = {}
+	for _, uid in p.overflow do
+		if over[uid] or p.items[uid] == nil or p.stash[uid] ~= nil then
+			return false, "bad overflow entry: " .. tostring(uid)
+		end
+		over[uid] = true
+	end
+	for uid in p.items do
+		if p.stash[uid] == nil and not over[uid] then
+			return false, "item without a place: " .. uid
+		end
+	end
+
+	for id, c in p.classes do
+		if db.classes[id] == nil or type(c) ~= "table" then
+			return false, "unknown class: " .. tostring(id)
+		end
+		if not isInt(c.level, 1, db.p.max_level) or not isInt(c.xp, 0, 2 ^ 53) then
+			return false, "bad progress for " .. id
+		end
+	end
+	for id, owned in p.cosmetics do
+		if type(id) ~= "string" or string.sub(id, 1, 4) ~= "cos_" or owned ~= true then
+			return false, "not a cosmetic: " .. tostring(id)
+		end
+	end
+	local settings = 0
+	for k, v in p.settings do
+		settings += 1
+		local kind = type(v)
+		local plain = kind == "boolean" or (kind == "string" and #v <= 100) or (kind == "number" and v == v)
+		if type(k) ~= "string" or #k > 50 or not plain or settings > db.p.max_settings then
+			return false, "bad setting: " .. tostring(k)
+		end
+	end
+	return true, nil
+end
+
+-- Raids ------------------------------------------------------------------------------------------
+
+-- The part of a profile RaidLedger works on, copied. RaidLedger changes profiles in place, so the raid
+-- server plays on one snapshot and takes another before each call to compare with.
+function Profile.snapshot(profile: RaidLedger.Profile): RaidLedger.Profile
+	return { userId = profile.userId, items = deepCopy(profile.items), activeRaid = profile.activeRaid }
+end
+
+-- What RaidLedger.extract or RaidLedger.close did to one player: their ledger profile before and after.
+function Profile.raidResult(raidId: string, before: RaidLedger.Profile, after: RaidLedger.Profile): RaidResult
+	local r: RaidResult = {
+		raidId = raidId,
+		userId = before.userId,
+		ended = before.activeRaid == raidId and after.activeRaid ~= raidId,
+		kept = {},
+		gained = {},
+		lost = {},
+	}
+	for uid, item in before.items do
+		local now = after.items[uid]
+		if now == nil then
+			table.insert(r.lost, uid)
+		elseif item.raid == raidId and now.raid ~= raidId then
+			table.insert(r.kept, { uid = uid, quantity = now.quantity })
+		end
+	end
+	for uid, item in after.items do
+		if before.items[uid] == nil then
+			table.insert(r.gained, deepCopy(item))
+		end
+	end
+	return r
+end
+
+-- Apply a raid's outcome to the saved profile. Save the copies in the order RaidLedger.extract returned
+-- (givers first), and stop at the first error: a receiver must never be saved when a giver was refused.
+--
+-- Safe to repeat and safe after a crash:
+--   * items are only gained while the profile is still in that raid. Applying it takes the profile out,
+--     and so does RaidLedger.recover, so a repeat or a late result is refused;
+--   * an item is only lost while it is still marked for that raid. If recover already gave it back, the
+--     result is refused instead of taking it;
+--   * losing an item that is already gone changes nothing, so a giver can be retried.
+function Profile.applyRaidResult(profile: Profile, result: RaidResult, db: Db): (Profile?, string?)
+	if result.userId ~= profile.userId then
+		return nil, "wrong_player"
+	end
+	local inRaid = profile.activeRaid == result.raidId
+	if not inRaid and (result.ended or #result.gained > 0 or #result.kept > 0) then
+		return nil, "not_in_raid"
+	end
+	local p: Profile = deepCopy(profile)
+	for _, uid in result.lost do
+		local item = p.items[uid]
+		if item then
+			if item.raid ~= result.raidId then
+				return nil, "not_escrowed"
+			end
+			p.items[uid] = nil
+			p.stash[uid] = nil
+		end
+	end
+	for _, kept in result.kept do
+		local item = p.items[kept.uid]
+		if item == nil or item.raid ~= result.raidId then
+			return nil, "not_escrowed"
+		end
+		item.raid = nil
+		item.quantity = kept.quantity
+		if checkItem(kept.uid, item, db) then
+			return nil, "bad_item"
+		end
+	end
+	for _, item in result.gained do
+		if p.items[item.uid] ~= nil then
+			return nil, "duplicate_uid"
+		end
+		if checkItem(item.uid, item, db) then
+			return nil, "bad_item"
+		end
+		local own = deepCopy(item)
+		own.raid = nil
+		p.items[item.uid] = own
+	end
+	if result.ended then
+		p.activeRaid = nil
+	end
+	settle(p, db)
+	return p, nil
+end
+
+return Profile

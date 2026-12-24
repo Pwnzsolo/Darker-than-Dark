@@ -73,6 +73,8 @@ type Data struct {
 	TemplateByID map[string]Row
 	FamilyGroup  map[string][]string // group -> template families
 	Tables       map[string][]Row    // loot table id -> entries
+
+	ProfileRules *Table
 }
 
 // Load reads every CSV under dir (the repo's /Data folder).
@@ -87,6 +89,7 @@ func Load(dir string) (*Data, error) {
 		{&d.Affixes, "Items/affixes.csv"},
 		{&d.CarryRules, "Items/carry_rules.csv"},
 		{&d.Bags, "Items/bags.csv"},
+		{&d.ProfileRules, "Profile/rules.csv"},
 		{&d.RarityWeights, "Loot/rarity_weights.csv"},
 		{&d.LootTables, "Loot/loot_tables.csv"},
 		{&d.Families, "Loot/families.csv"},
@@ -327,6 +330,7 @@ func (d *Data) Validate() []string {
 		}
 	}
 
+	errs = append(errs, d.validateProfileRules()...)
 	for _, r := range d.Enemies.Rows {
 		if _, ok := d.Tables[r["loot_table"]]; !ok {
 			bad("enemies: %s references unknown loot table %q", r["id"], r["loot_table"])

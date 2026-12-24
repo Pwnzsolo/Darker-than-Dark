@@ -79,6 +79,13 @@ Items carried out of the raid that originally belonged to **another** player (lo
 | L5 | Fuzz: 10,000 simulated raids, random loot, deaths, trades, crashes, retries, network drops | Zero duplicated item IDs; conservation check: every item ever minted is in exactly one location; ledger replay equals current state |
 | L6 | Forged raid token | Rejected |
 
-## 6. Open questions
+## 6. Saved profile (Roblox, `Core/Profile.luau`)
+- **Contents:** items, stash places, overflow, gold, level and XP per class, owned cosmetics and settings. Limits are in `Data/Profile/rules.csv`.
+- **Stash:** a grid with the same rules as the raid bag. Items in a raid keep their place, so they always fit when a crashed raid gives them back. Loot that doesn't fit goes to the overflow, which must be empty before the next raid.
+- **After a raid:** the server turns each ledger call into one result per player with `Profile.raidResult`, and applies it to the saved profile with `Profile.applyRaidResult`. Save givers first and stop at the first refusal.
+- **No duplication:** items are gained only while the profile is still in that raid, and lost only while still marked for it. A repeated or late result is refused or changes nothing.
+- **Versions:** when the shape changes, raise `Profile.VERSION`, add a migration step, and add a saved example of the old version to the tests.
+
+## 7. Open questions
 - Trading between players at the Lanternhold: direct trade with both-confirm window is planned; it uses the same move + idempotency path.
 - Item ID minting inside raids vs requesting ranges from backend: pre-registration chosen for M2; revisit if allocation latency hurts.

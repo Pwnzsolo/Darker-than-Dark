@@ -38,6 +38,7 @@ var LuauSources = map[string]string{
 	"Classes/Perks.luau":       "Classes/perks.csv",
 	"Raid/RaidTimeline.luau":   "Raid/raid_timeline.csv",
 	"Raid/Extractions.luau":    "Raid/extractions.csv",
+	"Profile/Rules.luau":       "Profile/rules.csv",
 	"Raid/RaidRules.luau":      "Raid/raid_rules.csv",
 	"World/LightPalettes.luau": "World/light_palettes.csv",
 }

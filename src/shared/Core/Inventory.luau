@@ -161,6 +161,9 @@ local function take(g: Grid, uid: string): Item?
 	return p.item
 end
 
+-- The same grid rules for other storage (Core/Profile's stash).
+Inventory.grid = { new = newGrid, put = put, firstFit = firstFit, take = take }
+
 -- Bag -------------------------------------------------------------------------------------------
 
 -- Put an item in the bag: top up matching stacks first, then the first free spot (rotating if needed).
