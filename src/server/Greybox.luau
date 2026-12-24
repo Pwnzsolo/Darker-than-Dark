@@ -371,6 +371,7 @@ function Greybox.build(): Folder
 					{ noSound = true }
 				)
 			end
+			Lights.fill(theme, centre + Vector3.new(0, 7, 0), map)
 			-- small lights on the dressing
 			Lights.place(
 				"candle_cluster",

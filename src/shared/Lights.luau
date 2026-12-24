@@ -579,6 +579,30 @@ function Lights.place(
 	return m
 end
 
+-- A dim, shadowless, steady fill in the middle of a room so corners no fixture reaches don't go
+-- fully black. Cheap: no shadows, no flicker.
+function Lights.fill(paletteId: string?, pos: Vector3, parent: Instance): Part
+	local palette = Lights.palette(paletteId)
+	local p = Instance.new("Part")
+	p.Name = "RoomFill"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.CFrame = CFrame.new(pos)
+	local l = Instance.new("PointLight")
+	l.Name = "Fill"
+	l.Color = palette.light:Lerp(Color3.fromRGB(150, 150, 160), 0.4)
+	l.Brightness = 0.35
+	l.Range = 30
+	l.Shadows = false
+	l.Parent = p
+	p.Parent = parent
+	return p
+end
+
 Lights.kinds = table.freeze({
 	"wall_torch",
 	"wall_sconce_iron",
