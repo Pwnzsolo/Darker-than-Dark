@@ -1,6 +1,6 @@
 --!strict
--- What is saved for a player (K-6): stash, gold, class progress, cosmetics and settings. Pure: no Roblox
--- services. The server loads and saves these tables with session-locked DataStores; they hold only
+-- What is saved for a player (K-6, K-10): stash, gold, class progress, loadouts, lineage, what they did
+-- in town today, cosmetics and settings (with their keybinds, Core/Keybinds). Pure: no Roblox services. The server loads and saves these tables with session-locked DataStores; they hold only
 -- strings, numbers, booleans and tables with string keys or plain lists, so they survive JSON.
 --
 -- A Profile is also a RaidLedger.Profile (userId, items, activeRaid), so RaidLedger.escrow, join and
@@ -9,14 +9,29 @@
 --
 -- Functions that change a profile return a changed copy and leave the original alone. Save the copy or
 -- drop it: there is no half-applied state.
+local Ancestry = require("./Ancestry")
+local Belt = require("./Belt")
+local Contracts = require("./Contracts")
 local Inventory = require("./Inventory")
 local RaidLedger = require("./RaidLedger")
 
 local Profile = {}
 
-Profile.VERSION = 1
+Profile.VERSION = 2
+Profile.MAX_KEYS = 20 -- keys a loadout can take along
 
 export type Spot = { x: number, y: number, rotated: boolean }
+
+-- What a class takes into its next raid. It points at items in the stash; it doesn't hold them, so a uid
+-- here may be gone by now. HubModel.open leaves out what can't be used.
+export type Loadout = {
+	equipped: { [string]: string }, -- slot -> uid
+	belt: { [string]: string }, -- "1" to "5" -> uid (string keys: a list with gaps doesn't survive JSON)
+	keys: { string }, -- uids for the keyring
+	abilities: { string },
+	perks: { string },
+	ultimate: string?,
+}
 
 export type Profile = {
 	version: number,
@@ -27,6 +42,12 @@ export type Profile = {
 	overflow: { string }, -- uids that did not fit in the stash; nothing is thrown away
 	gold: number,
 	classes: { [string]: { level: number, xp: number } },
+	classId: string?, -- the class last picked
+	loadouts: { [string]: Loadout }, -- by class
+	lineage: string, -- Ancestry.encode; read it with Ancestry.decode
+	looks: { string }, -- appearance picks, see Ancestry.keepLooks
+	bought: { period: number, count: { [string]: number } }, -- Merchant.Bought
+	contracts: Contracts.State,
 	cosmetics: { [string]: boolean }, -- owned ids, always starting "cos_"; never anything that affects play
 	settings: { [string]: any }, -- flat: strings, numbers and booleans
 }
@@ -87,6 +108,12 @@ function Profile.new(userId: number, db: Db): Profile
 		overflow = {},
 		gold = 0,
 		classes = {},
+		classId = nil,
+		loadouts = {},
+		lineage = Ancestry.encode(Ancestry.default()),
+		looks = {},
+		bought = { period = -1, count = {} },
+		contracts = Contracts.newState(),
 		cosmetics = {},
 		settings = {},
 	}
@@ -101,7 +128,17 @@ end
 -- MIGRATIONS[n] turns a version n profile into version n + 1 (it may change the copy it is given). When
 -- the shape of Profile changes: raise VERSION, add the step here, and add a saved example of the old
 -- version to the tests.
-local MIGRATIONS: { [number]: Step } = {}
+-- Write the values out: a step must keep giving what that version had, whatever the code does later.
+local MIGRATIONS: { [number]: Step } = {
+	[1] = function(p: any): any
+		p.loadouts = {}
+		p.lineage = "hearthkin:100"
+		p.looks = {}
+		p.bought = { period = -1, count = {} }
+		p.contracts = { day = -1, offers = {}, held = {}, rep = {} }
+		return p
+	end,
+}
 
 -- Run the steps from a profile's version up to `target`. Profile.migrate with the steps spelled out.
 function Profile.runMigrations(raw: any, steps: { [number]: Step }, target: number): (any?, string?)
@@ -207,6 +244,37 @@ function Profile.move(
 	return p, nil
 end
 
+-- Split `quantity` units off a stack at home into a new one with this uid, such as three bandages for the
+-- belt. Refused when there is no room in the stash for a second stack.
+function Profile.split(
+	profile: Profile,
+	db: Db,
+	uid: string,
+	quantity: number,
+	newUid: string
+): (Profile?, string?)
+	local item = profile.items[uid]
+	if item == nil then
+		return nil, "not_owned"
+	elseif item.raid ~= nil then
+		return nil, "in_raid"
+	elseif quantity % 1 ~= 0 or quantity < 1 or quantity >= item.quantity then
+		return nil, "bad_quantity"
+	elseif profile.items[newUid] ~= nil then
+		return nil, "duplicate_uid"
+	end
+	local p: Profile = deepCopy(profile)
+	local part = deepCopy(item)
+	part.uid, part.quantity = newUid, quantity
+	p.items[uid].quantity -= quantity
+	p.items[newUid] = part
+	settle(p, db)
+	if p.stash[newUid] == nil then
+		return nil, "no_space"
+	end
+	return p, nil
+end
+
 -- Players clear their overflow before the next raid, which keeps the saved profile small.
 function Profile.canQueue(profile: Profile): boolean
 	return #profile.overflow == 0 and profile.activeRaid == nil
@@ -216,6 +284,64 @@ end
 
 local function isInt(v: any, lo: number, hi: number): boolean
 	return type(v) == "number" and v >= lo and v <= hi and v % 1 == 0
+end
+
+local MAX_TEXT = 64 -- longest id or uid
+
+local function isText(v: any): boolean
+	return type(v) == "string" and v ~= "" and #v <= MAX_TEXT
+end
+
+-- A plain list of at most `most` ids.
+local function isList(v: any, most: number): boolean
+	if type(v) ~= "table" or #v > most then
+		return false
+	end
+	local n = 0
+	for _, id in v do
+		n += 1
+		if not isText(id) then
+			return false
+		end
+	end
+	return n == #v
+end
+
+-- At most `most` whole numbers from 0 up, by id.
+local function isCounts(v: any, most: number): boolean
+	if type(v) ~= "table" then
+		return false
+	end
+	local n = 0
+	for id, count in v do
+		n += 1
+		if n > most or not isText(id) or not isInt(count, 0, 2 ^ 53) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Only the shape: what a loadout points at may be gone, and HubModel.open sorts that out.
+local function isLoadout(l: any, class: any): boolean
+	if type(l) ~= "table" or type(l.equipped) ~= "table" or type(l.belt) ~= "table" then
+		return false
+	end
+	for slot, uid in l.equipped do
+		if Inventory.SLOTS[slot] == nil or not isText(uid) then
+			return false
+		end
+	end
+	for slot, uid in l.belt do
+		local n = if type(slot) == "string" then tonumber(slot) else nil
+		if not isInt(n, 1, Belt.SLOTS) or slot ~= tostring(n) or not isText(uid) then
+			return false
+		end
+	end
+	return isList(l.keys, Profile.MAX_KEYS)
+		and isList(l.abilities, class.ability_slots)
+		and isList(l.perks, class.perk_slots)
+		and (l.ultimate == nil or isText(l.ultimate))
 end
 
 local function checkItem(uid: any, item: any, db: Db): string?
@@ -260,7 +386,7 @@ function Profile.validate(profile: any, db: Db): (boolean, string?)
 	if type(p) ~= "table" or p.version ~= Profile.VERSION then
 		return false, "wrong version"
 	end
-	for _, field in { "items", "stash", "overflow", "classes", "cosmetics", "settings" } do
+	for _, field in { "items", "stash", "overflow", "classes", "loadouts", "cosmetics", "settings" } do
 		if type(p[field]) ~= "table" then
 			return false, "missing " .. field
 		end
@@ -316,6 +442,30 @@ function Profile.validate(profile: any, db: Db): (boolean, string?)
 			return false, "bad progress for " .. id
 		end
 	end
+	if p.classId ~= nil and not isText(p.classId) then
+		return false, "bad classId"
+	end
+	for id, l in p.loadouts do
+		if db.classes[id] == nil or not isLoadout(l, db.classes[id]) then
+			return false, "bad loadout for " .. tostring(id)
+		end
+	end
+	if type(p.lineage) ~= "string" or #p.lineage > 100 or not isList(p.looks, 16) then
+		return false, "bad lineage"
+	end
+	local bought, contracts = p.bought, p.contracts
+	if type(bought) ~= "table" or not isInt(bought.period, -1, 2 ^ 53) or not isCounts(bought.count, 100) then
+		return false, "bad purchases"
+	end
+	if
+		type(contracts) ~= "table"
+		or not isInt(contracts.day, -1, 2 ^ 53)
+		or not isList(contracts.offers, Contracts.OFFERS)
+		or not isList(contracts.held, Contracts.HOLD)
+		or not isCounts(contracts.rep, 16)
+	then
+		return false, "bad contracts"
+	end
 	for id, owned in p.cosmetics do
 		if type(id) ~= "string" or string.sub(id, 1, 4) ~= "cos_" or owned ~= true then
 			return false, "not a cosmetic: " .. tostring(id)
@@ -344,7 +494,8 @@ export type Trade = {
 	change: { RaidLedger.Item }?, -- owned items as they should become, by uid
 }
 
--- New units top up stacks at home first; `newUid` supplies ids for the rest. Refused with "no_space"
+-- New units top up stacks at home first, but one on a loadout's belt only as far as the belt holds;
+-- `newUid` supplies ids for the rest. Refused with "no_space"
 -- when something new would not fit in the stash, and always refused during a raid.
 function Profile.trade(profile: Profile, db: Db, trade: Trade, newUid: (() -> string)?): (Profile?, string?)
 	if profile.activeRaid ~= nil then
@@ -385,6 +536,12 @@ function Profile.trade(profile: Profile, db: Db, trade: Trade, newUid: (() -> st
 		end
 		p.items[new.uid] = deepCopy(new)
 	end
+	local belted: { [string]: boolean } = {}
+	for _, loadout in p.loadouts do
+		for _, uid in loadout.belt do
+			belted[uid] = true
+		end
+	end
 	local added: { [string]: boolean } = {}
 	for _, new in trade.give or {} :: { any } do
 		local t = db.items.templates[new.templateId]
@@ -393,14 +550,15 @@ function Profile.trade(profile: Profile, db: Db, trade: Trade, newUid: (() -> st
 		end
 		local left = new.quantity
 		if t.stack_max > 1 and new.affixes == nil then
-			for _, item in p.items do
+			for uid, item in p.items do
 				if
 					item.templateId == new.templateId
 					and item.rarity == new.rarity
 					and item.affixes == nil
 					and item.raid == nil
 				then
-					local n = math.min(left, t.stack_max - item.quantity)
+					local most = if belted[uid] then Belt.limit(db.items, new.templateId) else t.stack_max
+					local n = math.clamp(most - item.quantity, 0, left)
 					item.quantity += n
 					left -= n
 				end
