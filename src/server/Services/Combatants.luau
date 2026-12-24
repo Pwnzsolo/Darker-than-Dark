@@ -319,11 +319,12 @@ local function swing(c: Combatant, now: number)
 		if target.dodge and Dodge.invulnerable(target.dodge, rules, now) then
 			best[target] = nil
 			-- a swing touches its target for several steps: tell the players once per attack
-			local told = c.dodgedBy
-			if told == nil or told.attack ~= c.fighter.attack then
+			local told: { attack: any, targets: { [Combatant]: boolean } } = c.dodgedBy
+				or { attack = c.fighter.attack, targets = {} }
+			if told.attack ~= c.fighter.attack then
 				told = { attack = c.fighter.attack, targets = {} }
-				c.dodgedBy = told
 			end
+			c.dodgedBy = told
 			if not told.targets[target] then
 				told.targets[target] = true
 				table.insert(pendingFeedback, { "dodged", 0, target.model, c.model })
