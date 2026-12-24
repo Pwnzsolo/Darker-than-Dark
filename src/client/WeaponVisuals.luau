@@ -91,8 +91,8 @@ local function poseKey(m: Model): (string, string)
 	local dir = m:GetAttribute("SwingDir") or "left"
 	if m:GetAttribute("Blocking") then
 		return "block", "block"
-	elseif (phase == "windup" or phase == "active") and m:GetAttribute("AttackKind") == "light" then
-		return "idle", phase -- light attacks use the slash animation (Feel.luau); don't fight it
+	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") then
+		return "idle", phase -- monsters use the slash animation (Feel.luau); don't fight it
 	elseif phase == "windup" or phase == "active" then
 		local key = phase .. "_" .. dir
 		return if GRIP[key] then key else phase, phase
@@ -204,7 +204,30 @@ function WeaponVisuals.start()
 	for _, inst in workspace:GetChildren() do
 		monster(inst)
 	end
-	RunService.RenderStepped:Connect(function(dt)
+	local localPlayer = Players.LocalPlayer
+	local VISIBLE_1P = { "RightHand", "RightLowerArm", "RightUpperArm" }
+	-- After the camera update: Roblox hides the whole character in first person; keep the weapon arm
+	-- visible and lift it into view.
+	RunService:BindToRenderStep("LewterWeapon", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		local me = localPlayer.Character
+		local head = me and me:FindFirstChild("Head") :: BasePart?
+		local firstPerson = head ~= nil and head.LocalTransparencyModifier > 0.9
+		if me and firstPerson then
+			local rig = rigs[me]
+			if rig and rig.weapon then
+				for _, d in rig.weapon:GetDescendants() do
+					if d:IsA("BasePart") then
+						d.LocalTransparencyModifier = 0
+					end
+				end
+			end
+			for _, n in VISIBLE_1P do
+				local part = me:FindFirstChild(n)
+				if part and part:IsA("BasePart") then
+					part.LocalTransparencyModifier = 0
+				end
+			end
+		end
 		for m, rig in rigs do
 			local key, phase = poseKey(m)
 			local alpha = math.min(1, dt * (SPEED[phase] or 10))
@@ -212,6 +235,9 @@ function WeaponVisuals.start()
 				rig.grip.C0 = rig.grip.C0:Lerp(GRIP[key], alpha)
 			end
 			local body = BODY[key] or BODY.idle
+			if m == me and firstPerson then
+				body = { body[1], A(rad(35), 0, 0) * body[2] } -- raise the arm so the blade is in view
+			end
 			for i, j in { rig.waist, rig.shoulder } do
 				if j then
 					j.current = j.current:Lerp(body[i], alpha)
