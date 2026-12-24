@@ -17,4 +17,9 @@ return table.freeze({
 	StudsPerMetre = 3.5,
 	LootRange = 10, -- studs; server rejects loot requests from further away
 	Layer = 1,
+	-- Raid map (Core/Layout): 0 = a new seed every server; set a number to replay one map.
+	LayoutSeed = 0,
+	LayoutSize = 4, -- cells per side (4 to 6)
+	-- Enemies the layout may place, while their brains and models are being wired in.
+	LayoutEnemies = table.freeze({ en_hollowed = true } :: { [string]: boolean }),
 })
