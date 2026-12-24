@@ -17,14 +17,24 @@ local DIM = Color3.fromRGB(140, 130, 115)
 local SLOT = 52
 local GAP = 6
 
-export type SlotInfo = { name: string, icon: string?, count: number?, cooldown: number? }
+export type SlotInfo = { name: string, icon: string?, count: number? }
 
 -- Keybinds action ids for each slot; the keys themselves come from the Controls menu (Keys).
 local ABILITY_ACTIONS = { "ability1", "ability2", "ability3", "ability4", "ultimate" }
 local BELT_ACTIONS = { "belt1", "belt2", "belt3", "belt4", "belt5" }
 local ABILITY_LABELS = { "Q", "E", "R", "Z", "X" }
 
-type Slot = { frame: TextButton, key: TextLabel, name: TextLabel, count: TextLabel, info: SlotInfo? }
+type Slot = {
+	frame: TextButton,
+	key: TextLabel,
+	name: TextLabel,
+	count: TextLabel,
+	info: SlotInfo?,
+	shade: Frame, -- covers the part of the slot that is still on cooldown or not charged
+	timer: TextLabel,
+	stroke: UIStroke,
+	idle: Color3, -- the stroke when nothing is active
+}
 local slots: { [string]: { Slot } } = { ability = {}, belt = {} }
 
 -- Called with ("ability" | "belt", index 1-5) when a slot is used by key or tap.
@@ -76,8 +86,37 @@ local function makeSlot(parent: Instance, x: number, key: string, ultimate: bool
 	count.TextColor3 = INK
 	count.Text = ""
 	count.Parent = b
+	local shade = Instance.new("Frame")
+	shade.BackgroundColor3 = Color3.new(0, 0, 0)
+	shade.BackgroundTransparency = 0.45
+	shade.BorderSizePixel = 0
+	shade.Size = UDim2.fromScale(1, 0)
+	shade.ZIndex = 2
+	shade.Parent = b
+	local c2 = c:Clone()
+	c2.Parent = shade
+	local timer = Instance.new("TextLabel")
+	timer.BackgroundTransparency = 1
+	timer.Size = UDim2.fromScale(1, 1)
+	timer.Font = FONT
+	timer.TextSize = 20
+	timer.TextColor3 = INK
+	timer.TextStrokeTransparency = 0.4
+	timer.Text = ""
+	timer.ZIndex = 3
+	timer.Parent = b
 	b.Parent = parent
-	return { frame = b, key = k, name = name, count = count, info = nil }
+	return {
+		frame = b,
+		key = k,
+		name = name,
+		count = count,
+		info = nil,
+		shade = shade,
+		timer = timer,
+		stroke = s,
+		idle = s.Color,
+	}
 end
 
 -- On touch an empty slot is only in the way, so it stays hidden until something fills it.
@@ -95,6 +134,21 @@ function Hotbar.set(kind: string, index: number, info: SlotInfo?)
 	slot.name.Text = if info then info.name else ""
 	slot.count.Text = if info and info.count and info.count > 1 then tostring(info.count) else ""
 	showSlot(slot)
+end
+
+-- Show how far a slot is from ready: `wait` is the share still covered (0 to 1), `text` goes over it, and
+-- `on` lights the border while the ability is active.
+function Hotbar.progress(kind: string, index: number, wait: number, text: string, on: boolean)
+	local slot = slots[kind] and slots[kind][index]
+	if not slot then
+		return
+	end
+	slot.shade.Size = UDim2.fromScale(1, math.clamp(wait, 0, 1))
+	if slot.timer.Text ~= text then
+		slot.timer.Text = text
+	end
+	slot.name.TextTransparency = if text ~= "" then 1 else 0 -- the number takes its place
+	slot.stroke.Color = if on then Color3.fromRGB(120, 200, 255) else slot.idle
 end
 
 local function press(kind: string, index: number)

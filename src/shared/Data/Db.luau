@@ -8,6 +8,7 @@ local Loot = require(Core:WaitForChild("Loot"))
 local Inventory = require(Core:WaitForChild("Inventory"))
 local Extraction = require(Core:WaitForChild("Extraction"))
 local Hollowed = require(Core:WaitForChild("Hollowed"))
+local Abilities = require(Core:WaitForChild("Abilities"))
 
 local function g(folder: string, name: string): any
 	return (require :: any)(Generated:WaitForChild(folder):WaitForChild(name)) -- path built at runtime
@@ -35,8 +36,37 @@ for _, r in g("Items", "Rarities") do
 	rarityByIndex[r.rarity] = r
 end
 
+local combat = Combat.rules(g("Combat", "CombatRules"), g("Combat", "Attacks"))
+
+-- What each class starts with at level 1 (unlocks.csv, in its order): four abilities, the ultimate, perks.
+local abilityRules = Abilities.rules(
+	g("Classes", "Abilities"),
+	g("Classes", "Effects"),
+	g("Classes", "Perks"),
+	g("Classes", "ClassRules"),
+	combat
+)
+export type Starter = { abilities: { string }, perks: { string }, ultimate: string? }
+local starters: { [string]: Starter } = {}
+for _, u in g("Classes", "Unlocks") do
+	if u.level == 1 then
+		local s: Starter = starters[u.class] or { abilities = {}, perks = {}, ultimate = nil }
+		starters[u.class] = s
+		local a = abilityRules.abilities[u.unlock]
+		if a == nil then
+			table.insert(s.perks, u.unlock)
+		elseif a.slot == "ultimate" then
+			s.ultimate = u.unlock
+		else
+			table.insert(s.abilities, u.unlock)
+		end
+	end
+end
+
 return table.freeze({
-	combat = Combat.rules(g("Combat", "CombatRules"), g("Combat", "Attacks")),
+	combat = combat,
+	abilities = abilityRules,
+	starters = starters,
 	loot = Loot.index({
 		templates = templates,
 		rarities = g("Items", "Rarities"),

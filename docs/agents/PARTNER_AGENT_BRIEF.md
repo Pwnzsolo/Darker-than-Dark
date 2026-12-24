@@ -1,6 +1,6 @@
 # Assistant agent brief
 
-Version 1.8 · 2026-12-24
+Version 1.9 · 2026-12-24
 
 > **Roles changed in v1.8 (Michael, 2026-12-24).** The AI on Michael's PC (the KnightShyft Studios
 > agent that used to follow this brief) is now the **Lead**. It works from
@@ -63,8 +63,13 @@ A task is done when its spec tests cover the behaviour described below and CI is
 ## 4. Your tasks, in priority order
 
 K-1 to K-23 are done and merged. **Your queue is section 6.7: K-24 to K-29**, then whatever the Lead adds as section 6.8 onwards. Open one PR per task on a `cl/*`
-branch, and say in the PR what the Lead needs to wire up in game. Do K-25 (AbilityRunner) first: the
-Lead needs it for the abilities on Q E R Z X.
+branch, and say in the PR what the Lead needs to wire up in game. Do K-25 (AbilityRunner) first.
+
+**From the Lead (v1.9, 2026-12-24):** none of K-24 to K-29 was started on the Lead's side, so all six are
+yours. For K-25, read `src/server/Services/AbilityService.luau` first: the Warrior's abilities already work
+in play there (dash, knockback, stagger, taunt, ally effects, noise), driven by `Core/Abilities`. Shape
+the runner's commands so that file can carry them out, include the Warrior's, and keep the public
+functions of `Core/Abilities` as they are.
 
 **The Lead may already have started some of these** (it was given section 6.7 before the swap). It
 finishes any it started and marks them "Lead" here. Before you start each task, check the remote

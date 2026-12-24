@@ -12,6 +12,8 @@ local NAMES = {
 	"Notice", -- S->C (text)
 	"CombatFeedback", -- S->C (kind, damage)
 	"Keybinds", -- C->S (changed keys, as Keybinds.encode gives them); S->C (the same, as the server took them)
+	"AbilityUse", -- C->S (slot 1-4, or 5 for the ultimate)
+	"AbilityFx", -- S->C (character, ability id, "release" | "stance_start" | "interrupted")
 }
 
 local Net = {}

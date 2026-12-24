@@ -13,6 +13,9 @@ local Controls = require(Shared.Controls)
 local Net = require(Shared.Net)
 local Keybinds = require(Shared.Core.Keybinds)
 local Combatants = require(script.Parent.Combatants)
+local AbilityService = require(script.Parent.AbilityService)
+local Abilities = require(Shared.Core.Abilities)
+local Effects = require(Shared.Core.Effects)
 local Noise = require(script.Parent.Noise)
 local WornGear = require(script.Parent.WornGear)
 local Hollowed = require(Shared.Core.Hollowed)
@@ -147,7 +150,8 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 	local s = Inventory.stats(rp.inventory)
 	local c = rp.combatant
 	if c then
-		c.fighter.armor = s.armorPhys
+		local bonus = if c.caster then Abilities.perk(c.caster, "armor_phys_pct") else 0
+		c.fighter.armor = s.armorPhys * (1 + bonus / 100)
 		c.fighter.plate = s.plate
 		local w = rp.inventory.equipped.primary
 		c.weaponFamily, c.weaponDamage, c.reachStuds =
@@ -284,6 +288,7 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		end,
 	}
 	c.dodge = Dodge.new(class.resource)
+	AbilityService.attach(c, Config.Class)
 	rp.roll = nil
 	rp.combatant = c
 	character:WaitForChild("HumanoidRootPart", 10)
@@ -322,7 +327,7 @@ function RaidPlayers.step(now: number, dt: number)
 		if c and rp.state == "alive" and not c.fighter.dead then
 			-- dodge roll (C): no attacking or blocking until it ends
 			local dodge = Controls.held(player, "Dodge")
-			if dodge and not rp.dodgeWasHeld and c.dodge then
+			if dodge and not rp.dodgeWasHeld and c.dodge and not AbilityService.dashing(c) then
 				local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 				local hum = c.model:FindFirstChildOfClass("Humanoid")
 				if root and hum then
@@ -343,7 +348,7 @@ function RaidPlayers.step(now: number, dt: number)
 				end
 			end
 			rp.dodgeWasHeld = dodge
-			local rolling = c.dodge ~= nil and Dodge.rolling(c.dodge, now)
+			local rolling = (c.dodge ~= nil and Dodge.rolling(c.dodge, now)) or AbilityService.dashing(c)
 			local attack = Controls.held(player, "Attack") and not rolling
 			if attack and not rp.attackWasHeld then
 				if DEBUG then
@@ -361,7 +366,10 @@ function RaidPlayers.step(now: number, dt: number)
 				local base = (c.model:GetAttribute("BaseSpeed") :: number?) or 10
 				local f = c.fighter
 				local moving = hum.MoveDirection.Magnitude > 0.1
+				local statuses = c.statuses or {}
 				local sprint = Controls.held(player, "Sprint")
+					and not f.casting
+					and not Effects.has(statuses, "walk_only", now)
 					and moving
 					and f.stamina > 0
 					and f.phase == "idle"
@@ -370,7 +378,7 @@ function RaidPlayers.step(now: number, dt: number)
 				end
 				local mult = if sprint
 					then p.sprint_speed_mult
-					elseif f.blocking or f.phase ~= "idle" then 0.6
+					elseif f.blocking or f.casting or f.phase ~= "idle" then 0.6
 					else 1
 				-- a Lampwraith's chilling touch slows for a moment
 				if c.model:GetAttribute("UsingItem") then
@@ -380,6 +388,7 @@ function RaidPlayers.step(now: number, dt: number)
 				if chill > os.clock() then
 					mult *= 1 - ((c.model:GetAttribute("ChillPct") :: number?) or 0) / 100
 				end
+				mult *= Effects.modifiers(statuses, now).speed
 				rp.speed = base * mult
 				-- footsteps: monsters (and later players' audio) hear you move
 				local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -454,6 +463,7 @@ end
 local keySettings: { [Player]: { [string]: string } } = {}
 
 function RaidPlayers.start()
+	AbilityService.notify = RaidPlayers.notify
 	Players.CharacterAutoLoads = false
 	local function added(player: Player)
 		Controls.build(player)

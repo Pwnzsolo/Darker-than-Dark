@@ -274,4 +274,17 @@ return function(T)
 		a4.dead = true
 		T.eq(hit(a4, d4, t4 + 100, { held = held4 }).kind, "hit")
 	end)
+
+	T.test("hurt: an ability ignores zones and guards, but armour and shields count", function()
+		local f = warrior()
+		Combat.startBlock(f, rules, 0)
+		f.shield, f.shieldUntil = 10, 1000
+		local full = 30 * (1 - Combat.armorReduction(rules, f.armor))
+		local before = f.health
+		T.eq(Combat.hurt(rules, f, 30, 100).kind, "hit")
+		T.ok(math.abs(before - f.health - (full - 10)) < 1e-6, "the shield soaked 10")
+		T.eq(Combat.hurt(rules, f, 1e4, 200).kind, "killed")
+		T.ok(f.dead)
+		T.eq(Combat.hurt(rules, f, 30, 300).kind, "ignored")
+	end)
 end

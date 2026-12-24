@@ -244,6 +244,26 @@ function Combat.stagger(f: Fighter, rules: Rules, ms: number, now: number)
 	enter(f, "stagger", math.max(now + ms, if f.phase == "stagger" then f.phaseEnd else 0))
 end
 
+-- Take damage that is already reduced by armour: a shield soaks first, then health.
+local function wound(f: Fighter, damage: number, now: number): HitResult
+	if now < f.shieldUntil then
+		local soaked = math.min(f.shield, damage)
+		f.shield -= soaked
+		damage -= soaked
+	end
+	f.health -= damage
+	if f.health <= 0 then
+		f.health = 0
+		f.dead = true
+		f.blocking = false
+		f.casting = false
+		f.phase = "idle"
+		f.attack = nil
+		return { kind = "killed", damage = damage }
+	end
+	return { kind = "hit", damage = damage }
+end
+
 function Combat.armorReduction(rules: Rules, armor: number): number
 	if armor <= 0 then
 		return 0
@@ -333,25 +353,21 @@ function Combat.resolveHit(
 	end
 
 	local damage = raw * (1 - Combat.armorReduction(rules, defender.armor))
-	if now < defender.shieldUntil then
-		local soaked = math.min(defender.shield, damage)
-		defender.shield -= soaked
-		damage -= soaked
-	end
-	defender.health -= damage
-	if defender.health <= 0 then
-		defender.health = 0
-		defender.dead = true
-		defender.blocking = false
-		defender.casting = false
-		defender.phase = "idle"
-		defender.attack = nil
-		return { kind = "killed", damage = damage }
-	end
-	if a.stagger_ms > 0 then
+	local result = wound(defender, damage, now)
+	if result.kind == "hit" and a.stagger_ms > 0 then
 		Combat.stagger(defender, rules, a.stagger_ms, now)
 	end
-	return { kind = "hit", damage = damage }
+	return result
+end
+
+-- Damage that isn't a swing or a projectile (an ability around its caster): no zone and no guard, but
+-- armour and shields count.
+function Combat.hurt(rules: Rules, f: Fighter, amount: number, now: number): HitResult
+	Combat.update(f, rules, now)
+	if f.dead then
+		return { kind = "ignored", damage = 0 }
+	end
+	return wound(f, amount * (1 - Combat.armorReduction(rules, f.armor)), now)
 end
 
 -- Claim contact with a defender for this swing without judging it yet (it will be judged later with

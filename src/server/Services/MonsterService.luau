@@ -19,6 +19,8 @@ local Noise = require(script.Parent.Noise)
 local LootService = require(script.Parent.LootService)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 local ProjectileService = require(script.Parent.ProjectileService)
+local AbilityService = require(script.Parent.AbilityService)
+local Effects = require(Shared.Core.Effects)
 
 type Monster = {
 	model: Model,
@@ -28,6 +30,7 @@ type Monster = {
 	combatant: Combatants.Combatant,
 	lastAttack: number,
 	restUntil: number?, -- Lampwraith: ignores fixtures until then, so the map doesn't go dark too fast
+	taunt: { by: Model, until_: number }?, -- a War Cry: only this player exists for it until then (seconds)
 	aimAt: Model?, -- Bonewright: who the shot being drawn is for
 	home: Vector3, -- where it spawned; idle wandering stays in sight of it (its own room)
 	roomCentre: Vector3?, -- its room's floor box, when the map says (Greybox); idle wandering stays inside
@@ -261,6 +264,7 @@ local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: V
 		combatant = c,
 		lastAttack = 0,
 		restUntil = nil :: number?,
+		taunt = nil :: { by: Model, until_: number }?,
 		aimAt = nil :: Model?,
 		home = at,
 		roomCentre = roomCentre,
@@ -464,11 +468,33 @@ function MonsterService.think(now: number)
 			local pos = toMetres(root.Position)
 			local noises = heardBy(root, allNoises)
 			local players = seenBy(root, allPlayers)
+			local sensed: { Hollowed.Target } = allPlayers
+			local taunt = m.taunt
+			if taunt and now < taunt.until_ and Combatants.get(taunt.by) then
+				local by = taunt.by
+				-- it hears the taunter wherever they go, and nobody else
+				local function only(list: { Hollowed.Target }): { Hollowed.Target }
+					local out = {}
+					for _, t in list do
+						if t.id == by then
+							table.insert(out, t)
+						end
+					end
+					return out
+				end
+				players = only(players)
+				sensed = only(allPlayers)
+				local at = sensed[1]
+				noises = {}
+				if at then
+					table.insert(noises, { pos = at.pos, radius = 60, at = now, source = by })
+				end
+			end
 			local intent: any
 			if m.kind == "lampwraith" then
 				-- what it senses: lights players carry (behind walls or not) and lit fixtures
 				local targets = {}
-				for _, t in allPlayers do -- it senses carried light through walls
+				for _, t in sensed do -- it senses carried light through walls
 					local character = t.id :: Model
 					local tRoot = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 					local lit = character:GetAttribute("TorchLit") == true
@@ -565,7 +591,9 @@ function MonsterService.think(now: number)
 			if m.aimAt and f.phase == "windup" and not intent.moveTo then
 				turnTo(root, m.aimAt) -- a standing archer keeps facing its target while it draws
 			end
-			hum.WalkSpeed = (m.row.move_speed / 100 * S) * (if intent.state == "wander" then 0.5 else 1)
+			hum.WalkSpeed = (m.row.move_speed / 100 * S)
+				* (if intent.state == "wander" then 0.5 else 1)
+				* Effects.modifiers(m.combatant.statuses or {}, now * 1000).speed
 			-- the archer's brain spaces its own shots
 			local rested = m.kind == "bonewright" or now - m.lastAttack >= m.row.attack_interval_s
 			if intent.attack and f.phase == "idle" and rested then
@@ -580,7 +608,22 @@ function MonsterService.think(now: number)
 	end
 end
 
+-- War Cry and Standfast: the monster forgets its target and goes for the player who called, if it can see
+-- them.
+local function taunted(model: Model, by: Model, seconds: number)
+	local m = monsters[model]
+	local caller = Combatants.get(by)
+	if m and caller and Combatants.clear(m.combatant, caller) then
+		by:SetAttribute("ArrivedAt", nil) -- whoever calls them has given up the quiet moment after arriving
+		m.taunt = { by = by, until_ = time() + seconds }
+		if m.kind ~= "lampwraith" and m.brain.target ~= by then
+			m.brain.state, m.brain.target = "wander", nil
+		end
+	end
+end
+
 function MonsterService.start()
+	AbilityService.onTaunt = taunted
 	for _, s in CollectionService:GetTagged("MonsterSpawn") do
 		task.spawn(addSpawn, s)
 	end

@@ -1,6 +1,6 @@
 # Lead handover (Lewter)
 
-Version 1.1 · 2026-12-24 · written by the outgoing Lead (Claude in the cloud project thread)
+Version 1.2 · 2026-12-24 · written by the outgoing Lead (Claude in the cloud project thread)
 
 Michael (Creative Director, GitHub `Pwnzsolo`, time zone America/New_York) has made **you, the AI on his
 PC, the Lead** for Lewter. The cloud Claude that wrote this file becomes your **assistant**. It takes
@@ -141,21 +141,31 @@ stop at chests, moving items on and off the belt, the Keyring tooltip, and the w
 cancel, reserved keys, Reset, prompts and hotbar labels following their keys). Backspace is the clean way to
 cancel a rebind: Esc also cancels, but Roblox opens its own menu and that closes our window.
 
+**Warrior abilities, played solo on the desktop on 2026-12-24:** Hold the Line (Q), Shield Charge (E),
+Cleave (R), War Cry (Z) and Standfast (X). `AbilityService` (server) carries out what `Core/Abilities`
+decides; `AbilityBar` (client) shows names, cooldowns, ultimate charge and the cast bar.
+- Pressing the same key during a cast cancels it for free. A hit breaks Standfast's cast, keeps the
+  charge and starts a 10 s wait.
+- Using War Cry or Standfast ends the 5 s of peace after arriving.
+- Not played: help for allies, Groundbreaker, the touch buttons.
+- Not wired: the perks Plate Trained and Momentum. Normal swings already hit everyone in reach, so
+  Cleave's "hits all targets" adds nothing yet (its extra damage works).
+
 **Written but not yet played:**
 1. The perfect-block flash and sound, the stash count, town stalls and long chases.
 2. A roll looks slightly choppy (about 20 steps a second), and the hotbar may touch the health bar
    on windows narrower than about 1160 px.
 
-**Not built yet:** the abilities and ultimate on Q E R Z X (the hotbar slots exist but do nothing),
-per-class kits, working town stalls, ancestry in character setup, saving (needs publishing) and
+**Not built yet:** abilities for the other classes, per-class kits, working
+town stalls, ancestry in character setup, saving (needs publishing) and
 elite monsters in layouts.
 
 ## 7. Next work, in order
 
 | # | Work | Notes |
 |---|---|---|
-| 1 | Finish the play test of section 6, items 1-3 | Solo; fix what you find |
-| 2 | Abilities and ultimate in play (T-043) | Use `Core/Abilities` and the assistant's K-25 AbilityRunner when it lands; hotbar `Hotbar.set("ability", i, info)` and `Hotbar.pressed` in `Main.client.luau` |
+| 1 | Play the rest of section 6's "not yet played" list | Solo; fix what you find |
+| 2 | Abilities for the other classes (T-043) | The Warrior's work. Feed the assistant's K-25 AbilityRunner commands into `AbilityService` |
 | 3 | Per-class weapons and kits | After K-26 |
 | 4 | Town stalls working (T-044) | `Core/TownModel`, Merchant, Crafting and Upgrade are ready; `TownSquare` has an `onStall` callback |
 | 5 | Ancestry in character setup (T-045) | `Core/Ancestry` |

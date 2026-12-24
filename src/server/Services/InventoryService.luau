@@ -160,7 +160,7 @@ local function begin(rp: RaidPlayers.RaidPlayer, row: any, take: () -> boolean)
 				return
 			end
 			local f = c.fighter
-			spoiled = f.health < job.health or f.phase ~= "idle"
+			spoiled = f.health < job.health or f.phase ~= "idle" or f.casting
 		end
 		using[player] = nil
 		c.model:SetAttribute("UsingItem", nil)

@@ -11,6 +11,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = require(Shared.Core.Combat)
 local LagComp = require(Shared.Core.LagComp)
 local Dodge = require(Shared.Core.Dodge)
+local Abilities = require(Shared.Core.Abilities)
+local Effects = require(Shared.Core.Effects)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
@@ -37,10 +39,15 @@ export type Combatant = {
 	onActive: ((Combatant, number) -> ())?, -- (self, now ms) once when an attack turns active
 	dodge: any?, -- Core/Dodge state (players): hits pass through during a roll's safe part
 	wasActive: boolean?,
+	caster: Abilities.Caster?, -- class abilities (players; AbilityService)
+	statuses: Effects.List?, -- timed effects; a player's are its caster's
+	swing: Abilities.Swing?, -- what the current attack carries (Ambush, a stance), kept until it lands
 	dodgedBy: { attack: any, targets: { [Combatant]: boolean } }?, -- who already rolled through this attack
 }
 
 local Combatants = {}
+-- Set by AbilityService: carries out ability events (a broken cast, a stance that ended).
+Combatants.onAbilityEvents = nil :: ((Combatant, { Abilities.Event }, number) -> ())?
 local byModel: { [Model]: Combatant } = {}
 -- Work that is not allowed inside simulation callbacks (Humanoid.Health, remotes, death handling)
 -- is queued during the step and done in Combatants.post(), which runs after the simulation.
@@ -57,6 +64,7 @@ losRay.RespectCanCollide = true
 
 function Combatants.add(c: Combatant)
 	byModel[c.model] = c
+	c.statuses = c.statuses or {}
 	local hum = c.model:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum.MaxHealth = c.fighter.maxHealth
@@ -91,6 +99,12 @@ function Combatants.pressAttack(c: Combatant, now: number)
 	end
 end
 
+local function abilityEvents(c: Combatant, events: { Abilities.Event }, now: number)
+	if #events > 0 and Combatants.onAbilityEvents then
+		Combatants.onAbilityEvents(c, events, now)
+	end
+end
+
 -- Released: a tap is a light attack, a hold of heavy_hold_ms or more is a heavy.
 function Combatants.releaseAttack(c: Combatant, now: number)
 	local since = c.attackHeldSince
@@ -104,6 +118,11 @@ function Combatants.releaseAttack(c: Combatant, now: number)
 		id = "sword" .. (if heavy then "_heavy" else "_light")
 	end
 	if Combat.startAttack(c.fighter, rules, id, now) then
+		if c.caster then
+			local swing, events = Abilities.attackStarted(c.caster, Db.abilities, now, { heavy = heavy })
+			c.swing = swing
+			abilityEvents(c, events, now)
+		end
 		c.swingDir = if heavy then "overhead" elseif c.swingDir == "left" then "right" else "left"
 		c.checkedWall = false
 		local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -182,8 +201,29 @@ type HeldHit = {
 	attack: any,
 	due: number,
 	blockSince: number?, -- the defender's guard at contact, kept if they let go during the hold
+	swing: Abilities.Swing?,
 }
 local heldHits: { HeldHit } = {}
+
+-- What abilities want to know about a hit.
+local function hitInfo(
+	root: BasePart,
+	target: Combatant,
+	tRoot: BasePart,
+	zone: string,
+	now: number
+): Abilities.Hit
+	local f = target.fighter
+	local to = root.Position - tRoot.Position
+	local flat = Vector3.new(to.X, 0, to.Z)
+	return {
+		behind = flat.Magnitude > 1e-3 and tRoot.CFrame.LookVector:Dot(flat.Unit) < -0.5,
+		head = zone == "head",
+		healthFrac = f.health / f.maxHealth,
+		slowed = Effects.has(target.statuses or {}, "slow_pct", now),
+		staggered = f.phase == "stagger",
+	}
+end
 
 local function judge(
 	c: Combatant,
@@ -192,12 +232,20 @@ local function judge(
 	direction: string,
 	damage: number,
 	now: number,
-	held: any?
+	held: any?,
+	swing: Abilities.Swing?
 )
 	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not (root and tRoot) then
 		return
+	end
+	local info = hitInfo(root, target, tRoot, zone, now)
+	if c.caster then
+		damage *= Abilities.damageMult(c.caster, swing, info, now)
+	end
+	if target.caster then
+		damage *= Abilities.takenMult(target.caster, now)
 	end
 	local result = Combat.resolveHit(rules, c.fighter, target.fighter, {
 		weaponDamage = damage,
@@ -207,6 +255,10 @@ local function judge(
 		now = now,
 		held = held,
 	})
+	if c.caster and swing and (result.kind == "hit" or result.kind == "killed") then
+		info.killed = result.kind == "killed"
+		Abilities.hitLanded(c.caster, swing, info, now)
+	end
 	Combatants.report(c, target, result)
 end
 
@@ -219,6 +271,20 @@ function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitRe
 	if target.dodge and (result.kind == "hit" or result.kind == "guard_broken") then
 		Dodge.stop(target.dodge, target.fighter.lastUpdate)
 	end
+	local now = target.fighter.lastUpdate
+	local friendly = c.fighter.team ~= nil and c.fighter.team == target.fighter.team
+	if target.caster then
+		abilityEvents(target, Abilities.tookHit(target.caster, Db.abilities, result, now), now)
+		if not friendly then
+			Abilities.gainCharge(target.caster, Db.abilities, 0, result.damage)
+		end
+	end
+	if c.caster and not friendly then
+		Abilities.gainCharge(c.caster, Db.abilities, result.damage, 0)
+		if result.kind == "killed" then
+			abilityEvents(c, Abilities.killed(c.caster, Db.abilities, now), now)
+		end
+	end
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	table.insert(pendingFeedback, { result.kind, result.damage, target.model, c.model })
 	if tRoot then
@@ -230,6 +296,32 @@ function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitRe
 	if c.onHit then
 		c.onHit(c, target, result.kind)
 	end
+end
+
+-- Damage from an ability around its caster: no swing and no guard, but armour and shields count.
+function Combatants.hurt(c: Combatant, target: Combatant, amount: number, now: number)
+	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1
+	Combatants.report(c, target, Combat.hurt(rules, target.fighter, amount * mult, now))
+end
+
+-- Nothing solid between one character's chest and another.
+function Combatants.clear(c: Combatant, target: Combatant): boolean
+	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (root and tRoot) then
+		return false
+	end
+	local bodies: { Instance } = {}
+	for model in byModel do
+		table.insert(bodies, model)
+	end
+	local folder = workspace:FindFirstChild("Projectiles")
+	if folder then
+		table.insert(bodies, folder)
+	end
+	losRay.FilterDescendantsInstances = bodies
+	local from = root.Position + Vector3.new(0, 1, 0)
+	return workspace:Raycast(from, tRoot.Position - from, losRay) == nil
 end
 
 local function swing(c: Combatant, now: number)
@@ -298,19 +390,8 @@ local function swing(c: Combatant, now: number)
 		end
 	end
 	-- No hits through walls: something solid between the attacker's chest and the target cancels it.
-	local bodies: { Instance } = {}
-	for model in byModel do
-		table.insert(bodies, model)
-	end
-	local folder = workspace:FindFirstChild("Projectiles")
-	if folder then
-		table.insert(bodies, folder)
-	end
-	losRay.FilterDescendantsInstances = bodies
-	local from = root.Position + Vector3.new(0, 1, 0)
 	for target in best do
-		local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart
-		if workspace:Raycast(from, tRoot.Position - from, losRay) then
+		if not Combatants.clear(c, target) then
 			best[target] = nil
 		end
 	end
@@ -350,12 +431,13 @@ local function swing(c: Combatant, now: number)
 					attack = held,
 					due = now + hold,
 					blockSince = if target.fighter.blocking then target.fighter.blockSince else nil,
+					swing = c.swing,
 				})
 				-- contact sound and spark now; the result (damage, block, parry) when judged
 				table.insert(pendingFeedback, { "contact", 0, target.model, c.model })
 			end
 		else
-			judge(c, target, zone, c.swingDir, c.weaponDamage, now, nil)
+			judge(c, target, zone, c.swingDir, c.weaponDamage, now, nil, c.swing)
 		end
 	end
 end
@@ -373,7 +455,7 @@ local function judgeHeld(now: number)
 				if h.blockSince and not f.blocking and not f.dead then
 					f.blocking, f.blockSince, restore = true, h.blockSince, true
 				end
-				judge(h.attacker, h.target, h.zone, h.direction, h.damage, now, h.attack)
+				judge(h.attacker, h.target, h.zone, h.direction, h.damage, now, h.attack, h.swing)
 				if restore and f.blocking then
 					f.blocking = false
 				end
@@ -434,6 +516,9 @@ function Combatants.step(now: number)
 				LagComp.record(c.history :: LagComp.History<CFrame>, now, root.CFrame)
 			end
 			Combat.update(f, rules, now)
+			if c.statuses and not c.caster then
+				Effects.expire(c.statuses, now) -- a caster's own expire in Abilities.update
+			end
 			local active = f.phase == "active"
 			if active and not c.wasActive and c.onActive then
 				c.onActive(c, now)

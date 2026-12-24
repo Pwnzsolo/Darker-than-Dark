@@ -9,6 +9,7 @@ local ViewModel = require(script.Parent:WaitForChild("ViewModel"))
 local Ambience = require(script.Parent:WaitForChild("Ambience"))
 local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
+local AbilityBar = require(script.Parent:WaitForChild("AbilityBar"))
 local Keys = require(script.Parent:WaitForChild("Keys"))
 
 Keys.start()
@@ -20,12 +21,14 @@ Feel.start()
 ViewModel.start()
 Ambience.start()
 Hotbar.start()
--- belt slots use a potion or bandage; ability slots fill in when abilities are wired
-local inventoryAction =
-	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net).get("InventoryAction")
+AbilityBar.start()
+-- belt slots use a potion or bandage, ability slots their ability
+local Net = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net)
 Hotbar.pressed = function(kind: string, index: number)
 	if kind == "belt" then
-		inventoryAction:FireServer("usebelt", index)
+		Net.get("InventoryAction"):FireServer("usebelt", index)
+	elseif kind == "ability" then
+		Net.get("AbilityUse"):FireServer(index)
 	end
 end
 TouchControls.start({ inventory = Hud.toggleBag, view = Camera.toggle })
