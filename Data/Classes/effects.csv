@@ -1,0 +1,45 @@
+ability,mode,when,target,kind,stat,value,duration_s,radius_m,notes
+war_hold_the_line,,active,self,buff,damage_taken_pct,-20,0,0,
+war_hold_the_line,,active,allies_behind,buff,damage_taken_pct,-30,0,4,
+war_hold_the_line,,active,self,buff,walk_only,1,0,0,Cannot move faster than a walk
+war_shield_charge,,hit,enemy,control,stagger,1,0.7,0,First enemy only
+war_shield_charge,,hit,enemy,control,knockback,2,0,0,Metres; distance not in the ability text
+war_brace,,cast,door,world,barricade_hp,300,20,0,
+war_war_cry,,cast,monsters,control,taunt,1,6,10,
+war_war_cry,,cast,allies,resource,stamina,20,0,10,Only allies whose resource is stamina
+war_cleave,,cast,self,buff,heavy_damage_pct,25,8,0,
+war_cleave,,cast,self,buff,heavy_hits_all,1,8,0,Heavy swings hit every target in the arc
+war_bloodrush,,cast,self,buff,hit_heal_pct,3,8,0,Percent of max health per melee hit
+war_bloodrush,,cast,self,buff,kill_extend_s,2,8,0,Each kill extends Bloodrush
+mag_kindle,light,cast,point,world,light,1,12,6,Burns webs
+mag_kindle,light,cast,point,world,reveal,1,12,6,Reveals stealthed enemies
+mag_kindle,snuff,cast,point,world,snuff,1,0,6,Puts out every light source
+mag_firebolt,,hit,enemy,damage,fire,30,0,0,Ignites webs oil and wooden doors
+mag_firebolt,,hit,enemy,debuff,burn_per_s,4,4,0,
+mag_flame_wall,,zone,anyone,damage,fire,20,6,6,On crossing
+mag_flame_wall,,cast,point,world,sight_block,1,6,6,
+mag_frost_lance,,hit,enemy,damage,frost,24,0,0,
+mag_frost_lance,,hit,enemy,debuff,slow_pct,40,3,0,
+mag_frost_lance,,hit,water,world,freeze,1,20,0,Walkable ice
+mag_chain_lightning,,hit,enemy,damage,lightning,34,0,0,
+mag_chain_lightning,,hit,enemy,world,chain_targets,2,0,8,Further targets the bolt jumps to
+mag_chain_lightning,,hit,wet_or_metal,world,damage_mult,2,0,0,Wet targets or anyone in mail or plate
+mag_ward,ally,cast,ally,buff,absorb,60,8,0,
+mag_ward,dome,cast,point,world,projectile_dome,1,8,5,
+rog_unlit,,active,self,buff,unlit,1,0,0,Hidden only in darkness while moving slowly
+rog_snuff,,cast,self,world,snuff,1,6,8,Enemy torches and lanterns too; they stay out for the duration
+rog_ambush,,cast,self,buff,ambush_pct,150,4,0,Next attack if made from Unlit or from behind
+rog_smoke_vial,,cast,point,world,sight_block,1,8,6,Blocks lock-on too
+rog_caltrops,,trap,enemy,debuff,slow_pct,50,2,2,
+rog_caltrops,,trap,enemy,world,noise,15,0,0,Metres; as loud as a weapon hit
+rog_decoy,,cast,point,world,decoy,1,3,0,Footsteps and a door creak
+rng_read_signs,,cast,self,world,tracks,60,10,30,Value is the oldest track shown in seconds
+rng_rope_arrow,,cast,surface,world,rope,1,90,0,
+rng_flare_arrow,,cast,point,world,light,1,20,15,
+rng_flare_arrow,,cast,point,world,reveal,1,20,15,
+rng_snare,,trap,enemy,control,root,1,2,1,First enemy only
+rng_snare,,trap,team,world,alert,1,0,0,Silent
+rng_pinning_shot,,next_shot,enemy,debuff,slow_pct,50,3,0,
+rng_pinning_shot,,next_shot,enemy,control,interrupt,1,0,0,
+rng_steady_aim,,active,self,buff,shot_damage_pct,20,0,0,
+rng_steady_aim,,active,self,buff,no_sway,1,0,0,Zoomed in while drawing

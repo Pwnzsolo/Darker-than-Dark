@@ -69,6 +69,7 @@ func readTable(dir, rel string) (*Table, error) {
 type Data struct {
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
 	Classes, Abilities, Perks, CombatRules, CarryRules, Bags, LightPalettes             *Table
+	Effects, ClassRules                                                                 *Table
 
 	TemplateByID map[string]Row
 	FamilyGroup  map[string][]string // group -> template families
@@ -99,6 +100,8 @@ func Load(dir string) (*Data, error) {
 		{&d.Classes, "Classes/classes.csv"},
 		{&d.Abilities, "Classes/abilities.csv"},
 		{&d.Perks, "Classes/perks.csv"},
+		{&d.Effects, "Classes/effects.csv"},
+		{&d.ClassRules, "Classes/class_rules.csv"},
 		{&d.LightPalettes, "World/light_palettes.csv"},
 	}
 	for _, f := range files {
@@ -356,6 +359,7 @@ func (d *Data) Validate() []string {
 		}
 	}
 	errs = append(errs, d.validateClasses()...)
+	errs = append(errs, d.validateEffects()...)
 	sort.Strings(errs)
 	return errs
 }

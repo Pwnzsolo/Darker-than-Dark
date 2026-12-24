@@ -47,3 +47,31 @@ jobs:
           selene src
       - name: tests (incl. 10,000-raid ledger fuzz)
         run: lune run tests/run
+
+  types:
+    name: luau type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: install toolchain (versions from rokit.toml)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          get() { curl -fsSL -o /tmp/t.zip "$1" && unzip -o -q /tmp/t.zip -d "$HOME/bin"; }
+          get https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/rojo-7.8.1-linux-x86_64.zip
+          get https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.71.0/luau-lsp-linux-x86_64.zip
+          chmod +x "$HOME/bin/"*
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          curl -fsSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.d.luau
+      - run: rojo sourcemap default.project.json -o sourcemap.json
+      - name: Core must type-check
+        run: >
+          luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json
+          --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src/shared/Core
+      # Reports errors in the client, server and shared code without failing the build. Make it blocking
+      # once they are fixed.
+      - name: everything else (report only)
+        continue-on-error: true
+        run: >
+          luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json
+          --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src

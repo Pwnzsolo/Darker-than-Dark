@@ -51,6 +51,15 @@ Rule: no class should win more than 55% of even 1v1s across all matchups, and ea
 ## 6. Progression (unlock order)
 Level 1: signature + 2 abilities + 2 perks. One more ability or perk every 2 levels up to level 15. All unlocks are sidegrades, so a level-15 character has **more options**, not more power.
 
-## 7. Open questions
+## 7. Ability rules (`Core/Abilities.luau`)
+What each ability does, as numbers, is in `Data/Classes/effects.csv`. Shared rules are in `class_rules.csv`.
+- **Casting:** no attacking or blocking until the cast ends. The cost is taken at the start.
+- **Letting go early:** full refund, no cooldown.
+- **Interrupts:** a stagger or Pinning Shot breaks any cast. Any damaging hit breaks a cast of 500 ms or more; damage fully absorbed by Ward does not. A broken cast is refunded but goes on cooldown.
+- **Stances** (Hold the Line, Steady Aim, Unlit) last until pressed again, a stagger, or an empty resource. Their cooldown starts when they end.
+- **Stacking:** effects on the same stat don't add up; the strongest counts.
+- **Unlit:** hidden only in darkness while moving slowly. Attacking or standing in light ends it. Other abilities don't.
+
+## 8. Open questions
 - Should Mage's Resonance be restorable from potions (convenience vs. tension)? Proposed: no.
 - Friendly fire on Chain Lightning and Flame Wall: yes at 50% damage (matches melee).

@@ -39,14 +39,14 @@ function Flicker.start()
 		if t >= nextShadowCheck then
 			nextShadowCheck = t + 0.25
 			local cam = (workspace.CurrentCamera :: Camera).CFrame.Position
-			local list = {}
+			local list: { { light: Light, d: number } } = {}
 			for light in base do
 				local p = light.Parent
 				if light:GetAttribute("CastsShadow") and p and p:IsA("BasePart") then
 					table.insert(list, { light = light, d = (p.Position - cam).Magnitude })
 				end
 			end
-			table.sort(list, function(a, b)
+			table.sort(list, function(a: { light: Light, d: number }, b: { light: Light, d: number }): boolean
 				return a.d < b.d
 			end)
 			-- room fills: only the rooms around the camera need one (each costs a few frames)

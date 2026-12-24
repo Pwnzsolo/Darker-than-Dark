@@ -28,3 +28,4 @@ sourcemap.json
 Packages/
 ServerPackages/
 roblox.yml
+globalTypes.d.luau

@@ -108,7 +108,9 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	close.TextColor3 = INK
 	close.Text = "X"
 	close.Parent = frame
-	close.Activated:Connect(onClose)
+	close.Activated:Connect(function()
+		onClose()
+	end)
 
 	local equipArea = Instance.new("Frame")
 	equipArea.BackgroundTransparency = 1
@@ -153,7 +155,8 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	local function render(snap: any)
 		clear(equipArea)
 		for _, s in LAYOUT do
-			local name, label, col, row = s[1], s[2], s[3], s[4]
+			local name: string, label: string, col: number, row: number =
+				s[1] :: any, s[2] :: any, s[3] :: any, s[4] :: any
 			local b = Instance.new("TextButton")
 			b.Text = ""
 			b.AutoButtonColor = false

@@ -1,0 +1,8 @@
+kind,weight,max_cells,packs_min,packs_max,chests_min,chests_max,large_chest_chance,themes,notes
+spawn,0,1,0,0,0,1,0,ember,Quiet start on the outer ring
+lift,0,4,1,1,0,1,0.1,hearth,Loud exit; one per map
+rope,0,2,0,1,0,1,0,ember|moonlight,Quiet exit under a shaft
+combat,45,4,1,2,1,1,0.15,ember|ember|ghostfire|witchlight,Main fights
+loot,30,4,0,1,2,3,0.35,ember|ember|arcane,Rewards; dead ends favour these
+shrine,10,4,1,1,1,1,1,bloodfire,Guarded large chest
+corridor,15,2,0,1,0,0,0,ember|ghostfire,Breathing space between fights; needs two doors

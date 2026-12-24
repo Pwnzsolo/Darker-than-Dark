@@ -10,11 +10,11 @@ local SwingTiming = {}
 local seen: { [Model]: { phase: string, at: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function attackOf(m: Model): any?
-	local kind = m:GetAttribute("AttackKind")
+	local kind = m:GetAttribute("AttackKind") :: string?
 	if not kind then
 		return nil
 	end
-	local tid = m:GetAttribute("WeaponTemplate")
+	local tid = m:GetAttribute("WeaponTemplate") :: string?
 	local t = tid and Db.items.templates[tid]
 	local family = if t and t.family then t.family else "sword"
 	return Db.combat.attacks[family .. "_" .. kind] or Db.combat.attacks["sword_" .. kind]

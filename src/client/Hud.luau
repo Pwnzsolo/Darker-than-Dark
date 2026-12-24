@@ -83,7 +83,9 @@ local function panel(gui: ScreenGui, title: string, pos: UDim2, onClose: () -> (
 	close.TextSize = 18
 	close.Text = "X"
 	close.Parent = f
-	close.Activated:Connect(onClose)
+	close.Activated:Connect(function()
+		onClose()
+	end)
 	local list = Instance.new("ScrollingFrame")
 	list.Size = UDim2.new(1, -16, 1, -48)
 	list.Position = UDim2.fromOffset(8, 40)
@@ -128,7 +130,9 @@ local function row(list: Instance, it: any, onClick: (() -> ())?)
 	holder.Parent = b
 	ItemIcon.create(holder, it)
 	if onClick then
-		b.Activated:Connect(onClick)
+		b.Activated:Connect(function()
+			onClick()
+		end)
 	end
 end
 
@@ -287,13 +291,14 @@ function Hud.start()
 			return
 		end
 		local hum = c:FindFirstChildOfClass("Humanoid")
-		local hp = c:GetAttribute("Health")
+		local hp = c:GetAttribute("Health") :: number?
 		if hum and hum.Health <= 0 then
 			hp = 0
 		end
 		local maxHp = if hum then hum.MaxHealth else 100
 		health.Size = UDim2.fromScale(math.clamp((hp or maxHp) / maxHp, 0, 1), 1)
-		stamina.Size = UDim2.fromScale(math.clamp((c:GetAttribute("Stamina") or 100) / 100, 0, 1), 1)
+		stamina.Size =
+			UDim2.fromScale(math.clamp(((c:GetAttribute("Stamina") :: number?) or 100) / 100, 0, 1), 1)
 		-- walking away from a chest closes it
 		if openBox and lootFrame.Visible then
 			local root = c:FindFirstChild("HumanoidRootPart") :: BasePart?

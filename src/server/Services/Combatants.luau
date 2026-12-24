@@ -140,7 +140,7 @@ local function zoneOf(part: BasePart): string
 	return "torso"
 end
 
-local ZONE_RANK = { torso = 3, head = 2, limb = 1 }
+local ZONE_RANK: { [string]: number } = { torso = 3, head = 2, limb = 1 }
 
 -- Is `attackerRoot` inside the defender's frontal block cone?
 local function inFront(defRoot: BasePart, attackerRoot: BasePart): boolean
@@ -368,7 +368,7 @@ function Combatants.step(now: number)
 		if not f.dead and c.model.Parent then
 			local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				c.history = c.history or LagComp.new(rules.p.rewind_cap_ms + 100)
+				c.history = c.history or (LagComp.new(rules.p.rewind_cap_ms + 100) :: LagComp.History<CFrame>)
 				LagComp.record(c.history :: LagComp.History<CFrame>, now, root.CFrame)
 			end
 			Combat.update(f, rules, now)
