@@ -165,7 +165,7 @@ function Hud.start()
 	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
 	local hint = label(
 		gui,
-		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · F search · G lift/rope · Tab inventory",
+		"LMB attack (hold: heavy) · RMB block · Shift sprint · C dodge · V view · F search · G lift/rope · Tab inventory",
 		UDim2.new(0.6, 0, 0, 18),
 		UDim2.new(0.2, 0, 1, -24)
 	)
@@ -322,7 +322,9 @@ function Hud.start()
 			if not target or not target:IsA("Model") then
 				return
 			end
-			if kind == "parried" and target == player.Character then
+			if kind == "dodged" and target == player.Character then
+				shout("DODGED", Color3.fromRGB(190, 230, 255))
+			elseif kind == "parried" and target == player.Character then
 				shout("PERFECT BLOCK · strike back!", Color3.fromRGB(255, 245, 210))
 			elseif kind == "parried" and attacker == player.Character then
 				shout("PARRIED", Color3.fromRGB(255, 90, 70))
@@ -334,6 +336,7 @@ function Hud.start()
 				then Color3.fromRGB(255, 255, 255)
 				elseif kind == "blocked" then Color3.fromRGB(120, 140, 255)
 				elseif kind == "contact" then Color3.fromRGB(255, 200, 150)
+				elseif kind == "dodged" then Color3.fromRGB(190, 230, 255)
 				else Color3.fromRGB(255, 40, 40)
 			h.Parent = target
 			task.delay(0.15, function()

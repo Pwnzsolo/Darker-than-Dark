@@ -34,6 +34,15 @@ end
 Poses.POSE = (
 	table.freeze({
 		idle = P({}),
+		-- tucked low for a dodge roll
+		roll = P({
+			waist = { 55, 0, 0 },
+			neck = { 30, 0, 0 },
+			rShoulder = { 60, 0, -20 },
+			rElbow = { 90 },
+			lShoulder = { 60, 0, 20 },
+			lElbow = { 90 },
+		}),
 		-- hand over hand up a rope
 		climb = P({
 			neck = { 25, 0, 0 },

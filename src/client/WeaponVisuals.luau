@@ -81,6 +81,8 @@ local function poseKey(m: Model): (string, string)
 	local dir = (m:GetAttribute("SwingDir") :: string?) or "left"
 	if m:GetAttribute("Climbing") then
 		return "climb", "idle"
+	elseif m:GetAttribute("Rolling") then
+		return "roll", "active"
 	elseif m:GetAttribute("Blocking") then
 		return "block", "block"
 	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") == "en_bonewright" then

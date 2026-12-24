@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = require(Shared.Core.Combat)
 local LagComp = require(Shared.Core.LagComp)
+local Dodge = require(Shared.Core.Dodge)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
@@ -34,6 +35,7 @@ export type Combatant = {
 	onHit: ((Combatant, Combatant, string) -> ())?, -- (self, target, result kind) after a landed blow
 	ranged: boolean?, -- attacks are projectiles (ProjectileService); no melee sweep in the active phase
 	onActive: ((Combatant, number) -> ())?, -- (self, now ms) once when an attack turns active
+	dodge: any?, -- Core/Dodge state (players): hits pass through during a roll's safe part
 	wasActive: boolean?,
 }
 
@@ -212,6 +214,10 @@ function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitRe
 	if result.kind == "ignored" then
 		return
 	end
+	-- a stagger cuts a roll short (Core/Dodge)
+	if target.dodge and (result.kind == "hit" or result.kind == "guard_broken") then
+		Dodge.stop(target.dodge, target.fighter.lastUpdate)
+	end
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	table.insert(pendingFeedback, { result.kind, result.damage, target.model, c.model })
 	if tRoot then
@@ -305,6 +311,13 @@ local function swing(c: Combatant, now: number)
 		local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart
 		if workspace:Raycast(from, tRoot.Position - from, losRay) then
 			best[target] = nil
+		end
+	end
+	-- a dodge roll's safe part: the blade passes through (judged at the moment of contact)
+	for target in best do
+		if target.dodge and Dodge.invulnerable(target.dodge, rules, now) then
+			best[target] = nil
+			table.insert(pendingFeedback, { "dodged", 0, target.model, c.model })
 		end
 	end
 	for target, zone in best do

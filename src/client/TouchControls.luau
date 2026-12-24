@@ -94,6 +94,8 @@ function TouchControls.start(toggles: { inventory: () -> (), view: () -> () })
 	bindAction(block, "Block")
 	local sprint = button(gui, "Sprint", 56, UDim2.new())
 	bindAction(sprint, "Sprint")
+	local dodge = button(gui, "Roll", 56, UDim2.new())
+	bindAction(dodge, "Dodge")
 	local bag = button(gui, "Bag", 48, UDim2.new())
 	bag.Activated:Connect(function()
 		toggles.inventory()
@@ -106,6 +108,7 @@ function TouchControls.start(toggles: { inventory: () -> (), view: () -> () })
 		{ b = attack, size = 88, x = -92, y = -38 },
 		{ b = block, size = 64, x = -4, y = -92 },
 		{ b = sprint, size = 56, x = -82, y = -124 },
+		{ b = dodge, size = 56, x = -170, y = -70 },
 		{ b = bag, size = 48, x = 24, y = -156 },
 		{ b = view, size = 48, x = -34, y = -164 },
 	}
@@ -132,7 +135,7 @@ function TouchControls.start(toggles: { inventory: () -> (), view: () -> () })
 	local player = Players.LocalPlayer
 	local function ui()
 		local open = player:GetAttribute("UiOpen") == true
-		for _, b in { attack, block, sprint, view } do
+		for _, b in { attack, block, sprint, dodge, view } do
 			b.Visible = not open
 		end
 	end

@@ -7,6 +7,7 @@ local ACTIONS = {
 	{ name = "Attack", keys = { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.ButtonR2 } },
 	{ name = "Block", keys = { Enum.KeyCode.MouseRightButton, Enum.KeyCode.ButtonL2 } },
 	{ name = "Sprint", keys = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 } },
+	{ name = "Dodge", keys = { Enum.KeyCode.C, Enum.KeyCode.ButtonB } },
 }
 
 function Controls.build(player: Player): InputContext

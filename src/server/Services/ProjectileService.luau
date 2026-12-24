@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Projectile = require(Shared.Core.Projectile)
+local Dodge = require(Shared.Core.Dodge)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Combatants = require(script.Parent.Combatants)
@@ -157,7 +158,10 @@ function ProjectileService.step(now: number, dt: number)
 				place(part, hit.Position - (b - a).Unit * 0.9, b - a)
 				local model = hit.Instance:FindFirstAncestorOfClass("Model")
 				local target = model and Combatants.get(model)
-				if target and not target.fighter.dead then
+				local rolling = target and target.dodge and Dodge.invulnerable(target.dodge, Db.combat, now)
+				if target and rolling then
+					place(part, b, b - a) -- it flies on past a rolling target
+				elseif target and not target.fighter.dead then
 					local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 					local look = if tRoot then tRoot.CFrame.LookVector else Vector3.zAxis
 					local result = Projectile.resolveHit(Db.combat, f.p, f.shooter.fighter, target.fighter, {
@@ -171,7 +175,7 @@ function ProjectileService.step(now: number, dt: number)
 				else
 					finish(f, true) -- stuck in a wall or the floor
 				end
-				done = true
+				done = not rolling
 			else
 				place(part, b, b - a)
 			end

@@ -15,6 +15,7 @@ local Combatants = require(script.Parent.Combatants)
 local Noise = require(script.Parent.Noise)
 local WornGear = require(script.Parent.WornGear)
 local Hollowed = require(Shared.Core.Hollowed)
+local Dodge = require(Shared.Core.Dodge)
 local TownSquare = require(script.Parent.Parent.TownSquare)
 
 export type RaidPlayer = {
@@ -25,6 +26,8 @@ export type RaidPlayer = {
 	place: "town" | "raid", -- where the next character spawns
 	stash: { Inventory.Item }, -- what this player extracted this session (saving needs publishing)
 	attackWasHeld: boolean,
+	dodgeWasHeld: boolean?,
+	roll: { path: Dodge.Path, start: number, root: BasePart }?, -- a dodge roll in progress (ms)
 	nextStep: number,
 	speed: number?,
 }
@@ -253,6 +256,8 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 			sendToTown(rp, Config.RespawnDelayS)
 		end,
 	}
+	c.dodge = Dodge.new(class.resource)
+	rp.roll = nil
 	rp.combatant = c
 	character:WaitForChild("HumanoidRootPart", 10)
 	local hum = character:FindFirstChildOfClass("Humanoid")
@@ -288,7 +293,31 @@ function RaidPlayers.step(now: number, dt: number)
 	for player, rp in byPlayer do
 		local c = rp.combatant
 		if c and rp.state == "alive" and not c.fighter.dead then
-			local attack = Controls.held(player, "Attack")
+			-- dodge roll (C): no attacking or blocking until it ends
+			local dodge = Controls.held(player, "Dodge")
+			if dodge and not rp.dodgeWasHeld and c.dodge then
+				local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local hum = c.model:FindFirstChildOfClass("Humanoid")
+				if root and hum then
+					local S = Config.StudsPerMetre
+					local pos, mv, look = root.Position / S, hum.MoveDirection, root.CFrame.LookVector
+					local chest = rp.inventory.equipped.chest
+					local t = chest and Db.items.templates[chest.templateId]
+					local path = Dodge.try(c.dodge, c.fighter, Db.combat, {
+						from = { x = pos.X, y = pos.Y, z = pos.Z },
+						move = { x = mv.X, y = 0, z = mv.Z },
+						facing = { x = look.X, y = 0, z = look.Z },
+					}, Dodge.weight(t and t.family), now)
+					if path then
+						rp.roll = { path = path, start = now, root = root }
+						c.model:SetAttribute("Rolling", true)
+						Noise.emit(root.Position, Hollowed.footstepRadius(Db.ai, 0, true), c.model)
+					end
+				end
+			end
+			rp.dodgeWasHeld = dodge
+			local rolling = c.dodge ~= nil and Dodge.rolling(c.dodge, now)
+			local attack = Controls.held(player, "Attack") and not rolling
 			if attack and not rp.attackWasHeld then
 				if DEBUG then
 					print("[Lewter] attack pressed by", player.Name)
@@ -298,7 +327,7 @@ function RaidPlayers.step(now: number, dt: number)
 				Combatants.releaseAttack(c, now)
 			end
 			rp.attackWasHeld = attack
-			Combatants.setBlock(c, Controls.held(player, "Block"), now)
+			Combatants.setBlock(c, Controls.held(player, "Block") and not rolling, now)
 
 			local hum = c.model:FindFirstChildOfClass("Humanoid")
 			if hum then
@@ -338,9 +367,50 @@ function RaidPlayers.step(now: number, dt: number)
 	end
 end
 
+local rollRay = RaycastParams.new()
+rollRay.FilterType = Enum.RaycastFilterType.Exclude
+rollRay.RespectCanCollide = true
+
+-- Move a rolling character along its path (outside the simulation: it writes the root's CFrame).
+-- A wall in the way ends the roll there.
+local function moveRoll(rp: RaidPlayer, now: number)
+	local roll = rp.roll
+	local c = rp.combatant
+	if not (roll and c and c.dodge) then
+		return
+	end
+	local elapsed = now - roll.start
+	if not Dodge.rolling(c.dodge, now) or elapsed >= roll.path.duration or not roll.root.Parent then
+		rp.roll = nil
+		c.model:SetAttribute("Rolling", nil)
+		return
+	end
+	local S = Config.StudsPerMetre
+	local at = Dodge.at(roll.path, elapsed)
+	local target = Vector3.new(at.x * S, roll.root.Position.Y, at.z * S)
+	local from = roll.root.Position
+	rollRay.FilterDescendantsInstances = { c.model }
+	local step = target - from
+	if step.Magnitude > 1e-3 then
+		local hit = workspace:Raycast(from, step + step.Unit * 1.2, rollRay)
+		if hit then
+			Dodge.stop(c.dodge, now)
+			rp.roll = nil
+			c.model:SetAttribute("Rolling", nil)
+			return
+		end
+	end
+	local d = roll.path.dir
+	roll.root.CFrame = roll.root.CFrame.Rotation + target -- keeps facing: a roll can go backwards
+	roll.root.AssemblyLinearVelocity = Vector3.new(d.x, 0, d.z)
+		* (roll.path.distance * S / (roll.path.duration / 1000))
+end
+
 -- After the simulation step: apply movement speed (not written inside simulation callbacks).
 function RaidPlayers.post()
+	local now = time() * 1000
 	for _, rp in byPlayer do
+		moveRoll(rp, now)
 		local c = rp.combatant
 		local hum = c and c.model:FindFirstChildOfClass("Humanoid")
 		if hum and rp.speed and hum.WalkSpeed ~= rp.speed then
