@@ -27,30 +27,28 @@ type Rig = {
 
 local rigs: { [Model]: Rig } = {}
 
--- A joint we can offset: Motor6D (C0) or AnimationConstraint (Attachment0.CFrame), whichever the rig uses.
-type Joint = { set: (CFrame) -> (), base: CFrame, current: CFrame }
+-- A joint we pose: Motor6D or AnimationConstraint. The eased pose is computed each frame and written
+-- to the joint's Transform inside the simulation step, the only place it sticks on predicted
+-- (Server Authority) characters. Idle poses leave the joint to the normal animations.
+type Joint = { inst: any, current: CFrame, active: boolean }
 
 local function joint(inst: Instance?): Joint?
-	if inst and inst:IsA("Motor6D") then
-		local m = inst
-		return {
-			base = m.C0,
-			current = CFrame.new(),
-			set = function(cf)
-				m.C0 = cf
-			end,
-		}
-	elseif inst and inst:IsA("AnimationConstraint") and inst.Attachment0 then
-		local a = inst.Attachment0 :: Attachment
-		return {
-			base = a.CFrame,
-			current = CFrame.new(),
-			set = function(cf)
-				a.CFrame = cf
-			end,
-		}
+	if inst and (inst:IsA("Motor6D") or inst:IsA("AnimationConstraint")) then
+		return { inst = inst, current = CFrame.new(), active = false }
 	end
 	return nil
+end
+
+local function applyJoints()
+	for _, rig in rigs do
+		for _, j in { rig.waist, rig.shoulder } do
+			if j and j.active then
+				pcall(function()
+					j.inst.Transform = j.current
+				end)
+			end
+		end
+	end
 end
 local A = CFrame.Angles
 local rad = math.rad
@@ -75,10 +73,10 @@ local BODY = {
 	block = { A(0, rad(20), 0), A(rad(70), 0, rad(-30)) },
 	windup_left = { A(0, rad(-45), 0), A(rad(100), 0, rad(30)) },
 	windup_right = { A(0, rad(40), 0), A(rad(100), 0, rad(-40)) },
-	windup_overhead = { A(rad(-10), 0, 0), A(rad(170), 0, 0) },
+	windup_overhead = { A(rad(10), 0, 0), A(rad(170), 0, 0) },
 	active_left = { A(0, rad(40), 0), A(rad(80), 0, rad(-50)) },
 	active_right = { A(0, rad(-40), 0), A(rad(80), 0, rad(50)) },
-	active_overhead = { A(rad(20), 0, 0), A(rad(60), 0, 0) },
+	active_overhead = { A(rad(-20), 0, 0), A(rad(60), 0, 0) },
 	recovery = { A(0, 0, 0), A(rad(30), 0, 0) },
 	stagger = { A(rad(-15), rad(10), 0), A(rad(-20), 0, 0) },
 }
@@ -241,7 +239,9 @@ function WeaponVisuals.start()
 			for i, j in { rig.waist, rig.shoulder } do
 				if j then
 					j.current = j.current:Lerp(body[i], alpha)
-					pcall(j.set, j.base * j.current)
+					-- hand the joint back to animations once the pose has eased out to idle
+					local _, angle = j.current:ToAxisAngle()
+					j.active = not (key == "idle" and math.abs(angle) < 0.02)
 				end
 			end
 			if rig.trail then
@@ -249,6 +249,24 @@ function WeaponVisuals.start()
 			end
 		end
 	end)
+end
+
+-- Joint poses must be written inside the simulation step (see Joint above).
+local function bindJoints()
+	local ok = pcall(function()
+		(RunService :: any):BindToSimulation(function()
+			applyJoints()
+		end)
+	end)
+	if not ok then
+		RunService.PreSimulation:Connect(applyJoints)
+	end
+end
+
+local startVisuals = WeaponVisuals.start
+function WeaponVisuals.start()
+	startVisuals()
+	bindJoints()
 end
 
 WeaponVisuals.attach = attach
