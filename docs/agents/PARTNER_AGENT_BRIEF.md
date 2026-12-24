@@ -62,10 +62,13 @@ A task is done when its spec tests cover the behaviour described below and CI is
 
 ## 4. Your tasks, in priority order
 
-K-1 to K-23 are done and merged. **Your queue is section 6.7: K-24 to K-29** (none started at the
-v1.8 handover), then whatever the Lead adds as section 6.8 onwards. Open one PR per task on a `cl/*`
+K-1 to K-23 are done and merged. **Your queue is section 6.7: K-24 to K-29**, then whatever the Lead adds as section 6.8 onwards. Open one PR per task on a `cl/*`
 branch, and say in the PR what the Lead needs to wire up in game. Do K-25 (AbilityRunner) first: the
 Lead needs it for the abilities on Q E R Z X.
+
+**The Lead may already have started some of these** (it was given section 6.7 before the swap). It
+finishes any it started and marks them "Lead" here. Before you start each task, check the remote
+branches (`ks/*` too), open pull requests and this file, and leave alone any task the Lead has begun.
 
 ### K-1 · Procedural raid layout generator (`src/shared/Core/Layout.luau`)
 

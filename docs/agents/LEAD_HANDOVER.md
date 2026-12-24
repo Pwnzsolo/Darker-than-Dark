@@ -173,7 +173,9 @@ finish or decide something.
 ## 8. Working with the assistant
 
 - The assistant (cloud Claude) works from `docs/agents/PARTNER_AGENT_BRIEF.md`, version 1.8 or
-  later. That brief lists its queue (K-24 to K-29) and its file ownership. **You now own that
+  later. That brief lists its queue (K-24 to K-29) and its file ownership. **If you already started
+  any of K-24 to K-29, push that work, finish it yourself, and mark those tasks as yours in the
+  brief.** The assistant takes only the ones you haven't started. **You now own that
   brief.** Add tasks to it the way sections 6.x do.
 - It works on `cl/*` branches and opens a PR to `main` for each task, with a "For the Lead to wire
   up" section. **You review and merge.** It doesn't push to `main` except for trivial doc fixes.
