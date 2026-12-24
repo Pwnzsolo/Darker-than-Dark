@@ -164,6 +164,8 @@ function MonsterService.think(now: number)
 			local intent = Hollowed.step(m.brain, Db.ai, now, toMetres(root.Position), noises, players)
 			if intent.moveTo then
 				hum:MoveTo(toStuds(intent.moveTo))
+			elseif intent.stop then
+				hum:MoveTo(root.Position)
 			end
 			local f = m.combatant.fighter
 			hum.WalkSpeed = (m.row.move_speed / 100 * S) * (if intent.state == "wander" then 0.5 else 1)

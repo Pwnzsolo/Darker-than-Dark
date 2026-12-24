@@ -12,3 +12,4 @@ swing_noise_m,10,m,Noise radius of a weapon swing
 hit_noise_m,15,m,Noise radius of a weapon hitting flesh or a shield
 noise_memory_s,1.5,s,How long a noise stays audible to monsters
 player_hearing_mult,2,mult,Players hear footsteps this many times further than Hollowed do (client footstep cut-off)
+keep_distance_m,1.1,m,Hollowed stop this close to their target instead of walking into it

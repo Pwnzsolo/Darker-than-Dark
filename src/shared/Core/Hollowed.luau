@@ -24,7 +24,7 @@ export type Brain = {
 	seed: number,
 }
 
-export type Intent = { moveTo: Vec?, attack: any?, state: string }
+export type Intent = { moveTo: Vec?, attack: any?, stop: boolean?, state: string }
 
 local function dist(a: Vec, b: Vec): number
 	local dx, dz = a.x - b.x, a.z - b.z
@@ -127,8 +127,11 @@ function Hollowed.step(
 	-- 4. Act.
 	if b.state == "chase" then
 		local goal = b.goal :: Vec
-		if dist(pos, goal) <= r.lunge_range_m then
-			return { attack = b.target, moveTo = goal, state = b.state }
+		local d = dist(pos, goal)
+		if d <= r.lunge_range_m then
+			-- close enough to swing; stop short instead of walking into the target
+			local stop = d <= (r.keep_distance_m or 0)
+			return { attack = b.target, moveTo = if stop then nil else goal, stop = stop, state = b.state }
 		end
 		return { moveTo = goal, state = b.state }
 	elseif b.state == "investigate" then
