@@ -1,0 +1,17 @@
+param,value,unit,notes
+armor_k,100,armor,Physical reduction = armor / (armor + armor_k); full plate (83) ~45%
+armor_cap,0.75,mult,Maximum reduction from armour
+zone_head,1.5,mult,Head hits (overhead and thrust only)
+zone_torso,1.0,mult,Torso hits
+zone_limb,0.7,mult,Arm and leg hits
+friendly_fire,0.5,mult,Damage multiplier against teammates
+block_cone_deg,120,deg,Frontal arc a block covers
+block_stamina_per_damage,1.0,stamina,Stamina drained per point of damage absorbed by a block
+block_chip,0.0,mult,Fraction of damage that gets through a block
+parry_window_ms,150,ms,Block pressed this soon before impact counts as a parry
+feint_stamina,15,stamina,Cancel a wind-up into block
+stamina_regen_delay_ms,800,ms,No regen until this long after the last spend
+heavy_hold_ms,250,ms,Hold attack this long for a heavy
+plate_stamina_mult,1.2,mult,Stamina cost multiplier when wearing plate chest armour
+wall_bounce_recovery_ms,300,ms,Extra recovery when a swing hits world geometry
+rewind_cap_ms,200,ms,Maximum lag-compensation rewind

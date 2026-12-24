@@ -1,0 +1,305 @@
+--!strict
+-- Melee combat rules (SPEC_M1_MELEE_COMBAT). Pure: no Roblox services. The server owns one Fighter per
+-- character, calls Combat.update every simulation step, and turns client intents (attack, block, feint)
+-- into calls here. Geometry (did the blade touch, is the defender facing the attacker, which zone) is
+-- decided by the caller and passed in; everything numeric comes from Data/Combat.
+-- Times are in milliseconds on the server clock.
+
+local Combat = {}
+
+export type Rules = {
+	p: { [string]: number },
+	attacks: { [string]: any },
+}
+
+export type Phase = "idle" | "windup" | "active" | "recovery" | "stagger"
+
+export type Fighter = {
+	health: number,
+	maxHealth: number,
+	stamina: number,
+	maxStamina: number,
+	regenPerS: number,
+	armor: number,
+	plate: boolean,
+	team: string?,
+	dead: boolean,
+
+	phase: Phase,
+	phaseEnd: number,
+	attack: any?,
+	chain: number,
+	hitThisSwing: { [any]: boolean },
+
+	blocking: boolean,
+	blockSince: number,
+
+	lastSpend: number,
+	lastUpdate: number,
+}
+
+export type HitResult = {
+	kind: "ignored" | "parried" | "blocked" | "guard_broken" | "hit" | "killed",
+	damage: number,
+}
+
+-- Build rules from the generated CombatRules and Attacks tables.
+function Combat.rules(ruleRows: { any }, attackRows: { any }): Rules
+	local r: Rules = { p = {}, attacks = {} }
+	for _, row in ruleRows do
+		r.p[row.param] = row.value
+	end
+	for _, a in attackRows do
+		r.attacks[a.id] = a
+	end
+	return r
+end
+
+function Combat.newFighter(
+	classRow: any,
+	opts: { armor: number?, plate: boolean?, team: string?, now: number? }?
+): Fighter
+	local o = opts or {}
+	local now = o.now or 0
+	return {
+		health = classRow.base_health,
+		maxHealth = classRow.base_health,
+		stamina = classRow.resource_max,
+		maxStamina = classRow.resource_max,
+		regenPerS = classRow.resource_regen,
+		armor = o.armor or 0,
+		plate = o.plate or false,
+		team = o.team,
+		dead = false,
+		phase = "idle",
+		phaseEnd = 0,
+		attack = nil,
+		chain = 0,
+		hitThisSwing = {},
+		blocking = false,
+		blockSince = 0,
+		lastSpend = -math.huge,
+		lastUpdate = now,
+	}
+end
+
+local function spend(f: Fighter, rules: Rules, amount: number, now: number)
+	local cost = amount * (if f.plate then rules.p.plate_stamina_mult else 1)
+	f.stamina = math.max(0, f.stamina - cost)
+	f.lastSpend = now
+end
+
+local function enter(f: Fighter, phase: Phase, endsAt: number)
+	f.phase = phase
+	f.phaseEnd = endsAt
+end
+
+-- Advance phases and regenerate stamina. Call every step (any rate; it catches up on missed phases).
+function Combat.update(f: Fighter, rules: Rules, now: number)
+	if f.dead then
+		return
+	end
+	while f.phase ~= "idle" and now >= f.phaseEnd do
+		local a = f.attack
+		if f.phase == "windup" and a then
+			enter(f, "active", f.phaseEnd + a.active_ms)
+		elseif f.phase == "active" and a then
+			enter(f, "recovery", f.phaseEnd + a.recovery_ms)
+		else
+			f.phase = "idle"
+			f.attack = nil
+			f.chain = 0
+		end
+	end
+	local regenFrom = math.max(f.lastUpdate, f.lastSpend + rules.p.stamina_regen_delay_ms)
+	if not f.blocking and now > regenFrom then
+		f.stamina = math.min(f.maxStamina, f.stamina + f.regenPerS * (now - regenFrom) / 1000)
+	end
+	f.lastUpdate = now
+end
+
+-- Start an attack by id (e.g. "sword_light"). Lights chain from the end of another light's recovery.
+function Combat.startAttack(f: Fighter, rules: Rules, attackId: string, now: number): (boolean, string?)
+	local a = rules.attacks[attackId]
+	if not a then
+		return false, "unknown attack"
+	end
+	Combat.update(f, rules, now)
+	if f.dead then
+		return false, "dead"
+	end
+	if f.blocking then
+		return false, "blocking"
+	end
+	local chaining = false
+	if f.phase == "recovery" and f.attack and f.attack.kind == "light" and a.kind == "light" then
+		chaining = f.phaseEnd - now <= f.attack.chain_window_ms and f.chain < 3
+		if not chaining then
+			return false, "busy"
+		end
+	elseif f.phase ~= "idle" then
+		return false, "busy"
+	end
+	if a.kind ~= "light" and f.stamina <= 0 then
+		return false, "no stamina"
+	end
+	spend(f, rules, a.stamina, now)
+	f.attack = a
+	f.chain = if chaining then f.chain + 1 else 1
+	f.hitThisSwing = {}
+	enter(f, "windup", now + a.windup_ms)
+	return true, nil
+end
+
+-- Raise the guard. Not possible mid-swing (use feint) or with no stamina.
+function Combat.startBlock(f: Fighter, rules: Rules, now: number): (boolean, string?)
+	Combat.update(f, rules, now)
+	if f.dead then
+		return false, "dead"
+	end
+	if f.phase ~= "idle" then
+		return false, "busy"
+	end
+	if f.stamina <= 0 then
+		return false, "no stamina"
+	end
+	if not f.blocking then
+		f.blocking = true
+		f.blockSince = now
+	end
+	return true, nil
+end
+
+function Combat.stopBlock(f: Fighter, rules: Rules, now: number)
+	Combat.update(f, rules, now)
+	if f.blocking then
+		f.blocking = false
+		f.lastSpend = math.max(f.lastSpend, now - rules.p.stamina_regen_delay_ms)
+	end
+end
+
+-- Cancel a wind-up into a block.
+function Combat.feint(f: Fighter, rules: Rules, now: number): (boolean, string?)
+	Combat.update(f, rules, now)
+	if f.phase ~= "windup" then
+		return false, "not winding up"
+	end
+	spend(f, rules, rules.p.feint_stamina, now)
+	f.phase = "idle"
+	f.attack = nil
+	f.chain = 0
+	if f.stamina > 0 then
+		f.blocking = true
+		f.blockSince = now
+	end
+	return true, nil
+end
+
+-- The swing hit a wall or door frame: it stops and recovery gets longer.
+function Combat.wallBounce(f: Fighter, rules: Rules, now: number)
+	Combat.update(f, rules, now)
+	local a = f.attack
+	if f.phase == "active" and a then
+		enter(f, "recovery", now + a.recovery_ms + rules.p.wall_bounce_recovery_ms)
+		f.chain = 3 -- a bounced swing cannot chain
+	end
+end
+
+function Combat.stagger(f: Fighter, rules: Rules, ms: number, now: number)
+	Combat.update(f, rules, now)
+	if f.dead or ms <= 0 then
+		return
+	end
+	f.blocking = false
+	f.attack = nil
+	f.chain = 0
+	enter(f, "stagger", math.max(now + ms, if f.phase == "stagger" then f.phaseEnd else 0))
+end
+
+function Combat.armorReduction(rules: Rules, armor: number): number
+	if armor <= 0 then
+		return 0
+	end
+	return math.min(rules.p.armor_cap, armor / (armor + rules.p.armor_k))
+end
+
+local ZONE = { head = "zone_head", torso = "zone_torso", limb = "zone_limb" }
+
+-- Resolve the attacker's active swing touching the defender.
+-- hit.inFront: the attacker is inside the defender's block cone (caller checks block_cone_deg).
+-- hit.direction: "left" | "right" | "overhead" | "thrust"; head hits only count for overhead and thrust.
+function Combat.resolveHit(
+	rules: Rules,
+	attacker: Fighter,
+	defender: Fighter,
+	hit: {
+		weaponDamage: number,
+		zone: string,
+		direction: string,
+		inFront: boolean,
+		now: number,
+	}
+): HitResult
+	local now = hit.now
+	Combat.update(attacker, rules, now)
+	Combat.update(defender, rules, now)
+	local a = attacker.attack
+	if
+		attacker.dead
+		or defender.dead
+		or attacker.phase ~= "active"
+		or not a
+		or attacker.hitThisSwing[defender]
+	then
+		return { kind = "ignored", damage = 0 }
+	end
+	attacker.hitThisSwing[defender] = true
+
+	local zone = hit.zone
+	if zone == "head" and hit.direction ~= "overhead" and hit.direction ~= "thrust" then
+		zone = "torso"
+	end
+	local mult = rules.p[ZONE[zone] or "zone_torso"]
+	if attacker.team ~= nil and attacker.team == defender.team then
+		mult *= rules.p.friendly_fire
+	end
+	local raw = hit.weaponDamage * a.damage_mult * mult
+
+	if defender.blocking and hit.inFront then
+		if now - defender.blockSince <= rules.p.parry_window_ms then
+			local parry = rules.attacks.parry
+			Combat.stagger(attacker, rules, if parry then parry.stagger_ms else 600, now)
+			return { kind = "parried", damage = 0 }
+		end
+		spend(defender, rules, raw * rules.p.block_stamina_per_damage, now)
+		local chip = raw * rules.p.block_chip * (1 - Combat.armorReduction(rules, defender.armor))
+		defender.health -= chip
+		if defender.health <= 0 then
+			defender.health = 0
+			defender.dead = true
+			return { kind = "killed", damage = chip }
+		end
+		if defender.stamina <= 0 then
+			defender.blocking = false
+			return { kind = "guard_broken", damage = chip }
+		end
+		return { kind = "blocked", damage = chip }
+	end
+
+	local damage = raw * (1 - Combat.armorReduction(rules, defender.armor))
+	defender.health -= damage
+	if defender.health <= 0 then
+		defender.health = 0
+		defender.dead = true
+		defender.blocking = false
+		defender.phase = "idle"
+		defender.attack = nil
+		return { kind = "killed", damage = damage }
+	end
+	if a.stagger_ms > 0 then
+		Combat.stagger(defender, rules, a.stagger_ms, now)
+	end
+	return { kind = "hit", damage = damage }
+end
+
+return Combat

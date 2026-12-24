@@ -5,5 +5,6 @@ local T = require("./TestKit")
 require("./specs/Rng.spec")(T)
 require("./specs/Loot.spec")(T)
 require("./specs/RaidLedger.spec")(T)
+require("./specs/Combat.spec")(T)
 
 process.exit(if T.run() == 0 then 0 else 1)

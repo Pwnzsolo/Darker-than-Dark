@@ -68,7 +68,7 @@ func readTable(dir, rel string) (*Table, error) {
 // Data is the full design data set.
 type Data struct {
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
-	Classes, Abilities, Perks                                                           *Table
+	Classes, Abilities, Perks, CombatRules                                              *Table
 
 	TemplateByID map[string]Row
 	FamilyGroup  map[string][]string // group -> template families
@@ -90,6 +90,7 @@ func Load(dir string) (*Data, error) {
 		{&d.Families, "Loot/families.csv"},
 		{&d.Enemies, "Enemies/enemies.csv"},
 		{&d.Attacks, "Combat/attacks.csv"},
+		{&d.CombatRules, "Combat/combat_rules.csv"},
 		{&d.Classes, "Classes/classes.csv"},
 		{&d.Abilities, "Classes/abilities.csv"},
 		{&d.Perks, "Classes/perks.csv"},
@@ -116,6 +117,12 @@ func Load(dir string) (*Data, error) {
 	return d, nil
 }
 
+var requiredCombatRules = []string{
+	"armor_k", "armor_cap", "zone_head", "zone_torso", "zone_limb", "friendly_fire", "block_cone_deg",
+	"block_stamina_per_damage", "block_chip", "parry_window_ms", "feint_stamina", "stamina_regen_delay_ms",
+	"heavy_hold_ms", "plate_stamina_mult", "wall_bounce_recovery_ms", "rewind_cap_ms",
+}
+
 var (
 	validSlots   = set("head", "chest", "hands", "legs", "feet", "primary", "secondary", "offhand", "neck", "ring", "utility", "back", "loot")
 	validClasses = set("any", "warrior", "mage", "rogue", "ranger")
@@ -134,6 +141,23 @@ func set(xs ...string) map[string]bool {
 func (d *Data) Validate() []string {
 	var errs []string
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
+
+	// combat rules: every parameter the game reads exists and is numeric
+	rules := map[string]Row{}
+	for _, r := range d.CombatRules.Rows {
+		if _, err := strconv.ParseFloat(r["value"], 64); err != nil {
+			bad("combat_rules: %s has non-numeric value %q", r["param"], r["value"])
+		}
+		rules[r["param"]] = r
+	}
+	for _, p := range requiredCombatRules {
+		if _, ok := rules[p]; !ok {
+			bad("combat_rules: missing %s", p)
+		}
+	}
+	if c := rules["armor_cap"].Float("value"); c <= 0 || c >= 1 {
+		bad("combat_rules: armor_cap must be between 0 and 1, got %v", c)
+	}
 
 	// rarities 0..5 contiguous
 	for i, r := range d.Rarities.Rows {
