@@ -40,6 +40,8 @@ local LAYOUT = {
 	{ "utility3", "Utility", 1, 5 },
 }
 local SLOT = 60
+local BELT = 50 -- belt slot size
+local BELT_ROW = BELT + 26 -- belt label and slots under the equipment
 
 local function text(parent: Instance, s: string, size: number, color: Color3?): TextLabel
 	local l = Instance.new("TextLabel")
@@ -94,7 +96,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	frame.Name = "Inventory"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * SLOT + 104)
+	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * SLOT + 104 + BELT_ROW)
 	frame.BackgroundColor3 = PANEL
 	frame.BackgroundTransparency = 0.05
 	frame.BorderSizePixel = 0
@@ -152,6 +154,16 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	end)
 
 	local action = Net.get("InventoryAction")
+
+	-- the potion belt (keys 1-5) and the keyring, under the equipment
+	local beltLabel = text(frame, "Belt (1-5)", 14, DIM)
+	beltLabel.Position = UDim2.fromOffset(16, 48 + 6 * SLOT + 2)
+	beltLabel.Size = UDim2.fromOffset(200, 16)
+	local beltArea = Instance.new("Frame")
+	beltArea.BackgroundTransparency = 1
+	beltArea.Position = UDim2.fromOffset(16, 48 + 6 * SLOT + 20)
+	beltArea.Size = UDim2.fromOffset(5 * (BELT + 4) + 200, BELT)
+	beltArea.Parent = frame
 
 	local function hover(button: GuiButton, it: any?, emptyText: string?, act: string?)
 		Tooltip.attach(button, function()
@@ -250,6 +262,53 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 			end)
 			hover(b, it)
 		end
+		clear(beltArea)
+		for i = 1, 5 do
+			local it = snap.belt and snap.belt[i] or nil
+			local b = Instance.new("TextButton")
+			b.Text = ""
+			b.AutoButtonColor = it ~= nil
+			b.BackgroundColor3 = SLOT_BG
+			b.BorderSizePixel = 0
+			b.Size = UDim2.fromOffset(BELT, BELT)
+			b.Position = UDim2.fromOffset((i - 1) * (BELT + 4), 0)
+			b.Parent = beltArea
+			if it then
+				ItemIcon.create(b, it)
+				b.Activated:Connect(function()
+					action:FireServer("frombelt", i)
+				end)
+			else
+				local l = text(b, tostring(i), 14, DIM)
+				l.Size = UDim2.fromScale(1, 1)
+				l.TextXAlignment = Enum.TextXAlignment.Center
+			end
+			hover(
+				b,
+				it or nil,
+				"Belt slot " .. i .. ": click a potion or bandage in your bag to put it here",
+				"Click to put back in the bag  ·  Key " .. i .. " to use"
+			)
+		end
+		local keys = snap.keys or {}
+		local names = {}
+		for _, k in keys do
+			table.insert(names, ItemIcon.displayName(k))
+		end
+		local ring = text(beltArea, string.format("Keyring: %d", #keys), 14, if #keys > 0 then INK else DIM)
+		ring.Position = UDim2.fromOffset(5 * (BELT + 4) + 10, 0)
+		ring.Size = UDim2.fromOffset(180, BELT)
+		local ringButton = Instance.new("TextButton")
+		ringButton.Text = ""
+		ringButton.BackgroundTransparency = 1
+		ringButton.Size = UDim2.fromScale(1, 1)
+		ringButton.Parent = ring
+		Tooltip.attach(ringButton, function()
+			return if #names > 0
+				then "Keyring\n" .. table.concat(names, "\n") .. "\nKeys open their locks by themselves."
+				else "Keyring\nNo keys. Keys you find go here and take no bag space."
+		end)
+
 		bagLabel.Text = string.format("Bag  %d × %d", snap.bagW, snap.bagH)
 		local walk = (snap.speed or 0) / 100 * Config.StudsPerMetre
 		stats.Text = string.format(

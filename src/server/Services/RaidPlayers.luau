@@ -16,6 +16,7 @@ local Noise = require(script.Parent.Noise)
 local WornGear = require(script.Parent.WornGear)
 local Hollowed = require(Shared.Core.Hollowed)
 local Dodge = require(Shared.Core.Dodge)
+local Belt = require(Shared.Core.Belt)
 local TownSquare = require(script.Parent.Parent.TownSquare)
 
 export type RaidPlayer = {
@@ -78,10 +79,26 @@ local function snapshot(inv: Inventory.Inventory)
 			rotated = p.rotated,
 		})
 	end
+	local belt = {}
+	for slot = 1, 5 do
+		local it = inv.belt[slot]
+		belt[slot] = if it
+			then { uid = it.uid, templateId = it.templateId, rarity = it.rarity, quantity = it.quantity }
+			else false -- keeps the array dense for the remote
+	end
+	local keys = {}
+	for _, it in inv.keys do
+		table.insert(
+			keys,
+			{ uid = it.uid, templateId = it.templateId, rarity = it.rarity, quantity = it.quantity }
+		)
+	end
 	local s = Inventory.stats(inv)
 	return {
 		equipped = equipped,
 		bag = bag,
+		belt = belt,
+		keys = keys,
 		bagW = inv.bag.w,
 		bagH = inv.bag.h,
 		weightKg = s.weightKg,
@@ -234,6 +251,15 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	rp.player:SetAttribute("Place", "raid") -- monsters give a fresh arrival a moment (MonsterService)
 	rp.inventory = Inventory.new(Db.items, class)
 	giveKit(rp.inventory)
+	-- the kit's belt items (bandages) start on the belt, keys 1-5
+	local slot = 1
+	for uid, p in rp.inventory.bag.placed do
+		if slot <= 5 and Belt.limit(rp.inventory.db, p.item.templateId) > 0 then
+			if Belt.fromBag(rp.inventory, uid, slot, RaidPlayers.newUid()) then
+				slot += 1
+			end
+		end
+	end
 	rp.state = "alive"
 	local now = time() * 1000
 	local c: Combatants.Combatant = {
@@ -346,6 +372,9 @@ function RaidPlayers.step(now: number, dt: number)
 					elseif f.blocking or f.phase ~= "idle" then 0.6
 					else 1
 				-- a Lampwraith's chilling touch slows for a moment
+				if c.model:GetAttribute("UsingItem") then
+					mult *= 0.5 -- drinking or bandaging
+				end
 				local chill = (c.model:GetAttribute("ChillUntil") :: number?) or 0
 				if chill > os.clock() then
 					mult *= 1 - ((c.model:GetAttribute("ChillPct") :: number?) or 0) / 100

@@ -18,5 +18,13 @@ Feel.start()
 ViewModel.start()
 Ambience.start()
 Hotbar.start()
+-- belt slots use a potion or bandage; ability slots fill in when abilities are wired
+local inventoryAction =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net).get("InventoryAction")
+Hotbar.pressed = function(kind: string, index: number)
+	if kind == "belt" then
+		inventoryAction:FireServer("usebelt", index)
+	end
+end
 TouchControls.start({ inventory = Hud.toggleBag, view = Camera.toggle })
 print("[Lewter] client started")

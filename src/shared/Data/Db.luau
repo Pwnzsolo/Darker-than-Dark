@@ -25,6 +25,11 @@ for _, e in g("Enemies", "Enemies") do
 	enemies[e.id] = e
 end
 
+local consumables = {}
+for _, c in g("Items", "Consumables") do
+	consumables[c.item] = c
+end
+
 local rarityByIndex = {}
 for _, r in g("Items", "Rarities") do
 	rarityByIndex[r.rarity] = r
@@ -45,4 +50,5 @@ return table.freeze({
 	enemies = enemies,
 	ai = Hollowed.rules(g("Enemies", "AiRules")),
 	rarities = rarityByIndex,
+	consumables = consumables, -- by item template id (consumables.csv)
 })

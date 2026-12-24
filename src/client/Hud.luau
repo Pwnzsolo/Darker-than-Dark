@@ -14,6 +14,7 @@ local Db = require(Shared.Data.Db)
 local ItemIcon = require(script.Parent.ItemIcon)
 local InventoryUi = require(script.Parent.InventoryUi)
 local Tooltip = require(script.Parent.Tooltip)
+local Hotbar = require(script.Parent.Hotbar)
 local Screen = require(script.Parent.Screen)
 local GuiService = game:GetService("GuiService")
 
@@ -259,6 +260,14 @@ function Hud.start()
 
 	Net.get("InventoryChanged").OnClientEvent:Connect(function(snap)
 		inventory.render(snap)
+		for i = 1, 5 do
+			local it: any = snap.belt and snap.belt[i]
+			Hotbar.set(
+				"belt",
+				i,
+				if it then { name = ItemIcon.displayName(it), count = it.quantity :: number } else nil
+			)
+		end
 		weight.Text = string.format("Carrying %.1f kg · bag %dx%d", snap.weightKg, snap.bagW, snap.bagH)
 	end)
 

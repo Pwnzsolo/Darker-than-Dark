@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Inventory = require(Shared.Core.Inventory)
+local Belt = require(Shared.Core.Belt)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local RaidPlayers = require(script.Parent.RaidPlayers)
@@ -12,8 +13,9 @@ local LootService = require(script.Parent.LootService)
 local InventoryService = {}
 local last: { [Player]: number } = {}
 
--- Consumables: health restored on use (prototype values; move to data with the healing system).
-local HEAL: { [string]: number } = { use_bandage = 20, use_healing_draught = 50 }
+-- A consumable in use: it takes use_ms (consumables.csv), you move at half speed, and taking damage
+-- or attacking spoils it. One at a time.
+local using: { [Player]: { done: number, health: number } } = {}
 
 -- Pick the slot an item goes into: the matching free slot, else the first matching slot.
 local function slotFor(inv: Inventory.Inventory, t: any): string?
@@ -102,28 +104,136 @@ local function unequip(rp: RaidPlayers.RaidPlayer, slot: string)
 	end
 end
 
-local function use(rp: RaidPlayers.RaidPlayer, uid: string)
-	local inv = rp.inventory
-	local p = inv.bag.placed[uid]
+-- Apply a consumable's effect (consumables.csv) to the user's fighter.
+local function apply(rp: RaidPlayers.RaidPlayer, row: any)
 	local c = rp.combatant
-	if not p or not c then
-		return
-	end
-	local heal = HEAL[p.item.templateId]
-	if not heal then
-		equip(rp, uid, nil)
+	if not c then
 		return
 	end
 	local f = c.fighter
-	if f.health >= f.maxHealth then
-		RaidPlayers.notify(rp.player, "You're not hurt.")
+	if row.kind == "heal" and row.stat == "health" then
+		f.health = math.min(f.maxHealth, f.health + row.value)
+	elseif row.kind == "heal" and row.stat == "stamina" then
+		f.stamina = math.min(f.maxStamina, f.stamina + row.value)
+	elseif row.kind == "buff" and row.stat == "stamina_regen_pct" then
+		-- until the effects runtime (K-22) is wired: an instant top-up of the same size
+		f.stamina = math.min(f.maxStamina, f.stamina + f.maxStamina * row.value / 100)
+	end
+	-- cures (antidote) need poison, which nothing deals yet
+end
+
+-- Can this item be used now? Returns its consumables row, or nil with a message.
+local function usable(rp: RaidPlayers.RaidPlayer, templateId: string): (any?, string?)
+	local row = (Db :: any).consumables[templateId]
+	local c = rp.combatant
+	if not row or not c then
+		return nil, nil
+	end
+	if using[rp.player] then
+		return nil, "You're already using something."
+	end
+	local f = c.fighter
+	if row.kind == "heal" and row.stat == "health" and f.health >= f.maxHealth then
+		return nil, "You're not hurt."
+	end
+	return row, nil
+end
+
+-- Start using: the effect lands after use_ms unless the user is hurt or attacks meanwhile.
+-- `take` removes one unit (from the bag or the belt) once it lands.
+local function begin(rp: RaidPlayers.RaidPlayer, row: any, take: () -> boolean)
+	local c = rp.combatant :: any
+	local player = rp.player
+	local job = { done = time() + row.use_ms / 1000, health = c.fighter.health }
+	using[player] = job
+	c.model:SetAttribute("UsingItem", row.item)
+	task.delay(row.use_ms / 1000, function()
+		if using[player] ~= job then
+			return
+		end
+		using[player] = nil
+		if not (rp.combatant == c and rp.state == "alive") then
+			return
+		end
+		c.model:SetAttribute("UsingItem", nil)
+		local f = c.fighter
+		if f.health < job.health or f.phase ~= "idle" then
+			RaidPlayers.notify(player, "Interrupted.")
+			return
+		end
+		if take() then
+			apply(rp, row)
+			RaidPlayers.refresh(rp)
+		end
+	end)
+end
+
+local function use(rp: RaidPlayers.RaidPlayer, uid: string)
+	local inv = rp.inventory
+	local p = inv.bag.placed[uid]
+	if not p or not rp.combatant then
 		return
 	end
-	f.health = math.min(f.maxHealth, f.health + heal)
-	p.item.quantity -= 1
-	if p.item.quantity <= 0 then
-		Inventory.removeFromBag(inv, uid)
+	local templateId = p.item.templateId
+	-- belt items go onto the belt when clicked; everything else is equipped
+	if Belt.limit(inv.db, templateId) > 0 then
+		for slot = 1, 5 do
+			local there = inv.belt[slot]
+			if
+				there == nil
+				or (there.templateId == templateId and there.quantity < Belt.limit(inv.db, templateId))
+			then
+				local ok, err = Belt.fromBag(inv, uid, slot, RaidPlayers.newUid())
+				if not ok then
+					RaidPlayers.notify(rp.player, "Can't: " .. tostring(err))
+				end
+				return
+			end
+		end
+		RaidPlayers.notify(rp.player, "Your belt is full.")
+		return
 	end
+	local row, why = usable(rp, templateId)
+	if why then
+		RaidPlayers.notify(rp.player, why)
+		return
+	elseif not row then
+		equip(rp, uid, nil)
+		return
+	end
+	begin(rp, row, function()
+		local placed = inv.bag.placed[uid]
+		if not placed then
+			return false
+		end
+		placed.item.quantity -= 1
+		if placed.item.quantity <= 0 then
+			Inventory.removeFromBag(inv, uid)
+		end
+		return true
+	end)
+end
+
+-- Keys 1-5: use one from that belt slot.
+local function useBelt(rp: RaidPlayers.RaidPlayer, slot: number)
+	local inv = rp.inventory
+	local item = inv.belt[slot]
+	if not item then
+		return
+	end
+	local row, why = usable(rp, item.templateId)
+	if why then
+		RaidPlayers.notify(rp.player, why)
+		return
+	elseif not row then
+		return
+	end
+	begin(rp, row, function()
+		if inv.belt[slot] ~= item then
+			return false -- moved meanwhile
+		end
+		return Belt.use(inv, slot) ~= nil
+	end)
 end
 
 function InventoryService.start()
@@ -148,6 +258,13 @@ function InventoryService.start()
 			end
 		elseif action == "use" and typeof(a) == "string" then
 			use(rp, a)
+		elseif action == "usebelt" and typeof(a) == "number" then
+			useBelt(rp, math.clamp(math.floor(a), 1, 5))
+		elseif action == "frombelt" and typeof(a) == "number" then
+			local ok, err = Belt.toBag(rp.inventory, math.clamp(math.floor(a), 1, 5))
+			if not ok then
+				RaidPlayers.notify(player, "Can't: " .. tostring(err))
+			end
 		elseif
 			action == "move"
 			and typeof(a) == "string"
