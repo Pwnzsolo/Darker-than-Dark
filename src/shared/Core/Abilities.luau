@@ -123,7 +123,12 @@ function Abilities.rules(
 end
 
 -- Check a loadout against the class: right class, no duplicates, no more than the slots allow.
-local function checkLoadout(ids: { string }, rows: { [string]: any }, class: string, slots: number): string?
+function Abilities.checkLoadout(
+	ids: { string },
+	rows: { [string]: any },
+	class: string,
+	slots: number
+): string?
 	if #ids > slots then
 		return "too many"
 	end
@@ -148,8 +153,8 @@ function Abilities.new(
 	abilityIds: { string },
 	perkIds: { string }
 ): (Caster?, string?)
-	local problem = checkLoadout(abilityIds, rules.abilities, classRow.id, classRow.ability_slots)
-		or checkLoadout(perkIds, rules.perks, classRow.id, classRow.perk_slots)
+	local problem = Abilities.checkLoadout(abilityIds, rules.abilities, classRow.id, classRow.ability_slots)
+		or Abilities.checkLoadout(perkIds, rules.perks, classRow.id, classRow.perk_slots)
 	if problem then
 		return nil, problem
 	end

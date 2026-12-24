@@ -6,4 +6,5 @@ return table.freeze({
 	table.freeze({ param = "unlit_focus_per_s", value = 5, unit = "focus", notes = "Focus gained per second while hidden by Unlit" }),
 	table.freeze({ param = "armed_shot_s", value = 10, unit = "s", notes = "How long a prepared arrow (Pinning Shot) waits for the next shot" }),
 	table.freeze({ param = "max_traps", value = 1, unit = "traps", notes = "Traps one player can have placed at a time (Trap Expert adds one)" }),
+	table.freeze({ param = "max_paths", value = 2, unit = "paths", notes = "Most paths one loadout may mix (Mage: pick 2 of 3 per raid). Path 'any' doesn't count" }),
 })
