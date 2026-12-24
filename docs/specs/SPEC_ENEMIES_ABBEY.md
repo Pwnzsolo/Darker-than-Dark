@@ -55,6 +55,7 @@ Stats: `Data/Enemies/enemies.csv` · Implementation target: UE StateTree + AI Pe
 - **Phase 2 (60–25%):** **Extinguish**: snuffs all braziers; she becomes invisible in darkness like a Gloamstalker and hunts the player holding the brightest light. Players relight braziers (5 s interact) to reveal her and stun her for 3 s each time one lights.
 - **Phase 3 (25–0%):** **Murk Surge**: the arena floods with ankle-deep Murk (damage over time); she gains speed. Burn phase.
 - **Loot:** `lt_abbess` (3–4 rolls, boss rarity weights) + a chance at a Sealed Gate Key.
+- **Rules (K-19):** `Core/Abbess.luau`, numbers in `ai_rules.csv` (`abbess_` rows). Phases always go one at a time. In phase 2 she puts the braziers out again once three burn; relighting one also breaks that. She never leaves the arena, and the fight resets when it has been empty for 15 s.
 - **PvP twist:** the fight is loud (bells, censer). Other teams hear it from layer 2 and may arrive in phase 3.
 
 ## 3. Acceptance tests (M2–M4)

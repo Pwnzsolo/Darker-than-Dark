@@ -22,3 +22,14 @@ interp_delay_ms,50,ms,Assumed client interpolation delay added to the rewind
 hit_hold_cap_ms,250,ms,Longest a hit on a player is held so a block already on its way can count (T-035)
 sprint_speed_mult,1.5,mult,Sprint speed relative to walk
 sprint_stamina_per_s,10,stamina,Stamina drained per second of sprinting
+dodge_stamina,20,stamina,Cost of a dodge roll; plate pays plate_stamina_mult like everything else
+dodge_cooldown_ms,900,ms,From the start of one roll to the next
+dodge_cooldown_free_ms,2000,ms,The same for classes without stamina (Mage and Rogue): they pay in time and not in Resonance or Focus
+dodge_duration_ms,500,ms,Length of a light roll; no attacking or blocking meanwhile
+dodge_distance_m,4,m,Distance of a light roll
+dodge_invuln_from_ms,50,ms,Hits can't land from here...
+dodge_invuln_ms,250,ms,...for this long; the end of the roll can be punished
+dodge_distance_mult_medium,0.85,mult,Mail chest armour
+dodge_distance_mult_heavy,0.7,mult,Plate chest armour
+dodge_duration_mult_medium,1.1,mult,Mail chest armour
+dodge_duration_mult_heavy,1.25,mult,Plate chest armour

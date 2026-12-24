@@ -20,4 +20,6 @@ return table.freeze({
 	table.freeze({ id = "bonewright_shot", family = "bonewright", kind = "heavy", windup_ms = 900, active_ms = 100, recovery_ms = 500, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
 	table.freeze({ id = "bonewright_volley", family = "bonewright", kind = "heavy", windup_ms = 1100, active_ms = 300, recovery_ms = 600, chain_window_ms = 0, stamina = 0, damage_mult = 0.50, stagger_ms = 0 }),
 	table.freeze({ id = "lampwraith_touch", family = "lampwraith", kind = "heavy", windup_ms = 450, active_ms = 150, recovery_ms = 600, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "abbess_sweep", family = "abbess", kind = "heavy", windup_ms = 700, active_ms = 250, recovery_ms = 900, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "abbess_slam", family = "abbess", kind = "heavy", windup_ms = 1200, active_ms = 200, recovery_ms = 1300, chain_window_ms = 0, stamina = 0, damage_mult = 1.60, stagger_ms = 400 }),
 })
