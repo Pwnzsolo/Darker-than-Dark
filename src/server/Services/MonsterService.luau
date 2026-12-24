@@ -77,6 +77,8 @@ local function buildModel(row: any): Model
 	hum.WalkSpeed = row.move_speed / 100 * S
 	hum.BreakJointsOnDeath = false
 	hum.RequiresNeck = false
+	-- they climbed pillars, barrels and players, and got stuck on top
+	hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
 	return model
 end
 
