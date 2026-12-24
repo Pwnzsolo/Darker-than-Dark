@@ -54,7 +54,7 @@ The pure-logic part of this (who gets what on extract, death, crash) is ported f
 ## 5. Revised roadmap
 | Step | Content | Rough time |
 |---|---|---|
-| **R0 Setup** | You: install Studio, enable its MCP server, create a free KnightShyft Studios Roblox group. Me: Rojo project and toolchain in the repo, CSV→Luau data generator, Lune test harness + CI, rewrite the core docs | ~1 week |
+| **R0 Setup** | You: install Studio, enable its MCP server, create a KnightShyft Studios Roblox group (one-time 100 Robux). Me: Rojo project and toolchain in the repo, CSV→Luau data generator, Lune test harness + CI, rewrite the core docs | ~1 week |
 | **R1 First Blood** (first playable) | One raid place, greybox rooms, Warrior with server-authoritative movement, light/heavy attacks, block and parry, Hollowed AI, torch and light levels, chests, raid inventory, lootable bodies, one Lift extraction, 2–4 players | ~3–5 weeks |
 | **R2 First Raid** | Lanternhold hub, saved stash with escrow, parties, queue → reserved raid server → back to hub, Abbey layers 1–2 greybox, Rising Murk, Rope Climb, 3 enemy types, loot tables | ~5–7 weeks |
 | **R3 Four Paths** | All four classes, full equipment, Sealed Gate, contracts | ~6–8 weeks |
@@ -92,7 +92,7 @@ Revenue reference: Roblox creators keep 70% of in-game Robux sales, and DevEx co
 ## 8. What I need from you to start R0
 1. Approve this plan (or tell me what to change).
 2. Install [Roblox Studio](https://create.roblox.com/docs/studio/setup) on the laptop (free) and turn on **Assistant → Manage MCP Servers → Enable Studio as MCP server**.
-3. Create a free Roblox **group** for KnightShyft Studios to own the experience (keeps ownership with the studio, like the GitHub decision).
+3. Create a Roblox **group** for KnightShyft Studios to own the experience (keeps ownership with the studio, like the GitHub decision). This costs **100 Robux, one time** ([groups](https://create.roblox.com/docs/projects/groups)); optional for R0, since the experience can start under your account and be moved to the group later.
 
 Nothing gets published, and no Robux or money is spent without your approval.
 
