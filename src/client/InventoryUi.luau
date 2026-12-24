@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local ItemIcon = require(script.Parent.ItemIcon)
 local Tooltip = require(script.Parent.Tooltip)
 local Screen = require(script.Parent.Screen)
+local Keys = require(script.Parent.Keys)
 
 local InventoryUi = {}
 
@@ -77,8 +78,8 @@ local function describe(it: any, action: string?): string
 	if t.classes[1] ~= "any" then
 		table.insert(bits, "Classes: " .. table.concat(t.classes, ", "))
 	end
-	local hint = if t.family == "heal"
-		then "Click to use"
+	local hint = if t.belt_stack > 0
+		then "Click to put on your belt"
 		elseif t.slot == "loot" then "Valuable: extract with it"
 		else "Click to equip"
 	return ItemIcon.displayName(it)
@@ -168,8 +169,8 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 
 	local action = Net.get("InventoryAction")
 
-	-- the potion belt (keys 1-5) and the keyring, under the equipment
-	local beltLabel = text(frame, "Belt (1-5)", 14, DIM)
+	-- the potion belt and the keyring, under the equipment
+	local beltLabel = text(frame, "Belt", 14, DIM)
 	beltLabel.Position = UDim2.fromOffset(16, 48 + 6 * SLOT + 2)
 	beltLabel.Size = UDim2.fromOffset(200, 16)
 	local beltArea = Instance.new("Frame")
@@ -192,7 +193,9 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 		end
 	end
 
+	local lastSnap: any = nil
 	local function render(snap: any)
+		lastSnap = snap
 		clear(equipArea)
 		for _, s in LAYOUT do
 			local name: string, label: string, col: number, row: number =
@@ -277,6 +280,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 		end
 		clear(beltArea)
 		for i = 1, 5 do
+			local key = Keys.label("belt" .. i)
 			local it = snap.belt and snap.belt[i] or nil
 			local b = Instance.new("TextButton")
 			b.Text = ""
@@ -292,7 +296,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 					action:FireServer("frombelt", i)
 				end)
 			else
-				local l = text(b, tostring(i), 14, DIM)
+				local l = text(b, key, 14, DIM)
 				l.Size = UDim2.fromScale(1, 1)
 				l.TextXAlignment = Enum.TextXAlignment.Center
 			end
@@ -300,7 +304,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 				b,
 				it or nil,
 				"Belt slot " .. i .. ": click a potion or bandage in your bag to put it here",
-				"Click to put back in the bag  ·  Key " .. i .. " to use"
+				"Click to put back in the bag  ·  Key " .. key .. " to use"
 			)
 		end
 		local keys = snap.keys or {}
@@ -332,6 +336,13 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 			walk
 		)
 	end
+
+	-- the belt shows its keys
+	Keys.watch(function()
+		if lastSnap then
+			render(lastSnap)
+		end
+	end)
 
 	return { frame = frame, render = render }
 end

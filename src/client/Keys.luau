@@ -17,14 +17,16 @@ Keys.capturing = false
 local map: Keybinds.Map = Keybinds.defaults()
 local listeners: { (Keybinds.Map) -> () } = {}
 
--- Which prompt action each prompt stands for, from the key the server gave it (F interact, G extract).
-local promptAction: { [ProximityPrompt]: string } = setmetatable({}, { __mode = "k" }) :: any
+-- Prompts on screen now. (Not a weak table: Luau may drop an Instance key while the prompt still exists.)
+local shown: { [ProximityPrompt]: boolean } = {}
 
 local function relabel(prompt: ProximityPrompt)
-	local action = promptAction[prompt]
-	if action == nil then
-		action = if prompt.KeyboardKeyCode == Enum.KeyCode.G then "extract" else "interact"
-		promptAction[prompt] = action
+	-- which action it stands for, from the key the server gave it (F interact, G extract); remembered on the
+	-- prompt, because its key changes below
+	local known = prompt:GetAttribute("KeyAction") :: string?
+	local action = known or (if prompt.KeyboardKeyCode == Enum.KeyCode.G then "extract" else "interact")
+	if known == nil then
+		prompt:SetAttribute("KeyAction", action)
 	end
 	local pc = Controls.keyCode(map.pc[action])
 	local pad = Controls.keyCode(map.gamepad[action])
@@ -95,12 +97,16 @@ function Keys.start()
 		map = Keybinds.decode(settings)
 		changed()
 	end)
-	ProximityPromptService.PromptShown:Connect(relabel)
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		shown[prompt] = true
+		relabel(prompt)
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		shown[prompt] = nil
+	end)
 	Keys.watch(function()
-		for prompt in promptAction do
-			if prompt.Parent then
-				relabel(prompt)
-			end
+		for prompt in table.clone(shown) do
+			relabel(prompt)
 		end
 	end)
 end

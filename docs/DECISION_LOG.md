@@ -77,3 +77,7 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 ## D-035 · Lead and assistant swap roles (2026-12-24)
 **Decision:** at Michael's request the AI on his PC (KnightShyft Studios agent) becomes the Lead: it drives Studio, owns `src/client`, `src/server`, the trackers and the assistant brief, and reviews and merges PRs. The cloud Claude becomes the assistant: Studio-free Core modules, data, tests and tools on `cl/*` branches through PRs. Handover in `docs/agents/LEAD_HANDOVER.md`; brief v1.8. Supersedes the roles in D-026. All other rules (D-018, D-022 to D-025, D-034) stand.
 **Status:** Accepted (Creative Director)
+
+## D-036 · Studio testing moves to the desktop (2026-12-24)
+**Decision:** Michael chose the desktop (DESKTOP-49V2QAH, 16 GB of RAM) for Studio tests, because the laptop can't handle it. They also allowed installing whatever tools the project needs and opening Studio there whenever the project needs it. The Lead still stays out of Studio while Michael is playing. Tests stay single player until Michael agrees to more.
+**Status:** Accepted (Creative Director)

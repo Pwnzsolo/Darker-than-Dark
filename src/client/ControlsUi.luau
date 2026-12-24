@@ -1,7 +1,8 @@
 --!strict
 -- The Controls window (T-043, SPEC_R2_PLAYTEST_ADDITIONS section 2): every action with its keyboard and
--- gamepad key. Click a key, press the new one; Esc or Backspace while waiting cancels. A key another action
--- has is swapped between the two, and the window says so.
+-- gamepad key. Click a key, press the new one; Backspace while waiting cancels (Esc does too, but Roblox then
+-- opens its menu, which closes the window). A key another action has is swapped between the two, and the
+-- window says so.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -47,7 +48,7 @@ local function button(parent: Instance, s: string): TextButton
 end
 
 local REASONS: { [string]: string } = {
-	reserved = "That key belongs to Roblox (menu, chat or screenshots).",
+	reserved = "Roblox or walking and jumping use that key.",
 	unknown_key = "That key can't be used.",
 }
 
@@ -146,8 +147,8 @@ function ControlsUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 				waiting = { action = action.id, device = device }
 				Keys.capturing = true
 				status.Text = if device == "pc"
-					then "Press a key or mouse button for " .. action.name .. ". Esc or Backspace cancels."
-					else "Press a gamepad button for " .. action.name .. ". Esc or Backspace cancels."
+					then "Press a key or mouse button for " .. action.name .. ". Backspace cancels."
+					else "Press a gamepad button for " .. action.name .. ". Backspace cancels."
 				refresh(Keys.map())
 			end)
 		end

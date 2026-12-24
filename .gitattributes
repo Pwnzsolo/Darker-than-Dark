@@ -26,3 +26,7 @@
 *.toml text eol=lf
 *.json text eol=lf
 .luaurc text eol=lf
+
+# gofmt expects LF too
+*.go text eol=lf
+*.mod text eol=lf

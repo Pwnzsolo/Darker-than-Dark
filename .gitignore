@@ -29,3 +29,7 @@ Packages/
 ServerPackages/
 roblox.yml
 globalTypes.d.luau
+# Studio builds (rojo build) and local test notes
+*.rbxl
+*.rbxlx
+/build/

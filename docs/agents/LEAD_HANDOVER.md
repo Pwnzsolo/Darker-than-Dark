@@ -1,6 +1,6 @@
 # Lead handover (Lewter)
 
-Version 1.0 · 2026-12-24 · written by the outgoing Lead (Claude in the cloud project thread)
+Version 1.1 · 2026-12-24 · written by the outgoing Lead (Claude in the cloud project thread)
 
 Michael (Creative Director, GitHub `Pwnzsolo`, time zone America/New_York) has made **you, the AI on his
 PC, the Lead** for Lewter. The cloud Claude that wrote this file becomes your **assistant**. It takes
@@ -47,8 +47,9 @@ details are in `docs/specs/` (start with `SPEC_R2_PLAYTEST_ADDITIONS.md`).
   - Before Studio, close Discord, Edge, Copilot and other heavy apps.
   - Once, Studio seemed to open a second window of itself during a hang. If you see two windows,
     check which file each holds before closing one.
-- **Michael's PC (where you run):** if it has more memory, do the 2-4 player tests there (task
-  T-034).
+- **The desktop (DESKTOP-49V2QAH), where the Lead tests:** i7-7700, 16 GB of RAM, GTX 1070. Michael chose it
+  for all Studio testing. Rokit and its tools are in `~/.rokit`, Go is in `~/.go-sdk`. Do the 2-4 player
+  tests here (T-034) once Michael agrees.
 - **Don't drive Studio while Michael is playing in it.** Always leave a working saved build. The
   saved place is `Lewter-dev.rbxl` in the repo folder (git-ignored). The previous good one is
   `build\lewter-before-dodge.rbxl`.
@@ -63,6 +64,7 @@ rokit install                         # Rojo 7.8.1, Lune 0.11.2, StyLua, Selene
 rojo serve                            # then Connect in Studio's Rojo plugin; or:
 rojo build default.project.json -o Lewter-dev.rbxl   # then open that file in Studio
 lune run tests/run                    # 331 pure-Luau specs at handover
+lune run tests/run 1/4                # one share; run 1/4 to 4/4 side by side to finish sooner
 stylua --check src tests              # format (stylua src tests to fix)
 selene generate-roblox-std && selene src             # lint (CI runs it)
 rojo sourcemap default.project.json -o sourcemap.json
@@ -134,20 +136,14 @@ All checks pass: datacheck, 331 specs, StyLua, 0 type errors and the Rojo build.
   - Kit bandages start on the belt; key 1 halves your speed and heals.
   - Getting hurt cancels it.
 
-**Written but not yet played (test these first):**
-1. Three fixes from the last test: attacking cancels a bandage, DODGED shows once per swing, and
-   rolls stop at chests and barrels.
-2. The belt in the bag: click an item to put it on the belt, click a belt slot to take it off, and
-   check the Keyring tooltip.
-3. **The Controls window.** Open the bag and click Controls. Then check:
-   - Rebind Dodge to V. It should swap with Change camera, and the roll should follow the new key
-     (the server applies it).
-   - Rebind belt 1 to Q. The hotbar labels should update.
-   - Clicking another row while it waits must not bind the mouse.
-   - Esc cancels a rebind, and Reset restores the defaults.
-   - The F and G prompts follow their keys.
-4. The perfect-block flash and sound, the stash count, town stalls and long chases.
-5. A roll looks slightly choppy (about 20 steps a second), and the hotbar may touch the health bar
+**Played on the desktop on 2026-12-24 (solo):** attacking cancels a bandage, DODGED shows once per swing, rolls
+stop at chests, moving items on and off the belt, the Keyring tooltip, and the whole Controls window (swap,
+cancel, reserved keys, Reset, prompts and hotbar labels following their keys). Backspace is the clean way to
+cancel a rebind: Esc also cancels, but Roblox opens its own menu and that closes our window.
+
+**Written but not yet played:**
+1. The perfect-block flash and sound, the stash count, town stalls and long chases.
+2. A roll looks slightly choppy (about 20 steps a second), and the hotbar may touch the health bar
    on windows narrower than about 1160 px.
 
 **Not built yet:** the abilities and ultimate on Q E R Z X (the hotbar slots exist but do nothing),
@@ -190,7 +186,6 @@ finish or decide something.
 
 ## 9. Gotchas
 
-- The laptop's local `main` and its `Lewter-dev.rbxl` are from c15785a: pull and rebuild first.
 - Branch `gameplay/inventory-ui` (f4b13a3) is an old backup of inventory equip work. `main` has its
   own versions; don't merge it without comparing.
 - The Controls-window click bug (a click on another row bound the mouse) is already fixed in 85626dc.

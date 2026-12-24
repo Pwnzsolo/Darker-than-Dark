@@ -1,36 +1,48 @@
 -- Run all pure-Luau tests:  lune run tests/run
+-- Or one share of them, to run the shares side by side:  lune run tests/run 1/4  (then 2/4, 3/4, 4/4)
 local process = require("@lune/process")
 local T = require("./TestKit")
 
-require("./specs/Rng.spec")(T)
-require("./specs/Layout.spec")(T)
-require("./specs/Loot.spec")(T)
-require("./specs/RaidLedger.spec")(T)
-require("./specs/Profile.spec")(T)
-require("./specs/Combat.spec")(T)
-require("./specs/Dodge.spec")(T)
-require("./specs/Abilities.spec")(T)
-require("./specs/Progression.spec")(T)
-require("./specs/HubModel.spec")(T)
-require("./specs/Inventory.spec")(T)
-require("./specs/Belt.spec")(T)
-require("./specs/Extraction.spec")(T)
-require("./specs/Hollowed.spec")(T)
-require("./specs/Bonewright.spec")(T)
-require("./specs/Lampwraith.spec")(T)
-require("./specs/Elites.spec")(T)
-require("./specs/LootBalance.spec")(T)
-require("./specs/Effects.spec")(T)
-require("./specs/Abbess.spec")(T)
-require("./specs/RaidTimeline.spec")(T)
-require("./specs/Keybinds.spec")(T)
-require("./specs/Ancestry.spec")(T)
-require("./specs/Town.spec")(T)
-require("./specs/Party.spec")(T)
-require("./specs/TownModel.spec")(T)
-require("./specs/Contracts.spec")(T)
-require("./specs/LagComp.spec")(T)
-require("./specs/Projectile.spec")(T)
-require("./specs/ShadowBudget.spec")(T)
+local SPECS = {
+	"Rng",
+	"Layout",
+	"Loot",
+	"RaidLedger",
+	"Profile",
+	"Combat",
+	"Dodge",
+	"Abilities",
+	"Progression",
+	"HubModel",
+	"Inventory",
+	"Belt",
+	"Extraction",
+	"Hollowed",
+	"Bonewright",
+	"Lampwraith",
+	"Elites",
+	"LootBalance",
+	"Effects",
+	"Abbess",
+	"RaidTimeline",
+	"Keybinds",
+	"Ancestry",
+	"Town",
+	"Party",
+	"TownModel",
+	"Contracts",
+	"LagComp",
+	"Projectile",
+	"ShadowBudget",
+}
+
+local share, shares = string.match(process.args[1] or "1/1", "^(%d+)/(%d+)$")
+local n, of = tonumber(share), tonumber(shares)
+assert(n and of and n >= 1 and n <= of, "usage: lune run tests/run [share/shares], for example 1/4")
+for i, name in SPECS do
+	if (i - 1) % of == n - 1 then
+		require("./specs/" .. name .. ".spec")(T)
+	end
+end
 
 process.exit(if T.run() == 0 then 0 else 1)
