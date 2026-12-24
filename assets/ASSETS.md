@@ -20,7 +20,7 @@ Files are script-free: every script was deleted on insert, and each saved file w
 
 `13195341966` was flagged as containing scripts on insert. They were deleted and only the keyframes were kept.
 
-The `.rbxm` files are **not in Git yet**: this repo is public, and pushing them would republish other creators' work.
+Michael approved committing the `.rbxm` files on 2026-12-23 while this repo is still public. The plan is to make it private later.
 
 ## Animations
 
