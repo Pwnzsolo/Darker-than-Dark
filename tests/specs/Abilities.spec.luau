@@ -31,6 +31,15 @@ local function caster(classId: string, abilities: { string }, perks: { string }?
 	return c
 end
 
+-- A caster with this ultimate, fully charged.
+local function charged(classId: string, ultimate: string, abilities: { string }?): any
+	local row = class(classId)
+	local c: any, err = Abilities.new(rules, row, Combat.newFighter(row), abilities or {}, {}, ultimate)
+	assert(c, err)
+	c.charge = 100
+	return c
+end
+
 -- Use an ability and run its cast to the end. Returns the last event and the time.
 local function use(c: any, id: string, now: number, opts: any?): (any, number)
 	assert(Abilities.start(c, rules, id, now, opts))
@@ -61,7 +70,15 @@ return function(T)
 			return (Abilities.new(rules, w, Combat.newFighter(w), abilities, perks or {}))
 		end
 		T.ok(try({ "war_brace", "war_cleave", "war_war_cry" }, { "war_momentum" }))
-		T.eq(try({ "war_brace", "war_cleave", "war_war_cry", "war_bloodrush" }), nil, "3 slots")
+		local five = { "war_brace", "war_cleave", "war_war_cry", "war_bloodrush", "war_shield_charge" }
+		T.eq(try(five), nil, "4 slots")
+		T.eq(try({ "war_standfast" }), nil, "an ultimate is not an ability")
+		for ultimate, fine in
+			{ war_standfast = true, war_cleave = false, mag_false_dawn = false, war_x = false }
+		do
+			local c = Abilities.new(rules, w, Combat.newFighter(w), {}, {}, ultimate)
+			T.eq(c ~= nil, fine, ultimate)
+		end
 		T.eq(try({ "mag_firebolt" }), nil, "other class")
 		T.eq(try({ "war_brace", "war_brace" }), nil, "duplicate")
 		T.eq(try({ "war_nothing" }), nil, "unknown")
@@ -70,18 +87,21 @@ return function(T)
 
 	T.test("abilities: every ability can be used, costs what its data says and then cools down", function()
 		for _, a in abilityRows do
-			local c = caster(a.class, { a.id })
+			local ult = a.slot == "ultimate"
+			local c = if ult then charged(a.class, a.id) else caster(a.class, { a.id })
 			local mode = rules.effects[a.id][1].mode
 			Abilities.update(c, rules, 0, DARK)
 			local stance = a.kind == "stance" or a.kind == "toggle"
 			local at = a.cast_ms
 			assert(Abilities.start(c, rules, a.id, 0, { mode = if mode ~= "" then mode else nil, ammo = 5 }))
-			local paid = if stance or a.cost_resource == "ammo" then 0 else a.cost
+			local paid = if stance or ult or a.cost_resource == "ammo" then 0 else a.cost
 			near(T, c.fighter.maxStamina - c.fighter.stamina, paid, a.id .. " cost")
 			local ev = Abilities.update(c, rules, at)[1]
 			T.eq(ev.kind, if stance then "stance_start" else "release", a.id)
 			T.ok(#ev.effects > 0, a.id)
-			if not stance then
+			if ult then
+				T.eq((select(2, Abilities.start(c, rules, a.id, at + 60000))), "not charged", a.id)
+			elseif not stance then
 				T.eq(ev.ammo, if a.cost_resource == "ammo" then a.cost else 0, a.id)
 				T.eq(Abilities.cooldownLeft(c, a.id, at), a.cooldown_s * 1000, a.id)
 				local ok, why = Abilities.start(c, rules, a.id, at + 1, { mode = ev.mode, ammo = 5 })
@@ -187,6 +207,98 @@ return function(T)
 		T.eq(Abilities.stat(c, "slow_pct", 500), 50)
 		T.eq(Abilities.stat(c, "slow_pct", 1500), 40)
 		T.eq(Abilities.stat(c, "slow_pct", 3000), 0)
+	end)
+
+	-- Ultimates ------------------------------------------------------------------------------------
+
+	T.test("ultimates: charge comes from fighting and time, and stops when full", function()
+		local c = charged("warrior", "war_standfast")
+		c.charge = 0
+		T.eq((select(2, Abilities.start(c, rules, "war_standfast", 0))), "not charged")
+		Abilities.gainCharge(c, rules, 100, 0)
+		near(T, Abilities.charge(c), 0.15)
+		Abilities.gainCharge(c, rules, 0, 100)
+		near(T, Abilities.charge(c), 0.35)
+		Abilities.update(c, rules, 100000)
+		near(T, Abilities.charge(c), 0.5, "15 more in 100 s")
+		Abilities.gainCharge(c, rules, 9999, 0)
+		T.eq(Abilities.charge(c), 1)
+		Abilities.update(c, rules, 200000)
+		T.eq(Abilities.charge(c), 1)
+		local minutes = 100 / rules.p.ult_charge_per_s / 60
+		T.ok(minutes > 10 and minutes < 14, "a 28-minute raid gives about two without a fight")
+	end)
+
+	T.test("ultimates: using one empties the charge; nothing charges without one equipped", function()
+		local c = charged("ranger", "rng_long_hunt")
+		local ev = use(c, "rng_long_hunt", 0)
+		T.eq(effect(ev, "reveal_moving").radius, 35)
+		T.ok(Abilities.charge(c) < 0.01)
+		c = caster("ranger", { "rng_snare" })
+		Abilities.gainCharge(c, rules, 500, 500)
+		Abilities.update(c, rules, 100000)
+		T.eq(Abilities.charge(c), 0)
+	end)
+
+	T.test("ultimates: a broken cast keeps its charge but waits; death loses it", function()
+		local c = charged("mage", "mag_false_dawn")
+		assert(Abilities.start(c, rules, "mag_false_dawn", 0))
+		T.ok(Abilities.charge(c) == 0, "taken at the start")
+		T.eq(Abilities.tookHit(c, rules, { kind = "hit", damage = 5 }, 500)[1].kind, "interrupted")
+		T.eq(Abilities.charge(c), 1)
+		T.eq((select(2, Abilities.start(c, rules, "mag_false_dawn", 600))), "cooldown")
+		assert(Abilities.start(c, rules, "mag_false_dawn", 10500))
+		T.eq(Abilities.cancel(c), true)
+		T.eq(Abilities.charge(c), 1, "letting go is free")
+		assert(Abilities.start(c, rules, "mag_false_dawn", 10600))
+		c.fighter.dead = true
+		Abilities.gainCharge(c, rules, 100, 100)
+		Abilities.update(c, rules, 11000)
+		T.eq(Abilities.charge(c), 0)
+	end)
+
+	T.test("ultimates: Standfast shields the Warrior and allies, and draws monsters", function()
+		local c, ally = charged("warrior", "war_standfast"), caster("mage", {})
+		local ev, t = use(c, "war_standfast", 0)
+		T.eq(c.fighter.shield, 50)
+		T.eq(c.fighter.shieldUntil, t + 10000)
+		for _, e in ev.effects do
+			if e.target == "allies" then
+				Abilities.receive(ally, rules, e, t)
+			end
+		end
+		T.eq(ally.fighter.shield, 50)
+		T.eq(effect(ev, "taunt").radius, 8)
+	end)
+
+	T.test("ultimates: Mirrorwalk hides in light and on the run until it ends or you attack", function()
+		local RUN = { dark = false, slow = false }
+		for _, attack in { false, true } do
+			local c = charged("rogue", "rog_mirrorwalk", { "rog_ambush" })
+			Abilities.update(c, rules, 0, RUN)
+			local ev, t = use(c, "rog_mirrorwalk", 0)
+			T.eq(effect(ev, "decoy").value, 3)
+			T.eq(Abilities.hidden(c), true)
+			if attack then
+				T.eq(Abilities.attackStarted(c, rules, t + 100).fromUnlit, true)
+			else
+				Abilities.update(c, rules, t + 2999, RUN)
+				T.eq(Abilities.hidden(c), true)
+				Abilities.update(c, rules, t + 3000, RUN)
+			end
+			T.eq(Abilities.hidden(c), false)
+		end
+	end)
+
+	T.test("ultimates: none is a damage multiplier, and none holds a player for more than 2 s", function()
+		for _, a in abilityRows do
+			if a.slot == "ultimate" then
+				for _, e in rules.effects[a.id] do
+					T.ok(not string.find(e.stat, "damage_mult") and e.stat ~= "heavy_damage_pct", a.id)
+					T.ok((e.stat ~= "root" and e.stat ~= "stagger") or e.duration_s <= 2, a.id)
+				end
+			end
+		end
 	end)
 
 	-- Warrior --------------------------------------------------------------------------------------

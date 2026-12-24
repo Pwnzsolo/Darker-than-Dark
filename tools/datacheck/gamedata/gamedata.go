@@ -141,6 +141,9 @@ var requiredCombatRules = []string{
 	"block_stamina_per_damage", "block_chip", "parry_window_ms", "feint_stamina", "stamina_regen_delay_ms",
 	"heavy_hold_ms", "plate_stamina_mult", "wall_bounce_recovery_ms", "rewind_cap_ms", "interp_delay_ms", "hit_hold_cap_ms", "sprint_speed_mult",
 	"sprint_stamina_per_s",
+	"dodge_stamina", "dodge_cooldown_ms", "dodge_cooldown_free_ms", "dodge_duration_ms", "dodge_distance_m",
+	"dodge_invuln_from_ms", "dodge_invuln_ms", "dodge_distance_mult_medium", "dodge_distance_mult_heavy",
+	"dodge_duration_mult_medium", "dodge_duration_mult_heavy",
 }
 
 var (
@@ -177,6 +180,9 @@ func (d *Data) Validate() []string {
 	}
 	if c := rules["armor_cap"].Float("value"); c <= 0 || c >= 1 {
 		bad("combat_rules: armor_cap must be between 0 and 1, got %v", c)
+	}
+	if safe := rules["dodge_invuln_from_ms"].Float("value") + rules["dodge_invuln_ms"].Float("value"); safe >= rules["dodge_duration_ms"].Float("value") {
+		bad("combat_rules: a dodge must end with a part that can be punished")
 	}
 
 	// light palettes: colours are 6-digit hex, numbers positive

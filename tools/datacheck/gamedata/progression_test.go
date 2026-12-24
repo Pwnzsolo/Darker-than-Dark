@@ -20,7 +20,11 @@ func TestProgressionValidatorCatchesBadData(t *testing.T) {
 		{func(d *Data) *Table { return d.Unlocks }, 0, "unlock", "war_brace", "war_brace is listed twice"},
 		{func(d *Data) *Table { return d.Unlocks }, 0, "unlock", "war_brace", "war_hold_the_line never opens"},
 		{func(d *Data) *Table { return d.Unlocks }, 0, "level", "3", "warrior must start with its signature"},
-		{func(d *Data) *Table { return d.Unlocks }, 7, "level", "4", "opens 0 things at level 3"},
+		{func(d *Data) *Table { return d.Unlocks }, 9, "level", "4", "opens 0 things at level 3"},
+		{func(d *Data) *Table { return d.Classes }, 0, "ability_slots", "5", "a new warrior cannot fill every slot"},
+		{func(d *Data) *Table { return d.Abilities }, 6, "cost_resource", "stamina", "war_standfast is an ultimate"},
+		{func(d *Data) *Table { return d.Abilities }, 6, "slot", "ability", "warrior has 7 abilities"},
+		{func(d *Data) *Table { return d.Abilities }, 6, "slot", "ult", "invalid slot"},
 		{func(d *Data) *Table { return d.ProfileRules }, 2, "value", "20", "has 15 levels, want 20"},
 	} {
 		d, err := Load("../../../Data")

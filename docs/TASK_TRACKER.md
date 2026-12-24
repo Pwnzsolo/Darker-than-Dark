@@ -59,7 +59,7 @@ M0 tasks T-005, T-007, T-008, T-009 and T-012 were Unreal-specific and are close
 | T-039 | Playtest fixes: no hits or tracking through walls, visible rope climb to town, windows close with menu, tooltip at cursor | Lead | in review | | Michael replays and confirms |
 | T-040 | Perfect block: clear feedback, stagger for a counter, faster riposte | Lead | in review | T-035 | Michael feels it |
 | T-041 | Dodge roll wiring (rules K-13) | Lead | todo | K-13 | Roll avoids a swing in play |
-| T-042 | Visible worn gear (armour and weapons on the avatar) | Lead + laptop | doing | | Equipped gear shows in first and third person |
-| T-043 | Ability hotbar Q E R Z X, belt 1-5, mobile buttons, Controls menu | Lead | todo | K-12, K-14, K-15 | All usable on PC and mobile |
+| T-042 | Visible worn gear (armour and weapons on the avatar) | Lead + laptop | done | | Equipped gear shows in first and third person |
+| T-043 | Ability hotbar Q E R Z X, belt 1-5, mobile buttons, Controls menu | Lead | doing | K-12, K-14, K-15 | All usable on PC and mobile |
 | T-044 | Town Square greybox: arrival, stash, merchants, crafter, smith, party board, raid gate | Lead + laptop | todo | K-17 | Extract, trade, form a party, queue again |
 | T-045 | Ancestry in character setup and appearance | Lead | todo | K-16 | Lineage shows on the avatar and applies bonuses |
