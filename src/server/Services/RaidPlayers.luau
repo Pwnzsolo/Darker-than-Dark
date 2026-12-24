@@ -400,6 +400,7 @@ end
 local rollRay = RaycastParams.new()
 rollRay.FilterType = Enum.RaycastFilterType.Exclude
 rollRay.RespectCanCollide = true
+local ROLL_RAYS = { 0, -2.6 } -- from the root: chest height, and knee height for chests and barrels
 
 -- Move a rolling character along its path (outside the simulation: it writes the root's CFrame).
 -- A wall in the way ends the roll there.
@@ -422,12 +423,13 @@ local function moveRoll(rp: RaidPlayer, now: number)
 	rollRay.FilterDescendantsInstances = { c.model }
 	local step = target - from
 	if step.Magnitude > 1e-3 then
-		local hit = workspace:Raycast(from, step + step.Unit * 1.2, rollRay)
-		if hit then
-			Dodge.stop(c.dodge, now)
-			rp.roll = nil
-			c.model:SetAttribute("Rolling", nil)
-			return
+		for _, y in ROLL_RAYS do
+			if workspace:Raycast(from + Vector3.new(0, y, 0), step + step.Unit * 1.2, rollRay) then
+				Dodge.stop(c.dodge, now)
+				rp.roll = nil
+				c.model:SetAttribute("Rolling", nil)
+				return
+			end
 		end
 	end
 	local d = roll.path.dir

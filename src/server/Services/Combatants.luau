@@ -37,6 +37,7 @@ export type Combatant = {
 	onActive: ((Combatant, number) -> ())?, -- (self, now ms) once when an attack turns active
 	dodge: any?, -- Core/Dodge state (players): hits pass through during a roll's safe part
 	wasActive: boolean?,
+	dodgedBy: { attack: any, targets: { [Combatant]: boolean } }?, -- who already rolled through this attack
 }
 
 local Combatants = {}
@@ -317,7 +318,16 @@ local function swing(c: Combatant, now: number)
 	for target in best do
 		if target.dodge and Dodge.invulnerable(target.dodge, rules, now) then
 			best[target] = nil
-			table.insert(pendingFeedback, { "dodged", 0, target.model, c.model })
+			-- a swing touches its target for several steps: tell the players once per attack
+			local told = c.dodgedBy
+			if told == nil or told.attack ~= c.fighter.attack then
+				told = { attack = c.fighter.attack, targets = {} }
+				c.dodgedBy = told
+			end
+			if not told.targets[target] then
+				told.targets[target] = true
+				table.insert(pendingFeedback, { "dodged", 0, target.model, c.model })
+			end
 		end
 	end
 	for target, zone in best do

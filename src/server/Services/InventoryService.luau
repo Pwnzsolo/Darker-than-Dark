@@ -147,17 +147,24 @@ local function begin(rp: RaidPlayers.RaidPlayer, row: any, take: () -> boolean)
 	local job = { done = time() + row.use_ms / 1000, health = c.fighter.health }
 	using[player] = job
 	c.model:SetAttribute("UsingItem", row.item)
-	task.delay(row.use_ms / 1000, function()
-		if using[player] ~= job then
-			return
+	task.spawn(function()
+		-- checked all along: a quick swing would be over again by the end
+		local spoiled = false
+		while time() < job.done and not spoiled do
+			task.wait(math.min(0.1, job.done - time()))
+			if using[player] ~= job then
+				return
+			end
+			if not (rp.combatant == c and rp.state == "alive") then
+				using[player] = nil
+				return
+			end
+			local f = c.fighter
+			spoiled = f.health < job.health or f.phase ~= "idle"
 		end
 		using[player] = nil
-		if not (rp.combatant == c and rp.state == "alive") then
-			return
-		end
 		c.model:SetAttribute("UsingItem", nil)
-		local f = c.fighter
-		if f.health < job.health or f.phase ~= "idle" then
+		if spoiled then
 			RaidPlayers.notify(player, "Interrupted.")
 			return
 		end
