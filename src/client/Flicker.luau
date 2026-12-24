@@ -29,23 +29,35 @@ function Flicker.start()
 			add(inst)
 		end
 	end)
-	-- Shadows only on big lights near the camera: shadow-casting lights are the main frame cost.
-	local SHADOW_RANGE = 70
+	-- Shadow-casting lights are the main frame cost, and the first few cost the most: only the
+	-- nearest few big lights cast shadows. A light already casting keeps it until it drops out of
+	-- the nearest MAX + 1, so shadows don't flicker on and off at the boundary.
+	local MAX_SHADOW_LIGHTS = 2
 	local nextShadowCheck = 0
 	RunService.RenderStepped:Connect(function()
 		local t = os.clock()
 		if t >= nextShadowCheck then
 			nextShadowCheck = t + 0.25
 			local cam = (workspace.CurrentCamera :: Camera).CFrame.Position
+			local list = {}
 			for light in base do
-				if light:GetAttribute("CastsShadow") then
-					local p = light.Parent
-					local near = p ~= nil
-						and p:IsA("BasePart")
-						and (p.Position - cam).Magnitude < SHADOW_RANGE
-					if light.Shadows ~= near then
-						light.Shadows = near
-					end
+				local p = light.Parent
+				if light:GetAttribute("CastsShadow") and p and p:IsA("BasePart") then
+					table.insert(list, { light = light, d = (p.Position - cam).Magnitude })
+				end
+			end
+			table.sort(list, function(a, b)
+				return a.d < b.d
+			end)
+			local on = 0
+			for rank, e in list do
+				local want = rank <= MAX_SHADOW_LIGHTS
+					or (e.light.Shadows and rank <= MAX_SHADOW_LIGHTS + 1 and on < MAX_SHADOW_LIGHTS + 1)
+				if want then
+					on += 1
+				end
+				if e.light.Shadows ~= want then
+					e.light.Shadows = want
 				end
 			end
 		end
