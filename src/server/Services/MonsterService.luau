@@ -55,6 +55,11 @@ local function buildModel(row: any): Model
 		desc.LeftArmColor, desc.RightArmColor, desc.LeftLegColor, desc.RightLegColor = ash, ash, ash, ash
 		model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false -- saved models may be anchored; monsters must move
+		end
+	end
 	if not model:FindFirstChildOfClass("Humanoid") then
 		Instance.new("Humanoid").Parent = model
 	end

@@ -20,14 +20,38 @@ type Rig = {
 	weapon: Model?,
 	weaponId: string?,
 	trail: Trail?,
-	waist: Motor6D?,
-	waistC0: CFrame,
-	shoulder: Motor6D?,
-	shoulderC0: CFrame,
+	waist: Joint?,
+	shoulder: Joint?,
 	lastPhase: string,
 }
 
 local rigs: { [Model]: Rig } = {}
+
+-- A joint we can offset: Motor6D (C0) or AnimationConstraint (Attachment0.CFrame), whichever the rig uses.
+type Joint = { set: (CFrame) -> (), base: CFrame, current: CFrame }
+
+local function joint(inst: Instance?): Joint?
+	if inst and inst:IsA("Motor6D") then
+		local m = inst
+		return {
+			base = m.C0,
+			current = CFrame.new(),
+			set = function(cf)
+				m.C0 = cf
+			end,
+		}
+	elseif inst and inst:IsA("AnimationConstraint") and inst.Attachment0 then
+		local a = inst.Attachment0 :: Attachment
+		return {
+			base = a.CFrame,
+			current = CFrame.new(),
+			set = function(cf)
+				a.CFrame = cf
+			end,
+		}
+	end
+	return nil
+end
 local A = CFrame.Angles
 local rad = math.rad
 
@@ -103,14 +127,15 @@ local function equipWeapon(rig: Rig, templateId: string?)
 	local grip = Instance.new("Weld")
 	grip.Part0, grip.Part1 = rig.hand, main
 	grip.C0 = GRIP.idle
+	grip.C1 = main.PivotOffset -- asset models orient themselves with the pivot, not the part frame
 	grip.Parent = main
 	-- trail along the blade, shown only during strikes
 	local _, size = model:GetBoundingBox()
 	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, size.Y * 0.35, 0)
+	a0.CFrame = main.PivotOffset * CFrame.new(0, size.Y * 0.35, 0)
 	a0.Parent = main
 	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, size.Y * 0.95, 0)
+	a1.CFrame = main.PivotOffset * CFrame.new(0, size.Y * 0.95, 0)
 	a1.Parent = main
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = a0, a1
@@ -132,8 +157,8 @@ local function attach(character: Model)
 	end
 	local upper = character:FindFirstChild("UpperTorso")
 	local arm = character:FindFirstChild("RightUpperArm")
-	local waist = upper and upper:FindFirstChild("Waist") :: Motor6D?
-	local shoulder = arm and arm:FindFirstChild("RightShoulder") :: Motor6D?
+	local waist = joint(upper and upper:FindFirstChild("Waist"))
+	local shoulder = joint(arm and arm:FindFirstChild("RightShoulder"))
 	local rig: Rig = {
 		character = character,
 		hand = hand,
@@ -142,9 +167,7 @@ local function attach(character: Model)
 		weaponId = nil,
 		trail = nil,
 		waist = waist,
-		waistC0 = if waist then waist.C0 else CFrame.new(),
 		shoulder = shoulder,
-		shoulderC0 = if shoulder then shoulder.C0 else CFrame.new(),
 		lastPhase = "idle",
 	}
 	rigs[character] = rig
@@ -189,11 +212,11 @@ function WeaponVisuals.start()
 				rig.grip.C0 = rig.grip.C0:Lerp(GRIP[key], alpha)
 			end
 			local body = BODY[key] or BODY.idle
-			if rig.waist then
-				rig.waist.C0 = rig.waist.C0:Lerp(rig.waistC0 * body[1], alpha)
-			end
-			if rig.shoulder then
-				rig.shoulder.C0 = rig.shoulder.C0:Lerp(rig.shoulderC0 * body[2], alpha)
+			for i, j in { rig.waist, rig.shoulder } do
+				if j then
+					j.current = j.current:Lerp(body[i], alpha)
+					pcall(j.set, j.base * j.current)
+				end
 			end
 			if rig.trail then
 				rig.trail.Enabled = phase == "active"
