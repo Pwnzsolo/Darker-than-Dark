@@ -69,6 +69,8 @@ func readTable(dir, rel string) (*Table, error) {
 type Data struct {
 	Projectiles *Table
 
+	Contracts, Guilds, GuildRanks *Table
+
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
 	Classes, Abilities, Perks, CombatRules, CarryRules, Bags, LightPalettes             *Table
 	Effects, ClassRules                                                                 *Table
@@ -98,6 +100,9 @@ func Load(dir string) (*Data, error) {
 		{&d.LootTables, "Loot/loot_tables.csv"},
 		{&d.Families, "Loot/families.csv"},
 		{&d.Enemies, "Enemies/enemies.csv"},
+		{&d.Contracts, "Town/contracts.csv"},
+		{&d.Guilds, "Town/guilds.csv"},
+		{&d.GuildRanks, "Town/guild_ranks.csv"},
 		{&d.Attacks, "Combat/attacks.csv"},
 		{&d.Projectiles, "Combat/projectiles.csv"},
 		{&d.CombatRules, "Combat/combat_rules.csv"},
@@ -354,6 +359,7 @@ func (d *Data) Validate() []string {
 	}
 
 	errs = append(errs, d.validateProjectiles()...)
+	errs = append(errs, d.validateContracts()...)
 
 	monsters := map[string]bool{} // monster attacks use the enemy id without "en_" as family
 	for _, r := range d.Enemies.Rows {
