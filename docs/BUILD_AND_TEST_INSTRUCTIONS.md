@@ -15,6 +15,9 @@ rojo serve                      # then click Connect in Studio's Rojo plugin; ed
 lune run tests/run              # pure-logic tests (loot, ledger fuzz, rng)
 stylua src tests                # format
 selene src                      # lint
+rojo sourcemap default.project.json -o sourcemap.json
+curl -fsSLo globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.d.luau
+luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src/shared/Core   # type check
 ```
 After changing any CSV in `/Data`:
 ```

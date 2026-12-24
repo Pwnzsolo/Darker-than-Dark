@@ -69,7 +69,7 @@ end
 Loot.rollsRarity = rollsRarity
 
 function Loot.rollRarity(idx: Index, rng: any, sourceTier: string, layer: number): number
-	local row = nil
+	local row: any = nil
 	for _, r in idx.data.rarityWeights do
 		if r.source_tier == sourceTier and r.layer <= layer then
 			if row == nil or r.layer > row.layer then
@@ -82,7 +82,7 @@ function Loot.rollRarity(idx: Index, rng: any, sourceTier: string, layer: number
 	end
 	local total = 0
 	for _, k in RARITY_COLS do
-		total += row[k]
+		total += row[k] :: number
 	end
 	local n = rng:int(0, total - 1)
 	for i, k in RARITY_COLS do
