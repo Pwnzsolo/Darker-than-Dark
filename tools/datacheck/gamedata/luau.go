@@ -39,6 +39,7 @@ var LuauSources = map[string]string{
 	"Raid/RaidTimeline.luau":   "Raid/raid_timeline.csv",
 	"Raid/Extractions.luau":    "Raid/extractions.csv",
 	"Raid/RaidRules.luau":      "Raid/raid_rules.csv",
+	"World/LightPalettes.luau": "World/light_palettes.csv",
 }
 
 var goUnicodeEscape = regexp.MustCompile(`\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})`)
@@ -61,7 +62,7 @@ func luauValue(col, v string) string {
 		}
 		return "{ " + strings.Join(q, ", ") + " }"
 	}
-	if !textColumns[col] && v != "" {
+	if !textColumns[col] && !strings.HasSuffix(col, "_hex") && v != "" {
 		if _, err := strconv.ParseFloat(v, 64); err == nil {
 			return v
 		}

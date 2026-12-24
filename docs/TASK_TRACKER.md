@@ -53,3 +53,5 @@ M0 tasks T-005, T-007, T-008, T-009 and T-012 were Unreal-specific and are close
 | T-033 | Lag compensation (rewind) for player-vs-player hits | Lead | todo | T-030 | C1 swing matrix at 150 ms |
 | T-034 | 4-player playtest + Michael feel check (C6) | Michael + Lead | todo | T-030 | Sign-off or change list |
 | T-035 | Parry feel under latency: measured ~100 ms input-to-guard delay locally; revisit window/rewind with T-033 | Lead | todo | T-033 | Parry succeeds reliably at 150 ms simulated latency |
+| T-036 | Light fixtures with colour palettes: 8 kinds (wall torch, iron sconce, lantern, candles, candelabra, brazier, chandelier, crystal), palettes in Data/World/light_palettes.csv, code fallbacks plus Studio-built models in assets/lights | Lead + laptop | in progress | | Every room lit by fixtures; palette swap changes flame, glass, particles and light |
+| T-037 | First-person view model: arm and weapon drawn in camera space with swing, block and stagger poses | Lead | in progress | | Swings read clearly in first person; Michael feel check |

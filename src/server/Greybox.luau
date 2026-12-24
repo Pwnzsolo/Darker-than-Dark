@@ -5,20 +5,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sounds"))
-
-local function crackle(parent: BasePart)
-	local s = Instance.new("Sound")
-	s.Name = "Crackle"
-	s.SoundId = Sounds.fire.id
-	s.Volume = Sounds.fire.volume
-	s.Looped = true
-	s.RollOffMinDistance = 4
-	s.RollOffMaxDistance = 28
-	s.TimePosition = math.random() * 60
-	s.Parent = parent
-	s:Play()
-end
+local Lights = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Lights"))
 
 local Greybox = {}
 
@@ -77,67 +64,6 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?)
 	else
 		seg(0, len)
 	end
-end
-
--- Wall sconce: a bracket and a flickering flame on a wall face.
-local function sconce(parent: Instance, pos: Vector3, facing: Vector3)
-	local cf = CFrame.lookAt(pos, pos + facing)
-	local bracket = part(
-		parent,
-		"Sconce",
-		Vector3.new(0.4, 1.2, 0.8),
-		cf * CFrame.new(0, 0, -0.3),
-		Color3.fromRGB(40, 36, 32),
-		Enum.Material.Metal
-	)
-	local flame = part(
-		parent,
-		"Flame",
-		Vector3.new(0.5, 0.8, 0.5),
-		cf * CFrame.new(0, 0.9, -0.6),
-		Color3.fromRGB(255, 140, 50),
-		Enum.Material.Neon
-	)
-	flame.CanCollide = false
-	flame.CastShadow = false
-	bracket.CastShadow = false
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 170, 110)
-	light.Range = 20
-	light.Brightness = 1.3
-	light.Shadows = true
-	light.Parent = flame
-	CollectionService:AddTag(light, "Flicker")
-end
-
-local function brazier(parent: Instance, pos: Vector3)
-	local p = part(
-		parent,
-		"Brazier",
-		Vector3.new(2, 3, 2),
-		CFrame.new(pos + Vector3.new(0, 1.5, 0)),
-		Color3.fromRGB(70, 50, 30),
-		Enum.Material.Metal
-	)
-	local fire = part(
-		parent,
-		"Embers",
-		Vector3.new(1.6, 0.4, 1.6),
-		CFrame.new(pos + Vector3.new(0, 3.2, 0)),
-		Color3.fromRGB(255, 120, 40),
-		Enum.Material.Neon
-	)
-	fire.CanCollide = false
-	fire.CastShadow = false
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 150, 80)
-	light.Range = 26
-	light.Brightness = 1.8
-	light.Shadows = true
-	light.Parent = fire
-	crackle(fire)
-	CollectionService:AddTag(light, "Flicker")
-	return p
 end
 
 -- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container.
@@ -341,12 +267,27 @@ function Greybox.build(): Folder
 		end
 	end
 
+	-- light palette per room (Data/World/light_palettes.csv). Mostly warm fire, with a few rooms in
+	-- other colours to try the palettes out; later levels pick their own mix.
+	local ROOM_THEMES = {
+		["0,0"] = "ember",
+		["2,0"] = "ember",
+		["0,2"] = "ember",
+		["2,2"] = "ember",
+		["1,1"] = "hearth",
+		["1,0"] = "ghostfire",
+		["0,1"] = "arcane",
+		["2,1"] = "witchlight",
+		["1,2"] = "bloodfire",
+	}
+
 	-- room contents
 	local spawnRooms = { ["0,0"] = true, ["2,0"] = true, ["0,2"] = true, ["2,2"] = true }
 	for i = 0, GRID - 1 do
 		for j = 0, GRID - 1 do
 			local centre = origin + Vector3.new((i + 0.5) * ROOM, 0, (j + 0.5) * ROOM)
 			local key = i .. "," .. j
+			local theme = ROOM_THEMES[key] or "ember"
 			if spawnRooms[key] then
 				local s = Instance.new("SpawnLocation")
 				s.Anchored = true
@@ -357,7 +298,12 @@ function Greybox.build(): Folder
 				s.Transparency = 0.6
 				s.Color = FLOOR
 				s.Parent = map
-				brazier(map, centre + Vector3.new(ROOM / 2 - 5, 0, ROOM / 2 - 5))
+				Lights.place(
+					"brazier_bowl",
+					theme,
+					CFrame.new(centre + Vector3.new(ROOM / 2 - 5, 0, ROOM / 2 - 5)),
+					map
+				)
 			elseif key == "1,0" or key == "0,1" or key == "2,1" or key == "1,2" then
 				local s = part(
 					map,
@@ -382,12 +328,50 @@ function Greybox.build(): Folder
 				)
 				lift:SetAttribute("Kind", "lift")
 				CollectionService:AddTag(lift, "Extraction")
-				brazier(map, centre + Vector3.new(9, 0, 9))
-				brazier(map, centre + Vector3.new(-9, 0, -9))
+				Lights.place("brazier_bowl", theme, CFrame.new(centre + Vector3.new(9, 0, 9)), map)
+				Lights.place("brazier_bowl", theme, CFrame.new(centre + Vector3.new(-9, 0, -9)), map)
 			end
-			-- a sconce on two walls of every room so no room is pitch black
-			sconce(map, centre + Vector3.new(10, 7, -ROOM / 2 + WALL_T / 2 + 0.2), Vector3.new(0, 0, 1))
-			sconce(map, centre + Vector3.new(-ROOM / 2 + WALL_T / 2 + 0.2, 7, 12), Vector3.new(1, 0, 0))
+			-- wall lights on two walls of every room so no room is pitch black
+			local wallKind = if (i + j) % 2 == 0 then "wall_torch" else "wall_sconce_iron"
+			local w1 = centre + Vector3.new(10, 7, -ROOM / 2 + WALL_T / 2)
+			local w2 = centre + Vector3.new(-ROOM / 2 + WALL_T / 2, 7, 12)
+			Lights.place(wallKind, theme, CFrame.lookAt(w1, w1 + Vector3.new(0, 0, 1)), map)
+			Lights.place(wallKind, theme, CFrame.lookAt(w2, w2 + Vector3.new(1, 0, 0)), map)
+			-- a ceiling light in the middle, so a room reads through its doorways from the next room
+			local ceiling = centre + Vector3.new(0, WALL_H, 0)
+			if theme == "arcane" then
+				Lights.place("glow_crystal", theme, CFrame.new(centre + Vector3.new(-6, 0, 4)), map)
+				Lights.place(
+					"glow_crystal",
+					theme,
+					CFrame.new(centre + Vector3.new(7, 0, -5)) * CFrame.Angles(0, 2, 0),
+					map
+				)
+			elseif key == "1,1" then
+				for _, c in { Vector3.new(-6, 0, 6), Vector3.new(6, 0, -6) } do
+					Lights.place("hanging_lantern", theme, CFrame.new(ceiling + c), map, { noSound = true })
+				end
+			elseif not spawnRooms[key] then
+				Lights.place("chandelier", theme, CFrame.new(ceiling), map, { range = 1.3 })
+			else
+				Lights.place(
+					"hanging_lantern",
+					theme,
+					CFrame.new(ceiling + Vector3.new(-4, 0, -4)),
+					map,
+					{ noSound = true, range = 1.3 }
+				)
+			end
+			-- small lights on the dressing
+			Lights.place(
+				"candle_cluster",
+				theme,
+				CFrame.new(centre + Vector3.new(-ROOM / 2 + 3, 3, ROOM / 2 - 4)),
+				map
+			)
+			if (i + j) % 2 == 1 then
+				Lights.place("candelabra", theme, CFrame.new(centre + Vector3.new(ROOM / 2 - 4, 0, -16)), map)
+			end
 			-- dressing: pillars in the corners, rubble, barrels, a banner
 			if not spawnRooms[key] and key ~= "1,1" then
 				for _, c in { Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
@@ -424,12 +408,12 @@ function Greybox.build(): Folder
 	Lighting.EnvironmentSpecularScale = 0.3
 	Lighting.GlobalShadows = true
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.45
+	atmosphere.Density = 0.3
 	atmosphere.Offset = 0
 	atmosphere.Color = Color3.fromRGB(18, 20, 26)
 	atmosphere.Decay = Color3.fromRGB(10, 8, 8)
 	atmosphere.Glare = 0
-	atmosphere.Haze = 2
+	atmosphere.Haze = 1
 	atmosphere.Parent = Lighting
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Contrast = 0.15

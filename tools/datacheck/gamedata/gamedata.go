@@ -68,7 +68,7 @@ func readTable(dir, rel string) (*Table, error) {
 // Data is the full design data set.
 type Data struct {
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
-	Classes, Abilities, Perks, CombatRules, CarryRules, Bags                            *Table
+	Classes, Abilities, Perks, CombatRules, CarryRules, Bags, LightPalettes             *Table
 
 	TemplateByID map[string]Row
 	FamilyGroup  map[string][]string // group -> template families
@@ -96,6 +96,7 @@ func Load(dir string) (*Data, error) {
 		{&d.Classes, "Classes/classes.csv"},
 		{&d.Abilities, "Classes/abilities.csv"},
 		{&d.Perks, "Classes/perks.csv"},
+		{&d.LightPalettes, "World/light_palettes.csv"},
 	}
 	for _, f := range files {
 		t, err := readTable(dir, f.rel)
@@ -160,6 +161,24 @@ func (d *Data) Validate() []string {
 	}
 	if c := rules["armor_cap"].Float("value"); c <= 0 || c >= 1 {
 		bad("combat_rules: armor_cap must be between 0 and 1, got %v", c)
+	}
+
+	// light palettes: colours are 6-digit hex, numbers positive
+	for _, r := range d.LightPalettes.Rows {
+		for _, c := range []string{"flame_hex", "light_hex", "glass_hex"} {
+			if _, err := strconv.ParseUint(r[c], 16, 32); err != nil || len(r[c]) != 6 {
+				bad("light_palettes: %s has bad %s %q", r["id"], c, r[c])
+			}
+		}
+		if r.Float("brightness") <= 0 || r.Float("range_m") <= 0 || r.Float("range_m") > 17 {
+			bad("light_palettes: %s needs brightness > 0 and 0 < range_m <= 17 (60 studs)", r["id"])
+		}
+		if f := r.Float("flicker"); f < 0 || f > 1 {
+			bad("light_palettes: %s flicker must be 0..1", r["id"])
+		}
+	}
+	if len(d.LightPalettes.Rows) == 0 || d.LightPalettes.Rows[0]["id"] != "ember" {
+		bad("light_palettes: first row must be the default palette 'ember'")
 	}
 
 	// carry rules and bags

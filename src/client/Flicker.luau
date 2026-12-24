@@ -35,7 +35,8 @@ function Flicker.start()
 			if light.Parent then
 				local seed = seeds[light] or 0
 				local n = math.noise(t * 6 + seed, seed) * 0.5 + math.noise(t * 17 + seed, 3) * 0.2
-				light.Brightness = b * (1 + n * 0.35)
+				local amount = light:GetAttribute("Flicker")
+				light.Brightness = b * (1 + n * (if type(amount) == "number" then amount else 0.35))
 			else
 				base[light] = nil
 				seeds[light] = nil
