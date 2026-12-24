@@ -65,7 +65,8 @@ function RaidLedger.newRaid(id: string, budget: MintBudget): Raid
 	}
 end
 
--- Lanternhold, before teleport: mark the chosen items as in this raid.
+-- Lanternhold, before teleport: mark the chosen items as in this raid. An item left behind in an
+-- earlier raid that is still running is refused: someone there may yet loot it.
 function RaidLedger.escrow(profile: Profile, raidId: string, uids: { string }): (boolean, string?)
 	if profile.activeRaid ~= nil then
 		return false, "already_in_raid"
@@ -75,6 +76,9 @@ function RaidLedger.escrow(profile: Profile, raidId: string, uids: { string }): 
 		local it = profile.items[uid]
 		if not it or seen[uid] then
 			return false, "not_owned"
+		end
+		if it.raid ~= nil then
+			return false, "item_in_raid"
 		end
 		seen[uid] = true
 	end
