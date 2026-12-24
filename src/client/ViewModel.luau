@@ -27,7 +27,7 @@ local SCALE = 0.55
 local ELBOW = Vector3.new(1.9, -2.5, -1.1)
 
 -- Grip pose in camera space: X right, Y up, -Z forward. The weapon's +Y is its blade direction.
-local POSE = {
+local POSE: { [string]: CFrame } = {
 	idle = CFrame.new(1.05, -1.05, -2.2) * A(rad(-35), 0, rad(15)),
 	block = CFrame.new(0.55, -0.45, -2.1) * A(rad(-10), 0, rad(80)),
 	windup_left = CFrame.new(1.7, -0.25, -1.5) * A(rad(-20), 0, rad(-60)),
@@ -39,11 +39,12 @@ local POSE = {
 	recovery = CFrame.new(0.9, -1.3, -2.0) * A(rad(-60), 0, rad(20)),
 	stagger = CFrame.new(1.25, -1, -2.1) * A(rad(-25), 0, rad(-50)),
 }
-local SPEED = { windup = 9, active = 28, recovery = 9, stagger = 18, idle = 9, block = 16 }
+local SPEED: { [string]: number } =
+	{ windup = 9, active = 28, recovery = 9, stagger = 18, idle = 9, block = 16 }
 
 local function poseKey(m: Model): (string, string)
-	local phase = m:GetAttribute("CombatPhase") or "idle"
-	local dir = m:GetAttribute("SwingDir") or "left"
+	local phase = (m:GetAttribute("CombatPhase") :: string?) or "idle"
+	local dir = (m:GetAttribute("SwingDir") :: string?) or "left"
 	if m:GetAttribute("Blocking") then
 		return "block", "block"
 	elseif phase == "windup" or phase == "active" then

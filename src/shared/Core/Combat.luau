@@ -35,6 +35,11 @@ export type Fighter = {
 	blocking: boolean,
 	blockSince: number,
 
+	-- set by Core/Abilities
+	casting: boolean, -- no attacks or guard until the cast ends; a stagger or death clears it
+	shield: number, -- damage a Ward still absorbs
+	shieldUntil: number,
+
 	lastSpend: number,
 	lastUpdate: number,
 }
@@ -43,6 +48,8 @@ export type HitResult = {
 	kind: "ignored" | "parried" | "blocked" | "guard_broken" | "hit" | "killed",
 	damage: number,
 }
+
+export type FighterOpts = { armor: number?, plate: boolean?, team: string?, now: number? }
 
 -- Build rules from the generated CombatRules and Attacks tables.
 function Combat.rules(ruleRows: { any }, attackRows: { any }): Rules
@@ -56,11 +63,8 @@ function Combat.rules(ruleRows: { any }, attackRows: { any }): Rules
 	return r
 end
 
-function Combat.newFighter(
-	classRow: any,
-	opts: { armor: number?, plate: boolean?, team: string?, now: number? }?
-): Fighter
-	local o = opts or {}
+function Combat.newFighter(classRow: any, opts: FighterOpts?): Fighter
+	local o: FighterOpts = opts or {}
 	local now = o.now or 0
 	return {
 		health = classRow.base_health,
@@ -80,6 +84,9 @@ function Combat.newFighter(
 		hitThisSwing = {},
 		blocking = false,
 		blockSince = 0,
+		casting = false,
+		shield = 0,
+		shieldUntil = 0,
 		lastSpend = -math.huge,
 		lastUpdate = now,
 	}
@@ -138,6 +145,9 @@ function Combat.startAttack(f: Fighter, rules: Rules, attackId: string, now: num
 	if f.blocking then
 		return false, "blocking"
 	end
+	if f.casting then
+		return false, "casting"
+	end
 	local chaining = false
 	if f.phase == "recovery" and f.attack and f.attack.kind == "light" and a.kind == "light" then
 		chaining = f.phaseEnd - now <= f.attack.chain_window_ms and f.chain < 3
@@ -164,7 +174,7 @@ function Combat.startBlock(f: Fighter, rules: Rules, now: number): (boolean, str
 	if f.dead then
 		return false, "dead"
 	end
-	if f.phase ~= "idle" then
+	if f.phase ~= "idle" or f.casting then
 		return false, "busy"
 	end
 	if f.stamina <= 0 then
@@ -218,6 +228,7 @@ function Combat.stagger(f: Fighter, rules: Rules, ms: number, now: number)
 		return
 	end
 	f.blocking = false
+	f.casting = false
 	f.attack = nil
 	f.chain = 0
 	enter(f, "stagger", math.max(now + ms, if f.phase == "stagger" then f.phaseEnd else 0))
@@ -308,11 +319,17 @@ function Combat.resolveHit(
 	end
 
 	local damage = raw * (1 - Combat.armorReduction(rules, defender.armor))
+	if now < defender.shieldUntil then
+		local soaked = math.min(defender.shield, damage)
+		defender.shield -= soaked
+		damage -= soaked
+	end
 	defender.health -= damage
 	if defender.health <= 0 then
 		defender.health = 0
 		defender.dead = true
 		defender.blocking = false
+		defender.casting = false
 		defender.phase = "idle"
 		defender.attack = nil
 		return { kind = "killed", damage = damage }

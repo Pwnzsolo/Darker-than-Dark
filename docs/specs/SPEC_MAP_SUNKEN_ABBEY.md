@@ -13,6 +13,12 @@ An abbey that sank with Vael. Its upper cloister still catches grey light from t
 - Each layer has **fixed landmarks** (always in the same place, so players learn the map) and **flex slots** that pick one of 2–3 modules per raid. 3 authored layouts per layer × flex choices → roughly 50 distinct maps per layer while staying intentional.
 - Loot spawns, chest tiers, monster packs and secret doors are randomized per raid within each module's authored candidate spots.
 
+### Generated layouts (prototype)
+Until the authored layouts exist, `Core/Layout.luau` builds a raid map from a seed: a 4x4 to 6x6 grid of rooms, 2x1 halls and 2x2 halls.
+- **Guaranteed for every seed:** every room is reachable, spawns sit on the outer ring and never share a wall, each spawn has two ways out, and there is one Lift and at least one Rope Climb.
+- **Pacing:** the Lift takes the room furthest from the spawns, rooms next to a spawn hold at most one pack, dead ends favour loot, and shrines are guarded large chests.
+- **Tuning:** `Data/World/layout_rules.csv` (sizes, doors, distances), `layout_kinds.csv` (how often each room kind appears, what it holds, its light palettes) and `layout_packs.csv` (which monsters appear).
+
 ## 3. Layers
 
 ### Layer 1: The Cloister (~120 × 120 m, 6 team spawns around the edge)

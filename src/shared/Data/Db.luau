@@ -10,7 +10,7 @@ local Extraction = require(Core:WaitForChild("Extraction"))
 local Hollowed = require(Core:WaitForChild("Hollowed"))
 
 local function g(folder: string, name: string): any
-	return require(Generated:WaitForChild(folder):WaitForChild(name))
+	return (require :: any)(Generated:WaitForChild(folder):WaitForChild(name)) -- path built at runtime
 end
 
 local templates = g("Items", "ItemTemplates")

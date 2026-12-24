@@ -58,7 +58,7 @@ local rad = math.rad
 
 -- Weapon pose relative to the hand (the weapon's +Y is its blade direction). X near 180 lines the
 -- blade up with the forearm. These depend on the elbow bends in Poses.luau, so retune them together.
-local GRIP = {
+local GRIP: { [string]: CFrame } = {
 	idle = CFrame.new(0, -0.3, -0.2) * A(rad(-60), 0, 0),
 	block = CFrame.new(0, 0, -0.4) * A(rad(-172), rad(3), rad(45)),
 	windup_left = CFrame.new(0, 0, 0) * A(rad(178), 0, rad(-23)),
@@ -72,11 +72,12 @@ local GRIP = {
 }
 
 -- How quickly each pose is reached (higher = snappier). Strikes snap, wind-ups ease in.
-local SPEED = { windup = 8, active = 30, recovery = 10, stagger = 20, idle = 10, block = 18 }
+local SPEED: { [string]: number } =
+	{ windup = 8, active = 30, recovery = 10, stagger = 20, idle = 10, block = 18 }
 
 local function poseKey(m: Model): (string, string)
-	local phase = m:GetAttribute("CombatPhase") or "idle"
-	local dir = m:GetAttribute("SwingDir") or "left"
+	local phase = (m:GetAttribute("CombatPhase") :: string?) or "idle"
+	local dir = (m:GetAttribute("SwingDir") :: string?) or "left"
 	if m:GetAttribute("Blocking") then
 		return "block", "block"
 	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") then
@@ -173,10 +174,10 @@ local function attach(character: Model)
 	local monster = character:GetAttribute("Monster")
 	equipWeapon(
 		rig,
-		character:GetAttribute("WeaponTemplate") or (if monster then nil else "wpn_arming_sword")
+		(character:GetAttribute("WeaponTemplate") :: string?) or (if monster then nil else "wpn_arming_sword")
 	)
 	character:GetAttributeChangedSignal("WeaponTemplate"):Connect(function()
-		equipWeapon(rig, character:GetAttribute("WeaponTemplate"))
+		equipWeapon(rig, character:GetAttribute("WeaponTemplate") :: string?)
 	end)
 	character.Destroying:Connect(function()
 		rigs[character] = nil

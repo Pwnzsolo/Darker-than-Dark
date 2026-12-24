@@ -1,0 +1,70 @@
+package gamedata
+
+import (
+	"fmt"
+	"strconv"
+)
+
+// MaxLockdown is the longest one player may hold another in place, in seconds (SPEC_CLASSES section 4).
+const MaxLockdown = 2.0
+
+var effectWhen = set("cast", "active", "hit", "zone", "trap", "next_shot")
+var effectKinds = set("damage", "buff", "debuff", "control", "resource", "world")
+var requiredClassRules = []string{"hit_interrupt_cast_ms", "unlit_focus_per_s", "armed_shot_s", "max_traps"}
+
+// validateEffects checks that every ability does something and that its effects suit its kind.
+func (d *Data) validateEffects() []string {
+	var errs []string
+	bad := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
+
+	kind := map[string]string{}
+	for _, a := range d.Abilities.Rows {
+		kind[a["id"]] = a["kind"]
+	}
+	seen := map[string]bool{}
+	for _, e := range d.Effects.Rows {
+		id := e["ability"]
+		k, ok := kind[id]
+		if !ok {
+			bad("effects: unknown ability %q", id)
+			continue
+		}
+		seen[id] = true
+		if !effectWhen[e["when"]] || !effectKinds[e["kind"]] {
+			bad("effects: %s has invalid when %q or kind %q", id, e["when"], e["kind"])
+		}
+		if held := k == "stance" || k == "toggle"; held != (e["when"] == "active") {
+			bad("effects: %s is a %s but has a %q effect", id, k, e["when"])
+		}
+		if (k == "trap") != (e["when"] == "trap") {
+			bad("effects: %s is a %s but has a %q effect", id, k, e["when"])
+		}
+		v, err := strconv.ParseFloat(e["value"], 64)
+		if err != nil || v == 0 {
+			bad("effects: %s %s needs a value", id, e["stat"])
+		}
+		timed := (e["kind"] == "buff" || e["kind"] == "debuff") && e["when"] != "active"
+		if timed && e.Float("duration_s") <= 0 {
+			bad("effects: %s %s needs a duration", id, e["stat"])
+		}
+		if (e["stat"] == "stagger" || e["stat"] == "root") && e.Float("duration_s") > MaxLockdown {
+			bad("effects: %s holds a player for more than %.0f s", id, MaxLockdown)
+		}
+	}
+	for id := range kind {
+		if !seen[id] {
+			bad("effects: %s has no effects", id)
+		}
+	}
+
+	rules := map[string]bool{}
+	for _, r := range d.ClassRules.Rows {
+		rules[r["param"]] = r.Float("value") > 0
+	}
+	for _, k := range requiredClassRules {
+		if !rules[k] {
+			bad("class_rules: %s must be present and positive", k)
+		}
+	}
+	return errs
+}

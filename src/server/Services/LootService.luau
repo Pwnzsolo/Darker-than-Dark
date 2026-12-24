@@ -70,7 +70,7 @@ end
 
 local function contents(box: Box): Inventory.Container
 	if box.container == nil then
-		local items = {}
+		local items: { any } = {}
 		if box.tableId then
 			for _, d in Loot.roll(Db.loot, rng, box.tableId, box.tier or "container_small", box.layer) do
 				table.insert(items, {
@@ -145,10 +145,10 @@ local function addChest(inst: Instance)
 	if not anchor then
 		return
 	end
-	local box = register(anchor, inst:GetAttribute("Title") or "Chest", "Search", nil)
-	box.tableId = inst:GetAttribute("LootTable") or "lt_container_small"
-	box.tier = inst:GetAttribute("SourceTier") or "container_small"
-	box.layer = inst:GetAttribute("Layer") or Config.Layer
+	local box = register(anchor, (inst:GetAttribute("Title") :: string?) or "Chest", "Search", nil)
+	box.tableId = (inst:GetAttribute("LootTable") :: string?) or "lt_container_small"
+	box.tier = (inst:GetAttribute("SourceTier") :: string?) or "container_small"
+	box.layer = (inst:GetAttribute("Layer") :: any) or Config.Layer
 end
 
 -- Roll a loot table into a fresh container (monster drops).
@@ -234,7 +234,7 @@ local function corpseOf(source: Model?, floorY: number, position: Vector3): Mode
 			* CFrame.new(0, -size.Y * 0.05, 0)
 	)
 	-- the weapon was a client-side visual; lay a copy of it beside the body's hand
-	local weaponId = source:GetAttribute("WeaponTemplate")
+	local weaponId = source:GetAttribute("WeaponTemplate") :: string?
 	local t = weaponId and Db.items.templates[weaponId]
 	local hand = copy:FindFirstChild("RightHand") or copy:FindFirstChild("Right Arm")
 	if t and hand and hand:IsA("BasePart") then
@@ -309,7 +309,7 @@ function LootService.start()
 	end
 	CollectionService:GetInstanceAddedSignal("LootContainer"):Connect(addChest)
 
-	RaidPlayers.onDeath = function(rp, character)
+	RaidPlayers.onDeath = function(rp: any, character: Model)
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local body = Inventory.toBody(rp.inventory)
 		LootService.dropBody(

@@ -31,109 +31,111 @@ local function P(t: { [string]: { number } }): Pose
 	return table.freeze(out)
 end
 
-Poses.POSE = table.freeze({
-	idle = P({}),
-	block = P({
-		waist = { 0, 20, 0 },
-		neck = { -5, -15, 0 },
-		rShoulder = { 65, 0, -15 },
-		rElbow = { 50 },
-		lShoulder = { 65, 0, 20 },
-		lElbow = { 75 },
-	}),
-	-- "left" swings wind up on the right and sweep leftwards
-	windup_left = P({
-		waist = { 5, -45, 0 },
-		neck = { 0, 35, 0 },
-		rShoulder = { 100, 0, 30 },
-		rElbow = { 65 },
-		lShoulder = { 35, 0, -15 },
-		lElbow = { 30 },
-	}),
-	through_left = P({
-		waist = { -5, 0, 0 },
-		neck = { 0, 0, 0 },
-		rShoulder = { 72, 0, -5 },
-		rElbow = { 18 },
-		lShoulder = { 20, 0, -5 },
-		lElbow = { 20 },
-	}),
-	active_left = P({
-		waist = { -5, 40, 0 },
-		neck = { 0, -30, 0 },
-		rShoulder = { 65, 0, -45 },
-		rElbow = { 8 },
-		lShoulder = { 10, 0, -10 },
-		lElbow = { 25 },
-	}),
-	windup_right = P({
-		waist = { 5, 40, 0 },
-		neck = { 0, -30, 0 },
-		rShoulder = { 80, 0, -45 },
-		rElbow = { 70 },
-		lShoulder = { 20, 0, -10 },
-		lElbow = { 40 },
-	}),
-	through_right = P({
-		waist = { -5, 0, 0 },
-		rShoulder = { 72, 0, 10 },
-		rElbow = { 18 },
-		lShoulder = { 25, 0, 0 },
-		lElbow = { 25 },
-	}),
-	active_right = P({
-		waist = { -5, -40, 0 },
-		neck = { 0, 30, 0 },
-		rShoulder = { 65, 0, 45 },
-		rElbow = { 8 },
-		lShoulder = { 30, 0, -20 },
-		lElbow = { 30 },
-	}),
-	windup_overhead = P({
-		waist = { 12, 0, 0 },
-		neck = { -10, 0, 0 },
-		rShoulder = { 170, 0, 0 },
-		rElbow = { 75 },
-		lShoulder = { 120, 0, 20 },
-		lElbow = { 60 },
-	}),
-	through_overhead = P({
-		waist = { -5, 0, 0 },
-		rShoulder = { 125, 0, 0 },
-		rElbow = { 30 },
-		lShoulder = { 90, 0, 15 },
-		lElbow = { 35 },
-	}),
-	active_overhead = P({
-		waist = { -22, 0, 0 },
-		neck = { 12, 0, 0 },
-		rShoulder = { 60, 0, 0 },
-		rElbow = { 10 },
-		lShoulder = { 45, 0, 10 },
-		lElbow = { 25 },
-	}),
-	recovery = P({
-		waist = { -5, 0, 0 },
-		rShoulder = { 30, 0, 0 },
-		rElbow = { 30 },
-		lShoulder = { 10 },
-		lElbow = { 20 },
-	}),
-	stagger = P({
-		waist = { 16, 12, 0 },
-		neck = { -20, 10, 0 },
-		rShoulder = { -20, 0, 15 },
-		rElbow = { 25 },
-		lShoulder = { -10, 0, -35 },
-		lElbow = { 45 },
-	}),
-	-- overlay added on top of the current pose when hit, fading over a quarter second
-	flinch = P({
-		waist = { 18, 8, 0 },
-		neck = { -15, 0, 10 },
-		lShoulder = { 15, 0, -20 },
-	}),
-})
+Poses.POSE = (
+	table.freeze({
+		idle = P({}),
+		block = P({
+			waist = { 0, 20, 0 },
+			neck = { -5, -15, 0 },
+			rShoulder = { 65, 0, -15 },
+			rElbow = { 50 },
+			lShoulder = { 65, 0, 20 },
+			lElbow = { 75 },
+		}),
+		-- "left" swings wind up on the right and sweep leftwards
+		windup_left = P({
+			waist = { 5, -45, 0 },
+			neck = { 0, 35, 0 },
+			rShoulder = { 100, 0, 30 },
+			rElbow = { 65 },
+			lShoulder = { 35, 0, -15 },
+			lElbow = { 30 },
+		}),
+		through_left = P({
+			waist = { -5, 0, 0 },
+			neck = { 0, 0, 0 },
+			rShoulder = { 72, 0, -5 },
+			rElbow = { 18 },
+			lShoulder = { 20, 0, -5 },
+			lElbow = { 20 },
+		}),
+		active_left = P({
+			waist = { -5, 40, 0 },
+			neck = { 0, -30, 0 },
+			rShoulder = { 65, 0, -45 },
+			rElbow = { 8 },
+			lShoulder = { 10, 0, -10 },
+			lElbow = { 25 },
+		}),
+		windup_right = P({
+			waist = { 5, 40, 0 },
+			neck = { 0, -30, 0 },
+			rShoulder = { 80, 0, -45 },
+			rElbow = { 70 },
+			lShoulder = { 20, 0, -10 },
+			lElbow = { 40 },
+		}),
+		through_right = P({
+			waist = { -5, 0, 0 },
+			rShoulder = { 72, 0, 10 },
+			rElbow = { 18 },
+			lShoulder = { 25, 0, 0 },
+			lElbow = { 25 },
+		}),
+		active_right = P({
+			waist = { -5, -40, 0 },
+			neck = { 0, 30, 0 },
+			rShoulder = { 65, 0, 45 },
+			rElbow = { 8 },
+			lShoulder = { 30, 0, -20 },
+			lElbow = { 30 },
+		}),
+		windup_overhead = P({
+			waist = { 12, 0, 0 },
+			neck = { -10, 0, 0 },
+			rShoulder = { 170, 0, 0 },
+			rElbow = { 75 },
+			lShoulder = { 120, 0, 20 },
+			lElbow = { 60 },
+		}),
+		through_overhead = P({
+			waist = { -5, 0, 0 },
+			rShoulder = { 125, 0, 0 },
+			rElbow = { 30 },
+			lShoulder = { 90, 0, 15 },
+			lElbow = { 35 },
+		}),
+		active_overhead = P({
+			waist = { -22, 0, 0 },
+			neck = { 12, 0, 0 },
+			rShoulder = { 60, 0, 0 },
+			rElbow = { 10 },
+			lShoulder = { 45, 0, 10 },
+			lElbow = { 25 },
+		}),
+		recovery = P({
+			waist = { -5, 0, 0 },
+			rShoulder = { 30, 0, 0 },
+			rElbow = { 30 },
+			lShoulder = { 10 },
+			lElbow = { 20 },
+		}),
+		stagger = P({
+			waist = { 16, 12, 0 },
+			neck = { -20, 10, 0 },
+			rShoulder = { -20, 0, 15 },
+			rElbow = { 25 },
+			lShoulder = { -10, 0, -35 },
+			lElbow = { 45 },
+		}),
+		-- overlay added on top of the current pose when hit, fading over a quarter second
+		flinch = P({
+			waist = { 18, 8, 0 },
+			neck = { -15, 0, 10 },
+			lShoulder = { 15, 0, -20 },
+		}),
+	}) :: any
+) :: { [string]: Pose }
 
 local function blend(a: Pose, b: Pose, t: number): Pose
 	local out: Pose = {}

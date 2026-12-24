@@ -17,4 +17,7 @@ return table.freeze({
 	table.freeze({ id = "shield_bash", family = "shield", kind = "special", windup_ms = 200, active_ms = 120, recovery_ms = 400, chain_window_ms = 0, stamina = 15, damage_mult = 0.40, stagger_ms = 350 }),
 	table.freeze({ id = "parry", family = "any", kind = "defense", windup_ms = 0, active_ms = 150, recovery_ms = 0, chain_window_ms = 0, stamina = 0, damage_mult = 0.00, stagger_ms = 600 }),
 	table.freeze({ id = "hollowed_swipe", family = "hollowed", kind = "heavy", windup_ms = 500, active_ms = 200, recovery_ms = 700, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "bonewright_shot", family = "bonewright", kind = "heavy", windup_ms = 900, active_ms = 100, recovery_ms = 500, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "bonewright_volley", family = "bonewright", kind = "heavy", windup_ms = 1100, active_ms = 300, recovery_ms = 600, chain_window_ms = 0, stamina = 0, damage_mult = 0.50, stagger_ms = 0 }),
+	table.freeze({ id = "lampwraith_touch", family = "lampwraith", kind = "heavy", windup_ms = 450, active_ms = 150, recovery_ms = 600, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
 })

@@ -129,11 +129,11 @@ local function addSpawn(inst: Instance)
 	if not inst:IsA("BasePart") then
 		return
 	end
-	local row = Db.enemies[inst:GetAttribute("Enemy") or "en_hollowed"]
+	local row = Db.enemies[(inst:GetAttribute("Enemy") :: string?) or "en_hollowed"]
 	if not row then
 		return
 	end
-	for i = 1, inst:GetAttribute("Count") or 3 do
+	for i = 1, (inst:GetAttribute("Count") :: number?) or 3 do
 		local offset = Vector3.new(math.cos(i * 2.1) * 4, 0, math.sin(i * 2.1) * 4)
 		spawnOne(row, inst.Position + offset)
 	end
