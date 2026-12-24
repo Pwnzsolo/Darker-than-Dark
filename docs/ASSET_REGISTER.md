@@ -22,3 +22,14 @@ Columns: ID · Asset / pack · Type (mesh, texture, anim, audio, font, code) · 
 | Mixamo | Prototype animations | Free | Adobe terms; fine for prototyping |
 | Sonniss GDC audio bundles | SFX | Free | Royalty-free licence |
 | AI 3D generators (Meshy, Tripo, Hunyuan3D, etc.) | Props, concepts | Varies | Quality and licence vary; props only |
+
+## Creator Store assets in use (D-025) · 2026-12-24
+Full details, ids, creators and script checks: `assets/ASSETS.md`.
+| Asset | Id | Creator | Used for | Licence note |
+|---|---|---|---|---|
+| Steel Sword | 774495736 | glurbman | Arming Sword (held + icon) | Free Creator Store model; replace before launch if licence unclear |
+| heater shield | 17748540202 | pizzarolls11210 | Heater Shield | Free Creator Store model |
+| Medieval Shield | 97615965139101 | Ilves1555 | Buckler | Free Creator Store model |
+| Skeletal Warrior | 116600304253914 | cube3D | Hollowed body | Likely AI-generated; free |
+| R15 Sword Slash, Zombie idle/walk | 522635514, 616158929, 616168032 | Roblox | Animations | Roblox-owned |
+| Sounds (swings, hit, block, parry, footsteps, fire, lift) | see assets/ASSETS.md | Roblox, ProSoundEffects, YuvoNet, DistrokidOfficial, DailySoundsFX | SFX | Not yet listened to |

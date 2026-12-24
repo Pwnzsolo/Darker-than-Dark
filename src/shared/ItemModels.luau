@@ -313,8 +313,48 @@ local function specsFor(t: any): { Spec }
 	return { p(Vector3.new(1, 1, 1), C(0, 0, 0), IRON) }
 end
 
--- Build a model for an item template. Parts are anchored-off, non-colliding and massless.
+-- Items that use a free Creator Store model from ReplicatedStorage.Assets (D-025, assets/ASSETS.md).
+-- Those models are pivoted at the grip with the blade along +Y, like the procedural ones.
+local ASSET_FOR = {
+	wpn_arming_sword = "Sword",
+	off_heater_shield = "ShieldHeater",
+	off_buckler = "ShieldRound",
+}
+
+local function fromAssets(t: any): Model?
+	local name = ASSET_FOR[t.id]
+	local folder = name and game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local source = folder and folder:FindFirstChild(name :: string)
+	if not source or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	model.Name = t.id
+	local handle = model:FindFirstChild("Handle", true)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.Massless = true
+			d.CastShadow = false
+		elseif d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy() -- assets are script-free; this is a second guard
+		end
+	end
+	if handle and handle:IsA("BasePart") then
+		model.PrimaryPart = handle
+	end
+	return model
+end
+
+-- Build a model for an item template. Parts are anchored, non-colliding and massless.
 function ItemModels.build(t: any): Model
+	local asset = fromAssets(t)
+	if asset then
+		return asset
+	end
 	local model = Instance.new("Model")
 	model.Name = t.id
 	local root: BasePart? = nil

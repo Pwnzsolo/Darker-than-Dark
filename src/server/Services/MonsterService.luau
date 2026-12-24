@@ -36,16 +36,38 @@ local function toStuds(v: Hollowed.Vec): Vector3
 	return Vector3.new(v.x * S, v.y * S, v.z * S)
 end
 
--- Greybox look: default rig, ashen skin. No uploaded assets (D-023).
+-- The Hollowed use the free "Skeletal Warrior" model (assets/ASSETS.md); fallback is a default rig.
 local function buildModel(row: any): Model
-	local desc = Instance.new("HumanoidDescription")
-	local ash = Color3.fromRGB(96, 100, 88)
-	desc.HeadColor, desc.TorsoColor = ash, Color3.fromRGB(60, 58, 52)
-	desc.LeftArmColor, desc.RightArmColor, desc.LeftLegColor, desc.RightLegColor = ash, ash, ash, ash
-	local model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local source = assets and assets:FindFirstChild("Hollowed")
+	local model: Model
+	if source and source:IsA("Model") then
+		model = source:Clone()
+		for _, d in model:GetDescendants() do
+			if d:IsA("Script") or d:IsA("LocalScript") then
+				d:Destroy()
+			end
+		end
+	else
+		local desc = Instance.new("HumanoidDescription")
+		local ash = Color3.fromRGB(96, 100, 88)
+		desc.HeadColor, desc.TorsoColor = ash, Color3.fromRGB(60, 58, 52)
+		desc.LeftArmColor, desc.RightArmColor, desc.LeftLegColor, desc.RightLegColor = ash, ash, ash, ash
+		model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	end
+	if not model:FindFirstChildOfClass("Humanoid") then
+		Instance.new("Humanoid").Parent = model
+	end
+	local rootPart = model:FindFirstChild("HumanoidRootPart")
+	if rootPart and rootPart:IsA("BasePart") then
+		model.PrimaryPart = rootPart
+	end
 	model.Name = row.name
 	model:SetAttribute("Monster", row.id)
 	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	if not hum:FindFirstChildOfClass("Animator") then
+		Instance.new("Animator").Parent = hum
+	end
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.WalkSpeed = row.move_speed / 100 * S
 	hum.BreakJointsOnDeath = false

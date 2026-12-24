@@ -4,6 +4,21 @@
 -- wall bounces, chests in every room, a lift in the centre, spawns in the corners, and real darkness.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sounds"))
+
+local function crackle(parent: BasePart)
+	local s = Instance.new("Sound")
+	s.Name = "Crackle"
+	s.SoundId = Sounds.fire.id
+	s.Volume = Sounds.fire.volume
+	s.Looped = true
+	s.RollOffMinDistance = 4
+	s.RollOffMaxDistance = 28
+	s.TimePosition = math.random() * 60
+	s.Parent = parent
+	s:Play()
+end
 
 local Greybox = {}
 
@@ -117,6 +132,7 @@ local function brazier(parent: Instance, pos: Vector3)
 	light.Brightness = 1.8
 	light.Shadows = true
 	light.Parent = fire
+	crackle(fire)
 	CollectionService:AddTag(light, "Flicker")
 	return p
 end

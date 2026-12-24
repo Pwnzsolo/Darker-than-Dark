@@ -67,6 +67,8 @@ local function poseKey(m: Model): (string, string)
 	local dir = m:GetAttribute("SwingDir") or "left"
 	if m:GetAttribute("Blocking") then
 		return "block", "block"
+	elseif (phase == "windup" or phase == "active") and m:GetAttribute("AttackKind") == "light" then
+		return "idle", phase -- light attacks use the slash animation (Feel.luau); don't fight it
 	elseif phase == "windup" or phase == "active" then
 		local key = phase .. "_" .. dir
 		return if GRIP[key] then key else phase, phase

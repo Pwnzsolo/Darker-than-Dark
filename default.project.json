@@ -5,6 +5,21 @@
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      },
+      "Assets": {
+        "$className": "Folder",
+        "Sword": {
+          "$path": "assets/sword.rbxm"
+        },
+        "ShieldHeater": {
+          "$path": "assets/shield_heater.rbxm"
+        },
+        "ShieldRound": {
+          "$path": "assets/shield_round.rbxm"
+        },
+        "Hollowed": {
+          "$path": "assets/hollowed.rbxm"
+        }
       }
     },
     "ServerScriptService": {
