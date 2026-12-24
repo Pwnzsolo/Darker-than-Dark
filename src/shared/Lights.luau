@@ -595,7 +595,7 @@ function Lights.fill(paletteId: string?, pos: Vector3, parent: Instance): Part
 	local l = Instance.new("PointLight")
 	l.Name = "Fill"
 	l.Color = palette.light:Lerp(Color3.fromRGB(150, 150, 160), 0.4)
-	l.Brightness = 0.35
+	l.Brightness = 1.6
 	l.Range = 30
 	l.Shadows = false
 	l.Parent = p
