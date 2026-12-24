@@ -599,6 +599,7 @@ function Lights.fill(paletteId: string?, pos: Vector3, parent: Instance): Part
 	l.Range = 30
 	l.Shadows = false
 	l.Parent = p
+	CollectionService:AddTag(p, "RoomFill") -- the client switches off fills far from the camera
 	p.Parent = parent
 	return p
 end

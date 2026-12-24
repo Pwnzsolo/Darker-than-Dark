@@ -32,6 +32,7 @@ function Flicker.start()
 	-- Shadow-casting lights are the main frame cost, and the first few cost the most: only the
 	-- nearest few big lights cast shadows. Switches mostly happen out of view (measured on the laptop).
 	local MAX_SHADOW_LIGHTS = 2
+	local FILL_RANGE = 50
 	local nextShadowCheck = 0
 	RunService.RenderStepped:Connect(function()
 		local t = os.clock()
@@ -48,6 +49,16 @@ function Flicker.start()
 			table.sort(list, function(a, b)
 				return a.d < b.d
 			end)
+			-- room fills: only the rooms around the camera need one (each costs a few frames)
+			for _, fill in CollectionService:GetTagged("RoomFill") do
+				local l = fill:FindFirstChild("Fill")
+				if fill:IsA("BasePart") and l and l:IsA("Light") then
+					local near = (fill.Position - cam).Magnitude < FILL_RANGE
+					if l.Enabled ~= near then
+						l.Enabled = near
+					end
+				end
+			end
 			for rank, e in list do
 				local want = rank <= MAX_SHADOW_LIGHTS
 				if e.light.Shadows ~= want then
