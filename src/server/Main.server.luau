@@ -8,6 +8,7 @@ local Combatants = require(Services.Combatants)
 local RaidPlayers = require(Services.RaidPlayers)
 local LootService = require(Services.LootService)
 local ExtractionService = require(Services.ExtractionService)
+local MonsterService = require(Services.MonsterService)
 
 if workspace:GetAttribute("BuildGreybox") ~= false and not workspace:FindFirstChild("Map") then
 	Greybox.build()
@@ -16,8 +17,10 @@ end
 LootService.start()
 ExtractionService.start()
 RaidPlayers.start()
+MonsterService.start()
 
 local lastExtractionStep = 0
+local lastThink = 0
 local function step(dt: number)
 	local now = time()
 	RaidPlayers.step(now * 1000, dt)
@@ -25,6 +28,10 @@ local function step(dt: number)
 	if now - lastExtractionStep >= 0.2 then
 		lastExtractionStep = now
 		ExtractionService.step(now)
+	end
+	if now - lastThink >= 0.2 then
+		lastThink = now
+		MonsterService.think(now)
 	end
 end
 

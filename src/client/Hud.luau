@@ -119,7 +119,7 @@ function Hud.start()
 	local stamina = bar(gui, -46, Color3.fromRGB(200, 170, 70))
 	local weight = label(gui, "", UDim2.fromOffset(260, 18), UDim2.new(0, 24, 1, -30))
 	weight.TextXAlignment = Enum.TextXAlignment.Left
-	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.new(0.2, 0, 0.12, 0))
+	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
 	local hint = label(
 		gui,
 		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · Tab bag",

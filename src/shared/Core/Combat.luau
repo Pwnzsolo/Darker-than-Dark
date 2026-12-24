@@ -24,6 +24,7 @@ export type Fighter = {
 	plate: boolean,
 	team: string?,
 	dead: boolean,
+	zoneMult: { [string]: number }?, -- per-zone overrides (e.g. Hollowed take x2 to the head)
 
 	phase: Phase,
 	phaseEnd: number,
@@ -71,6 +72,7 @@ function Combat.newFighter(
 		plate = o.plate or false,
 		team = o.team,
 		dead = false,
+		zoneMult = nil,
 		phase = "idle",
 		phaseEnd = 0,
 		attack = nil,
@@ -264,7 +266,8 @@ function Combat.resolveHit(
 	if zone == "head" and hit.direction ~= "overhead" and hit.direction ~= "thrust" then
 		zone = "torso"
 	end
-	local mult = rules.p[ZONE[zone] or "zone_torso"]
+	local override = defender.zoneMult and defender.zoneMult[zone]
+	local mult = override or rules.p[ZONE[zone] or "zone_torso"]
 	if attacker.team ~= nil and attacker.team == defender.team then
 		mult *= rules.p.friendly_fire
 	end

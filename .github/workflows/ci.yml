@@ -12,8 +12,8 @@ jobs:
       run:
         working-directory: tools/datacheck
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: tools/datacheck/go.mod
       - name: gofmt
@@ -28,7 +28,7 @@ jobs:
     name: luau lint and tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: install toolchain (versions from rokit.toml)
         run: |
           set -euo pipefail

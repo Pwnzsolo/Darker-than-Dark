@@ -70,6 +70,15 @@ function WeaponVisuals.start()
 	for _, p in Players:GetPlayers() do
 		watch(p)
 	end
+	local function monster(inst: Instance)
+		if inst:IsA("Model") and inst:GetAttribute("Monster") then
+			task.spawn(attach, inst)
+		end
+	end
+	workspace.ChildAdded:Connect(monster)
+	for _, inst in workspace:GetChildren() do
+		monster(inst)
+	end
 	RunService.RenderStepped:Connect(function(dt)
 		local alpha = math.min(1, dt * 18)
 		for m, b in blades do

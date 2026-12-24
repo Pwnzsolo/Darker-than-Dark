@@ -10,6 +10,7 @@ local Combat = require(Shared.Core.Combat)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Noise = require(script.Parent.Noise)
 
 local rules = Db.combat
 
@@ -88,7 +89,21 @@ function Combatants.releaseAttack(c: Combatant, now: number)
 	if Combat.startAttack(c.fighter, rules, id, now) then
 		c.swingDir = if heavy then "overhead" elseif c.swingDir == "left" then "right" else "left"
 		c.checkedWall = false
+		local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			Noise.emit(root.Position, Db.ai.swing_noise_m, c.model)
+		end
 	end
+end
+
+-- Start a specific attack (monsters).
+function Combatants.attackWith(c: Combatant, attackId: string, dir: string, now: number): boolean
+	local ok = Combat.startAttack(c.fighter, rules, attackId, now)
+	if ok then
+		c.swingDir = dir
+		c.checkedWall = true -- monster swings don't bounce
+	end
+	return ok
 end
 
 function Combatants.setBlock(c: Combatant, want: boolean, now: number)
@@ -188,6 +203,7 @@ local function swing(c: Combatant, now: number)
 			})
 			if result.kind ~= "ignored" then
 				feedback:FireAllClients(result.kind, result.damage, target.model)
+				Noise.emit(tRoot.Position, Db.ai.hit_noise_m, c.model)
 				if result.kind == "killed" then
 					kill(target, c)
 				end

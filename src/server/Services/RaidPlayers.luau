@@ -12,6 +12,8 @@ local Config = require(Shared.Config)
 local Controls = require(Shared.Controls)
 local Net = require(Shared.Net)
 local Combatants = require(script.Parent.Combatants)
+local Noise = require(script.Parent.Noise)
+local Hollowed = require(Shared.Core.Hollowed)
 
 export type RaidPlayer = {
 	player: Player,
@@ -19,6 +21,7 @@ export type RaidPlayer = {
 	combatant: Combatants.Combatant?,
 	state: "alive" | "dead" | "extracted",
 	attackWasHeld: boolean,
+	nextStep: number,
 }
 
 local RaidPlayers = {}
@@ -110,6 +113,7 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 			Combatants.weapon(if w then Db.items.templates[w.templateId] else nil)
 		c.model:SetAttribute("BaseSpeed", s.speed / 100 * Config.StudsPerMetre)
 		c.model:SetAttribute("CarryKg", s.weightKg)
+		c.model:SetAttribute("ArmorNoise", s.noise)
 		updateTorch(rp, c.model)
 	end
 	invChanged:FireClient(rp.player, snapshot(rp.inventory))
@@ -226,6 +230,14 @@ function RaidPlayers.step(now: number, dt: number)
 					elseif f.blocking or f.phase ~= "idle" then 0.6
 					else 1
 				hum.WalkSpeed = base * mult
+				-- footsteps: monsters (and later players' audio) hear you move
+				local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if moving and root and now >= rp.nextStep then
+					rp.nextStep = now + (if sprint then 300 else 450)
+					local radius =
+						Hollowed.footstepRadius(Db.ai, c.model:GetAttribute("ArmorNoise") or 0, sprint)
+					Noise.emit(root.Position, radius, c.model)
+				end
 			end
 		end
 	end
@@ -241,6 +253,7 @@ function RaidPlayers.start()
 			combatant = nil,
 			state = "alive",
 			attackWasHeld = false,
+			nextStep = 0,
 		}
 		byPlayer[player] = rp
 		player.CharacterAdded:Connect(function(character)

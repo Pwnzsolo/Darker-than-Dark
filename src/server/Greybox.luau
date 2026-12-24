@@ -160,6 +160,19 @@ function Greybox.build(): Folder
 				s.Color = FLOOR
 				s.Parent = map
 				brazier(map, centre + Vector3.new(ROOM / 2 - 5, 0, ROOM / 2 - 5))
+			elseif key == "1,0" or key == "0,1" or key == "2,1" or key == "1,2" then
+				local s = part(
+					map,
+					"MonsterSpawn",
+					Vector3.new(2, 1, 2),
+					CFrame.new(centre + Vector3.new(6, 0.5, 6))
+				)
+				s.Transparency = 1
+				s.CanCollide = false
+				s.CanQuery = false
+				s:SetAttribute("Enemy", "en_hollowed")
+				s:SetAttribute("Count", 3)
+				CollectionService:AddTag(s, "MonsterSpawn")
 			elseif key == "1,1" then
 				local lift = part(
 					map,

@@ -129,6 +129,18 @@ local function addChest(inst: Instance)
 	box.layer = inst:GetAttribute("Layer") or Config.Layer
 end
 
+-- Roll a loot table into a fresh container (monster drops).
+function LootService.rollContainer(tableId: string, tier: string): Inventory.Container
+	local items = {}
+	for _, d in Loot.roll(Db.loot, rng, tableId, tier, Config.Layer) do
+		table.insert(
+			items,
+			{ uid = RaidPlayers.newUid(), templateId = d.templateId, rarity = d.rarity, quantity = d.quantity }
+		)
+	end
+	return { items = items }
+end
+
 -- A dead character leaves a body holding everything they carried.
 function LootService.dropBody(name: string, position: Vector3, container: Inventory.Container)
 	local part = Instance.new("Part")

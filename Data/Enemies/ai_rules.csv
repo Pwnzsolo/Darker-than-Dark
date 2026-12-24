@@ -1,0 +1,13 @@
+param,value,unit,notes
+hearing_range_m,20,m,Hollowed investigate noises within this range (SPEC_ENEMIES_ABBEY)
+sight_close_m,4,m,Monsters notice a player this close even in silence
+lunge_range_m,2,m,Attack when the target is this close
+give_up_s,8,s,Stop chasing after this long without hearing or seeing the target
+wander_radius_m,10,m,How far a Hollowed shuffles from its home point
+wander_pause_s,4,s,Pause between wander moves
+walk_noise_m,4,m,Noise radius of walking in no armour
+walk_noise_per_armor_m,1,m,Extra walking noise per point of armour noise
+sprint_noise_mult,2.5,mult,Sprinting multiplies walking noise
+swing_noise_m,10,m,Noise radius of a weapon swing
+hit_noise_m,15,m,Noise radius of a weapon hitting flesh or a shield
+noise_memory_s,1.5,s,How long a noise stays audible to monsters

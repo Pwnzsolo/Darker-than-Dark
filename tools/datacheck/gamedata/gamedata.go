@@ -320,8 +320,12 @@ func (d *Data) Validate() []string {
 		}
 	}
 
+	monsters := map[string]bool{} // monster attacks use the enemy id without "en_" as family
+	for _, r := range d.Enemies.Rows {
+		monsters[strings.TrimPrefix(r["id"], "en_")] = true
+	}
 	for _, r := range d.Attacks.Rows {
-		if r["family"] != "any" && !families[r["family"]] {
+		if r["family"] != "any" && !families[r["family"]] && !monsters[r["family"]] {
 			bad("attacks: %s references unknown family %q", r["id"], r["family"])
 		}
 		if r.Int("windup_ms") < 0 || r.Int("active_ms") <= 0 {

@@ -7,6 +7,7 @@ local Combat = require(Core:WaitForChild("Combat"))
 local Loot = require(Core:WaitForChild("Loot"))
 local Inventory = require(Core:WaitForChild("Inventory"))
 local Extraction = require(Core:WaitForChild("Extraction"))
+local Hollowed = require(Core:WaitForChild("Hollowed"))
 
 local function g(folder: string, name: string): any
 	return require(Generated:WaitForChild(folder):WaitForChild(name))
@@ -17,6 +18,11 @@ local templates = g("Items", "ItemTemplates")
 local classes = {}
 for _, c in g("Classes", "Classes") do
 	classes[c.id] = c
+end
+
+local enemies = {}
+for _, e in g("Enemies", "Enemies") do
+	enemies[e.id] = e
 end
 
 local rarityByIndex = {}
@@ -36,5 +42,7 @@ return table.freeze({
 	items = Inventory.db(templates, g("Items", "Bags"), g("Items", "CarryRules")),
 	extractions = Extraction.rows(g("Raid", "Extractions")),
 	classes = classes,
+	enemies = enemies,
+	ai = Hollowed.rules(g("Enemies", "AiRules")),
 	rarities = rarityByIndex,
 })

@@ -13,3 +13,4 @@ dagger_light,dagger,light,180,110,220,140,6,1.00,0
 dagger_heavy,dagger,heavy,420,150,380,0,16,1.80,250
 shield_bash,shield,special,200,120,400,0,15,0.40,350
 parry,any,defense,0,150,0,0,0,0.00,600
+hollowed_swipe,hollowed,heavy,500,200,700,0,0,1.00,0
