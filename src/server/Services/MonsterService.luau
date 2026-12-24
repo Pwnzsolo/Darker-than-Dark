@@ -29,6 +29,7 @@ type Monster = {
 	lastAttack: number,
 	restUntil: number?, -- Lampwraith: ignores fixtures until then, so the map doesn't go dark too fast
 	aimAt: Model?, -- Bonewright: who the shot being drawn is for
+	home: Vector3, -- where it spawned; idle wandering stays in sight of it (its own room)
 }
 
 local KIND = { en_lampwraith = "lampwraith", en_bonewright = "bonewright" }
@@ -259,6 +260,7 @@ local function spawnOne(row: any, at: Vector3)
 		lastAttack = 0,
 		restUntil = nil :: number?,
 		aimAt = nil :: Model?,
+		home = at,
 	}
 	monsters[model] = m
 	Combatants.add(c)
@@ -415,9 +417,28 @@ local function seenBy(root: BasePart, players: { Hollowed.Target }): { Hollowed.
 	return out
 end
 
+-- Players who just came through the raid gate: monsters ignore them and their noise for a moment.
+local function arriving(character: any): boolean
+	if typeof(character) ~= "Instance" then
+		return false
+	end
+	local at = (character :: Instance):GetAttribute("ArrivedAt") :: number?
+	return at ~= nil and time() - at < Db.ai.arrival_grace_s
+end
+
 function MonsterService.think(now: number)
-	local allNoises = Noise.recentMetres()
-	local allPlayers = nearbyPlayers()
+	local allNoises = {}
+	for _, n in Noise.recentMetres() do
+		if not arriving(n.source) then
+			table.insert(allNoises, n)
+		end
+	end
+	local allPlayers = {}
+	for _, t in nearbyPlayers() do
+		if not arriving(t.id) then
+			table.insert(allPlayers, t)
+		end
+	end
 	local ignore: { Instance } = {}
 	for _, c in Combatants.all() do
 		table.insert(ignore, c.model)
@@ -509,6 +530,14 @@ function MonsterService.think(now: number)
 				end
 			else
 				intent = Hollowed.step(m.brain, Db.ai, now, pos, noises, players)
+			end
+			-- idle wandering never leaves the room it spawned in (no drifting into entrance rooms)
+			if intent.moveTo and intent.state == "wander" then
+				local to = toStuds(intent.moveTo)
+				local up = Vector3.new(0, 2, 0)
+				if walled(m.home + up, Vector3.new(to.X, m.home.Y, to.Z) + up) then
+					intent.moveTo = nil
+				end
 			end
 			if intent.moveTo then
 				hum:MoveTo(toStuds(intent.moveTo))

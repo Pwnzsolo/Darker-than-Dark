@@ -224,6 +224,7 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		return
 	end
 	local class = Db.classes[Config.Class]
+	character:SetAttribute("ArrivedAt", time()) -- monsters give a fresh arrival a moment (MonsterService)
 	rp.inventory = Inventory.new(Db.items, class)
 	giveKit(rp.inventory)
 	rp.state = "alive"

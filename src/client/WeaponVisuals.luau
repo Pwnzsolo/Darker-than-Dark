@@ -26,6 +26,7 @@ type Rig = {
 	joints: { [string]: Joint }, -- by Poses.JOINTS key
 	lastPhase: string,
 	flinchAt: number?, -- when this character was last hit, for a short recoil
+	slung: boolean?, -- weapon hidden while climbing
 }
 
 local rigs: { [Model]: Rig } = {}
@@ -148,7 +149,7 @@ local function equipWeapon(rig: Rig, templateId: string?)
 	trail.Parent = main
 	model.Name = "HeldWeapon"
 	model.Parent = rig.character
-	rig.weapon, rig.grip, rig.trail = model, grip, trail
+	rig.weapon, rig.grip, rig.trail, rig.slung = model, grip, trail, nil
 end
 
 local function attach(character: Model)
@@ -231,6 +232,16 @@ function WeaponVisuals.start()
 			local body: Poses.Pose = Poses.POSE[key] or Poses.POSE.idle
 			if key == "climb" then -- hand over hand
 				body = Poses.blend(body, Poses.POSE.climb_other, 0.5 + 0.5 * math.sin(now * 4))
+			end
+			-- the weapon is slung (hidden) while both hands are on the rope
+			local slung = key == "climb"
+			if rig.weapon and rig.slung ~= slung then
+				rig.slung = slung
+				for _, d in rig.weapon:GetDescendants() do
+					if d:IsA("BasePart") then
+						d.LocalTransparencyModifier = if slung then 1 else 0
+					end
+				end
 			end
 			-- the strike plays as a keyframe track (wind-up -> through -> follow-through) over the
 			-- active window, instead of snapping to one pose
