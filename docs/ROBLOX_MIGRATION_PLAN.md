@@ -92,7 +92,7 @@ Revenue reference: Roblox creators keep 70% of in-game Robux sales, and DevEx co
 ## 8. What I need from you to start R0
 1. Approve this plan (or tell me what to change).
 2. Install [Roblox Studio](https://create.roblox.com/docs/studio/setup) on the laptop (free) and turn on **Assistant → Manage MCP Servers → Enable Studio as MCP server**.
-3. Create a Roblox **group** for KnightShyft Studios to own the experience (keeps ownership with the studio, like the GitHub decision). This costs **100 Robux, one time** ([groups](https://create.roblox.com/docs/projects/groups)); optional for R0, since the experience can start under your account and be moved to the group later.
+3. Create a Roblox **group** for KnightShyft Studios to own the experience (keeps ownership with the studio, like the GitHub decision). This costs **100 Robux, one time** ([groups](https://create.roblox.com/docs/projects/groups)). Not needed for the first prototype: I can work in an unpublished place file until we publish anything.
 
 Nothing gets published, and no Robux or money is spent without your approval.
 
