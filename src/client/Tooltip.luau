@@ -61,7 +61,7 @@ local function build(): (Frame, TextLabel, TextLabel)
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		l.TextYAlignment = Enum.TextYAlignment.Top
 		l.AutomaticSize = Enum.AutomaticSize.Y
-		l.Size = UDim2.new(1, 0, 0, 0)
+		l.Size = UDim2.fromScale(1, 0)
 		l.LayoutOrder = order
 		l.Parent = f
 		return l

@@ -172,13 +172,14 @@ function ViewModel.start()
 			then
 				hitAt = now
 				shake = math.max(shake, 0.4)
-			elseif target == me and (kind == "hit" or kind == "killed" or kind == "guard_broken") then
+			elseif
+				(target == me and (kind == "hit" or kind == "killed" or kind == "guard_broken"))
+				or (attacker == me and kind == "parried")
+			then
 				shake = 1
 			elseif target == me and kind == "parried" then
 				hitAt = now -- hit-stop on the perfect block too
 				shake = math.max(shake, 0.9)
-			elseif attacker == me and kind == "parried" then
-				shake = 1
 			elseif target == me and kind == "blocked" then
 				shake = math.max(shake, 0.5)
 			end
