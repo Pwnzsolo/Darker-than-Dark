@@ -11,6 +11,7 @@ Depends on: D-002 (Nakama + PostgreSQL), TECHNICAL_ARCHITECTURE §3.1–3.2
 3. **Exactly-once:** every state-changing request carries an idempotency key; a repeated key returns the original result and changes nothing.
 4. **One owner at a time:** an item is in exactly one location: `stash`, `escrow`, `merchant`, `mail`, or `destroyed`.
 5. The client never talks to the ledger for raid outcomes. Only signed raid servers do.
+6. **Town exchanges are one step.** Merchants, the crafter and the smith change a profile only through `Profile.trade`: gold, items given up, new items and changed items all happen or none do (K-17).
 
 ## 2. Data model (PostgreSQL)
 ```sql

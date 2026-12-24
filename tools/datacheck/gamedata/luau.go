@@ -13,7 +13,7 @@ import (
 // listColumns are pipe-separated CSV columns emitted as Luau arrays.
 var listColumns = map[string]bool{
 	"classes": true, "families": true, "armor_families": true, "weapon_families": true,
-	"template_families": true, "leads_to": true, "themes": true,
+	"template_families": true, "leads_to": true, "buys": true, "inputs": true, "themes": true,
 }
 
 // textColumns are never converted to numbers even if they look numeric.
@@ -54,6 +54,10 @@ var LuauSources = map[string]string{
 	"World/LayoutPacks.luau":     "World/layout_packs.csv",
 	"Items/Consumables.luau":     "Items/consumables.csv",
 	"World/Locks.luau":           "World/locks.csv",
+	"Town/Merchants.luau":        "Town/merchants.csv",
+	"Town/Stock.luau":            "Town/stock.csv",
+	"Town/Recipes.luau":          "Town/recipes.csv",
+	"Town/TownRules.luau":        "Town/town_rules.csv",
 }
 
 var goUnicodeEscape = regexp.MustCompile(`\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})`)

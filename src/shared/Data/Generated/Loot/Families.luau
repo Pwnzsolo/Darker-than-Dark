@@ -8,4 +8,5 @@ return table.freeze({
 	table.freeze({ family_group = "consumables", template_families = { "light", "fuel", "heal", "potion", "tool", "ammo", "ammo_special" } }),
 	table.freeze({ family_group = "valuables", template_families = { "valuable" } }),
 	table.freeze({ family_group = "bags", template_families = { "bag" } }),
+	table.freeze({ family_group = "materials", template_families = { "material" } }),
 })

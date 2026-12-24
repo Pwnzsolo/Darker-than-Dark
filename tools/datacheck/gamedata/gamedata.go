@@ -69,7 +69,8 @@ func readTable(dir, rel string) (*Table, error) {
 type Data struct {
 	Projectiles *Table
 
-	Ancestries, AncestryLooks *Table
+	Ancestries, AncestryLooks            *Table
+	Merchants, Stock, Recipes, TownRules *Table
 
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
 	Classes, Abilities, Perks, CombatRules, CarryRules, Bags, LightPalettes             *Table
@@ -99,6 +100,10 @@ func Load(dir string) (*Data, error) {
 		{&d.Consumables, "Items/consumables.csv"},
 		{&d.Locks, "World/locks.csv"},
 		{&d.ProfileRules, "Profile/rules.csv"},
+		{&d.Merchants, "Town/merchants.csv"},
+		{&d.Stock, "Town/stock.csv"},
+		{&d.Recipes, "Town/recipes.csv"},
+		{&d.TownRules, "Town/town_rules.csv"},
 		{&d.RarityWeights, "Loot/rarity_weights.csv"},
 		{&d.LootTables, "Loot/loot_tables.csv"},
 		{&d.Families, "Loot/families.csv"},
@@ -349,6 +354,7 @@ func (d *Data) Validate() []string {
 
 	errs = append(errs, d.validateProfileRules()...)
 	errs = append(errs, d.validateCarried()...)
+	errs = append(errs, d.validateTown()...)
 	for _, r := range d.Enemies.Rows {
 		if _, ok := d.Tables[r["loot_table"]]; !ok {
 			bad("enemies: %s references unknown loot table %q", r["id"], r["loot_table"])

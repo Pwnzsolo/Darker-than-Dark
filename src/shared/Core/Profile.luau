@@ -43,7 +43,7 @@ export type RaidResult = {
 	raidId: string,
 	userId: number,
 	ended: boolean, -- the raid is over for this player (extracted, or it closed)
-	kept: { { uid: string, quantity: number } }, -- their own items, brought back out; arrows get used up
+	kept: { { uid: string, quantity: number, wear: number? } }, -- their own items, brought back out; arrows get used up
 	gained: { RaidLedger.Item }, -- looted from others or found, or split off a stack that is still there
 	reduced: { { uid: string, quantity: number } }?, -- still in the raid with fewer units
 	lost: { string }, -- taken by others, or destroyed
@@ -235,6 +235,9 @@ local function checkItem(uid: any, item: any, db: Db): string?
 	if not isInt(item.rarity, 0, db.maxRarity) then
 		return "bad rarity on " .. uid
 	end
+	if item.wear ~= nil and not isInt(item.wear, 1, t.durability) then
+		return "bad wear on " .. uid
+	end
 	if item.raid ~= nil and type(item.raid) ~= "string" then
 		return "bad raid mark on " .. uid
 	end
@@ -330,6 +333,107 @@ function Profile.validate(profile: any, db: Db): (boolean, string?)
 	return true, nil
 end
 
+-- Trades -----------------------------------------------------------------------------------------
+
+-- One exchange in town (K-17): gold, items given up, new items and changed items, all or nothing.
+-- Merchants, the crafter and the smith only change profiles through this.
+export type Trade = {
+	gold: number, -- added; negative is paid
+	take: { [string]: number }?, -- uid -> units
+	give: { { templateId: string, rarity: number, quantity: number, affixes: { [string]: number }? } }?,
+	change: { RaidLedger.Item }?, -- owned items as they should become, by uid
+}
+
+-- New units top up stacks at home first; `newUid` supplies ids for the rest. Refused with "no_space"
+-- when something new would not fit in the stash, and always refused during a raid.
+function Profile.trade(profile: Profile, db: Db, trade: Trade, newUid: (() -> string)?): (Profile?, string?)
+	if profile.activeRaid ~= nil then
+		return nil, "in_raid"
+	end
+	local p: Profile = deepCopy(profile)
+	p.gold += trade.gold
+	if p.gold < 0 then
+		return nil, "not_enough_gold"
+	elseif not isInt(p.gold, 0, db.p.max_gold) then
+		return nil, "bad_gold"
+	end
+	for uid, quantity in trade.take or {} :: { [string]: number } do
+		local item = p.items[uid]
+		if item == nil then
+			return nil, "not_owned"
+		elseif item.raid ~= nil then
+			return nil, "in_raid"
+		elseif not isInt(quantity, 1, item.quantity) then
+			return nil, "bad_quantity"
+		end
+		item.quantity -= quantity
+		if item.quantity == 0 then
+			p.items[uid] = nil
+			p.stash[uid] = nil
+		end
+	end
+	for _, new in trade.change or {} :: { RaidLedger.Item } do
+		local old = p.items[new.uid]
+		if old == nil then
+			return nil, "not_owned"
+		elseif old.raid ~= nil or new.raid ~= nil then
+			return nil, "in_raid"
+		elseif new.templateId ~= old.templateId or new.quantity ~= old.quantity then
+			return nil, "bad_change" -- units only come and go through take and give
+		elseif checkItem(new.uid, new, db) then
+			return nil, "bad_item"
+		end
+		p.items[new.uid] = deepCopy(new)
+	end
+	local added: { [string]: boolean } = {}
+	for _, new in trade.give or {} :: { any } do
+		local t = db.items.templates[new.templateId]
+		if t == nil or not isInt(new.quantity, 1, 1e6) then
+			return nil, "bad_item"
+		end
+		local left = new.quantity
+		if t.stack_max > 1 and new.affixes == nil then
+			for _, item in p.items do
+				if
+					item.templateId == new.templateId
+					and item.rarity == new.rarity
+					and item.affixes == nil
+					and item.raid == nil
+				then
+					local n = math.min(left, t.stack_max - item.quantity)
+					item.quantity += n
+					left -= n
+				end
+			end
+		end
+		while left > 0 do
+			local uid = assert(newUid, "giving items needs newUid")()
+			local item: RaidLedger.Item = {
+				uid = uid,
+				templateId = new.templateId,
+				rarity = new.rarity,
+				quantity = math.min(left, t.stack_max),
+				affixes = deepCopy(new.affixes),
+			}
+			if p.items[uid] ~= nil or profile.items[uid] ~= nil then
+				return nil, "duplicate_uid"
+			elseif checkItem(uid, item, db) then
+				return nil, "bad_item"
+			end
+			p.items[uid] = item
+			added[uid] = true
+			left -= item.quantity
+		end
+	end
+	settle(p, db)
+	for _, uid in p.overflow do
+		if added[uid] then
+			return nil, "no_space"
+		end
+	end
+	return p, nil
+end
+
 -- Raids ------------------------------------------------------------------------------------------
 
 -- The part of a profile RaidLedger works on, copied. RaidLedger changes profiles in place, so the raid
@@ -355,7 +459,7 @@ function Profile.raidResult(raidId: string, before: RaidLedger.Profile, after: R
 		if now == nil then
 			table.insert(r.lost, uid)
 		elseif item.raid == raidId and now.raid ~= raidId then
-			table.insert(r.kept, { uid = uid, quantity = now.quantity })
+			table.insert(r.kept, { uid = uid, quantity = now.quantity, wear = now.wear })
 		elseif item.raid == raidId and now.quantity < item.quantity then
 			table.insert(reduced, { uid = uid, quantity = now.quantity })
 		end
@@ -405,6 +509,7 @@ function Profile.applyRaidResult(profile: Profile, result: RaidResult, db: Db): 
 		end
 		item.raid = nil
 		item.quantity = kept.quantity
+		item.wear = kept.wear
 		if checkItem(kept.uid, item, db) then
 			return nil, "bad_item"
 		end
