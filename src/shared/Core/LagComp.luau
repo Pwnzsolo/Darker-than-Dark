@@ -2,9 +2,8 @@
 -- Lag compensation helpers (T-033). Pure Luau: no Roblox types, so it runs under Lune.
 --
 -- The server keeps a short history of where every combatant stood. When a player's swing is
--- judged, targets are put back to where that attacker saw them: one network trip back (their input
--- took a one-way trip to arrive; what they saw was a one-way trip old) plus the client's
--- interpolation delay, never more than the cap.
+-- judged, targets are put back to where that attacker saw them (see rewindMs), never further than
+-- the cap. Hits on players are held briefly so a block already on its way can count (holdMs).
 local LagComp = {}
 
 export type History<T> = { times: { number }, values: { T }, maxAge: number }
@@ -58,15 +57,20 @@ function LagComp.sample<T>(h: History<T>, t: number, lerp: (T, T, number) -> T):
 	return h.values[1]
 end
 
--- How far back to judge a swing, in ms. `oneWaySec` is Player:GetNetworkPing() (one-way seconds).
-function LagComp.rewindMs(oneWaySec: number, interpMs: number, capMs: number): number
-	local ms = 2 * math.max(oneWaySec, 0) * 1000 + interpMs
+-- How far back to judge a swing, in ms. `rttSec` is Player:GetNetworkPing(), which measured as the
+-- full round trip in Studio. While the attacker's own swing is shown only once the server starts it,
+-- their blade meets targets that are just the interpolation delay old; once swings are predicted on
+-- the client (shown at the press), the rewind becomes the round trip plus that delay.
+function LagComp.rewindMs(rttSec: number, interpMs: number, capMs: number, predictedSwing: boolean): number
+	local ms = interpMs + (if predictedSwing then math.max(rttSec, 0) * 1000 else 0)
 	return math.clamp(ms, 0, capMs)
 end
 
--- How much earlier than its arrival a block press is treated as made, for the parry window (T-035).
-function LagComp.parryCreditMs(oneWaySec: number, capMs: number): number
-	return math.clamp(math.max(oneWaySec, 0) * 1000, 0, capMs)
+-- How long to hold a hit on a player before judging it, in ms (T-035). The defender saw the swing
+-- coming a one-way trip plus the interpolation delay late, and their block takes another one-way
+-- trip to arrive, so a block pressed in time on their screen can arrive up to this much after contact.
+function LagComp.holdMs(rttSec: number, interpMs: number, capMs: number): number
+	return math.clamp(math.max(rttSec, 0) * 1000 + interpMs, 0, capMs)
 end
 
 return LagComp

@@ -3,7 +3,8 @@
 -- Decisions happen only here, on the server. Clients see results through character attributes:
 --   Health, Stamina, CombatPhase ("idle"|"windup"|"active"|"recovery"|"stagger"), AttackKind, Blocking.
 -- Lag compensation (T-033): a player's swing is judged against targets put back to where that
--- player saw them (Core/LagComp). Block presses get a small latency credit for the parry window.
+-- player saw them (Core/LagComp). Hits on players are held for their ping so a block already on its
+-- way can still block or parry (T-035).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -120,12 +121,7 @@ function Combatants.setBlock(c: Combatant, want: boolean, now: number)
 		if f.phase == "windup" then
 			Combat.feint(f, rules, now)
 		else
-			local ok = Combat.startBlock(f, rules, now)
-			-- the press left the player's machine a one-way trip ago; credit that to the parry window
-			if ok and c.player and f.blockSince == now then
-				f.blockSince = now
-					- LagComp.parryCreditMs(c.player:GetNetworkPing(), rules.p.parry_latency_credit_ms)
-			end
+			Combat.startBlock(f, rules, now)
 		end
 	elseif not want and f.blocking then
 		Combat.stopBlock(f, rules, now)
@@ -166,6 +162,48 @@ local function kill(c: Combatant, by: Combatant?)
 	table.insert(pendingKills, { c = c, by = by })
 end
 
+type HeldHit = {
+	attacker: Combatant,
+	target: Combatant,
+	zone: string,
+	direction: string,
+	damage: number,
+	attack: any,
+	due: number,
+}
+local heldHits: { HeldHit } = {}
+
+local function judge(
+	c: Combatant,
+	target: Combatant,
+	zone: string,
+	direction: string,
+	damage: number,
+	now: number,
+	held: any?
+)
+	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (root and tRoot) then
+		return
+	end
+	local result = Combat.resolveHit(rules, c.fighter, target.fighter, {
+		weaponDamage = damage,
+		zone = zone,
+		direction = direction,
+		inFront = inFront(tRoot, root),
+		now = now,
+		held = held,
+	})
+	if result.kind ~= "ignored" then
+		table.insert(pendingFeedback, { result.kind, result.damage, target.model })
+		Noise.emit(tRoot.Position, Db.ai.hit_noise_m, c.model)
+		if result.kind == "killed" then
+			kill(target, c)
+		end
+	end
+end
+
 local function swing(c: Combatant, now: number)
 	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
@@ -189,7 +227,8 @@ local function swing(c: Combatant, now: number)
 	end
 	local rewind = 0
 	if c.player then
-		rewind = LagComp.rewindMs(c.player:GetNetworkPing(), rules.p.interp_delay_ms, rules.p.rewind_cap_ms)
+		rewind =
+			LagComp.rewindMs(c.player:GetNetworkPing(), rules.p.interp_delay_ms, rules.p.rewind_cap_ms, false)
 		c.model:SetAttribute("LastRewindMs", math.floor(rewind))
 	end
 	local box = root.CFrame * CFrame.new(0, 0.5, -c.reachStuds / 2)
@@ -231,22 +270,43 @@ local function swing(c: Combatant, now: number)
 		end
 	end
 	for target, zone in best do
-		local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if tRoot then
-			local result = Combat.resolveHit(rules, c.fighter, target.fighter, {
-				weaponDamage = c.weaponDamage,
-				zone = zone,
-				direction = c.swingDir,
-				inFront = inFront(tRoot, root),
-				now = now,
-			})
-			if result.kind ~= "ignored" then
-				table.insert(pendingFeedback, { result.kind, result.damage, target.model })
-				Noise.emit(tRoot.Position, Db.ai.hit_noise_m, c.model)
-				if result.kind == "killed" then
-					kill(target, c)
-				end
+		if target.player then
+			-- hold the hit so a block already on its way from the defender can count
+			local held = Combat.claimHit(rules, c.fighter, target.fighter, now)
+			if held then
+				local hold = LagComp.holdMs(
+					target.player:GetNetworkPing(),
+					rules.p.interp_delay_ms,
+					rules.p.hit_hold_cap_ms
+				)
+				table.insert(heldHits, {
+					attacker = c,
+					target = target,
+					zone = zone,
+					direction = c.swingDir,
+					damage = c.weaponDamage,
+					attack = held,
+					due = now + hold,
+				})
 			end
+		else
+			judge(c, target, zone, c.swingDir, c.weaponDamage, now, nil)
+		end
+	end
+end
+
+-- Judge held hits whose hold has run out.
+local function judgeHeld(now: number)
+	local i = 1
+	while i <= #heldHits do
+		local h = heldHits[i]
+		if now >= h.due then
+			table.remove(heldHits, i)
+			if h.attacker.model.Parent and h.target.model.Parent then
+				judge(h.attacker, h.target, h.zone, h.direction, h.damage, now, h.attack)
+			end
+		else
+			i += 1
 		end
 	end
 end
@@ -290,6 +350,7 @@ end
 
 -- One server step. `now` in ms.
 function Combatants.step(now: number)
+	judgeHeld(now)
 	for _, c in byModel do
 		local f = c.fighter
 		if not f.dead and c.model.Parent then

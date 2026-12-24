@@ -16,6 +16,6 @@ plate_stamina_mult,1.2,mult,Stamina cost multiplier when wearing plate chest arm
 wall_bounce_recovery_ms,300,ms,Extra recovery when a swing hits world geometry
 rewind_cap_ms,200,ms,Maximum lag-compensation rewind
 interp_delay_ms,50,ms,Assumed client interpolation delay added to the rewind
-parry_latency_credit_ms,100,ms,Most a block press is credited earlier for the parry window (one-way latency)
+hit_hold_cap_ms,250,ms,Longest a hit on a player is held so a block already on its way can count (T-035)
 sprint_speed_mult,1.5,mult,Sprint speed relative to walk
 sprint_stamina_per_s,10,stamina,Stamina drained per second of sprinting

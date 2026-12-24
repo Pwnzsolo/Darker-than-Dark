@@ -245,22 +245,32 @@ function Combat.resolveHit(
 		direction: string,
 		inFront: boolean,
 		now: number,
+		-- A held hit (lag compensation, T-035): contact was claimed earlier with Combat.claimHit,
+		-- and is judged now with the attack as it was then.
+		held: any?,
 	}
 ): HitResult
 	local now = hit.now
 	Combat.update(attacker, rules, now)
 	Combat.update(defender, rules, now)
-	local a = attacker.attack
-	if
-		attacker.dead
-		or defender.dead
-		or attacker.phase ~= "active"
-		or not a
-		or attacker.hitThisSwing[defender]
-	then
-		return { kind = "ignored", damage = 0 }
+	local a = hit.held or attacker.attack
+	if hit.held then
+		if attacker.dead or defender.dead then
+			return { kind = "ignored", damage = 0 }
+		end
+	else
+		if
+			attacker.dead
+			or defender.dead
+			or attacker.phase ~= "active"
+			or not a
+			or attacker.hitThisSwing[defender]
+		then
+			return { kind = "ignored", damage = 0 }
+		end
+		attacker.hitThisSwing[defender] = true
 	end
-	attacker.hitThisSwing[defender] = true
+	assert(a, "attack")
 
 	local zone = hit.zone
 	if zone == "head" and hit.direction ~= "overhead" and hit.direction ~= "thrust" then
@@ -308,6 +318,24 @@ function Combat.resolveHit(
 		Combat.stagger(defender, rules, a.stagger_ms, now)
 	end
 	return { kind = "hit", damage = damage }
+end
+
+-- Claim contact with a defender for this swing without judging it yet (it will be judged later with
+-- resolveHit{held = attack}). Returns the attack to hold, or nil if this swing can't hit them.
+function Combat.claimHit(rules: Rules, attacker: Fighter, defender: Fighter, now: number): any?
+	Combat.update(attacker, rules, now)
+	local a = attacker.attack
+	if
+		attacker.dead
+		or defender.dead
+		or attacker.phase ~= "active"
+		or not a
+		or attacker.hitThisSwing[defender]
+	then
+		return nil
+	end
+	attacker.hitThisSwing[defender] = true
+	return a
 end
 
 return Combat

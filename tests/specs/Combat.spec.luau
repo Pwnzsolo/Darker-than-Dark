@@ -201,4 +201,28 @@ return function(T)
 		local b = warrior()
 		T.eq(hit(b, d, swingAt(b, "sword_light", 0), { inFront = false }).kind, "ignored")
 	end)
+
+	T.test("held hit: a block that arrives during the hold parries; after the window it blocks", function()
+		local hold = 200
+		-- block lands 120 ms after contact, judged at contact + hold: pressed 80 ms before the
+		-- defender's own view of impact, inside the parry window
+		local a, d = warrior(), warrior()
+		local t = swingAt(a, "sword_light", 0)
+		local held = Combat.claimHit(rules, a, d, t)
+		T.ok(held, "claimed")
+		T.eq(Combat.claimHit(rules, a, d, t + 10), nil, "only once per swing")
+		Combat.startBlock(d, rules, t + 120)
+		T.eq(hit(a, d, t + hold, { held = held }).kind, "parried")
+		-- block already up long before contact: an ordinary block
+		local a2, d2 = warrior(), warrior()
+		Combat.startBlock(d2, rules, 0)
+		local t2 = swingAt(a2, "sword_light", 0)
+		local held2 = Combat.claimHit(rules, a2, d2, t2)
+		T.eq(hit(a2, d2, t2 + hold, { held = held2 }).kind, "blocked")
+		-- no block at all: the hit lands even though the attacker is past the active window
+		local a3, d3 = warrior(), warrior()
+		local t3 = swingAt(a3, "sword_light", 0)
+		local held3 = Combat.claimHit(rules, a3, d3, t3)
+		T.eq(hit(a3, d3, t3 + 400, { held = held3 }).kind, "hit")
+	end)
 end

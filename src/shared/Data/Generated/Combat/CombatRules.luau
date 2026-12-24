@@ -19,7 +19,7 @@ return table.freeze({
 	table.freeze({ param = "wall_bounce_recovery_ms", value = 300, unit = "ms", notes = "Extra recovery when a swing hits world geometry" }),
 	table.freeze({ param = "rewind_cap_ms", value = 200, unit = "ms", notes = "Maximum lag-compensation rewind" }),
 	table.freeze({ param = "interp_delay_ms", value = 50, unit = "ms", notes = "Assumed client interpolation delay added to the rewind" }),
-	table.freeze({ param = "parry_latency_credit_ms", value = 100, unit = "ms", notes = "Most a block press is credited earlier for the parry window (one-way latency)" }),
+	table.freeze({ param = "hit_hold_cap_ms", value = 250, unit = "ms", notes = "Longest a hit on a player is held so a block already on its way can count (T-035)" }),
 	table.freeze({ param = "sprint_speed_mult", value = 1.5, unit = "mult", notes = "Sprint speed relative to walk" }),
 	table.freeze({ param = "sprint_stamina_per_s", value = 10, unit = "stamina", notes = "Stamina drained per second of sprinting" }),
 })
