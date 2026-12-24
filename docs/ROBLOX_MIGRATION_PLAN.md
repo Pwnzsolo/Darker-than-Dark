@@ -77,7 +77,7 @@ The pure-logic part of this (who gets what on extract, death, crash) is ported f
 | Retired risks | — | Unreal build bottleneck, server hosting costs, $10 price viability |
 
 ## 7. Decisions for you
-1. **Age rating target (decision card).** Recommended: **Moderate** (ages 9+ through adults). It means light, non-gory blood (undead enemies help), dread over gore. *Restricted* (18+, age-verified) keeps realistic blood but cuts most of the audience.
+1. ✅ **Age rating target: Moderate (D-022).** Chosen: **Moderate** (ages 9+ through adults). It means light, non-gory blood (undead enemies help), dread over gore. *Restricted* (18+, age-verified) keeps realistic blood but cuts most of the audience.
 2. **Monetization inside the "money never affects gameplay" rule.** My plan includes only:
    - cosmetics: weapon and armour skins, lantern styles, Delver outfits, emotes, kill-free finishers, banners
    - a season pass with a free and a paid track, cosmetics only
