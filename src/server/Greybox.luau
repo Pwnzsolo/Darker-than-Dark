@@ -146,7 +146,7 @@ local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number
 	local model = Instance.new("Model")
 	model.Name = if large then "LargeChest" else "Chest"
 	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
-	local wood = Color3.fromRGB(78, 52, 32)
+	local wood = Color3.fromRGB(112, 80, 50)
 	local iron = Color3.fromRGB(46, 44, 42)
 	local body = part(
 		model,
@@ -258,7 +258,7 @@ local function barrel(parent: Instance, pos: Vector3)
 		"Barrel",
 		Vector3.new(3, 2.2, 2.2),
 		CFrame.new(pos + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(84, 58, 36),
+		Color3.fromRGB(112, 80, 50),
 		Enum.Material.WoodPlanks
 	)
 	b.Shape = Enum.PartType.Cylinder
@@ -283,8 +283,8 @@ local function banner(parent: Instance, pos: Vector3, facing: Vector3)
 		"Banner",
 		Vector3.new(2.6, 5, 0.1),
 		cf * CFrame.new(0, 0, -0.1),
-		Color3.fromRGB(60, 22, 24),
-		Enum.Material.Fabric
+		Color3.fromRGB(96, 34, 36),
+		Enum.Material.SmoothPlastic
 	)
 	cloth.CanCollide = false
 	part(
@@ -386,26 +386,31 @@ function Greybox.build(): Folder
 				brazier(map, centre + Vector3.new(-9, 0, -9))
 			end
 			-- a sconce on two walls of every room so no room is pitch black
-			sconce(map, centre + Vector3.new(0, 7, -ROOM / 2 + WALL_T / 2 + 0.2), Vector3.new(0, 0, 1))
-			sconce(map, centre + Vector3.new(-ROOM / 2 + WALL_T / 2 + 0.2, 7, 6), Vector3.new(1, 0, 0))
+			sconce(map, centre + Vector3.new(10, 7, -ROOM / 2 + WALL_T / 2 + 0.2), Vector3.new(0, 0, 1))
+			sconce(map, centre + Vector3.new(-ROOM / 2 + WALL_T / 2 + 0.2, 7, 12), Vector3.new(1, 0, 0))
 			-- dressing: pillars in the corners, rubble, barrels, a banner
 			if not spawnRooms[key] and key ~= "1,1" then
-				for _, c in { Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1), Vector3.new(1, 0, -1) } do
+				for _, c in { Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
 					pillar(map, centre + Vector3.new(c.X * (ROOM / 2 - 7), 0, c.Z * (ROOM / 2 - 7)))
 				end
 			end
 			rubble(map, centre + Vector3.new(ROOM / 2 - 6, 0, ROOM / 2 - 12))
 			barrel(map, centre + Vector3.new(-ROOM / 2 + 3, 0, ROOM / 2 - 4))
 			barrel(map, centre + Vector3.new(-ROOM / 2 + 3, 0, ROOM / 2 - 7.5))
-			banner(map, centre + Vector3.new(ROOM / 2 - WALL_T / 2 - 0.2, 7, -4), Vector3.new(-1, 0, 0))
+			banner(map, centre + Vector3.new(ROOM / 2 - WALL_T / 2 - 0.2, 7, -11), Vector3.new(-1, 0, 0))
 			chest(
 				map,
 				centre + Vector3.new(-ROOM / 2 + 4, 0, -ROOM / 2 + 4),
 				key == "1,0" or key == "1,2",
-				math.rad(45)
+				math.rad(45) + math.pi
 			)
 			if (i + j) % 2 == 1 then
-				chest(map, centre + Vector3.new(ROOM / 2 - 5, 0, -ROOM / 2 + 4), false, math.rad(-30))
+				chest(
+					map,
+					centre + Vector3.new(ROOM / 2 - 5, 0, -ROOM / 2 + 4),
+					false,
+					math.rad(-30) + math.pi
+				)
 			end
 		end
 	end

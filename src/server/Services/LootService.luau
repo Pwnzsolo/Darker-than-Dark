@@ -222,7 +222,7 @@ local function corpseOf(source: Model?, floorY: number, position: Vector3): Mode
 	copy:PivotTo(
 		CFrame.new(position.X, floorY + 0.6, position.Z)
 			* CFrame.Angles(0, yaw, 0)
-			* CFrame.Angles(math.rad(-90), 0, 0)
+			* CFrame.Angles(math.rad(90), 0, 0)
 			* CFrame.new(0, -size.Y * 0.05, 0)
 	)
 	copy.Parent = workspace
@@ -266,6 +266,13 @@ function LootService.start()
 			body,
 			character
 		)
+		-- the corpse copy replaces the real character until respawn
+		for _, d in character:GetDescendants() do
+			if d:IsA("BasePart") or d:IsA("Decal") then
+				d.Transparency = 1
+			end
+		end
+		character:SetAttribute("Hidden", true)
 		RaidPlayers.refresh(rp)
 	end
 
