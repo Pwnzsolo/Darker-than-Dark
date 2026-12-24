@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  data:
+    name: game data
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/datacheck
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/datacheck/go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - name: validate data and loot-curve targets
+        run: go test ./... -count=1
+      - name: generated Luau data is up to date
+        run: go run . -data ../../Data -luau ../../src/shared/Data/Generated -luau-check
+
+  luau:
+    name: luau lint and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install toolchain (versions from rokit.toml)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          get() { curl -fsSL -o /tmp/t.zip "$1" && unzip -o -q /tmp/t.zip -d "$HOME/bin"; }
+          get https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip
+          get https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-linux-x86_64.zip
+          get https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-linux.zip
+          chmod +x "$HOME/bin/"*
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: format
+        run: stylua --check src tests
+      - name: lint
+        run: |
+          selene generate-roblox-std
+          selene src
+      - name: tests (incl. 10,000-raid ledger fuzz)
+        run: lune run tests/run

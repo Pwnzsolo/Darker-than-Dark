@@ -1,32 +1,41 @@
-# Build and Test Instructions
+# Build and Test Instructions (Roblox)
 
-Version 0.1 · 2026-12-20 · Status: **placeholder until the repo and PC toolchain exist (T-006 to T-009).**
+Version 2.0 · 2026-12-24
 
-## Machines (T-005, checked 2026-12-20)
-| Machine | Specs | Role |
-|---|---|---|
-| Laptop LAPTOP-H9OMEVKT (this account) | Win 11 Home, Ryzen 3 7320U 4C/8T, Radeon 610M integrated (~2 GB shared), 5.7 GB usable RAM, 256 GB SSD (52 GB free). VS Community 2026 (desktop C++ only), Epic Launcher, no UE; GitHub Desktop but no Git/LFS on PATH; WSL available, no Docker | **Not viable for UE5.** Docs, design data, Git, scripting, reviewing builds |
-| Desktop (partner account) | Specs to collect | Intended engine build/test machine |
+## One-time setup (Windows laptop or desktop)
+1. Install **Roblox Studio** and sign in.
+2. Studio → Assistant → `…` → Manage MCP Servers → **Enable Studio as MCP server** (lets Claude Code drive Studio).
+3. Install **Rokit** (toolchain manager), then in the repo folder run `rokit install` (installs Rojo, Lune, StyLua, Selene at the versions in `rokit.toml`).
+4. Install the **Rojo plugin** in Studio (`rojo plugin install`).
+5. Install **Go** only if you edit `/Data` (for the validator/generator).
 
-## Required on the engine build machine
-- Windows 10/11 64-bit
-- GPU: RTX 3070 / RX 6800 class or better recommended for UE5 editor with Lumen
-- RAM: 32 GB minimum, 64 GB recommended
-- Disk: 300 GB+ free on an SSD (engine ~100 GB, project, derived data cache, builds)
-- Unreal Engine 5.9 (Epic Games Launcher, free)
-- Visual Studio (version required by UE 5.9) with "Game development with C++" workload, Community edition is free for individuals
-- Linux cross-compile toolchain for UE (for dedicated server builds)
-- Git + Git LFS, Docker Desktop, Claude Code
-
-## Planned commands (to be implemented)
+## Daily loop
 ```
-scripts/build.ps1 -Target Editor|Client|Server -Config Development|Shipping
-scripts/test.ps1  -Suite Unit|Functional|Multiplayer
-scripts/run-local-raid.ps1 -Clients 4        # dedicated server + 4 clients, 150ms simulated latency
-backend/: docker compose up && go test ./...
+rojo serve                      # then click Connect in Studio's Rojo plugin; edits in src/ sync live
+lune run tests/run              # pure-logic tests (loot, ledger fuzz, rng)
+stylua src tests                # format
+selene src                      # lint
 ```
+After changing any CSV in `/Data`:
+```
+cd tools/datacheck
+go run . -data ../../Data -luau ../../src/shared/Data/Generated -report ../../docs/balance/LOOT_REPORT.md
+go test ./...
+```
+CI fails if the generated Luau is stale or any data check fails.
+
+## Playtesting multiplayer in Studio
+Test tab → Clients and Servers → Local Server + 2–4 players → Start. Use Studio's network emulation (incoming replication lag) to test at 150 ms. Expected boot output (R0):
+- Server: `[Lewter] server boot OK: 54 item templates; sample chest: ...`
+- Each client: `[Lewter] client boot OK: 6 rarity tiers`
+
+## Machines
+| Machine | Status |
+|---|---|
+| Laptop LAPTOP-H9OMEVKT (Ryzen 3 7320U, integrated GPU, 5.7 GB usable RAM) | Runs Studio (3 GB minimum, 8 GB recommended). Fine for greybox; heavy maps may need the desktop |
+| Desktop (partner account) | Optional, faster Studio work later |
 
 ## Test policy
-- Every PR: unit tests + affected functional tests.
-- Every merge to main: full multiplayer test suite on the PC.
-- A feature is complete only when its acceptance criteria tests pass and it is integrated on main.
+- Every commit: CI runs data checks, format, lint and Lune tests.
+- Every engine feature: an acceptance playtest recorded in TASK_TRACKER (clients, latency, result).
+- A feature is complete only when its tests pass and it's on `main`.

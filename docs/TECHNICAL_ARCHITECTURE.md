@@ -1,134 +1,60 @@
-# Technical Architecture
+# Technical Architecture (Roblox)
 
-Version 0.1 · 2026-12-20 · Owner: Lead Architect (Claude)
-Status: **Proposed**. The engine choice and backend approach are awaiting Creative Director approval (see DECISION_LOG D-001 to D-004).
+Version 2.0 · 2026-12-24 · Owner: Lead · Platform decision: D-021 (Roblox, free to play)
+Previous Unreal architecture: `archive/unreal-docs/TECHNICAL_ARCHITECTURE.md`.
 
----
-
-## 1. Engine and stack recommendation
-
-### Recommended: Unreal Engine 5.9, C++ first, Gameplay Ability System
-
-| Layer | Choice | Why |
-|---|---|---|
-| Engine | **Unreal Engine 5.9** (latest stable, released Dec 2026) | Best-in-class lighting (Lumen, MegaLights, Lumen Lite for lower-end PCs), volumetric fog, Nanite geometry. Mature dedicated-server model with built-in replication, client prediction for movement, and server-authoritative gameplay. Most extraction games in this genre ship on Unreal. |
-| Gameplay language | **C++** for all systems; Blueprints only for content wiring and tuning | C++ is plain text: AI agents can read, diff, review and test it. Blueprints are binary `.uasset` files that agents cannot reliably edit or merge. |
-| Abilities, attributes, damage | **Gameplay Ability System (GAS)** | Production-proven, built-in prediction keys, attribute sets, gameplay effects and tags. Fits four classes with many abilities, buffs and status effects. |
-| Movement | **CharacterMovementComponent** (stable) | Mover 2.0 and the Network Prediction plugin are still not production-ready. Revisit at Phase 6. |
-| Replication | **Default replication + push model + Replication Graph** | Iris is still labeled *Experimental* in 5.9 docs. We keep our code Iris-friendly (push model, no per-tick dirty checks) so migration later is cheap. |
-| Data | Data Assets + Data Tables, authored from **CSV/JSON in the repo** | Lets agents generate and balance items, loot tables and enemies as text, then import. |
-| Editor automation | **Unreal MCP plugin** (experimental, in 5.9) + Python editor scripting + Commandlets | Lets a Claude Code session on your PC drive the editor: spawn actors, build levels, run automation tests. Local-only, no auth; never expose to network. |
-| Tests | UE Automation framework (Functional Tests, Gauntlet for multi-client), GoogleTest for pure C++ libs, Go tests for backend | Every system ships with tests; multiplayer tests run a dedicated server + N headless clients. |
-| Dedicated server | UE Linux server build, packaged as a container | Linux servers are cheapest to host; same image runs locally in Docker and in the cloud. |
-| Backend (accounts, stash, matchmaking, parties) | **Nakama** (open source, Go, self-hostable) + PostgreSQL, with our own Go modules for the inventory ledger | Free to self-host, built-in auth (incl. Steam), parties, matchmaker, storage. Our ledger code runs and is tested in the cloud container without the engine. Alternative: Epic Online Services only (free but no authoritative item store). |
-| Platform services | Steamworks (store, auth, Steam networking sockets optional), **EOS** for Easy Anti-Cheat and voice (both free) | Proximity voice is a core feature of the genre. |
-| Server hosting | **Edgegap** (on-demand, per-minute) for playtests; reassess GameLift / bare-metal fleet before launch | Edgegap: about $0.069 per vCPU-hour on demand, free trial. No commitment. |
-| Source control | **Git + Git LFS with file locking**, on a private GitHub repo | Agents work natively with Git and GitHub. Perforce (free to 5 users) is the fallback if LFS becomes painful. |
-| CI | GitHub Actions for backend + docs + C++ lint; engine builds run on your PC (self-hosted runner later) | Cloud runners cannot build UE affordably. |
-
-### Alternatives evaluated
-
-| Option | Verdict |
+## 1. Stack
+| Layer | Choice |
 |---|---|
-| **Unity 6** (Netcode for GameObjects / Entities, HDRP) | Viable, but lower out-of-the-box visual fidelity for dark, foggy interiors; HDRP's future is uncertain; fewer genre references. Not recommended. |
-| **Godot 4** | Excellent for small games, open source, but 3D lighting, large-level streaming and dedicated-server tooling fall short of the fidelity target. Not recommended. |
-| **Custom engine** | Years of work before gameplay. Rejected. |
-| **Iris replication now** | Experimental. Defer to Phase 6. |
-| **PlayFab / AccelByte / Pragma backends** | Faster setup but recurring costs and vendor lock-in for the most security-critical system (items). Keep as fallback. |
+| Engine / platform | Roblox (Studio for editing, Roblox servers for hosting) |
+| Language | Luau, `--!strict` everywhere except generated data |
+| Source of truth | This Git repo. **Rojo** syncs `src/` into Studio; Studio is never the only copy of code |
+| Tool versions | `rokit.toml`: Rojo, Lune, StyLua, Selene |
+| Game data | `Data/*.csv` → `tools/datacheck` validates and generates `src/shared/Data/Generated/*.luau` (never edited by hand) |
+| Player data | ProfileStore (session-locked DataStores), added in R2 |
+| Movement & physics | Server Authority (`Workspace.AuthorityMode = Server`, prediction + rollback), Input Action System, StreamingEnabled |
+| Combat | Server-decided inside `RunService:BindToSimulation`; predicted state in attributes, not Luau locals |
+| Matchmaking | MemoryStore queues in the Lanternhold place → `TeleportService:ReserveServer` raid servers (R2) |
+| Tests | Pure modules: Lune (`lune run tests/run`) in CI. Engine behaviour: Studio playtests driven through the Studio MCP server. Later: Open Cloud Luau Execution in CI |
+| AI workflow | Claude Code on Michael's laptop (Remote Control) ↔ Studio's built-in MCP server; cloud threads write code in Git branches |
 
-### Licensing and cost of the engine
-- UE is free to use; **5% royalty only on lifetime gross revenue above $1M per product** (3.5% with Epic's Launch Everywhere program).
-- The UE 5.9 EULA (effective Dec 10, 2026) also lets companies under $10M revenue use the editor without seat fees.
-- Sources: [UE 5.9 EULA summary](https://www.gamingonlinux.com/2026/12/epic-games-get-more-generous-with-the-new-unreal-engine-5-9-eula/page=1/), [UE royalties](https://pcgamer.com/unreal-engine-games-no-longer-owe-royalties-on-their-first-dollar1m-in-revenue).
-
----
-
-## 2. Where work can physically run (the key constraint)
-
-| Environment | What it can do | What it cannot do |
-|---|---|---|
-| **Cloud containers** (where Claude threads run): Linux, 4 cores, 15 GB RAM, no GPU, Docker, gcc/clang, Python, Node | Docs, design data, backend services (Nakama + Go ledger) with full tests in Docker, pure C++ libraries with unit tests, code review, research | Run or build the Unreal Editor, render, playtest |
-| **Your PC** (via Remote Control session or folder access) | Build UE project, run editor and Unreal MCP, run dedicated server + several clients locally, automation tests, packaging | Run while your PC is off |
-
-**Consequence:** All engine work is serialized through one Claude Code session on your PC at a time. Cloud threads write C++ and data in Git branches; the PC session builds, tests and merges. This is the single biggest throughput limiter, and it is why the project must be text-first (C++, CSV, JSON) rather than Blueprint-first.
-
----
-
-## 3. Game architecture (runtime)
-
+## 2. Places (one experience)
 ```
- ┌──────────────── Client (UE, Windows) ────────────────┐
- │ Input → predicted movement + predicted ability start │
- │ Presentation: anims, VFX, audio, UI (no authority)   │
- └───────────────▲─────────────────────────┬────────────┘
-                 │ replicated state         │ RPCs (intent only)
- ┌───────────────┴─────────────────────────▼────────────┐
- │ Raid Server (UE dedicated, Linux, 30 Hz tick)         │
- │ - GAS: all damage, effects, cooldowns authoritative  │
- │ - Hit validation w/ lag compensation (rewind ≤200ms) │
- │ - AI (StateTree + EQS), loot rolls, containers       │
- │ - Raid inventory (in-memory, authoritative)          │
- │ - Murk/extraction state machine                      │
- └───────────────▲─────────────────────────┬────────────┘
-                 │ server-to-server, signed │
- ┌───────────────┴─────────────────────────▼────────────┐
- │ Backend (Nakama + Go modules + PostgreSQL)            │
- │ - Accounts (Steam auth), profiles, progression       │
- │ - Stash & ITEM LEDGER (append-only, item UIDs)       │
- │ - Parties, matchmaker, raid allocation (Edgegap API) │
- │ - Raid escrow: lock loadout → commit result          │
- └──────────────────────────────────────────────────────┘
+ Lanternhold (hub place)                       Raid place: Sunken Abbey (reserved servers)
+ ├ stash, merchants, crafting                  ├ 18 players (6 trios), ~40 active monsters
+ ├ class & loadout selection                   ├ server-authoritative movement + combat
+ ├ parties, queue (MemoryStore)   ─teleport→   ├ raid inventory in server memory (item uids)
+ └ profile recovery after crashes ←teleport─   └ extraction writes profiles (RaidLedger rules)
 ```
+R1 uses a single unpublished place containing just the raid.
 
-### 3.1 Authority rules (non-negotiable)
-1. The client sends **intent** (move, press attack, use item, request loot). It never sends results (damage, item moved, extracted).
-2. The raid server owns all combat outcomes, inventories inside the raid, container contents, extraction and death.
-3. The backend owns all persistent items. The raid server can only **commit a raid result** for players whose loadout it was given, once, with an idempotency key.
-4. Every item instance has a globally unique ID (UUIDv7) minted only by the backend or by the raid server under a backend-issued range. Duplicate UID = rejected + flagged.
-
-### 3.2 Raid item lifecycle (anti-duplication)
-1. **Queue:** player's chosen loadout is moved from `stash` to `escrow(raid_id)` in one DB transaction.
-2. **Raid start:** backend sends escrowed items to the allocated raid server, signed.
-3. **In raid:** items move freely between players/containers; server logs every transfer.
-4. **Extract:** raid server sends `CommitExtraction(raid_id, player_id, item_list, idempotency_key)`. Backend moves items to stash, mints new UIDs' ownership, closes escrow.
-5. **Death:** items stay in the raid world (lootable body). At raid end, unclaimed items are destroyed.
-6. **Server crash / disconnect:** escrow times out → policy decision (D-007, proposed: loadout returned, nothing new gained).
-
-### 3.3 Combat networking
-- Movement: CMC client prediction + server correction.
-- Melee: client predicts swing start; server runs the swing trace on its own timeline, rewinding target hitboxes to the attacker's view time (capped at 200 ms). Directional melee needs this or it feels unfair.
-- Projectiles: server-spawned, client-side cosmetic proxy; server validates.
-- Spells: GAS abilities with prediction keys; cast bars replicated.
-- Camera: shared camera rig with 1P and over-the-shoulder 3P modes; true-first-person body (one skeleton for both views). Server relevancy for enemy players uses the character's eye line of sight (anti-peek + anti-ESP).
-- Target: 18 players (6 trios) + up to ~80 active AI per raid at 30 Hz on 2 vCPU. Must be measured in Phase 3.
-
-### 3.4 Code organization (UE project)
+## 3. Code layout
 ```
-Source/
-  LewterCore/        types, tags, logging, item model (no engine deps where possible)
-  LewterGameplay/    GAS, classes, abilities, combat, inventory, loot
-  LewterAI/          enemy behaviours (StateTree), perception, encounters
-  LewterWorld/       Murk, extraction, containers, doors, traps, level modules
-  LewterOnline/      backend client, sessions, parties, server-to-server
-  LewterUI/          CommonUI widgets (controller-ready from day 1)
-  LewterTests/       automation + functional tests
+src/
+  shared/            ReplicatedStorage.Shared (client + server)
+    Core/            pure logic, no Roblox services: Rng, Loot, RaidLedger, (Damage, Stats ...)
+    Data/Generated/  generated from /Data CSVs
+  server/            ServerScriptService.Server: services (Raid, Combat, AI, Loot, Extraction)
+  client/            StarterPlayerScripts.Client: input, camera, HUD, presentation only
+tests/               Lune tests for src/shared/Core
+tools/datacheck/     Go: CSV validation, loot simulation, Luau generation
 ```
-- Input via **Enhanced Input** with abstract actions (controller support later is config, not code).
-- UI via **CommonUI** (built for gamepad navigation).
+**Rule:** anything that can be pure goes in `Core/` and gets Lune tests. Services are thin wrappers that pass Roblox objects into Core.
 
-### 3.5 Performance budgets (initial)
-| Target | Budget |
+## 4. Authority rules (unchanged from the Unreal plan)
+1. Clients send intent (input actions, "use", "loot this"), never results.
+2. The server decides damage, inventory, containers, extraction and death.
+3. Persistent items have unique ids; profiles are session-locked; item moves between profiles save the giver first (lose, never duplicate). See `src/shared/Core/RaidLedger.luau` and its 10,000-raid fuzz test.
+4. Monetization never touches gameplay state (D-010 rule).
+
+## 5. Known platform limits and how we handle them
+| Limit | Handling |
 |---|---|
-| Min spec PC | 60 fps @1080p Medium (Lumen Lite / baked fallback) |
-| Recommended | 60 fps @1440p High (Lumen + MegaLights) |
-| Server | ≤ 2 vCPU, ≤ 4 GB RAM per 18-player raid |
-| Bandwidth | ≤ 32 KB/s down per client average |
+| No per-player replication filter: every client receives every character it streams in, so ESP cheats can see hidden players | R1 research spike: server-managed proxy characters sent only to observers with line of sight. Fallback: streaming radius, server-gated audio, reporting |
+| Server Authority: PvP contact always mispredicts; 8 animation tracks per Animator; RemoteEvents have ~40–50 ms ordering variance vs property updates | Combat decided on the server inside the simulation; hits confirmed by server state, not remote ordering |
+| Shared, limited server CPU | 18 players, ~40 active AI with sleep beyond 60 studs-equivalent range, profiling in R2 |
+| DataStore and MemoryStore quotas scale with players | Save on extraction and periodic autosave only; queues sharded if needed |
+| Assets uploaded by a personal account may not work after moving the game to a group | No uploads until the KnightShyft Studios group exists (D-023) |
 
----
-
-## 4. Development standards
-- Unreal C++ coding standard; `clang-format` config in repo.
-- Every gameplay system: design note → code → automation test → review by lead → merge.
-- Gameplay values never hard-coded: Data Tables / curve tables from `/Data/*.csv`.
-- Branch per task, PR per task, lead review before merge. `.uasset` files require an LFS lock before edit.
-- No experimental engine feature in shipping code paths without a Decision Log entry.
+## 6. Units
+1 stud ≈ 0.28 m (Roblox default character ≈ 5 studs tall). Design specs in metres convert at **1 m = 3.5 studs**; walk speed 3.0 m/s ≈ 10.5 studs/s, sprint 4.5 m/s ≈ 16 studs/s (Roblox default walk is 16 studs/s, so our pace is deliberately slower and tenser).

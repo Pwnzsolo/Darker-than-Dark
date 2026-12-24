@@ -1,79 +1,43 @@
-# Development Roadmap
+# Development Roadmap (Roblox)
 
-Version 0.1 · 2026-12-20
+Version 2.0 · 2026-12-24 · Unreal-era roadmap: `archive/unreal-docs/DEVELOPMENT_ROADMAP.md`
 
-**Key revision to the original phase plan:** multiplayer moves from Phase 3 into the first prototype. Retrofitting server authority onto a single-player prototype is the most common and most expensive mistake in this genre. From the first line of gameplay code, everything runs on a dedicated server with clients.
+## R0 · Setup (in progress)
+- [x] Repo restructured; Unreal backend and docs archived
+- [x] Rojo project, toolchain (`rokit.toml`), StyLua/Selene config
+- [x] CSV → Luau data generator with CI staleness check
+- [x] Pure Luau core: `Rng`, `Loot`, `RaidLedger` with Lune tests and 10,000-raid fuzz
+- [x] CI: data validation + Luau format, lint and tests
+- [ ] Studio on the laptop connected through its MCP server; Rojo syncing; boot scripts print OK in a 2-client playtest
+- [ ] KnightShyft Studios Roblox group (100 Robux, on hold; needed before R2)
 
-Time estimates assume: one Claude lead, 2–3 worker threads, engine work on Michael's PC, Michael reviewing weekly, and asset-store art. They are rough and will be re-estimated after M1.
+## R1 · First Blood: first playable (~3–5 weeks)
+One unpublished raid place, greybox rooms, Server Authority on.
+- Warrior: movement (slower, tense pace), sprint, light/heavy attack, block, parry, stamina.
+- Hollowed AI (hearing-driven), torch and light levels, darkness.
+- Chests with loot from `Core/Loot`, raid inventory with weight, lootable bodies.
+- One Lift extraction. 2–4 players.
+- **Research spike:** hiding unseen players from clients (anti-ESP).
 
----
+**Done when:** 4 clients in a Studio playtest can fight, loot, die, be looted and extract; speed/teleport cheats are rejected; melee feels fair at 150 ms simulated latency; Michael signs off on the feel.
 
-## M0 · Foundation (now → ~2 weeks)
-- [x] Environment and agent assessment
-- [x] Engine and stack recommendation
-- [x] Core documents v0.1
-- [ ] Creative Director approves engine, perspective, title direction
-- [ ] Private GitHub repo with Git LFS and file locking
-- [ ] PC toolchain: UE 5.9, Visual Studio, Claude Code, Unreal MCP plugin
-- [ ] Empty UE C++ project with module layout, builds client + Linux server
-- [ ] Backend skeleton (Nakama + Postgres in Docker) with CI tests
+## R2 · First Raid (~5–7 weeks)
+Lanternhold hub place, ProfileStore stash with `RaidLedger` escrow, parties, queue → reserved raid server → back, Abbey layers 1–2 greybox, Rising Murk, Rope Climb, 3 enemy types. **Requires the published experience under the group.**
 
-**Done when:** the empty project builds editor, Windows client and Linux dedicated server from a script on the PC, and CI is green.
+## R3 · Four Paths (~6–8 weeks)
+Mage, Rogue, Ranger; full equipment and affixes; Sealed Gate; contracts.
 
-## M1 · "First Blood": networked combat sandbox (~4–6 weeks)
-- Dedicated server + 2–4 clients on one PC.
-- Warrior: movement, sprint, light/heavy attack, directional block, 1 ability, all via GAS.
-- One enemy (Hollowed) with sound-reactive AI.
-- One greybox test room, 2 chests, raid inventory grid, pick up / drop / equip.
-- Death drops a lootable body; one Lift extraction.
-- Torch and basic light level.
+## R4 · Vertical Slice (~8–10 weeks)
+Abbey art pass, the Abbess, audio, UI, gamepad + touch controls, closed friends playtest (private).
 
-**Done when (measurable):**
-1. Automated test: 4 clients connect, fight, one dies, another loots the body, one extracts. Passes 20/20 runs.
-2. At 150 ms simulated latency + 2% packet loss, melee hits register as expected in ≥ 95% of scripted test swings.
-3. No client-side code path can change health, inventory or extraction state (code review checklist + tests).
-4. Michael plays it and signs off that the melee "feels promising".
+## R5 · Launch prep (~4 weeks)
+Cosmetic shop and cosmetic-only season pass, content maturity questionnaire (target: Moderate, D-022), analytics, moderation/reporting.
 
-## M2 · "First Raid": the full loop, greyboxed (~6–8 weeks)
-- Backend: accounts, stash, escrow, extraction commit, raid allocation; anti-dupe tests.
-- Party of 1–3, queue → raid → results screen → stash.
-- Sunken Abbey layer 1–2 greybox, Rising Murk, Lift + Rope Climb.
-- 3 enemy types, loot tables, 4 rarity tiers, weight.
-
-**Done when:** 6 players in 2 parties complete 10 consecutive raids locally with correct persistence; a fuzz test of 10,000 simulated raids produces zero duplicated or lost item UIDs.
-
-## M3 · "Four Paths": all classes and equipment (~8–10 weeks)
-- Mage, Rogue, Ranger with 6 abilities and 8 perks each.
-- Full equipment slots, affixes, sets, durability, Light & Dark stealth.
-- Sealed Gate extraction, contracts v1.
-
-**Done when:** internal playtests of each class; every ability has an automated test; balance spreadsheet within agreed targets.
-
-## M4 · "Vertical Slice" (~10–14 weeks)
-- Sunken Abbey fully dressed at target visual quality, all 3 layers.
-- The Abbess Below boss; 6–7 enemy types.
-- Audio pass (footsteps, ambience, combat, extraction cues), HUD/inventory/lobby UI pass.
-- 18-player raid on a cloud dedicated server (needs approval, a few dollars per test).
-- Performance budgets met on min and recommended spec.
-
-**Done when:** an 18-player session runs 30 minutes with no server hitch above 50 ms, min-spec PC holds 60 fps, and outside playtesters (friends) complete raids and report fun.
-
-**This is the decision gate** for funding art, a Steam page, and wider playtests.
-
-## M5 · Content (months)
-Gallowmere and Deepworks maps, more enemies and bosses, puzzles, crafting, guild reputation, progression.
-
-## M6 · Polish and optimization
-Animation refinement, network optimization (Iris evaluation), Easy Anti-Cheat, UI/UX polish, controller prototype, security testing.
-
-## M7 · Commercial preparation
-Steam page and wishlists, closed playtests (Steam Playtest), server cost model at real CCU, business plan, Early Access readiness.
-
----
+## R6 · Public launch
+Soft launch, retention metrics, iterate.
 
 ## Systems first, and why
-1. **Networked character + GAS framework.** Every other system is built on it. Getting authority wrong here poisons everything.
-2. **Melee combat feel.** The game lives or dies on whether fighting is fun. Find out in week 4, not month 12.
-3. **Item instance model + server inventory + ledger.** Economy security cannot be bolted on; duplication bugs kill extraction games.
-4. **Extraction and death loop.** This is the identity; it must be tested early with real tension.
-5. **Content and art** only after the loop is proven fun in greybox.
+1. **Server-authoritative movement + melee.** The game is fighting in the dark; if that isn't fair and fun, nothing else matters.
+2. **Item uids + raid ledger.** Duplication bugs destroy extraction economies; the rules are already tested.
+3. **Light and darkness.** The identity; must be felt in R1, not bolted on.
+4. **Extraction loop**, then content.

@@ -1,15 +1,15 @@
 # Agent Directory
 
-Version 0.1 · 2026-12-20
+Version 2.0 · 2026-12-24 (updated for Roblox, D-021)
 
 ## 1. What is actually available (assessed 2026-12-20)
 
 | Resource | What it is | Strengths | Limits |
 |---|---|---|---|
-| **Lead (this thread)** | Claude Opus 5.5, persistent project thread | Architecture, design, review, integration, research, coding | One context; cannot run Unreal in the cloud |
-| **Worker threads** | Separate Claude sessions the project coordinator can start on request, each with its own cloud container | Persistent, parallel, full coding + test ability in Linux/Docker; can open PRs | No GPU, no Unreal Editor; 4 cores / 15 GB RAM; containers' local disk is wiped within 30 days (work must live in Git) |
+| **Lead (this thread)** | Claude Opus 5.5, persistent project thread | Architecture, design, review, integration, research, coding | One context; cannot run Roblox Studio in the cloud |
+| **Worker threads** | Separate Claude sessions the project coordinator can start on request, each with its own cloud container | Persistent, parallel, full coding + test ability in Linux/Docker; can open PRs | No GPU, no Roblox Studio (Linux); can run Lune tests, generators and CI; 4 cores / 15 GB RAM; containers' local disk is wiped within 30 days (work must live in Git) |
 | **Sub-agents** (spawned by a thread) | Short-lived helpers: general-purpose, Explore (read-only search), Plan (architecture); models Opus, Sonnet, Haiku, Fable | Parallel research, broad code search, focused one-off tasks | No memory after the task; expensive if overused; must be reviewed |
-| **PC session** (Remote Control on Michael's PC) | Claude Code running on your PC with your tools | The **only** place Unreal builds, editor automation (Unreal MCP), playtests and packaging can run | Only while your PC is on and Remote Control approved; one at a time |
+| **PC session** (Remote Control on Michael's PC) | Claude Code running on your PC with your tools | The **only** place Roblox Studio runs: Rojo sync, Studio MCP (script edits, Luau execution, playtests, input simulation, screenshots) | Only while your PC is on and Remote Control approved; one at a time |
 | **Folder access** on your PC | Read/write files in an approved folder | Moving files, inspecting logs/screenshots | Cannot run programs |
 | **Browser** (built-in browser on your PC) | Web research and forms | Docs, store pages | Never used to buy, sign up or publish without approval |
 
@@ -52,3 +52,7 @@ Filled in as work completes: tasks delivered, review rework rate, test pass rate
 | Agent | Tasks | First-pass accepted | Regressions | Notes |
 |---|---|---|---|---|
 | Lead | 1 (foundation docs) | n/a | 0 | |
+
+
+## Roblox update (2026-12-24)
+Studio runs on Michael's laptop. The lead writes and tests pure logic in the cloud and pushes to `main`; a Remote Control session on the laptop pulls, runs `rojo serve`, and drives Studio through its built-in MCP server for playtests. Open Cloud Luau Execution (5-minute tasks, no physics) can later run engine tests from CI once the experience is published under the group.

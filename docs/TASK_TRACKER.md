@@ -10,10 +10,10 @@ Status: `todo` · `doing` · `review` · `done` · `blocked`
 | T-002 | Engine/stack research and recommendation | Lead | done | | TECHNICAL_ARCHITECTURE.md v0.1 |
 | T-003 | Core document set v0.1 | Lead | done | | 10 docs + executive report in project files |
 | T-004 | Creative Director approvals D-001…D-010 (camera, title, setting, business model, identity done) | Michael | done | T-003 | Decisions marked Accepted |
-| T-005 | Inspect PC: OS, GPU, RAM, disk, UE install (laptop done: not viable; desktop pending) | Lead via PC | doing | PC online | Specs recorded in BUILD_AND_TEST_INSTRUCTIONS.md |
+| T-005 | Inspect PC: OS, GPU, RAM, disk, UE install (laptop done: not viable; desktop pending) | Lead via PC | done | PC online | Specs recorded in BUILD_AND_TEST_INSTRUCTIONS.md |
 | T-006 | Create private GitHub repo with LFS + `.gitattributes` for UE (using existing Pwnzsolo/Darker-than-Dark) | Lead | review | T-004 (D-003) | Repo exists, docs moved to `/docs` |
-| T-007 | Install toolchain on PC (UE 5.9, Visual Studio, Claude Code, Unreal MCP) | Michael + PC session | todo | T-005 | Editor opens; MCP responds locally |
-| T-008 | Empty C++ project with module layout | PC session | todo | T-006, T-007 | Builds editor, Win64 client, Linux server |
+| T-007 | Install toolchain on PC (UE 5.9, Visual Studio, Claude Code, Unreal MCP) | Michael + PC session | superseded | T-005 | Editor opens; MCP responds locally |
+| T-008 | Empty C++ project with module layout | PC session | superseded | T-006, T-007 | Builds editor, Win64 client, Linux server |
 | T-009 | Backend skeleton: Nakama + Postgres in Docker, Go module, CI (ledger, online service, Nakama module with end-to-end matchmaking test, all in CI; Docker compose pending for the desktop) | Lead | done | T-006 | `docker compose up` + tests green in CI |
 | T-010 | Melee combat design spec (M1) → specs/SPEC_M1_MELEE_COMBAT.md | Lead | review | T-004 (D-006) | Spec reviewed by Michael |
 | T-011 | Item instance + ledger design spec → specs/SPEC_ITEM_LEDGER.md; implemented in backend/ledger, tests L1–L6 pass (L5 at 10,000 raids: 0 dupes) | Lead | review | | Spec with anti-dupe test plan |
@@ -23,3 +23,18 @@ Status: `todo` · `doing` · `review` · `done` · `blocked`
 | T-015 | Raid timeline, Murk and extraction rules (`Data/Raid`, `SPEC_RAID_AND_EXTRACTION.md`) + validator | Lead | done | | CI validates warnings and ordering |
 | T-016 | Sunken Abbey map layout spec (`SPEC_MAP_SUNKEN_ABBEY.md`) | Lead | review | | Michael review; greybox in M2 |
 | T-017 | Abbey enemy behaviour spec (`SPEC_ENEMIES_ABBEY.md`) | Lead | review | | Michael review |
+
+M0 tasks T-005, T-007, T-008, T-009 and T-012 were Unreal-specific and are closed as superseded by D-021 (Roblox). The Unreal backend is archived in `archive/unreal-backend`.
+
+## R0 · Roblox setup
+
+| ID | Task | Owner | Status | Depends on | Acceptance criteria |
+|---|---|---|---|---|---|
+| T-018 | Restructure repo: archive Unreal backend/docs, move validator to `tools/datacheck` | Lead | done | D-021 | Go tests pass from new location |
+| T-019 | Rojo project, `rokit.toml`, StyLua/Selene/strict config | Lead | done | | Files in repo; CI format + lint green |
+| T-020 | CSV → Luau generator (`-luau`, `-luau-check`) | Lead | done | T-018 | 14 modules generated; CI fails if stale |
+| T-021 | Pure Luau core: Rng, Loot, RaidLedger + Lune tests | Lead | done | T-020 | 12 tests pass incl. 10,000-raid fuzz with 0 duplicates |
+| T-022 | CI workflow `ci.yml` replacing backend CI | Lead | review | T-018 | Green on main |
+| T-023 | Rewrite architecture, roadmap, build, risk docs for Roblox | Lead | done | | Docs v2.0 |
+| T-024 | Connect Studio on laptop: Rokit, Rojo, Studio MCP; 2-client boot playtest | Lead + Michael | todo | T-019 | Boot messages print on server and clients |
+| T-025 | KnightShyft Studios Roblox group | Michael | blocked | 100 Robux | Group exists; needed before R2 |

@@ -1,3 +1,7 @@
+# Archived Unreal-era backend
+
+Go item ledger, online service and Nakama module built for the Unreal plan. Superseded by Roblox (D-021); its rules now live in `src/shared/Core/RaidLedger.luau`. Kept for reference; not built in CI.
+
 # Backend
 
 Server-side services for Lewter. Nothing here depends on Unreal, so it is built and tested in CI and in any Linux container.

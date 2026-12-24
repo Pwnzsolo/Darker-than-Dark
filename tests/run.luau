@@ -1,0 +1,9 @@
+-- Run all pure-Luau tests:  lune run tests/run
+local process = require("@lune/process")
+local T = require("./TestKit")
+
+require("./specs/Rng.spec")(T)
+require("./specs/Loot.spec")(T)
+require("./specs/RaidLedger.spec")(T)
+
+process.exit(if T.run() == 0 then 0 else 1)

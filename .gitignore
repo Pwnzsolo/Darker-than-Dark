@@ -21,3 +21,10 @@ backend/**/.env
 # OS
 .DS_Store
 Thumbs.db
+# Roblox
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+Packages/
+ServerPackages/
+roblox.yml

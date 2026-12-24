@@ -1,0 +1,6 @@
+std = "roblox"
+exclude = ["src/shared/Data/Generated/**"]
+
+[lints]
+unused_variable = "warn"
+shadowing = "allow"

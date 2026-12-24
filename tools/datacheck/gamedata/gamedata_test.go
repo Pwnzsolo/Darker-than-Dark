@@ -4,7 +4,7 @@ import "testing"
 
 func load(t *testing.T) *Data {
 	t.Helper()
-	d, err := Load("../../Data")
+	d, err := Load("../../../Data")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,4 +107,13 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+func TestLuauString(t *testing.T) {
+	cases := map[string]string{`plain`: `"plain"`, `a"b`: `"a\"b"`, "Saint’s": `"Saint\u{2019}s"`}
+	for in, want := range cases {
+		if got := luauString(in); got != want {
+			t.Errorf("luauString(%q) = %s, want %s", in, got, want)
+		}
+	}
 }
