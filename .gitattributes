@@ -19,3 +19,10 @@
 *.md text eol=lf
 *.csv text eol=lf
 *.json text eol=lf
+
+# Luau tooling expects LF on every OS (StyLua check fails with CRLF on Windows)
+*.luau text eol=lf
+*.lua text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+.luaurc text eol=lf
