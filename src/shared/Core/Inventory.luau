@@ -282,6 +282,95 @@ function Inventory.unequip(inv: Inventory, slot: string): (Item?, string?)
 	return item, nil
 end
 
+local SLOT_ORDER = {
+	"head",
+	"chest",
+	"hands",
+	"legs",
+	"feet",
+	"primary",
+	"secondary",
+	"offhand",
+	"neck",
+	"ring1",
+	"ring2",
+	"utility1",
+	"utility2",
+	"utility3",
+	"back",
+}
+
+-- The slot an item goes to when the player doesn't pick one: the first free match, else the first match.
+function Inventory.slotFor(inv: Inventory, templateId: string): string?
+	local t = inv.db.templates[templateId]
+	local first: string? = nil
+	for _, slot in SLOT_ORDER do
+		if t and Inventory.SLOTS[slot] == t.slot then
+			if inv.equipped[slot] == nil then
+				return slot
+			end
+			first = first or slot
+		end
+	end
+	return first
+end
+
+local function copyGrid(g: Grid): Grid
+	local out = { w = g.w, h = g.h, cells = table.clone(g.cells), placed = {} }
+	for uid, p in g.placed do
+		out.placed[uid] = table.clone(p)
+	end
+	return out
+end
+
+-- Equip an item from the bag; whatever was in the slot goes back into the bag. All or nothing.
+function Inventory.equipFromBag(inv: Inventory, uid: string, slot: string?): (boolean, string?)
+	local p = inv.bag.placed[uid]
+	if not p then
+		return false, "not in bag"
+	end
+	local target = slot or Inventory.slotFor(inv, p.item.templateId)
+	if not target then
+		return false, "cannot be equipped"
+	end
+	local before = copyGrid(inv.bag)
+	take(inv.bag, uid)
+	local ok, err, previous = Inventory.equip(inv, p.item, target)
+	if ok and previous and not firstFit(inv.bag, previous, inv.db.templates[previous.templateId]) then
+		inv.equipped[target] = previous
+		ok, err = false, "no room in the bag"
+	end
+	if not ok then
+		inv.bag = before
+	end
+	return ok, err
+end
+
+-- Take equipment off into the bag, at a cell if given, else the first free spot. All or nothing.
+function Inventory.unequipToBag(
+	inv: Inventory,
+	slot: string,
+	x: number?,
+	y: number?,
+	rotated: boolean?
+): (boolean, string?)
+	local before = copyGrid(inv.bag)
+	local item, err = Inventory.unequip(inv, slot)
+	if not item then
+		return false, err or "slot is empty"
+	end
+	local t = inv.db.templates[item.templateId]
+	local placed = if x and y
+		then put(inv.bag, item, t, x, y, rotated == true)
+		else firstFit(inv.bag, item, t)
+	if not placed then
+		inv.bag = before
+		inv.equipped[slot] = item
+		return false, "no room in the bag"
+	end
+	return true, nil
+end
+
 -- Everything the character carries (equipped + bag).
 function Inventory.allItems(inv: Inventory): { Item }
 	local out = Inventory.bagItems(inv)
