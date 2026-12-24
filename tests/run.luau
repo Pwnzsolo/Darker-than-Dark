@@ -3,6 +3,7 @@ local process = require("@lune/process")
 local T = require("./TestKit")
 
 require("./specs/Rng.spec")(T)
+require("./specs/Layout.spec")(T)
 require("./specs/Loot.spec")(T)
 require("./specs/RaidLedger.spec")(T)
 require("./specs/Combat.spec")(T)
