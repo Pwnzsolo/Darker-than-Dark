@@ -19,6 +19,9 @@
         },
         "Hollowed": {
           "$path": "assets/hollowed.rbxm"
+        },
+        "Lights": {
+          "$path": "assets/lights"
         }
       }
     },

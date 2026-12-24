@@ -347,6 +347,15 @@ function Greybox.build(): Folder
 					CFrame.new(centre + Vector3.new(7, 0, -5)) * CFrame.Angles(0, 2, 0),
 					map
 				)
+			elseif theme == "witchlight" then
+				Lights.place("chandelier", theme, CFrame.new(ceiling), map, { range = 1.3 })
+				Lights.place("glow_mushrooms", theme, CFrame.new(centre + Vector3.new(-12, 0, -8)), map)
+				Lights.place(
+					"glow_mushrooms",
+					theme,
+					CFrame.new(centre + Vector3.new(5, 0, 13)) * CFrame.Angles(0, 1.3, 0),
+					map
+				)
 			elseif key == "1,1" then
 				for _, c in { Vector3.new(-6, 0, 6), Vector3.new(6, 0, -6) } do
 					Lights.place("hanging_lantern", theme, CFrame.new(ceiling + c), map, { noSound = true })

@@ -70,6 +70,8 @@ local BURNS = {
 	chandelier = true,
 }
 
+local SMOKELESS = { ghostfire = true, witchlight = true, arcane = true, moonlight = true }
+
 local IRON = Color3.fromRGB(42, 40, 38)
 local WOOD = Color3.fromRGB(96, 66, 40)
 local WAX = Color3.fromRGB(222, 212, 186)
@@ -452,6 +454,9 @@ build.glow_crystal = function(m)
 	light(main :: Part)
 end
 
+-- Mushrooms have a Studio-built model; the fallback is a small crystal cluster.
+build.glow_mushrooms = build.glow_crystal
+
 local function fromAssets(kind: string): Model?
 	local folder = ReplicatedStorage:FindFirstChild("Assets")
 	local lights = folder and folder:FindFirstChild("Lights")
@@ -475,6 +480,8 @@ local function tint(model: Model, palette: Palette, burns: boolean)
 				d.Color = ColorSequence.new(palette.flame:Lerp(Color3.new(1, 1, 1), 0.35), palette.flame)
 			elseif d.Name == "Embers" then
 				d.Color = ColorSequence.new(palette.flame)
+			elseif d.Name == "Smoke" and SMOKELESS[palette.id] then
+				d.Enabled = false -- dark smoke muddies cold and magic flames
 			end
 		elseif d:IsA("Light") and d.Name == "Light" then
 			d.Color = palette.light
@@ -547,6 +554,7 @@ Lights.kinds = table.freeze({
 	"brazier_bowl",
 	"chandelier",
 	"glow_crystal",
+	"glow_mushrooms",
 })
 
 return table.freeze(Lights)
