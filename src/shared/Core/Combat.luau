@@ -44,6 +44,8 @@ export type HitResult = {
 	damage: number,
 }
 
+export type FighterOpts = { armor: number?, plate: boolean?, team: string?, now: number? }
+
 -- Build rules from the generated CombatRules and Attacks tables.
 function Combat.rules(ruleRows: { any }, attackRows: { any }): Rules
 	local r: Rules = { p = {}, attacks = {} }
@@ -56,11 +58,8 @@ function Combat.rules(ruleRows: { any }, attackRows: { any }): Rules
 	return r
 end
 
-function Combat.newFighter(
-	classRow: any,
-	opts: { armor: number?, plate: boolean?, team: string?, now: number? }?
-): Fighter
-	local o = opts or {}
+function Combat.newFighter(classRow: any, opts: FighterOpts?): Fighter
+	local o: FighterOpts = opts or {}
 	local now = o.now or 0
 	return {
 		health = classRow.base_health,
