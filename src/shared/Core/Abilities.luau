@@ -7,7 +7,7 @@
 --
 -- Costs come out of the Fighter's stamina, which holds the class's own resource (a Mage's Resonance, a
 -- Rogue's Focus). Ammo stays in the inventory: the caller says how much there is and spends it when the
--- release event arrives.
+-- release event arrives. An ultimate costs charge instead, which only this module holds.
 local Combat = require("./Combat")
 
 local Abilities = {}
@@ -56,13 +56,15 @@ export type Event = {
 
 export type Env = { dark: boolean, slow: boolean } -- standing in darkness; moving slowly or not at all
 
-type Cast = { id: string, mode: string?, endsAt: number, paid: number, ammo: number }
+type Cast = { id: string, mode: string?, endsAt: number, paid: number, charge: number, ammo: number }
 
 export type Caster = {
 	classId: string,
 	resource: string,
 	fighter: Fighter,
 	equipped: { [string]: boolean },
+	ultimate: string?,
+	charge: number, -- towards the ultimate, 0 to 100
 	perks: { [string]: any }, -- by stat
 	readyAt: { [string]: number },
 	cast: Cast?,
@@ -122,7 +124,8 @@ function Abilities.rules(
 	return r
 end
 
--- Check a loadout against the class: right class, no duplicates, no more than the slots allow.
+-- Check abilities or perks against the class: right class, no duplicates, no more than the slots allow.
+-- Ultimates have a slot of their own: see checkUltimate.
 function Abilities.checkLoadout(
 	ids: { string },
 	rows: { [string]: any },
@@ -138,6 +141,8 @@ function Abilities.checkLoadout(
 			return "unknown " .. id
 		elseif rows[id].class ~= class then
 			return id .. " belongs to another class"
+		elseif rows[id].slot == "ultimate" then
+			return id .. " is an ultimate"
 		elseif seen[id] then
 			return "duplicate " .. id
 		end
@@ -146,15 +151,33 @@ function Abilities.checkLoadout(
 	return nil
 end
 
+function Abilities.checkUltimate(id: string?, rules: Rules, class: string): string?
+	if id == nil then
+		return nil
+	end
+	local a = rules.abilities[id]
+	if a == nil then
+		return "unknown " .. id
+	elseif a.class ~= class then
+		return id .. " belongs to another class"
+	elseif a.slot ~= "ultimate" then
+		return id .. " is not an ultimate"
+	end
+	return nil
+end
+
+-- Make one per raid: ultimate charge starts empty.
 function Abilities.new(
 	rules: Rules,
 	classRow: any,
 	fighter: Fighter,
 	abilityIds: { string },
-	perkIds: { string }
+	perkIds: { string },
+	ultimateId: string?
 ): (Caster?, string?)
 	local problem = Abilities.checkLoadout(abilityIds, rules.abilities, classRow.id, classRow.ability_slots)
 		or Abilities.checkLoadout(perkIds, rules.perks, classRow.id, classRow.perk_slots)
+		or Abilities.checkUltimate(ultimateId, rules, classRow.id)
 	if problem then
 		return nil, problem
 	end
@@ -163,6 +186,8 @@ function Abilities.new(
 		resource = classRow.resource,
 		fighter = fighter,
 		equipped = {},
+		ultimate = ultimateId,
+		charge = 0,
 		perks = {},
 		readyAt = {},
 		cast = nil,
@@ -176,6 +201,9 @@ function Abilities.new(
 	}
 	for _, id in abilityIds do
 		c.equipped[id] = true
+	end
+	if ultimateId then
+		c.equipped[ultimateId] = true
 	end
 	for _, id in perkIds do
 		local perk = rules.perks[id]
@@ -231,8 +259,13 @@ local function dropStatuses(c: Caster, ability: string)
 	end
 end
 
--- Almost invisible right now: Unlit is on, in darkness, moving slowly.
+-- Almost invisible right now: Unlit is on, in darkness, moving slowly; or Mirrorwalk is running.
 function Abilities.hidden(c: Caster): boolean
+	for _, s in c.statuses do
+		if s.stat == "unseen" and c.lastUpdate < s.until_ then
+			return not c.fighter.dead
+		end
+	end
 	return c.stances.rog_unlit == true and c.env.dark and c.env.slow and not c.fighter.dead
 end
 
@@ -285,6 +318,24 @@ local function newEvent(rules: Rules, kind: any, id: string, reason: string?): E
 	}
 end
 
+-- Ultimate charge ---------------------------------------------------------------------------------
+
+local FULL = 100
+
+-- How full the ultimate is, 0 to 1.
+function Abilities.charge(c: Caster): number
+	return c.charge / FULL
+end
+
+-- Add charge for a fight: damage dealt to enemies and health lost to them. Leave out friendly fire and
+-- anything a player does to themselves. Time adds its share in Abilities.update.
+function Abilities.gainCharge(c: Caster, rules: Rules, dealt: number, taken: number)
+	if c.ultimate and not c.fighter.dead then
+		local gain = dealt * rules.p.ult_charge_per_damage_dealt + taken * rules.p.ult_charge_per_damage_taken
+		c.charge = math.min(FULL, c.charge + gain)
+	end
+end
+
 local function startCooldown(c: Caster, rules: Rules, id: string, now: number)
 	c.readyAt[id] = now + rules.abilities[id].cooldown_s * 1000
 end
@@ -322,9 +373,9 @@ local function isStance(a: any): boolean
 end
 
 -- Resource an ability takes up front. Plate makes stamina cost more, as it does for attacks. Stances
--- drain while held instead.
+-- drain while held instead, and ultimates cost charge.
 local function upFront(c: Caster, rules: Rules, a: any): number
-	if isStance(a) or a.cost_resource == "ammo" then
+	if isStance(a) or a.cost_resource == "ammo" or a.slot == "ultimate" then
 		return 0
 	end
 	return a.cost * (if c.fighter.plate then rules.combat.p.plate_stamina_mult else 1)
@@ -375,7 +426,11 @@ function Abilities.start(
 		if id == "rog_unlit" and not c.env.dark then
 			return false, "in light"
 		end
-		if a.cost_resource == "ammo" then
+		if a.slot == "ultimate" then
+			if c.charge < a.cost then
+				return false, "not charged"
+			end
+		elseif a.cost_resource == "ammo" then
 			ammo = a.cost
 			if ((opts and opts.ammo) or 0) < ammo then
 				return false, "no ammo"
@@ -385,6 +440,8 @@ function Abilities.start(
 		end
 	end
 
+	local charge = if a.slot == "ultimate" then a.cost else 0
+	c.charge -= charge
 	local before = f.stamina
 	if upFront(c, rules, a) > 0 then
 		Combat.spendStamina(f, rules.combat, a.cost, now)
@@ -394,6 +451,7 @@ function Abilities.start(
 		mode = if modes then mode else nil,
 		endsAt = now + (if c.stances[id] then 0 else a.cast_ms),
 		paid = before - f.stamina,
+		charge = charge,
 		ammo = ammo,
 	}
 	f.casting = true
@@ -409,6 +467,7 @@ end
 
 local function refund(c: Caster, cast: Cast)
 	c.fighter.stamina = math.min(c.fighter.maxStamina, c.fighter.stamina + cast.paid)
+	c.charge = math.min(FULL, c.charge + cast.charge)
 end
 
 -- The player let go of a cast before it finished: it costs nothing.
@@ -461,6 +520,10 @@ local function placeTrap(c: Caster, rules: Rules, ev: Event, now: number, out: {
 	})
 end
 
+local function grantShield(f: Fighter, e: Effect, now: number)
+	f.shield, f.shieldUntil = e.value, now + e.duration * 1000
+end
+
 local function release(c: Caster, rules: Rules, cast: Cast, now: number, out: { Event })
 	local a = rules.abilities[cast.id]
 	if isStance(a) then
@@ -482,7 +545,11 @@ local function release(c: Caster, rules: Rules, cast: Cast, now: number, out: { 
 	local armed: { Effect } = {}
 	for _, e in ev.effects do
 		if e.when == "cast" and e.target == "self" and e.kind == "buff" then
-			Abilities.addStatus(c.statuses, e, now)
+			if e.stat == "absorb" then
+				grantShield(c.fighter, e, now)
+			else
+				Abilities.addStatus(c.statuses, e, now)
+			end
 		elseif e.when == "next_shot" then
 			table.insert(armed, e)
 		end
@@ -528,6 +595,12 @@ function Abilities.update(c: Caster, rules: Rules, now: number, env: Env?): { Ev
 				endStance(c, rules, id, now, "exhausted", out)
 			end
 		end
+	end
+	if f.dead then
+		c.charge = 0
+	elseif c.ultimate then
+		local gain = rules.p.ult_charge_per_s * (now - c.lastUpdate) / 1000
+		c.charge = math.min(FULL, c.charge + gain)
 	end
 	c.lastUpdate = now
 
@@ -577,7 +650,7 @@ end
 -- Attacks ----------------------------------------------------------------------------------------
 
 -- An attack started (Combat.startAttack succeeded, or an arrow was loosed with opts.shot). It breaks
--- Unlit and uses up Ambush and a prepared arrow. Keep the Swing until the attack connects.
+-- Unlit and Mirrorwalk and uses up Ambush and a prepared arrow. Keep the Swing until the attack connects.
 function Abilities.attackStarted(
 	c: Caster,
 	rules: Rules,
@@ -595,6 +668,11 @@ function Abilities.attackStarted(
 		effects = {},
 	}
 	dropStatuses(c, "rog_ambush")
+	for i = #c.statuses, 1, -1 do
+		if c.statuses[i].stat == "unseen" then
+			table.remove(c.statuses, i)
+		end
+	end
 	endStance(c, rules, "rog_unlit", now, "attacked", out)
 	local armed = c.armedShot
 	if shot and armed then
@@ -706,7 +784,7 @@ function Abilities.receive(c: Caster, rules: Rules, e: Effect, now: number): { E
 			f.stamina = math.min(f.maxStamina, f.stamina + e.value)
 		end
 	elseif e.stat == "absorb" then
-		f.shield, f.shieldUntil = e.value, now + e.duration * 1000
+		grantShield(f, e, now)
 	elseif e.kind == "buff" or e.kind == "debuff" or e.stat == "root" then
 		Abilities.addStatus(c.statuses, e, now)
 	elseif e.stat == "stagger" then
