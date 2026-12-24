@@ -171,7 +171,7 @@ function Greybox.build(): Folder
 				s.CanCollide = false
 				s.CanQuery = false
 				s:SetAttribute("Enemy", "en_hollowed")
-				s:SetAttribute("Count", 3)
+				s:SetAttribute("Count", 2) -- packs of 2 while there is only one class to test with
 				CollectionService:AddTag(s, "MonsterSpawn")
 			elseif key == "1,1" then
 				local lift = part(

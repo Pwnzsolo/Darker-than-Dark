@@ -40,8 +40,8 @@ end
 
 function CameraView.start()
 	setRotation(Enum.RotationType.CameraRelative)
-	player.CharacterAdded:Connect(function()
-		task.wait()
+	player.CharacterAdded:Connect(function(character)
+		character:WaitForChild("Humanoid", 10)
 		apply()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)

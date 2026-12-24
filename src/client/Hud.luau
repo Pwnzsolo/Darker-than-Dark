@@ -164,6 +164,11 @@ function Hud.start()
 		local open = lootFrame.Visible or bagFrame.Visible
 		player:SetAttribute("UiOpen", open)
 		modal.Visible = open
+		-- free the pointer this frame instead of waiting for the next render step
+		UserInputService.MouseBehavior = if open
+			then Enum.MouseBehavior.Default
+			else Enum.MouseBehavior.LockCenter
+		UserInputService.MouseIconEnabled = open
 		-- clicks in a window must not swing the sword: switch gameplay input off while it's open
 		local ctx = player:FindFirstChild("Controls")
 		if ctx and ctx:IsA("InputContext") then
