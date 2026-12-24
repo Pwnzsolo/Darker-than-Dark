@@ -32,3 +32,8 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 **Decision:** Michael approved connecting Claude Code on his laptop to Roblox Studio's built-in MCP server (user scope; undo with `claude mcp remove Roblox_Studio -s user`).
 **Rules:** use it for local places only: playtests, console output, input simulation, screenshots, script reads and edits. The tools that reach Roblox's services (`upload_image`, `insert_asset`, `generate_*`, `open_cloud_invoke`, `submit_feedback`, `store_image`) are **not** used without Michael's approval, consistent with D-023 (no uploads before the group exists).
 **Status:** Accepted
+
+## D-025 · Free Creator Store assets allowed (2026-12-24)
+**Decision:** Michael approved using **free** Roblox Creator Store models, animations and sounds for the prototype. No paid assets, nothing uploaded under the personal account (D-023 still applies).
+**Rules:** check each asset's creator and licence, scan models for scripts before use (strip any we didn't write), and log every asset in `docs/ASSET_REGISTER.md` with its asset id and creator. Replace with owned assets before launch where licences or quality require.
+**Status:** Accepted
