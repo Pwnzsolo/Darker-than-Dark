@@ -38,6 +38,12 @@ local function setRotation(r: Enum.RotationType)
 	end
 end
 
+-- V (and the touch View button): first person <-> over the shoulder.
+function CameraView.toggle()
+	firstPerson = not firstPerson
+	apply()
+end
+
 function CameraView.start()
 	setRotation(Enum.RotationType.CameraRelative)
 	player.CharacterAdded:Connect(function(character)
@@ -46,8 +52,7 @@ function CameraView.start()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == Enum.KeyCode.V then
-			firstPerson = not firstPerson
-			apply()
+			CameraView.toggle()
 		end
 	end)
 	-- Runs after Roblox's camera scripts each frame so our mouse mode wins.
