@@ -82,7 +82,7 @@ end
 -- Wall sconce: a bracket and a flickering flame on a wall face.
 local function sconce(parent: Instance, pos: Vector3, facing: Vector3)
 	local cf = CFrame.lookAt(pos, pos + facing)
-	part(
+	local bracket = part(
 		parent,
 		"Sconce",
 		Vector3.new(0.4, 1.2, 0.8),
@@ -99,6 +99,8 @@ local function sconce(parent: Instance, pos: Vector3, facing: Vector3)
 		Enum.Material.Neon
 	)
 	flame.CanCollide = false
+	flame.CastShadow = false
+	bracket.CastShadow = false
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 150, 80)
 	light.Range = 18
@@ -126,6 +128,7 @@ local function brazier(parent: Instance, pos: Vector3)
 		Enum.Material.Neon
 	)
 	fire.CanCollide = false
+	fire.CastShadow = false
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 150, 80)
 	light.Range = 26
