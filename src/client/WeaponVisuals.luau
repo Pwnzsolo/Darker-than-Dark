@@ -60,9 +60,9 @@ local GRIP = {
 	windup_left = CFrame.new(0, 0, 0) * A(rad(20), 0, rad(-70)),
 	windup_right = CFrame.new(0, 0, 0) * A(rad(20), 0, rad(70)),
 	windup_overhead = CFrame.new(0, 0, 0) * A(rad(40), 0, 0),
-	active_left = CFrame.new(0, 0, -0.3) * A(rad(-90), rad(-70), 0),
-	active_right = CFrame.new(0, 0, -0.3) * A(rad(-90), rad(70), 0),
-	active_overhead = CFrame.new(0, 0, -0.3) * A(rad(-110), 0, 0),
+	active_left = CFrame.new(0, 0, -0.3) * A(rad(-180), 0, 0),
+	active_right = CFrame.new(0, 0, -0.3) * A(rad(-180), 0, 0),
+	active_overhead = CFrame.new(0, 0, -0.3) * A(rad(-160), 0, 0),
 	recovery = CFrame.new(0, -0.2, -0.2) * A(rad(-80), 0, 0),
 	stagger = CFrame.new(0, -0.4, 0.2) * A(rad(-140), 0, 0),
 }
@@ -112,14 +112,22 @@ local function equipWeapon(rig: Rig, templateId: string?)
 	end
 	local model = ItemModels.build(t)
 	local main = model.PrimaryPart :: BasePart
+	-- Rigid Welds (not WeldConstraints, which keep stale offsets when the grip moves the handle
+	-- before the model is in the world). Remove any constraints the asset brought with it.
+	for _, d in model:GetDescendants() do
+		if d:IsA("WeldConstraint") then
+			d:Destroy()
+		end
+	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
-			part.Anchored = false
 			if part ~= main then
-				local wc = Instance.new("WeldConstraint")
-				wc.Part0, wc.Part1 = main, part
-				wc.Parent = part
+				local w = Instance.new("Weld")
+				w.Part0, w.Part1 = main, part
+				w.C0 = main.CFrame:ToObjectSpace(part.CFrame)
+				w.Parent = part
 			end
+			part.Anchored = false
 		end
 	end
 	local grip = Instance.new("Weld")
