@@ -68,10 +68,7 @@ jobs:
         run: >
           luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json
           --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src/shared/Core
-      # Reports errors in the client, server and shared code without failing the build. Make it blocking
-      # once they are fixed.
-      - name: everything else (report only)
-        continue-on-error: true
+      - name: everything else
         run: >
           luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json
           --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src
