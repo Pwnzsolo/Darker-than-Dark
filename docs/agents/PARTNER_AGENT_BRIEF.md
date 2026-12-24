@@ -1,6 +1,6 @@
 # Partner agent brief (KnightShyft Studios account)
 
-Version 1.1 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
+Version 1.2 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
 
 You are a second Claude agent helping build **Lewter** (WIP title), an original multiplayer PvPvE
 extraction looter on **Roblox**. Michael (Creative Director) asked for you to take work that does
@@ -56,7 +56,7 @@ A task is done when its spec tests cover the behaviour described below and CI is
 
 ## 4. Your tasks, in priority order
 
-K-1 to K-4 are done and approved (PRs #1 to #4). Continue with K-5, then K-6 (section 6). Open one PR
+K-1 to K-6 are done and approved. Continue with K-7, then K-8 (section 6.2). Open one PR
 per task, and say in the PR what the Lead needs to wire up in game.
 
 ### K-1 · Procedural raid layout generator (`src/shared/Core/Layout.luau`)
@@ -164,3 +164,34 @@ glue:
 - A size budget test: a full stash serialises (JSON via Lune `@lune/serde`) under 100 KB, well within
   the DataStore limit.
 - Read `docs/specs/SPEC_ITEM_LEDGER.md` first; it describes how items must never be duplicated.
+
+### 6.2 Review of K-5 and K-6, and next tasks (2026-12-24)
+
+Both are approved: merge **#5, then #6**. The CI type check now covers all of `src/` and is
+**blocking**. Keep it green: no `continue-on-error`.
+
+### K-7 · Ledger hardening (`Core/RaidLedger.luau`)
+
+You found in K-6 that `RaidLedger.escrow` accepts an item still marked for an earlier raid. Make
+`escrow` (and `join`, if it has the same gap) refuse it with a clear error, and add specs for it:
+the left-behind item being queued into a second raid while it's looted in the first. Keep the
+10,000-raid fuzz passing, and extend it with that case. Read `docs/specs/SPEC_ITEM_LEDGER.md` first;
+if the spec needs a line about this, add it in the same PR.
+
+### K-8 · Class progression (`Core/Progression.luau`)
+
+`docs/specs/SPEC_CLASSES.md` §6: level 1 gives the signature, 2 abilities and 2 perks, plus one more
+ability or perk every 2 levels up to 15. **All unlocks are sidegrades: more options, never more
+power.**
+
+- An XP curve in `Data/Classes/xp_curve.csv` (levels 1 to 15), validated by datacheck. Target about
+  3 to 4 successful extractions per level early on and about 8 near the cap. Put the assumptions in
+  the CSV notes.
+- XP sources from a raid result: extraction, monster kills (enemy `xp` column), and a small amount
+  for a death after a long raid so losing still progresses. Make the numbers data, not code.
+- `Progression.gain(profile, classId, raidSummary) -> profile, events` (level-ups) on the K-6 profile,
+  `Progression.unlocked(classId, level)`, and a loadout check `Progression.validLoadout(classId, level,
+  abilities, perks)` that the hub and raid server will both use.
+- Tests: the curve is monotonic and reaches 15; the unlock counts match the spec at every level;
+  a level-15 loadout has the same number of equipped slots as level 1 (sidegrades only); an invalid
+  loadout is rejected.
