@@ -327,7 +327,6 @@ function Greybox.build(): Folder
 			sp.Transparency = 0.6
 			sp.Color = FLOOR
 			sp.Parent = map
-			Lights.place("brazier_bowl", theme, CFrame.new(centre + Vector3.new(half - 5, 0, half - 5)), map)
 		elseif room.kind == "lift" then
 			local lift = part(
 				map,
@@ -365,7 +364,7 @@ function Greybox.build(): Folder
 			Lights.place(
 				"hanging_lantern",
 				"moonlight",
-				CFrame.new(centre + Vector3.new(0, WALL_H, 0)),
+				CFrame.new(centre + Vector3.new(2.5, WALL_H, 2.5)), -- beside the rope, not through it
 				map,
 				{ noSound = true }
 			)
@@ -388,7 +387,28 @@ function Greybox.build(): Folder
 		local usedCorners: { [string]: boolean } = {}
 		for _, ch in room.chests do
 			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large, ch.yaw)
-			usedCorners[(if ch.x < 0 then "w" else "e") .. (if ch.z < 0 then "n" else "s")] = true
+			-- chests half-way along a hall's wall leave the corners free
+			if math.abs(ch.x) > room.w * half - 8 and math.abs(ch.z) > room.d * half - 8 then
+				usedCorners[(if ch.x < 0 then "w" else "e") .. (if ch.z < 0 then "n" else "s")] = true
+			end
+		end
+		-- the next corner without a chest, as its signs along x and z; each corner is handed out once
+		local function freeCorner(): (number?, number?)
+			for _, corner in { "ws", "es", "wn", "en" } do
+				if not usedCorners[corner] then
+					usedCorners[corner] = true
+					return if string.sub(corner, 1, 1) == "w" then -1 else 1,
+						if string.sub(corner, 2, 2) == "n" then -1 else 1
+				end
+			end
+			return nil, nil
+		end
+		if spawnRooms[room.id] then
+			local sx, sz = freeCorner()
+			if sx and sz then
+				local at = centre + Vector3.new(sx * (half - 5), 0, sz * (half - 5))
+				Lights.place("brazier_bowl", theme, CFrame.new(at), map)
+			end
 		end
 
 		-- lights for every cell: two wall lights on the room's own north and west walls, a ceiling light
@@ -398,7 +418,8 @@ function Greybox.build(): Folder
 				local mx, mz = (gx + 0.5) * cell, (gz + 0.5) * cell
 				local wallKind = if (gx + gz) % 2 == 0 then "wall_torch" else "wall_sconce_iron"
 				if gz == room.z then
-					local w1 = world(mx + 10, z0 + WALL_T / 2, 7)
+					-- 12 from the middle clears the widest, most shifted doorway (4 + 13 / 2)
+					local w1 = world(mx + 12, z0 + WALL_T / 2, 7)
 					Lights.place(wallKind, theme, CFrame.lookAt(w1, w1 + Vector3.new(0, 0, 1)), map)
 				end
 				if gx == room.x then
@@ -427,26 +448,22 @@ function Greybox.build(): Folder
 		end
 
 		-- dressing: a banner on the east wall, barrels with candles in a corner no chest uses
-		local east = world(x0 + room.w * cell - WALL_T / 2, z0 + half - 11, 7)
+		local east = world(x0 + room.w * cell - WALL_T / 2, z0 + half - 13, 7)
 		banner(map, east, Vector3.new(-1, 0, 0))
-		for _, corner in { "ws", "es", "wn", "en" } do
-			if not usedCorners[corner] then
-				local sx = if string.sub(corner, 1, 1) == "w" then -1 else 1
-				local sz = if string.sub(corner, 2, 2) == "n" then -1 else 1
-				local bx = cx + sx * (room.w * half - 3)
-				local bz = cz + sz * (room.d * half - 3.5)
-				barrel(map, world(bx, bz))
-				barrel(map, world(bx, bz - sz * 3.5))
-				Lights.place("candle_cluster", theme, CFrame.new(world(bx, bz, 3)), map)
-				break
+		local sx, sz = freeCorner()
+		if sx and sz then
+			local bx = cx + sx * (room.w * half - 3)
+			local bz = cz + sz * (room.d * half - 3.5)
+			barrel(map, world(bx, bz))
+			barrel(map, world(bx, bz - sz * 3.5))
+			Lights.place("candle_cluster", theme, CFrame.new(world(bx, bz, 3)), map)
+			if room.kind == "combat" and room.w * room.d >= 2 then
+				pillar(map, world(cx + sx * (room.w * half - 7), cz + sz * (room.d * half - 7)))
+				-- across the hall from the pillar
+				rubble(map, world(cx - sx * (room.w * half - 6), cz + sz * (room.d * half - 12)))
 			end
 		end
-		if room.kind == "combat" and room.w * room.d >= 2 then
-			pillar(map, world(cx - room.w * half + 7, cz + room.d * half - 7))
-			rubble(map, world(cx + room.w * half - 6, cz + room.d * half - 12))
-		end
 	end
-
 	-- darkness that still reads: the light you carry matters, but shapes are visible
 	Lighting.ClockTime = 0
 	Lighting.Brightness = 0

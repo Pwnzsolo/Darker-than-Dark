@@ -21,5 +21,5 @@ return table.freeze({
 	LayoutSeed = 0,
 	LayoutSize = 4, -- cells per side (4 to 6)
 	-- Enemies the layout may place, while their brains and models are being wired in.
-	LayoutEnemies = table.freeze({ en_hollowed = true } :: { [string]: boolean }),
+	LayoutEnemies = table.freeze({ en_hollowed = true, en_lampwraith = true } :: { [string]: boolean }),
 })

@@ -94,6 +94,10 @@ local function updateTorch(rp: RaidPlayer, character: Model)
 			hasTorch = true
 		end
 	end
+	-- a Lampwraith snuffed it: it can't be relit for a while (Core/Lampwraith)
+	if ((character:GetAttribute("SnuffedUntil") :: number?) or 0) > os.clock() then
+		hasTorch = false
+	end
 	local hand = character:FindFirstChild("LeftHand") or character:FindFirstChild("Left Arm")
 	if not hand then
 		return
@@ -245,6 +249,11 @@ function RaidPlayers.step(now: number, dt: number)
 					then p.sprint_speed_mult
 					elseif f.blocking or f.phase ~= "idle" then 0.6
 					else 1
+				-- a Lampwraith's chilling touch slows for a moment
+				local chill = (c.model:GetAttribute("ChillUntil") :: number?) or 0
+				if chill > os.clock() then
+					mult *= 1 - ((c.model:GetAttribute("ChillPct") :: number?) or 0) / 100
+				end
 				rp.speed = base * mult
 				-- footsteps: monsters (and later players' audio) hear you move
 				local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?

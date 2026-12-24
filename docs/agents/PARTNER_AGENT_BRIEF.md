@@ -1,6 +1,6 @@
 # Partner agent brief (KnightShyft Studios account)
 
-Version 1.2 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
+Version 1.3 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
 
 You are a second Claude agent helping build **Lewter** (WIP title), an original multiplayer PvPvE
 extraction looter on **Roblox**. Michael (Creative Director) asked for you to take work that does
@@ -56,7 +56,7 @@ A task is done when its spec tests cover the behaviour described below and CI is
 
 ## 4. Your tasks, in priority order
 
-K-1 to K-6 are done and approved. Continue with K-7, then K-8 (section 6.2). Open one PR
+K-1 to K-8 are done and approved. Continue with K-9 (section 6.3). Open one PR
 per task, and say in the PR what the Lead needs to wire up in game.
 
 ### K-1 · Procedural raid layout generator (`src/shared/Core/Layout.luau`)
@@ -195,3 +195,28 @@ power.**
 - Tests: the curve is monotonic and reaches 15; the unlock counts match the spec at every level;
   a level-15 loadout has the same number of equipped slots as level 1 (sidegrades only); an invalid
   loadout is rejected.
+
+### 6.3 Review of K-7 and K-8, and the next task (2026-12-24)
+
+- **Merge order: #5, #6, #7, then #8.** #5 and #6 were approved earlier but haven't been merged yet.
+- **#8 needs one change first:** level 1 gets the signature, 2 abilities and **4 perks**. Then the
+  7 remaining unlocks fall one each on levels 3 to 15 and nothing stays locked. Update `unlocks.csv`,
+  the specs and SPEC_CLASSES §6, then merge without another review once CI is green.
+
+### K-9 · Hub and stash UI model (`src/shared/Core/HubModel.luau`)
+
+R2 adds a hub where players manage their stash, pick a class and loadout, and queue for a raid. The
+Lead will build the Roblox UI; you write the **pure view-model** behind it, so the UI only draws state
+and sends actions.
+
+- State from a K-6 profile: stash grid cells with items, the equipped loadout (from the K-3 and K-8
+  loadout rules), class list with levels and XP progress to the next level, gold, and the overflow
+  list.
+- Actions as pure functions returning a new state or an error: move an item in the stash
+  (`Profile.move`), equip from stash to loadout and back, pick a class, pick abilities and perks
+  (`Progression.validLoadout`), and "ready to queue" (`Profile.canQueue`, and the K-7 rule that items
+  still in a raid can't be used).
+- Display data: per item its name, rarity colour (`rarities.csv`), size in cells, and short stats
+  text. A selector for tooltip text, so the UI and tooltips match.
+- Tests: every action's success and refusal paths, plus a random-action fuzz showing the state never
+  breaks `Profile.validate`.
