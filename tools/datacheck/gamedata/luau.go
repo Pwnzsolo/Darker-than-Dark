@@ -13,7 +13,7 @@ import (
 // listColumns are pipe-separated CSV columns emitted as Luau arrays.
 var listColumns = map[string]bool{
 	"classes": true, "families": true, "armor_families": true, "weapon_families": true,
-	"template_families": true, "leads_to": true,
+	"template_families": true, "leads_to": true, "themes": true,
 }
 
 // textColumns are never converted to numbers even if they look numeric.
@@ -21,25 +21,28 @@ var textColumns = map[string]bool{"color_hex": true, "id": true, "name": true}
 
 // LuauSources maps output path (relative, e.g. "Items/ItemTemplates.luau") to CSV path under Data/.
 var LuauSources = map[string]string{
-	"Items/Rarities.luau":      "Items/rarities.csv",
-	"Items/ItemTemplates.luau": "Items/item_templates.csv",
-	"Items/Affixes.luau":       "Items/affixes.csv",
-	"Items/CarryRules.luau":    "Items/carry_rules.csv",
-	"Items/Bags.luau":          "Items/bags.csv",
-	"Loot/RarityWeights.luau":  "Loot/rarity_weights.csv",
-	"Loot/LootTables.luau":     "Loot/loot_tables.csv",
-	"Loot/Families.luau":       "Loot/families.csv",
-	"Enemies/Enemies.luau":     "Enemies/enemies.csv",
-	"Enemies/AiRules.luau":     "Enemies/ai_rules.csv",
-	"Combat/Attacks.luau":      "Combat/attacks.csv",
-	"Combat/CombatRules.luau":  "Combat/combat_rules.csv",
-	"Classes/Classes.luau":     "Classes/classes.csv",
-	"Classes/Abilities.luau":   "Classes/abilities.csv",
-	"Classes/Perks.luau":       "Classes/perks.csv",
-	"Raid/RaidTimeline.luau":   "Raid/raid_timeline.csv",
-	"Raid/Extractions.luau":    "Raid/extractions.csv",
-	"Raid/RaidRules.luau":      "Raid/raid_rules.csv",
-	"World/LightPalettes.luau": "World/light_palettes.csv",
+	"Items/Rarities.luau":       "Items/rarities.csv",
+	"Items/ItemTemplates.luau":  "Items/item_templates.csv",
+	"Items/Affixes.luau":        "Items/affixes.csv",
+	"Items/CarryRules.luau":     "Items/carry_rules.csv",
+	"Items/Bags.luau":           "Items/bags.csv",
+	"Loot/RarityWeights.luau":   "Loot/rarity_weights.csv",
+	"Loot/LootTables.luau":      "Loot/loot_tables.csv",
+	"Loot/Families.luau":        "Loot/families.csv",
+	"Enemies/Enemies.luau":      "Enemies/enemies.csv",
+	"Enemies/AiRules.luau":      "Enemies/ai_rules.csv",
+	"Combat/Attacks.luau":       "Combat/attacks.csv",
+	"Combat/CombatRules.luau":   "Combat/combat_rules.csv",
+	"Classes/Classes.luau":      "Classes/classes.csv",
+	"Classes/Abilities.luau":    "Classes/abilities.csv",
+	"Classes/Perks.luau":        "Classes/perks.csv",
+	"Raid/RaidTimeline.luau":    "Raid/raid_timeline.csv",
+	"Raid/Extractions.luau":     "Raid/extractions.csv",
+	"Raid/RaidRules.luau":       "Raid/raid_rules.csv",
+	"World/LightPalettes.luau":  "World/light_palettes.csv",
+	"World/LayoutRules.luau":    "World/layout_rules.csv",
+	"World/LayoutKinds.luau":    "World/layout_kinds.csv",
+	"World/LayoutMonsters.luau": "World/layout_monsters.csv",
 }
 
 var goUnicodeEscape = regexp.MustCompile(`\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})`)
