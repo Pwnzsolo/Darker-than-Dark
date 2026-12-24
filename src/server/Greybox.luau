@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lights = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Lights"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Floors = require(Shared:WaitForChild("Floors"))
 local Layout = require(Shared:WaitForChild("Core"):WaitForChild("Layout"))
 local function gen(name: string): any
 	return (require :: any)(
@@ -20,8 +21,9 @@ local Greybox = {}
 local WALL_H = 14
 local WALL_T = 2
 
-local STONE = Color3.fromRGB(84, 86, 92)
-local FLOOR = Color3.fromRGB(62, 62, 66)
+local look: Floors.Floor = Floors[Config.Layer]
+local STONE = look.wall
+local FLOOR = look.floor
 
 local function part(
 	parent: Instance,
@@ -37,10 +39,24 @@ local function part(
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color or STONE
-	p.Material = material or Enum.Material.Slate
+	p.Material = material or look.wallMaterial
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
+	return p
+end
+
+-- Decoration only: nothing collides with it or hits it.
+local function deco(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	m: Enum.Material?
+)
+	local p = part(parent, name, size, cf, color, m or Enum.Material.SmoothPlastic)
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
 	return p
 end
 
@@ -55,6 +71,31 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 		local mid = a + dir * ((from + to) / 2) + Vector3.new(0, WALL_H / 2, 0)
 		local cf = CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.rad(90), 0)
 		part(parent, "Wall", Vector3.new(to - from, WALL_H, WALL_T), cf)
+		local long = to - from
+		if look.panel then
+			deco(
+				parent,
+				"Panel",
+				Vector3.new(long, 3.6, WALL_T + 0.3),
+				cf * CFrame.new(0, 1.8 - WALL_H / 2, 0),
+				look.panel,
+				Enum.Material.Wood
+			)
+			deco(
+				parent,
+				"Rail",
+				Vector3.new(long, 0.3, WALL_T + 0.6),
+				cf * CFrame.new(0, 3.75 - WALL_H / 2, 0),
+				look.trim
+			)
+		end
+		deco(
+			parent,
+			"Cornice",
+			Vector3.new(long, 0.7, WALL_T + 0.6),
+			cf * CFrame.new(0, WALL_H / 2 - 0.35, 0),
+			look.trim
+		)
 	end
 	if door and door > 0 then
 		local at = doorAt or len / 2 -- middle of the doorway, measured from a
@@ -67,6 +108,28 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 			Vector3.new(door, 4, WALL_T),
 			CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.rad(90), 0)
 		)
+		-- door frame
+		local frame = look.panel or look.trim
+		local cf = CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.rad(90), 0)
+		deco(parent, "Cornice", Vector3.new(door, 0.7, WALL_T + 0.6), cf * CFrame.new(0, 1.65, 0), look.trim)
+		deco(
+			parent,
+			"DoorTop",
+			Vector3.new(door + 1.4, 0.8, WALL_T + 0.8),
+			cf * CFrame.new(0, -2, 0),
+			frame,
+			Enum.Material.Wood
+		)
+		for _, side in { -1, 1 } do
+			deco(
+				parent,
+				"DoorPost",
+				Vector3.new(0.7, WALL_H - 4, WALL_T + 0.8),
+				cf * CFrame.new(side * (door / 2 + 0.35), -WALL_H / 2, 0),
+				frame,
+				Enum.Material.Wood
+			)
+		end
 	else
 		seg(0, len)
 	end
@@ -78,8 +141,8 @@ local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number
 	local model = Instance.new("Model")
 	model.Name = if large then "LargeChest" else "Chest"
 	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
-	local wood = Color3.fromRGB(112, 80, 50)
-	local iron = Color3.fromRGB(46, 44, 42)
+	local wood = if large then Color3.fromRGB(150, 74, 150) else Color3.fromRGB(176, 112, 62)
+	local iron = Color3.fromRGB(240, 190, 84)
 	local body = part(
 		model,
 		"Body",
@@ -126,7 +189,7 @@ local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number
 		"Lock",
 		Vector3.new(0.5, 0.6, 0.15),
 		base * CFrame.new(0, h - 0.2, -d / 2 - 0.06),
-		Color3.fromRGB(150, 120, 60),
+		Color3.fromRGB(255, 236, 150),
 		Enum.Material.Metal
 	)
 	for _, p in model:GetChildren() do
@@ -143,14 +206,14 @@ end
 -- Dungeon dressing ------------------------------------------------------------------------------
 
 local function pillar(parent: Instance, pos: Vector3)
-	part(parent, "PillarBase", Vector3.new(3.4, 1, 3.4), CFrame.new(pos + Vector3.new(0, 0.5, 0)), STONE)
+	part(parent, "PillarBase", Vector3.new(3.4, 1, 3.4), CFrame.new(pos + Vector3.new(0, 0.5, 0)), look.trim)
 	local shaft = part(
 		parent,
 		"Pillar",
 		Vector3.new(WALL_H - 2, 2.4, 2.4),
 		CFrame.new(pos + Vector3.new(0, WALL_H / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		STONE,
-		Enum.Material.Slate
+		look.pillar,
+		Enum.Material.SmoothPlastic
 	)
 	shaft.Shape = Enum.PartType.Cylinder
 	part(
@@ -158,7 +221,7 @@ local function pillar(parent: Instance, pos: Vector3)
 		"PillarCap",
 		Vector3.new(3.4, 1, 3.4),
 		CFrame.new(pos + Vector3.new(0, WALL_H - 0.5, 0)),
-		STONE
+		look.trim
 	)
 end
 
@@ -178,7 +241,7 @@ local function rubble(parent: Instance, pos: Vector3)
 			Vector3.new(sz, sz * 0.7, sz * 1.1),
 			CFrame.new(pos + offset) * CFrame.Angles(rnd() * 3, rnd() * 3, rnd() * 3),
 			STONE:Lerp(Color3.new(), rnd() * 0.3),
-			Enum.Material.Slate
+			look.wallMaterial
 		)
 		r.CanCollide = false
 	end
@@ -215,7 +278,7 @@ local function banner(parent: Instance, pos: Vector3, facing: Vector3)
 		"Banner",
 		Vector3.new(2.6, 5, 0.1),
 		cf * CFrame.new(0, 0, -0.1),
-		Color3.fromRGB(96, 34, 36),
+		look.banner,
 		Enum.Material.SmoothPlastic
 	)
 	cloth.CanCollide = false
@@ -224,10 +287,123 @@ local function banner(parent: Instance, pos: Vector3, facing: Vector3)
 		"BannerRod",
 		Vector3.new(3.2, 0.2, 0.2),
 		cf * CFrame.new(0, 2.6, -0.2),
-		Color3.fromRGB(40, 36, 32),
+		look.trim,
 		Enum.Material.Metal
 	).CanCollide =
 		false
+end
+
+-- Mansion furniture ------------------------------------------------------------------------------
+
+local WOOD = Color3.fromRGB(128, 78, 56)
+local BOOKS = {
+	Color3.fromRGB(214, 74, 88),
+	Color3.fromRGB(82, 156, 214),
+	Color3.fromRGB(242, 186, 74),
+	Color3.fromRGB(98, 180, 122),
+	Color3.fromRGB(158, 104, 210),
+}
+
+-- A free-standing bookcase, books on both sides.
+local function bookcase(parent: Instance, pos: Vector3)
+	local base = CFrame.new(pos)
+	part(parent, "Bookcase", Vector3.new(6, 8, 1), base * CFrame.new(0, 4, 0), WOOD, Enum.Material.Wood)
+	for _, x in { -3, 3 } do
+		deco(parent, "Side", Vector3.new(0.4, 8.2, 2.2), base * CFrame.new(x, 4.1, 0), WOOD)
+	end
+	for shelf = 0, 4 do
+		deco(parent, "Shelf", Vector3.new(6.2, 0.3, 2.2), base * CFrame.new(0, 0.15 + shelf * 2, 0), WOOD)
+	end
+	for shelf = 0, 3 do
+		for _, side in { -1, 1 } do
+			local x = -2.6
+			while x < 2 do
+				local wide = 0.7 + rnd() * 0.9
+				local tall = 1.1 + rnd() * 0.45
+				deco(
+					parent,
+					"Books",
+					Vector3.new(wide - 0.08, tall, 0.45),
+					base * CFrame.new(x + wide / 2, 0.3 + shelf * 2 + tall / 2, side * 0.72),
+					BOOKS[1 + math.floor(rnd() * #BOOKS) % #BOOKS]
+				)
+				x += wide
+			end
+		end
+	end
+end
+
+-- A small table, 3 studs high like a barrel, so the candles on it sit right.
+local function sideTable(parent: Instance, pos: Vector3)
+	part(
+		parent,
+		"Table",
+		Vector3.new(3, 0.4, 3),
+		CFrame.new(pos + Vector3.new(0, 2.8, 0)),
+		WOOD,
+		Enum.Material.Wood
+	)
+	part(parent, "TableLeg", Vector3.new(0.7, 2.6, 0.7), CFrame.new(pos + Vector3.new(0, 1.3, 0)), look.trim)
+	deco(parent, "TableFoot", Vector3.new(1.8, 0.3, 1.8), CFrame.new(pos + Vector3.new(0, 0.15, 0)), WOOD)
+end
+
+local function clock(parent: Instance, pos: Vector3, facing: Vector3)
+	local base = CFrame.lookAt(pos, pos + facing)
+	part(parent, "Clock", Vector3.new(2.2, 8, 1.6), base * CFrame.new(0, 4, 0), WOOD, Enum.Material.Wood)
+	deco(parent, "ClockTop", Vector3.new(2.7, 0.6, 2), base * CFrame.new(0, 8.2, 0), look.trim)
+	deco(
+		parent,
+		"ClockCase",
+		Vector3.new(1.2, 3.6, 0.1),
+		base * CFrame.new(0, 3, -0.82),
+		Color3.fromRGB(70, 46, 60)
+	)
+	deco(parent, "Pendulum", Vector3.new(0.16, 2.4, 0.1), base * CFrame.new(0, 3.3, -0.88), look.trim)
+	local face = deco(
+		parent,
+		"ClockFace",
+		Vector3.new(0.12, 1.6, 1.6),
+		base * CFrame.new(0, 6.5, -0.84),
+		Color3.fromRGB(250, 240, 214)
+	)
+	face.Shape = Enum.PartType.Cylinder
+	face.CFrame = base * CFrame.new(0, 6.5, -0.84) * CFrame.Angles(0, math.rad(90), 0)
+	deco(
+		parent,
+		"Hand",
+		Vector3.new(0.1, 0.65, 0.08),
+		base * CFrame.new(0, 6.75, -0.94),
+		Color3.fromRGB(50, 40, 60)
+	)
+	deco(
+		parent,
+		"Hand",
+		Vector3.new(0.45, 0.1, 0.08),
+		base * CFrame.new(-0.2, 6.5, -0.94),
+		Color3.fromRGB(50, 40, 60)
+	)
+end
+
+-- A tall moonlit window on an outside wall; `pos` is on the wall's face at mid height.
+local function window(parent: Instance, pos: Vector3, facing: Vector3)
+	local cf = CFrame.lookAt(pos, pos + facing)
+	deco(parent, "WindowFrame", Vector3.new(5, 7.4, 0.3), cf, look.trim)
+	for _, x in { -1.1, 1.1 } do
+		for _, y in { -1.65, 1.65 } do
+			deco(
+				parent,
+				"Pane",
+				Vector3.new(1.9, 3, 0.36),
+				cf * CFrame.new(x, y, 0),
+				Color3.fromRGB(132, 168, 240),
+				Enum.Material.Neon
+			)
+		end
+	end
+	for _, x in { -3.1, 3.1 } do
+		deco(parent, "Curtain", Vector3.new(1.5, 8.4, 0.5), cf * CFrame.new(x, 0, -0.1), look.banner)
+	end
+	deco(parent, "CurtainRod", Vector3.new(8.4, 0.3, 0.7), cf * CFrame.new(0, 4.3, -0.1), look.trim)
 end
 
 -- Builds the raid map from a Core/Layout description (K-1): a seeded arrangement of rooms, halls,
@@ -238,10 +414,10 @@ function Greybox.build(): Folder
 	map.Name = "Map"
 	map.Parent = workspace
 	local seed = if Config.LayoutSeed ~= 0 then Config.LayoutSeed else math.floor(os.time() % 1e6)
-	-- monster packs only for enemies the server can run yet (Config.LayoutEnemies)
+	-- only the monsters that live on this floor
 	local packs = {}
 	for _, row in gen("LayoutPacks") do
-		if Config.LayoutEnemies[row.enemy] then
+		if look.enemies[row.enemy] then
 			table.insert(packs, row)
 		end
 	end
@@ -260,8 +436,15 @@ function Greybox.build(): Folder
 		return origin + Vector3.new(x, y or 0, z)
 	end
 
-	part(map, "Floor", Vector3.new(W + 4, 2, H + 4), CFrame.new(0, -1, 0), FLOOR, Enum.Material.Cobblestone)
-	local ceiling = part(map, "Ceiling", Vector3.new(W + 4, 2, H + 4), CFrame.new(0, WALL_H + 1, 0), FLOOR)
+	part(map, "Floor", Vector3.new(W + 4, 2, H + 4), CFrame.new(0, -1, 0), FLOOR, look.floorMaterial)
+	local ceiling = part(
+		map,
+		"Ceiling",
+		Vector3.new(W + 4, 2, H + 4),
+		CFrame.new(0, WALL_H + 1, 0),
+		look.ceiling,
+		Enum.Material.SmoothPlastic
+	)
 	ceiling.CastShadow = true
 
 	-- which room owns each grid cell
@@ -327,6 +510,45 @@ function Greybox.build(): Folder
 		local theme = room.theme
 		local x0, z0 = room.x * cell, room.z * cell -- low corner, layout space
 
+		if look.carpet then
+			local w, d = room.w * cell - 14, room.d * cell - 14
+			deco(
+				map,
+				"CarpetEdge",
+				Vector3.new(w, 0.06, d),
+				CFrame.new(centre + Vector3.new(0, 0.03, 0)),
+				look.trim,
+				Enum.Material.SmoothPlastic
+			)
+			deco(
+				map,
+				"Carpet",
+				Vector3.new(w - 1.6, 0.1, d - 1.6),
+				CFrame.new(centre + Vector3.new(0, 0.05, 0)),
+				look.carpet,
+				Enum.Material.SmoothPlastic
+			)
+		end
+		if look.style == "mansion" then
+			for gx = room.x, room.x + room.w - 1 do
+				for gz = room.z, room.z + room.d - 1 do
+					local mx, mz = (gx + 0.5) * cell, (gz + 0.5) * cell
+					if gx == 0 then
+						window(map, world(WALL_T / 2, mz, 8), Vector3.new(1, 0, 0))
+					end
+					if gz == 0 then
+						window(map, world(mx, WALL_T / 2, 8), Vector3.new(0, 0, 1))
+					end
+					if gx == layout.width - 1 then
+						window(map, world(W - WALL_T / 2, mz, 8), Vector3.new(-1, 0, 0))
+					end
+					if gz == layout.height - 1 then
+						window(map, world(mx, H - WALL_T / 2, 8), Vector3.new(0, 0, -1))
+					end
+				end
+			end
+		end
+
 		if spawnRooms[room.id] then
 			local sp = Instance.new("SpawnLocation")
 			sp.Anchored = true
@@ -334,7 +556,7 @@ function Greybox.build(): Folder
 			sp.CFrame = CFrame.new(centre + Vector3.new(0, 0.5, 0))
 			sp.Neutral = true
 			sp.Duration = 0
-			sp.Transparency = 0.6
+			sp.Transparency = 1
 			sp.Color = FLOOR
 			sp.Parent = map
 		elseif room.kind == "lift" then
@@ -471,39 +693,55 @@ function Greybox.build(): Folder
 		if sx and sz then
 			local bx = cx + sx * (room.w * half - 3)
 			local bz = cz + sz * (room.d * half - 3.5)
-			barrel(map, world(bx, bz))
-			barrel(map, world(bx, bz - sz * 3.5))
+			if look.style == "mansion" then
+				sideTable(map, world(bx, bz))
+				clock(map, world(bx + sx * 0.8, bz - sz * 4), Vector3.new(-sx, 0, 0))
+			else
+				barrel(map, world(bx, bz))
+				barrel(map, world(bx, bz - sz * 3.5))
+			end
 			Lights.place("candle_cluster", theme, CFrame.new(world(bx, bz, 3)), map)
 			if room.kind == "combat" and room.w * room.d >= 2 then
 				pillar(map, world(cx + sx * (room.w * half - 7), cz + sz * (room.d * half - 7)))
 				-- across the hall from the pillar
-				rubble(map, world(cx - sx * (room.w * half - 6), cz + sz * (room.d * half - 12)))
+				local at = world(cx - sx * (room.w * half - 6), cz + sz * (room.d * half - 12))
+				if look.style == "mansion" then
+					bookcase(map, at)
+				else
+					rubble(map, at)
+				end
 			end
 		end
 	end
-	-- darkness that still reads: the light you carry matters, but shapes are visible
+	for _, l in map:GetDescendants() do
+		if l:IsA("Light") then
+			l.Brightness *= look.light
+			l.Color = l.Color:Lerp(Color3.new(1, 1, 1), 0.4) -- cleaner colours on the walls
+		end
+	end
+	-- night, but a friendly one: every shape reads without a torch, and lights add colour and warmth
 	Lighting.ClockTime = 0
 	Lighting.Brightness = 0
-	Lighting.Ambient = Color3.fromRGB(22, 24, 32)
-	Lighting.OutdoorAmbient = Color3.fromRGB(14, 14, 18)
+	Lighting.Ambient = look.ambient
+	Lighting.OutdoorAmbient = look.ambient
 	Lighting.EnvironmentDiffuseScale = 0.2
 	Lighting.EnvironmentSpecularScale = 0.3
 	Lighting.GlobalShadows = true
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.3
+	atmosphere.Density = 0.18
 	atmosphere.Offset = 0
-	atmosphere.Color = Color3.fromRGB(18, 20, 26)
-	atmosphere.Decay = Color3.fromRGB(10, 8, 8)
+	atmosphere.Color = look.haze
+	atmosphere.Decay = look.haze
 	atmosphere.Glare = 0
 	atmosphere.Haze = 1
 	atmosphere.Parent = Lighting
 	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Contrast = 0.15
-	grade.Saturation = -0.25
-	grade.TintColor = Color3.fromRGB(235, 240, 255)
+	grade.Contrast = 0.08
+	grade.Saturation = 0
+	grade.TintColor = Color3.new(1, 1, 1)
 	grade.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.6
+	bloom.Intensity = 0.35
 	bloom.Size = 30
 	bloom.Threshold = 1.6
 	bloom.Parent = Lighting

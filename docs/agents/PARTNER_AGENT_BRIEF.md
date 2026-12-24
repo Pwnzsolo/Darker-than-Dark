@@ -1,6 +1,6 @@
 # Assistant agent brief
 
-Version 1.9 · 2026-12-24
+Version 2.0 · 2026-12-24
 
 > **Roles changed in v1.8 (Michael, 2026-12-24).** The AI on Michael's PC (the KnightShyft Studios
 > agent that used to follow this brief) is now the **Lead**. It works from
@@ -63,7 +63,16 @@ A task is done when its spec tests cover the behaviour described below and CI is
 ## 4. Your tasks, in priority order
 
 K-1 to K-23 are done and merged. **Your queue is section 6.7: K-24 to K-29**, then whatever the Lead adds as section 6.8 onwards. Open one PR per task on a `cl/*`
-branch, and say in the PR what the Lead needs to wire up in game. Do K-25 (AbilityRunner) first.
+branch, and say in the PR what the Lead needs to wire up in game.
+
+**New direction (v2.0, D-037, read it in DECISION_LOG first):** the game now has a clean, bright fantasy look
+for a younger audience, and three floors: a cursed mansion, a goblin dungeon, and demons with crystal
+creatures. What changes for you:
+- **Order: K-30 (section 6.8), K-27, K-26, K-24, K-29, K-28.**
+- **K-25 is on hold.** Michael will rework how abilities feel; don't start it until this file says so. If you
+  already have a branch, push it as a draft and stop.
+- K-27: exactly three layers, one per row of `src/shared/Floors.luau`; each layer uses its own enemy list.
+- Item and enemy text you write is for a younger audience: short words, spooky but friendly, no gore.
 
 **From the Lead (v1.9, 2026-12-24):** none of K-24 to K-29 was started on the Lead's side, so all six are
 yours. For K-25, read `src/server/Services/AbilityService.luau` first: the Warrior's abilities already work
@@ -476,3 +485,21 @@ against the rules, interaction distance to chests, bodies and prompts, inventory
 legal for the grid, and requests on objects the player can't see. Return accept or a reason, and a
 running suspicion score per player that the Lead can log. Keep false positives very low under
 lag (use generous margins and the LagComp numbers). Tests including laggy but honest players.
+
+### 6.8 New direction (2026-12-24, v2.0)
+
+### K-30 · Monsters for floors 2 and 3 (`enemies.csv`, `attacks.csv`, `layout_packs.csv`, `Core/` brains)
+
+Floor 1 is done and is the example: see `en_thrall`, `en_werewolf` and `en_vampire` in the three CSVs. The Lead
+builds the models and wires the brains; you do rules, numbers and tests.
+- **Floor 2:** goblin (quick, runs when hurt, comes in groups), goblin archer (reuse the Bonewright brain),
+  ooze cube (slow; splits into two small cubes once when beaten), gnoll (hunts in pairs, one circles behind)
+  and troll (elite: big, slow, heals when left alone for a few seconds).
+- **Floor 3:** imp (small, throws fire), demon brute (elite: charges in a straight line and is stunned by a
+  wall), stone golem (heavy front armour, weak from behind; the Bulwark brain may fit) and crystal
+  creature (a short burst of shards around it when hit hard).
+- Reuse the brains in `Core` where they fit, and write a new pure one only where the behaviour needs it,
+  with tests in the style of `Gloamstalker` and `Bulwark`.
+- Damage: gentler than before. A new Warrior standing still should last at least 12 s against any single
+  basic monster.
+- Loot tables of their own, within the loot-curve checks in `tools/datacheck`.

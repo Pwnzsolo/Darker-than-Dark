@@ -26,8 +26,11 @@ function ItemIcon.create(parent: GuiObject, it: any, rotated: boolean?): Frame
 	frame.Name = "Icon"
 	frame.Size = UDim2.new(1, -4, 1, -4)
 	frame.Position = UDim2.fromOffset(2, 2)
-	frame.BackgroundColor3 = Color3.fromRGB(26, 23, 21)
+	frame.BackgroundColor3 = Color3.fromRGB(72, 64, 112)
 	frame.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = frame
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = ItemIcon.rarityColor(it.rarity)
 	stroke.Thickness = 2
@@ -45,7 +48,7 @@ function ItemIcon.create(parent: GuiObject, it: any, rotated: boolean?): Frame
 		local vp = Instance.new("ViewportFrame")
 		vp.Size = UDim2.fromScale(1, 1)
 		vp.BackgroundTransparency = 1
-		vp.Ambient = Color3.fromRGB(150, 140, 130)
+		vp.Ambient = Color3.fromRGB(190, 186, 200)
 		vp.LightColor = Color3.fromRGB(255, 240, 220)
 		vp.LightDirection = Vector3.new(-1, -1, -1)
 		vp.Parent = frame
@@ -75,7 +78,7 @@ function ItemIcon.create(parent: GuiObject, it: any, rotated: boolean?): Frame
 		q.Size = UDim2.new(1, -4, 0, 16)
 		q.Position = UDim2.new(0, 0, 1, -17)
 		q.TextXAlignment = Enum.TextXAlignment.Right
-		q.Font = Enum.Font.GothamBold
+		q.Font = Enum.Font.BuilderSansBold
 		q.TextSize = 13
 		q.TextColor3 = Color3.new(1, 1, 1)
 		q.TextStrokeTransparency = 0.3

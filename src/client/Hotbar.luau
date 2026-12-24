@@ -11,9 +11,9 @@ local Screen = require(script.Parent:WaitForChild("Screen"))
 local Keys = require(script.Parent.Keys)
 local Hotbar = {}
 
-local FONT = Enum.Font.Merriweather
-local INK = Color3.fromRGB(235, 225, 205)
-local DIM = Color3.fromRGB(140, 130, 115)
+local Style = require(script.Parent:WaitForChild("Style"))
+local FONT = Style.FONT
+local INK = Style.INK
 local SLOT = 52
 local GAP = 6
 
@@ -46,14 +46,14 @@ local function makeSlot(parent: Instance, x: number, key: string, ultimate: bool
 	b.AutoButtonColor = true
 	b.Size = UDim2.fromOffset(SLOT, SLOT)
 	b.Position = UDim2.fromOffset(x, 0)
-	b.BackgroundColor3 = Color3.fromRGB(22, 20, 18)
-	b.BackgroundTransparency = 0.25
+	b.BackgroundColor3 = Style.WELL
+	b.BackgroundTransparency = 0.12
 	b.BorderSizePixel = 0
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 6)
+	c.CornerRadius = UDim.new(0, 10)
 	c.Parent = b
 	local s = Instance.new("UIStroke")
-	s.Color = if ultimate then Color3.fromRGB(200, 160, 70) else Color3.fromRGB(90, 74, 54)
+	s.Color = if ultimate then Style.GOLD else Style.LINE
 	s.Thickness = if ultimate then 2 else 1.5
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = b
@@ -63,7 +63,7 @@ local function makeSlot(parent: Instance, x: number, key: string, ultimate: bool
 	k.Position = UDim2.fromOffset(3, 2)
 	k.Font = FONT
 	k.TextSize = 13
-	k.TextColor3 = DIM
+	k.TextColor3 = Style.GOLD
 	k.Text = key
 	k.Parent = b
 	local name = Instance.new("TextLabel")
@@ -148,7 +148,7 @@ function Hotbar.progress(kind: string, index: number, wait: number, text: string
 		slot.timer.Text = text
 	end
 	slot.name.TextTransparency = if text ~= "" then 1 else 0 -- the number takes its place
-	slot.stroke.Color = if on then Color3.fromRGB(120, 200, 255) else slot.idle
+	slot.stroke.Color = if on then Style.ACTIVE else slot.idle
 end
 
 local function press(kind: string, index: number)

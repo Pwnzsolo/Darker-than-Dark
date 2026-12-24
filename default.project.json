@@ -17,9 +17,6 @@
         "ShieldRound": {
           "$path": "assets/shield_round.rbxm"
         },
-        "Hollowed": {
-          "$path": "assets/hollowed.rbxm"
-        },
         "Lights": {
           "$path": "assets/lights"
         }

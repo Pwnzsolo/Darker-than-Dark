@@ -19,6 +19,8 @@ Our identity is built on three original pillars that the genre leader does not h
 3. **Physical extractions** with distinct trade-offs (noise, time, weight, keys) rather than portals that just appear.
 
 ## 3. Setting (accepted as starting point, D-016)
+> **Replaced by D-037 (2026-12-24):** a lighter, clean fantasy look for a younger audience, and three floors: a cursed mansion, a goblin dungeon and a floor of demons and crystal creatures. The story text below is out of date. Colours and monsters per floor are in `src/shared/Floors.luau`.
+
 The kingdom of **Vael** bargained with something beneath the world for eternal light. The bargain failed: the city sank, and its vaults, abbeys and catacombs now sit inside a living darkness called **the Murk**. Each night the Murk recedes a little, and **Delvers** descend from the **Lanternhold**, a fortified waystation at the pit's edge, to recover Vael's treasures before the dark returns.
 
 Tone: grounded dark fantasy, more dread than gore. Environmental storytelling over cutscenes.

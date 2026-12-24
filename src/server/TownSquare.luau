@@ -82,7 +82,7 @@ local function sign(parent: BasePart, text: string, height: number, tall: number
 	local l = Instance.new("TextLabel")
 	l.Size = UDim2.fromScale(1, 1)
 	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.Merriweather
+	l.Font = Enum.Font.BuilderSansBold
 	l.TextScaled = true
 	l.TextColor3 = Color3.fromRGB(250, 236, 200)
 	l.TextStrokeTransparency = 0.3
@@ -101,7 +101,7 @@ local function painted(board: BasePart, text: string)
 	l.Size = UDim2.fromScale(0.92, 0.8)
 	l.Position = UDim2.fromScale(0.04, 0.1)
 	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.Merriweather
+	l.Font = Enum.Font.BuilderSansBold
 	l.TextScaled = true
 	l.TextColor3 = Color3.fromRGB(250, 226, 170)
 	l.Text = text
@@ -675,8 +675,8 @@ local function dungeonGate(parent: Instance, at: Vector3, facing: Vector3)
 		Enum.Material.Slate
 	)
 	door.CanCollide = false
-	sign(arch, "The Sunken Abbey", 3.4, 2.6, 160)
-	prompt(door, "Enter the dungeon", "Raid Gate", Enum.KeyCode.G, function(player)
+	sign(arch, "The Cursed Mansion", 3.4, 2.6, 160)
+	prompt(door, "Enter the mansion", "Raid Gate", Enum.KeyCode.G, function(player)
 		if TownSquare.onEnterRaid then
 			TownSquare.onEnterRaid(player)
 		end

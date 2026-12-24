@@ -81,3 +81,12 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 ## D-036 · Studio testing moves to the desktop (2026-12-24)
 **Decision:** Michael chose the desktop (DESKTOP-49V2QAH, 16 GB of RAM) for Studio tests, because the laptop can't handle it. They also allowed installing whatever tools the project needs and opening Studio there whenever the project needs it. The Lead still stays out of Studio while Michael is playing. Tests stay single player until Michael agrees to more.
 **Status:** Accepted (Creative Director)
+
+## D-037 · A lighter look for a younger audience, and three new floors (2026-12-24)
+**Decision:** the realistic dark style is dropped for a typical Roblox look: modern, clean and crisp, with a fantasy feel, for a younger audience. The extraction gameplay stays. Menus become cleaner and more modern.
+- **Floor 1, cursed mansion:** undead, cursed thralls, werewolves and vampires.
+- **Floor 2, dungeon:** goblins, ooze cubes, gnolls, trolls and the like.
+- **Floor 3:** demons, and earthen or crystal creatures.
+
+The Warrior's abilities get a rework after these changes; Michael will describe how they should feel. Supersedes the tone and setting of D-016 (Vael, the Murk, the Abbey) and the art direction in the design document. Interpretation by the Lead, open to change: enemies are defeated without blood, monsters are built from code in the default Roblox body style, and light stays a game rule but rooms are readable without a torch.
+**Status:** Accepted (Creative Director, 2026-12-24: "Modern clean crisp aesthetics with a fantasy vibe")

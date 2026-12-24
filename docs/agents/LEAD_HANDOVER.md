@@ -1,11 +1,16 @@
 # Lead handover (Lewter)
 
-Version 1.2 · 2026-12-24 · written by the outgoing Lead (Claude in the cloud project thread)
+Version 1.3 · 2026-12-24 · written by the outgoing Lead (Claude in the cloud project thread)
 
 Michael (Creative Director, GitHub `Pwnzsolo`, time zone America/New_York) has made **you, the AI on his
 PC, the Lead** for Lewter. The cloud Claude that wrote this file becomes your **assistant**. It takes
 the lighter, Studio-free work and reviews your work when you ask. This file holds everything the
 outgoing Lead knew that isn't obvious from the code. Read it all once, then keep it as reference.
+
+> **D-037 (2026-12-24) changed the look and the setting.** Menus take everything from `src/client/Style.luau`,
+> each floor's colours and monsters are in `src/shared/Floors.luau`, and monsters are built in
+> `src/server/MonsterModels.luau`. Older text here about darkness, the Abbey and the Skeletal Warrior model is
+> history.
 
 ## 1. The game in one paragraph
 

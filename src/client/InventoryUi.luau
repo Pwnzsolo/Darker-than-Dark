@@ -16,11 +16,12 @@ local Keys = require(script.Parent.Keys)
 local InventoryUi = {}
 
 local CELL = 52
-local FONT = Enum.Font.Merriweather
-local INK = Color3.fromRGB(225, 215, 195)
-local DIM = Color3.fromRGB(140, 130, 115)
-local PANEL = Color3.fromRGB(16, 14, 13)
-local SLOT_BG = Color3.fromRGB(30, 27, 25)
+local Style = require(script.Parent:WaitForChild("Style"))
+local FONT = Style.FONT
+local INK = Style.INK
+local DIM = Style.DIM
+local PANEL = Style.PANEL
+local SLOT_BG = Style.SLOT
 
 -- Equipment layout: slot name, label, column, row (in slot-sized steps).
 local LAYOUT = {
@@ -99,26 +100,28 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * SLOT + 104 + BELT_ROW)
 	frame.BackgroundColor3 = PANEL
-	frame.BackgroundTransparency = 0.05
+	frame.BackgroundTransparency = 0.04
 	frame.BorderSizePixel = 0
 	frame.Visible = false
 	frame.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
+	corner.CornerRadius = UDim.new(0, 10)
 	corner.Parent = frame
 	local border = Instance.new("UIStroke")
-	border.Color = Color3.fromRGB(70, 58, 44)
+	border.Color = Style.LINE
 	border.Thickness = 2
 	border.Parent = frame
 
-	local title = text(frame, "Inventory", 22)
+	local title = text(frame, "Backpack", 24)
+	title.Font = Style.TITLE_FONT
 	title.Size = UDim2.new(1, -60, 0, 32)
 	title.Position = UDim2.fromOffset(16, 8)
 	local close = Instance.new("TextButton")
 	close.Size = UDim2.fromOffset(30, 30)
 	close.Position = UDim2.new(1, -40, 0, 10)
-	close.BackgroundColor3 = Color3.fromRGB(60, 30, 26)
+	close.BackgroundColor3 = Style.CLOSE
 	close.BorderSizePixel = 0
+	Style.round(close, 8)
 	close.Font = FONT
 	close.TextSize = 18
 	close.TextColor3 = INK
@@ -132,6 +135,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 	controls.Position = UDim2.new(1, -148, 0, 10)
 	controls.BackgroundColor3 = SLOT_BG
 	controls.BorderSizePixel = 0
+	Style.round(controls, 8)
 	controls.Font = FONT
 	controls.TextSize = 15
 	controls.TextColor3 = INK
@@ -148,8 +152,9 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 	equipArea.Parent = frame
 
 	local bagArea = Instance.new("Frame")
-	bagArea.BackgroundColor3 = Color3.fromRGB(22, 20, 18)
+	bagArea.BackgroundColor3 = Style.WELL
 	bagArea.BorderSizePixel = 0
+	Style.round(bagArea, 8)
 	bagArea.Position = UDim2.fromOffset(3 * SLOT + 48, 48)
 	bagArea.Parent = frame
 	local bagLabel = text(frame, "Bag", 14, DIM)
@@ -205,6 +210,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 			b.AutoButtonColor = false
 			b.BackgroundColor3 = SLOT_BG
 			b.BorderSizePixel = 0
+			Style.round(b, 8)
 			b.Size = UDim2.fromOffset(SLOT - 6, SLOT - 6)
 			b.Position = UDim2.fromOffset(col * (SLOT + 4), row * SLOT)
 			b.Parent = equipArea
@@ -229,6 +235,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 				local cell = Instance.new("Frame")
 				cell.BackgroundColor3 = SLOT_BG
 				cell.BorderSizePixel = 0
+				Style.round(cell, 8)
 				cell.Size = UDim2.fromOffset(CELL - 2, CELL - 2)
 				cell.Position = UDim2.fromOffset(x * CELL + 1, y * CELL + 1)
 				cell.ZIndex = 1
@@ -287,6 +294,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 			b.AutoButtonColor = it ~= nil
 			b.BackgroundColor3 = SLOT_BG
 			b.BorderSizePixel = 0
+			Style.round(b, 8)
 			b.Size = UDim2.fromOffset(BELT, BELT)
 			b.Position = UDim2.fromOffset((i - 1) * (BELT + 4), 0)
 			b.Parent = beltArea

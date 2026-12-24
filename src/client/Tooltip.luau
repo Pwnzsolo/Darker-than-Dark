@@ -9,7 +9,8 @@ local Screen = require(script.Parent:WaitForChild("Screen"))
 
 local Tooltip = {}
 
-local FONT = Enum.Font.Merriweather
+local Style = require(script.Parent:WaitForChild("Style"))
+local FONT = Style.FONT
 local WIDTH = 300
 local OFFSET = Vector2.new(18, 18)
 
@@ -30,7 +31,7 @@ local function build(): (Frame, TextLabel, TextLabel)
 	gui.ResetOnSpawn = false
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local f = Instance.new("Frame")
-	f.BackgroundColor3 = Color3.fromRGB(14, 12, 11)
+	f.BackgroundColor3 = Style.PANEL
 	f.BackgroundTransparency = 0.04
 	f.BorderSizePixel = 0
 	f.AutomaticSize = Enum.AutomaticSize.Y
@@ -39,10 +40,10 @@ local function build(): (Frame, TextLabel, TextLabel)
 	f.Active = false
 	f.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 4)
+	corner.CornerRadius = UDim.new(0, 10)
 	corner.Parent = f
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(90, 74, 54)
+	stroke.Color = Style.LINE
 	stroke.Thickness = 1.5
 	stroke.Parent = f
 	local pad = Instance.new("UIPadding")
@@ -69,7 +70,7 @@ local function build(): (Frame, TextLabel, TextLabel)
 		return l
 	end
 	local t, b = line(17, 1), line(14, 2)
-	b.TextColor3 = Color3.fromRGB(200, 190, 170)
+	b.TextColor3 = Style.DIM
 	frame, title, body = f, t, b
 	RunService.RenderStepped:Connect(function()
 		if not f.Visible then
@@ -103,7 +104,7 @@ function Tooltip.show(button: GuiObject, text: string, color: Color3?)
 	local f, t, b = build()
 	local first, rest = string.match(text, "^([^\n]*)\n?(.*)$")
 	t.Text = first or text
-	t.TextColor3 = color or Color3.fromRGB(235, 225, 205)
+	t.TextColor3 = color or Style.INK
 	b.Text = rest or ""
 	b.Visible = b.Text ~= ""
 	owner = button

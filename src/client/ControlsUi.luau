@@ -12,12 +12,13 @@ local Screen = require(script.Parent.Screen)
 
 local ControlsUi = {}
 
-local FONT = Enum.Font.Merriweather
-local INK = Color3.fromRGB(225, 215, 195)
-local DIM = Color3.fromRGB(140, 130, 115)
-local PANEL = Color3.fromRGB(16, 14, 13)
-local SLOT_BG = Color3.fromRGB(30, 27, 25)
-local WAIT_BG = Color3.fromRGB(90, 70, 30)
+local Style = require(script.Parent:WaitForChild("Style"))
+local FONT = Style.FONT
+local INK = Style.INK
+local DIM = Style.DIM
+local PANEL = Style.PANEL
+local SLOT_BG = Style.SLOT
+local WAIT_BG = Style.ACCENT
 local ROW = 30
 
 local function text(parent: Instance, s: string, size: number, color: Color3?): TextLabel
@@ -42,7 +43,7 @@ local function button(parent: Instance, s: string): TextButton
 	b.Text = s
 	b.Parent = parent
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 4)
+	c.CornerRadius = UDim.new(0, 10)
 	c.Parent = b
 	return b
 end
@@ -66,18 +67,20 @@ function ControlsUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	frame.Visible = false
 	frame.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
+	corner.CornerRadius = UDim.new(0, 10)
 	corner.Parent = frame
 	local border = Instance.new("UIStroke")
-	border.Color = Color3.fromRGB(70, 58, 44)
+	border.Color = Style.LINE
 	border.Thickness = 2
 	border.Parent = frame
 	Screen.fit(frame, 8)
 
-	local title = text(frame, "Controls", 22)
+	local title = text(frame, "Controls", 24)
+	title.Font = Style.TITLE_FONT
 	title.Position = UDim2.fromOffset(16, 8)
 	title.Size = UDim2.new(1, -60, 0, 32)
 	local close = button(frame, "X")
+	close.BackgroundColor3 = Style.CLOSE
 	close.Size = UDim2.fromOffset(32, 32)
 	close.Position = UDim2.new(1, -40, 0, 8)
 	close.Activated:Connect(function()

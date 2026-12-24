@@ -4,7 +4,6 @@
 -- Decisions come from the pure brains in Core (Hollowed, Lampwraith, Bonewright); this file gathers
 -- what they sense, moves models, starts attacks, and carries out side effects (snuffing lights).
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -20,6 +19,7 @@ local LootService = require(script.Parent.LootService)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 local ProjectileService = require(script.Parent.ProjectileService)
 local AbilityService = require(script.Parent.AbilityService)
+local MonsterModels = require(script.Parent.Parent.MonsterModels)
 local Effects = require(Shared.Core.Effects)
 
 type Monster = {
@@ -41,6 +41,10 @@ local KIND = { en_lampwraith = "lampwraith", en_bonewright = "bonewright" }
 local function kindOf(row: any): string
 	return (KIND :: { [string]: string })[row.id] or "hollowed"
 end
+
+-- Attack rows (attacks.csv families) for monsters that share the walker's brain but not its swing.
+local FAMILY: { [string]: string } = { en_werewolf = "werewolf", en_vampire = "vampire" }
+local DRAIN = 0.5 -- share of a landed hit's damage a vampire heals
 
 local MonsterService = {}
 local monsters: { [Model]: Monster } = {}
@@ -82,25 +86,8 @@ local function addBow(model: Model, hand: BasePart)
 	piece(Vector3.new(0, 0.55, 2), Vector3.new(0, 0.55, -2), 0.05, STRING)
 end
 
--- The Hollowed use the free "Skeletal Warrior" model (assets/ASSETS.md); fallback is a default rig.
 local function buildModel(row: any): Model
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local source = assets and assets:FindFirstChild("Hollowed")
-	local model: Model
-	if source and source:IsA("Model") then
-		model = source:Clone()
-		for _, d in model:GetDescendants() do
-			if d:IsA("Script") or d:IsA("LocalScript") then
-				d:Destroy()
-			end
-		end
-	else
-		local desc = Instance.new("HumanoidDescription")
-		local ash = Color3.fromRGB(96, 100, 88)
-		desc.HeadColor, desc.TorsoColor = ash, Color3.fromRGB(60, 58, 52)
-		desc.LeftArmColor, desc.RightArmColor, desc.LeftLegColor, desc.RightLegColor = ash, ash, ash, ash
-		model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
-	end
+	local model = MonsterModels.get(row.id)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = false -- saved models may be anchored; monsters must move
@@ -116,34 +103,12 @@ local function buildModel(row: any): Model
 	model.Name = row.name
 	model:SetAttribute("Monster", row.id)
 	if row.id == "en_bonewright" then
-		-- bleached, bone-white bones and a plain wooden bow in the left hand
-		for _, d in model:GetDescendants() do
-			if d:IsA("SurfaceAppearance") then
-				d:Destroy()
-			elseif d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
-				d.Color = Color3.fromRGB(120, 110, 90) -- lights wash paler, smooth bones out to flat white
-				d.Material = Enum.Material.Limestone
-			end
-		end
 		local hand = model:FindFirstChild("LeftHand") or model:FindFirstChild("Left Arm")
 		if hand and hand:IsA("BasePart") then
 			addBow(model, hand)
 		end
 	end
 	if row.id == "en_lampwraith" then
-		-- a pale, half-seen spirit that hovers and gives off a faint cold glow
-		for _, d in model:GetDescendants() do
-			if d:IsA("SurfaceAppearance") then
-				d:Destroy() -- the skeleton's textures would hide the pale colour
-			elseif d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
-				d.Color = Color3.fromRGB(150, 185, 205)
-				d.Material = Enum.Material.Glass
-				d.Transparency = math.max(d.Transparency, 0.45)
-				d.CastShadow = false
-			elseif d:IsA("Decal") or d:IsA("Texture") then
-				d.Transparency = 0.6
-			end
-		end
 		local head = model:FindFirstChild("Head")
 		if head and head:IsA("BasePart") then
 			local glow = Instance.new("PointLight")
@@ -191,7 +156,7 @@ local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: V
 	local c: Combatants.Combatant = {
 		model = model,
 		fighter = fighter,
-		weaponFamily = kindOf(row),
+		weaponFamily = FAMILY[row.id] or kindOf(row),
 		weaponDamage = row.damage,
 		reachStuds = Db.ai.lunge_range_m * S + 2,
 		player = nil,
@@ -249,6 +214,14 @@ local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: V
 			if result == "hit" and target.player then
 				target.model:SetAttribute("ChillUntil", os.clock() + Db.ai.lampwraith_slow_s)
 				target.model:SetAttribute("ChillPct", Db.ai.lampwraith_slow_pct)
+			end
+		end
+	end
+	if row.id == "en_vampire" then
+		c.onHit = function(self, _target, result)
+			if result == "hit" and not self.fighter.dead then
+				self.fighter.health =
+					math.min(self.fighter.maxHealth, self.fighter.health + row.damage * DRAIN)
 			end
 		end
 	end

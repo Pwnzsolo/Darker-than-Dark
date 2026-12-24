@@ -16,7 +16,8 @@ local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
 
 local AbilityBar = {}
 
-local FONT = Enum.Font.Merriweather
+local Style = require(script.Parent:WaitForChild("Style"))
+local FONT = Style.FONT
 local abilities = Db.abilities.abilities
 
 local COLORS: { [string]: Color3 } = {
@@ -31,13 +32,13 @@ local function castBar(gui: Instance): (Frame, Frame, TextLabel)
 	back.AnchorPoint = Vector2.new(0.5, 1)
 	back.Position = UDim2.new(0.5, 0, 1, -112)
 	back.Size = UDim2.fromOffset(220, 18)
-	back.BackgroundColor3 = Color3.fromRGB(16, 14, 13)
+	back.BackgroundColor3 = Style.WELL
 	back.BackgroundTransparency = 0.3
 	back.BorderSizePixel = 0
 	back.Visible = false
 	back.Parent = gui
 	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = Color3.fromRGB(200, 160, 70)
+	fill.BackgroundColor3 = Style.GOLD
 	fill.BorderSizePixel = 0
 	fill.Parent = back
 	local name = Instance.new("TextLabel")
@@ -45,7 +46,7 @@ local function castBar(gui: Instance): (Frame, Frame, TextLabel)
 	name.Size = UDim2.fromScale(1, 1)
 	name.Font = FONT
 	name.TextSize = 14
-	name.TextColor3 = Color3.fromRGB(240, 232, 215)
+	name.TextColor3 = Style.INK
 	name.TextStrokeTransparency = 0.5
 	name.Parent = back
 	return back, fill, name

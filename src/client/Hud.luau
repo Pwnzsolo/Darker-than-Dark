@@ -23,9 +23,10 @@ local GuiService = game:GetService("GuiService")
 local player = Players.LocalPlayer
 local Hud = {}
 
-local FONT = Enum.Font.Merriweather
-local INK = Color3.fromRGB(225, 215, 195)
-local PANEL = Color3.fromRGB(18, 16, 15)
+local Style = require(script.Parent:WaitForChild("Style"))
+local FONT = Style.FONT
+local INK = Style.INK
+local PANEL = Style.PANEL
 
 local function label(parent: Instance, text: string, size: UDim2, pos: UDim2): TextLabel
 	local l = Instance.new("TextLabel")
@@ -33,7 +34,7 @@ local function label(parent: Instance, text: string, size: UDim2, pos: UDim2): T
 	l.Font = FONT
 	l.TextColor3 = INK
 	l.TextScaled = true
-	l.TextStrokeTransparency = 0.5 -- readable over the daylit village too
+	l.TextStrokeTransparency = 0.6 -- readable over the daylit village too
 	l.Text = text
 	l.Size = size
 	l.Position = pos
@@ -41,19 +42,26 @@ local function label(parent: Instance, text: string, size: UDim2, pos: UDim2): T
 	return l
 end
 
-local function bar(parent: Instance, y: number, color: Color3): Frame
+local function bar(parent: Instance, height: number, color: Color3): Frame
 	local back = Instance.new("Frame")
-	back.Size = UDim2.fromOffset(260, 12)
-	back.Position = UDim2.new(0, 24, 1, y)
-	back.BackgroundColor3 = PANEL
+	back.Size = UDim2.fromOffset(260, height)
+	back.BackgroundColor3 = Style.WELL
+	back.BackgroundTransparency = 0.15
 	back.BorderSizePixel = 0
 	back.Parent = parent
+	Style.round(back, height // 2)
+	Style.outline(back, Style.PANEL, 2)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.BackgroundColor3 = color
 	fill.BorderSizePixel = 0
 	fill.Parent = back
+	Style.round(fill, height // 2)
+	local shine = Instance.new("UIGradient")
+	shine.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 200, 215))
+	shine.Rotation = 90
+	shine.Parent = fill
 	return fill
 end
 
@@ -76,15 +84,22 @@ local function panel(gui: ScreenGui, title: string, pos: UDim2, onClose: () -> (
 	f.AnchorPoint = Vector2.new(1, 0.5)
 	f.Position = pos
 	f.BackgroundColor3 = PANEL
-	f.BackgroundTransparency = 0.1
+	f.BackgroundTransparency = 0.04
 	f.BorderSizePixel = 0
 	f.Visible = false
 	f.Parent = gui
-	label(f, title, UDim2.new(1, -48, 0, 28), UDim2.fromOffset(8, 6)).Name = "Title"
+	Style.round(f, 16)
+	Style.outline(f)
+	local heading = label(f, title, UDim2.new(1, -64, 0, 26), UDim2.fromOffset(14, 9))
+	heading.Name = "Title"
+	heading.Font = Style.TITLE_FONT
+	heading.TextXAlignment = Enum.TextXAlignment.Left
+	heading.TextStrokeTransparency = 1
 	local close = Instance.new("TextButton")
 	close.Size = UDim2.fromOffset(28, 28)
-	close.Position = UDim2.new(1, -34, 0, 6)
-	close.BackgroundColor3 = Color3.fromRGB(60, 30, 26)
+	close.Position = UDim2.new(1, -38, 0, 8)
+	Style.round(close, 8)
+	close.BackgroundColor3 = Style.CLOSE
 	close.BorderSizePixel = 0
 	close.Font = FONT
 	close.TextColor3 = INK
@@ -95,15 +110,15 @@ local function panel(gui: ScreenGui, title: string, pos: UDim2, onClose: () -> (
 		onClose()
 	end)
 	local list = Instance.new("ScrollingFrame")
-	list.Size = UDim2.new(1, -16, 1, -48)
-	list.Position = UDim2.fromOffset(8, 40)
+	list.Size = UDim2.new(1, -20, 1, -58)
+	list.Position = UDim2.fromOffset(12, 46)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
 	list.Parent = f
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
+	layout.Padding = UDim.new(0, 10)
 	layout.Parent = list
 	return f, list
 end
@@ -119,13 +134,14 @@ end
 local function row(list: Instance, it: any, onClick: (() -> ())?)
 	local b = Instance.new("TextButton")
 	b.Size = UDim2.new(1, -8, 0, 48)
-	b.BackgroundColor3 = Color3.fromRGB(34, 30, 28)
+	b.BackgroundColor3 = Style.SLOT
 	b.BorderSizePixel = 0
 	b.Font = FONT
 	b.TextSize = 16
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	b.TextColor3 = rarityColor(it.rarity)
 	b.Text = itemText(it)
+	Style.round(b)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 56)
 	pad.Parent = b
@@ -161,8 +177,9 @@ function Hud.start()
 	gui.IgnoreGuiInset = true
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local health = bar(gui, -64, Color3.fromRGB(150, 30, 30))
-	local stamina = bar(gui, -46, Color3.fromRGB(200, 170, 70))
+	local health = bar(gui, 22, Style.HEALTH)
+	local healthText = label(health.Parent :: Frame, "", UDim2.new(1, 0, 1, -6), UDim2.fromOffset(0, 3))
+	local stamina = bar(gui, 14, Style.STAMINA)
 	local weight = label(gui, "", UDim2.fromOffset(260, 18), UDim2.new(0, 24, 1, -30))
 	weight.TextXAlignment = Enum.TextXAlignment.Left
 	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
@@ -172,7 +189,13 @@ function Hud.start()
 		UDim2.new(0.6, 0, 0, 18),
 		UDim2.new(0.2, 0, 1, -24)
 	)
-	hint.TextTransparency = 0.5
+	hint.TextTransparency = 0.25
+	-- a reminder for the first minute; after that the Controls window has it, and the screen stays clean
+	local hintOver = false
+	task.delay(60, function()
+		hintOver = true
+		hint.Visible = false
+	end)
 	Keys.watch(function()
 		local k = Keys.label
 		hint.Text = string.format(
@@ -193,13 +216,13 @@ function Hud.start()
 	Screen.watch(function()
 		local touch = Screen.touch()
 		local healthBar, staminaBar = health.Parent :: Frame, stamina.Parent :: Frame
-		hint.Visible = not touch
-		healthBar.Position = if touch then UDim2.new(0.5, -130, 0, 10) else UDim2.new(0, 24, 1, -64)
-		staminaBar.Position = if touch then UDim2.new(0.5, -130, 0, 26) else UDim2.new(0, 24, 1, -46)
-		weight.Position = if touch then UDim2.new(0.5, -130, 0, 41) else UDim2.new(0, 24, 1, -30)
+		hint.Visible = not touch and not hintOver
+		healthBar.Position = if touch then UDim2.new(0.5, -130, 0, 8) else UDim2.new(0, 24, 1, -82)
+		staminaBar.Position = if touch then UDim2.new(0.5, -130, 0, 35) else UDim2.new(0, 24, 1, -54)
+		weight.Position = if touch then UDim2.new(0.5, -130, 0, 53) else UDim2.new(0, 26, 1, -34)
 		weight.Size = UDim2.fromOffset(260, if touch then 14 else 18)
 		weight.TextXAlignment = if touch then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
-		notice.Position = if touch then UDim2.new(0.2, 0, 0, 60) else UDim2.fromScale(0.2, 0.12)
+		notice.Position = if touch then UDim2.new(0.2, 0, 0, 72) else UDim2.fromScale(0.2, 0.12)
 	end)
 
 	local lootFrame: Frame, lootList: ScrollingFrame, bagFrame: Frame, controlsFrame: Frame
@@ -421,6 +444,7 @@ function Hud.start()
 		end
 		local maxHp = if hum then hum.MaxHealth else 100
 		health.Size = UDim2.fromScale(math.clamp((hp or maxHp) / maxHp, 0, 1), 1)
+		healthText.Text = string.format("%d / %d", math.ceil(math.max(hp or maxHp, 0)), maxHp)
 		stamina.Size =
 			UDim2.fromScale(math.clamp(((c:GetAttribute("Stamina") :: number?) or 100) / 100, 0, 1), 1)
 		-- walking away from a chest closes it

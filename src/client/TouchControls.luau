@@ -10,15 +10,16 @@ local Screen = require(script.Parent:WaitForChild("Screen"))
 
 local TouchControls = {}
 
-local FONT = Enum.Font.Merriweather
-local INK = Color3.fromRGB(235, 225, 205)
+local Style = require(script.Parent:WaitForChild("Style"))
+local FONT = Style.FONT
+local INK = Style.INK
 
 local function button(parent: Instance, text: string, size: number, pos: UDim2): TextButton
 	local b = Instance.new("TextButton")
 	b.Size = UDim2.fromOffset(size, size)
 	b.AnchorPoint = Vector2.new(0.5, 0.5)
 	b.Position = pos
-	b.BackgroundColor3 = Color3.fromRGB(20, 18, 16)
+	b.BackgroundColor3 = Style.WELL
 	b.BackgroundTransparency = 0.35
 	b.AutoButtonColor = true
 	b.Font = FONT
@@ -29,7 +30,7 @@ local function button(parent: Instance, text: string, size: number, pos: UDim2):
 	c.CornerRadius = UDim.new(1, 0)
 	c.Parent = b
 	local s = Instance.new("UIStroke")
-	s.Color = Color3.fromRGB(120, 100, 70)
+	s.Color = Style.LINE
 	s.Thickness = 2
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = b

@@ -34,11 +34,12 @@ local TOWN: Look = {
 		Haze = 1.2,
 		Glare = 0.3,
 	},
-	grade = { Contrast = 0.05, Saturation = 0.05, TintColor = Color3.fromRGB(255, 246, 232) },
+	grade = { Contrast = 0.06, Saturation = 0.18, TintColor = Color3.fromRGB(255, 246, 232) },
 	bloom = { Intensity = 0.4, Threshold = 2 },
 }
 
 local dungeon: Look? = nil
+local ARRIVAL_S = 8 -- how long a floor starts with extra ambient light
 
 local function capture(): Look
 	local a = Lighting:FindFirstChildOfClass("Atmosphere")
@@ -96,8 +97,23 @@ function Ambience.start()
 		end
 		local first = current == nil
 		current = place
+		local look = if place == "town" then TOWN else dungeon :: Look
+		if place ~= "town" then
+			-- Roblox needs about 10 s to light the rooms after the jump from town (T-046); until then only the
+			-- ambient light shows, so it starts brighter and settles once the lamps have taken over
+			local arrival = table.clone(look)
+			arrival.Ambient = look.Ambient:Lerp(Color3.new(1, 1, 1), 0.5)
+			arrival.OutdoorAmbient = arrival.Ambient
+			apply(arrival, 0)
+			task.delay(ARRIVAL_S, function()
+				if current == place then
+					apply(look, 2.5)
+				end
+			end)
+			return
+		end
 		-- a respawn happens behind a short delay, so switch fast
-		apply(if place == "town" then TOWN else dungeon :: Look, if first then 0 else 0.6)
+		apply(look, if first then 0 else 0.6)
 	end
 	player:GetAttributeChangedSignal("Place"):Connect(update)
 	update()
