@@ -2,7 +2,11 @@
 -- Raid inventory: equipment slots, a grid bag, stacking, weight and the stats gear gives a character.
 -- Pure: no Roblox services. The raid server owns one Inventory per character; clients only see copies.
 -- Items are RaidLedger items ({ uid, templateId, rarity, quantity }); this module never creates or
--- destroys uids, it only moves items between slots, bags and containers (bodies, chests).
+-- destroys uids, it only moves items between slots, bags and containers (bodies, chests). The one
+-- exception is splitting a stack, where the caller supplies the new uid (see split).
+--
+-- Items are shared by reference with the player's profile in the raid, so quantities change in both at
+-- once. Set `hooks` to have RaidLedger record units that moved between stacks.
 
 local Inventory = {}
 
@@ -23,11 +27,19 @@ export type Grid = {
 	placed: { [string]: Placement },
 }
 
+export type Hooks = {
+	merged: (from: Item, to: Item) -> (), -- after the units moved; `from` may be left with 0
+	split: (from: Item, new: Item) -> (),
+}
+
 export type Inventory = {
 	db: Db,
 	class: any,
 	equipped: { [string]: Item },
 	bag: Grid,
+	belt: { [number]: Item }, -- slots 1 to 5, see Core/Belt
+	keys: { [string]: Item }, -- by uid, see Core/Keyring
+	hooks: Hooks?,
 }
 
 -- A loose pile of items: a body, a chest, the floor.
@@ -74,7 +86,15 @@ local function newGrid(w: number, h: number): Grid
 end
 
 function Inventory.new(db: Db, classRow: any): Inventory
-	return { db = db, class = classRow, equipped = {}, bag = newGrid(db.carry.pocket_w, db.carry.pocket_h) }
+	return {
+		db = db,
+		class = classRow,
+		equipped = {},
+		bag = newGrid(db.carry.pocket_w, db.carry.pocket_h),
+		belt = {},
+		keys = {},
+		hooks = nil,
+	}
 end
 
 local function contains(list: { string }, v: string): boolean
@@ -164,15 +184,42 @@ end
 -- The same grid rules for other storage (Core/Profile's stash).
 Inventory.grid = { new = newGrid, put = put, firstFit = firstFit, take = take }
 
+-- Stacks ----------------------------------------------------------------------------------------
+
+-- Move n units from one stack to another of the same kind. The caller drops `from` if it is empty.
+function Inventory.merge(inv: Inventory, from: Item, to: Item, n: number)
+	from.quantity -= n
+	to.quantity += n
+	if inv.hooks then
+		inv.hooks.merged(from, to)
+	end
+end
+
+-- Take n units off a stack as a new item.
+function Inventory.split(inv: Inventory, from: Item, n: number, newUid: string): Item
+	assert(n > 0 and n < from.quantity and newUid ~= from.uid, "bad split")
+	local new = table.clone(from)
+	new.uid, new.quantity = newUid, n
+	from.quantity -= n
+	if inv.hooks then
+		inv.hooks.split(from, new)
+	end
+	return new
+end
+
 -- Bag -------------------------------------------------------------------------------------------
 
 -- Put an item in the bag: top up matching stacks first, then the first free spot (rotating if needed).
 -- Returns true when the whole item is stored. On false, item.quantity holds what did not fit; any
--- quantity merged into stacks stays merged (and keeps the receiving stack's uid).
+-- quantity merged into stacks stays merged (and keeps the receiving stack's uid). Keys go on the keyring.
 function Inventory.addToBag(inv: Inventory, item: Item): boolean
 	local t = inv.db.templates[item.templateId]
 	if not t then
 		return false
+	end
+	if t.family == "key" then
+		inv.keys[item.uid] = item
+		return true
 	end
 	if t.stack_max > 1 then
 		for _, p in inv.bag.placed do
@@ -183,8 +230,7 @@ function Inventory.addToBag(inv: Inventory, item: Item): boolean
 				and other.quantity < t.stack_max
 			then
 				local moved = math.min(item.quantity, t.stack_max - other.quantity)
-				other.quantity += moved
-				item.quantity -= moved
+				Inventory.merge(inv, item, other, moved)
 				if item.quantity == 0 then
 					return true
 				end
@@ -285,11 +331,13 @@ function Inventory.unequip(inv: Inventory, slot: string): (Item?, string?)
 	return item, nil
 end
 
--- Everything the character carries (equipped + bag).
+-- Everything the character carries (equipped, bag, belt and keyring).
 function Inventory.allItems(inv: Inventory): { Item }
 	local out = Inventory.bagItems(inv)
-	for _, it in inv.equipped do
-		table.insert(out, it)
+	for _, list in { inv.equipped, inv.belt :: any, inv.keys } do
+		for _, it in list do
+			table.insert(out, it)
+		end
 	end
 	return out
 end
@@ -346,7 +394,7 @@ end
 -- A dead character becomes a body holding everything they carried.
 function Inventory.toBody(inv: Inventory): Container
 	local body = { items = Inventory.allItems(inv) }
-	inv.equipped = {}
+	inv.equipped, inv.belt, inv.keys = {}, {}, {}
 	inv.bag = newGrid(inv.db.carry.pocket_w, inv.db.carry.pocket_h)
 	return body
 end
@@ -365,9 +413,10 @@ function Inventory.lootFrom(inv: Inventory, container: Container, uid: string): 
 	return false
 end
 
--- Drop a bag item into a container (the floor or a chest).
+-- Drop a bag item or a key into a container (the floor or a chest).
 function Inventory.dropTo(inv: Inventory, container: Container, uid: string): boolean
-	local it = take(inv.bag, uid)
+	local it = take(inv.bag, uid) or inv.keys[uid]
+	inv.keys[uid] = nil
 	if not it then
 		return false
 	end

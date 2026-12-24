@@ -80,6 +80,7 @@ type Data struct {
 	Tables       map[string][]Row    // loot table id -> entries
 
 	ProfileRules              *Table
+	Consumables, Locks        *Table
 	XpCurve, XpRules, Unlocks *Table
 }
 
@@ -95,6 +96,8 @@ func Load(dir string) (*Data, error) {
 		{&d.Affixes, "Items/affixes.csv"},
 		{&d.CarryRules, "Items/carry_rules.csv"},
 		{&d.Bags, "Items/bags.csv"},
+		{&d.Consumables, "Items/consumables.csv"},
+		{&d.Locks, "World/locks.csv"},
 		{&d.ProfileRules, "Profile/rules.csv"},
 		{&d.RarityWeights, "Loot/rarity_weights.csv"},
 		{&d.LootTables, "Loot/loot_tables.csv"},
@@ -345,6 +348,7 @@ func (d *Data) Validate() []string {
 	}
 
 	errs = append(errs, d.validateProfileRules()...)
+	errs = append(errs, d.validateCarried()...)
 	for _, r := range d.Enemies.Rows {
 		if _, ok := d.Tables[r["loot_table"]]; !ok {
 			bad("enemies: %s references unknown loot table %q", r["id"], r["loot_table"])

@@ -52,6 +52,8 @@ var LuauSources = map[string]string{
 	"World/LayoutRules.luau":     "World/layout_rules.csv",
 	"World/LayoutKinds.luau":     "World/layout_kinds.csv",
 	"World/LayoutPacks.luau":     "World/layout_packs.csv",
+	"Items/Consumables.luau":     "Items/consumables.csv",
+	"World/Locks.luau":           "World/locks.csv",
 }
 
 var goUnicodeEscape = regexp.MustCompile(`\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})`)

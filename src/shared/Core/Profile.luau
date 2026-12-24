@@ -44,7 +44,8 @@ export type RaidResult = {
 	userId: number,
 	ended: boolean, -- the raid is over for this player (extracted, or it closed)
 	kept: { { uid: string, quantity: number } }, -- their own items, brought back out; arrows get used up
-	gained: { RaidLedger.Item }, -- looted from others or found
+	gained: { RaidLedger.Item }, -- looted from others or found, or split off a stack that is still there
+	reduced: { { uid: string, quantity: number } }?, -- still in the raid with fewer units
 	lost: { string }, -- taken by others, or destroyed
 }
 
@@ -345,14 +346,18 @@ function Profile.raidResult(raidId: string, before: RaidLedger.Profile, after: R
 		ended = before.activeRaid == raidId and after.activeRaid ~= raidId,
 		kept = {},
 		gained = {},
+		reduced = nil,
 		lost = {},
 	}
+	local reduced = {}
 	for uid, item in before.items do
 		local now = after.items[uid]
 		if now == nil then
 			table.insert(r.lost, uid)
 		elseif item.raid == raidId and now.raid ~= raidId then
 			table.insert(r.kept, { uid = uid, quantity = now.quantity })
+		elseif item.raid == raidId and now.quantity < item.quantity then
+			table.insert(reduced, { uid = uid, quantity = now.quantity })
 		end
 	end
 	for uid, item in after.items do
@@ -360,6 +365,7 @@ function Profile.raidResult(raidId: string, before: RaidLedger.Profile, after: R
 			table.insert(r.gained, deepCopy(item))
 		end
 	end
+	r.reduced = reduced
 	return r
 end
 
@@ -373,11 +379,12 @@ end
 --     result is refused instead of taking it;
 --   * losing an item that is already gone changes nothing, so a giver can be retried.
 function Profile.applyRaidResult(profile: Profile, result: RaidResult, db: Db): (Profile?, string?)
+	local reduced = result.reduced or {}
 	if result.userId ~= profile.userId then
 		return nil, "wrong_player"
 	end
 	local inRaid = profile.activeRaid == result.raidId
-	if not inRaid and (result.ended or #result.gained > 0 or #result.kept > 0) then
+	if not inRaid and (result.ended or #result.gained > 0 or #reduced > 0 or #result.kept > 0) then
 		return nil, "not_in_raid"
 	end
 	local p: Profile = deepCopy(profile)
@@ -402,6 +409,17 @@ function Profile.applyRaidResult(profile: Profile, result: RaidResult, db: Db): 
 			return nil, "bad_item"
 		end
 	end
+	for _, cut in reduced do
+		local item = p.items[cut.uid]
+		if item == nil or item.raid ~= result.raidId then
+			return nil, "not_escrowed"
+		end
+		-- Never up: units that came from someone else only count once they are extracted.
+		item.quantity = math.min(item.quantity, cut.quantity)
+		if checkItem(cut.uid, item, db) then
+			return nil, "bad_item"
+		end
+	end
 	for _, item in result.gained do
 		if p.items[item.uid] ~= nil then
 			return nil, "duplicate_uid"
@@ -409,8 +427,10 @@ function Profile.applyRaidResult(profile: Profile, result: RaidResult, db: Db): 
 		if checkItem(item.uid, item, db) then
 			return nil, "bad_item"
 		end
-		local own = deepCopy(item)
-		own.raid = nil
+		if item.raid ~= nil and item.raid ~= result.raidId then
+			return nil, "in_raid"
+		end
+		local own = deepCopy(item) -- keeps its mark if it is still lying in the raid
 		p.items[item.uid] = own
 	end
 	if result.ended then
