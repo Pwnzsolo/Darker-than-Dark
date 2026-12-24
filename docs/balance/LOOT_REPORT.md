@@ -6,9 +6,9 @@ Assumption: one team fully clears one layer (5000 simulated clears per layer). P
 
 | Layer | Avg value (gold) | Items | Weight (kg) | Worn | Common | Fine | Rare | Relic | Legendary |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 2445 | 38.3 | 34.4 | 2.99 | 5.31 | 2.60 | 1.02 | 0.27 | 0.03 |
-| 2 | 3599 | 39.7 | 36.6 | 1.37 | 4.38 | 4.16 | 2.42 | 0.97 | 0.16 |
-| 3 | 6209 | 43.2 | 40.7 | 0.89 | 3.58 | 4.64 | 4.16 | 2.27 | 0.58 |
+| 1 | 2770 | 56.6 | 47.4 | 5.02 | 7.88 | 3.21 | 1.13 | 0.30 | 0.03 |
+| 2 | 4115 | 58.1 | 49.7 | 2.52 | 6.64 | 5.35 | 2.88 | 1.07 | 0.18 |
+| 3 | 6864 | 61.6 | 53.7 | 1.72 | 5.62 | 6.16 | 4.72 | 2.49 | 0.61 |
 
 Rarity columns are gear pieces per full clear (consumables, valuables and currency excluded).
 
@@ -16,13 +16,13 @@ Rarity columns are gear pieces per full clear (consumables, valuables and curren
 
 | Source | Avg value |
 |---|---|
-| Hollowed | 4 |
-| Lampwraith | 4 |
-| Bonewright Archer | 9 |
-| Choir Sister | 104 |
+| Hollowed | 21 |
+| Lampwraith | 22 |
+| Bonewright Archer | 22 |
+| Choir Sister | 165 |
 | Gloamstalker | 232 |
 | Ossuary Bulwark | 349 |
 | The Abbess Below | 1913 |
-| Small container | 77 |
+| Small container | 93 |
 | Large container | 388 |
 | Sealed cache | 1123 |
