@@ -68,5 +68,10 @@ return function(T)
 		Hollowed.step(b2, r, 0, v(0, 0), {}, { { id = "p1", pos = v(0.5, 0) } })
 		local close = Hollowed.step(b2, r, 1, v(0, 0), {}, { { id = "p1", pos = v(0.5, 0) } })
 		T.ok(close.stop)
+		-- further away it walks to a point keep_distance_m short of the target
+		local b3 = Hollowed.new(v(0, 0))
+		Hollowed.step(b3, r, 0, v(0, 0), {}, { { id = "p1", pos = v(3, 0) } })
+		local far = Hollowed.step(b3, r, 1, v(0, 0), {}, { { id = "p1", pos = v(3, 0) } })
+		T.ok(math.abs((far.moveTo :: any).x - (3 - r.keep_distance_m)) < 1e-9, "stops short")
 	end)
 end

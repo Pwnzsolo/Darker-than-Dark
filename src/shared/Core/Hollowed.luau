@@ -128,12 +128,19 @@ function Hollowed.step(
 	if b.state == "chase" then
 		local goal = b.goal :: Vec
 		local d = dist(pos, goal)
-		if d <= r.lunge_range_m then
-			-- close enough to swing; stop short instead of walking into the target
-			local stop = d <= (r.keep_distance_m or 0)
-			return { attack = b.target, moveTo = if stop then nil else goal, stop = stop, state = b.state }
+		-- walk to a point keep_distance_m short of the target, so the 5 Hz think doesn't overshoot
+		local keep = r.keep_distance_m or 0
+		local stop = d <= keep
+		local short = goal
+		if not stop and keep > 0 and d > 1e-6 then
+			local k = (d - keep) / d
+			short = { x = pos.x + (goal.x - pos.x) * k, y = goal.y, z = pos.z + (goal.z - pos.z) * k }
 		end
-		return { moveTo = goal, state = b.state }
+		local moveTo = if stop then nil else short
+		if d <= r.lunge_range_m then
+			return { attack = b.target, moveTo = moveTo, stop = stop, state = b.state }
+		end
+		return { moveTo = moveTo, stop = stop, state = b.state }
 	elseif b.state == "investigate" then
 		local goal = b.goal :: Vec
 		if dist(pos, goal) < 1 then
