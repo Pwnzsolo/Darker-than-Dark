@@ -1,0 +1,6 @@
+param,value,unit,notes
+stash_w,10,cells,Stash grid width
+stash_h,16,cells,Stash grid height
+max_level,15,level,Class level cap (SPEC_CLASSES section 6)
+max_gold,1000000000,gold,Sanity limit; more than this means a bug or an exploit
+max_settings,64,entries,Most saved settings
