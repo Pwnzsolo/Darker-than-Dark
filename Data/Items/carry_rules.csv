@@ -1,0 +1,6 @@
+param,value,unit,notes
+free_carry_kg,12,kg,Carried weight below this has no speed cost
+speed_loss_per_kg,0.012,mult_per_kg,Speed lost per kg above free_carry_kg
+min_speed_mult,0.55,mult,Weight never slows a character below this fraction of base speed
+pocket_w,4,cells,Pocket grid width (no bag equipped)
+pocket_h,2,cells,Pocket grid height

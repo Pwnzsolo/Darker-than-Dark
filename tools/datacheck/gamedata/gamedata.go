@@ -68,7 +68,7 @@ func readTable(dir, rel string) (*Table, error) {
 // Data is the full design data set.
 type Data struct {
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
-	Classes, Abilities, Perks, CombatRules                                              *Table
+	Classes, Abilities, Perks, CombatRules, CarryRules, Bags                            *Table
 
 	TemplateByID map[string]Row
 	FamilyGroup  map[string][]string // group -> template families
@@ -85,6 +85,8 @@ func Load(dir string) (*Data, error) {
 		{&d.Rarities, "Items/rarities.csv"},
 		{&d.Templates, "Items/item_templates.csv"},
 		{&d.Affixes, "Items/affixes.csv"},
+		{&d.CarryRules, "Items/carry_rules.csv"},
+		{&d.Bags, "Items/bags.csv"},
 		{&d.RarityWeights, "Loot/rarity_weights.csv"},
 		{&d.LootTables, "Loot/loot_tables.csv"},
 		{&d.Families, "Loot/families.csv"},
@@ -157,6 +159,36 @@ func (d *Data) Validate() []string {
 	}
 	if c := rules["armor_cap"].Float("value"); c <= 0 || c >= 1 {
 		bad("combat_rules: armor_cap must be between 0 and 1, got %v", c)
+	}
+
+	// carry rules and bags
+	carry := map[string]bool{}
+	for _, r := range d.CarryRules.Rows {
+		if _, err := strconv.ParseFloat(r["value"], 64); err != nil {
+			bad("carry_rules: %s has non-numeric value %q", r["param"], r["value"])
+		}
+		carry[r["param"]] = true
+	}
+	for _, p := range []string{"free_carry_kg", "speed_loss_per_kg", "min_speed_mult", "pocket_w", "pocket_h"} {
+		if !carry[p] {
+			bad("carry_rules: missing %s", p)
+		}
+	}
+	bags := map[string]bool{}
+	for _, r := range d.Bags.Rows {
+		bags[r["id"]] = true
+		t, ok := d.TemplateByID[r["id"]]
+		if !ok || t["slot"] != "back" {
+			bad("bags: %s is not a back-slot item template", r["id"])
+		}
+		if r.Int("cap_w") <= 0 || r.Int("cap_h") <= 0 {
+			bad("bags: %s needs a positive capacity", r["id"])
+		}
+	}
+	for _, t := range d.Templates.Rows {
+		if t["slot"] == "back" && !bags[t["id"]] {
+			bad("bags: back-slot item %s has no capacity row", t["id"])
+		}
 	}
 
 	// rarities 0..5 contiguous
