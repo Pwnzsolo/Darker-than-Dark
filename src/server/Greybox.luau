@@ -28,8 +28,8 @@ local WALL_T = 2
 local DOOR = 9
 local GRID = 3
 
-local STONE = Color3.fromRGB(92, 86, 80)
-local FLOOR = Color3.fromRGB(70, 64, 58)
+local STONE = Color3.fromRGB(84, 86, 92)
+local FLOOR = Color3.fromRGB(62, 62, 66)
 
 local function part(
 	parent: Instance,
@@ -45,7 +45,7 @@ local function part(
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color or STONE
-	p.Material = material or Enum.Material.Brick
+	p.Material = material or Enum.Material.Slate
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
@@ -102,9 +102,9 @@ local function sconce(parent: Instance, pos: Vector3, facing: Vector3)
 	flame.CastShadow = false
 	bracket.CastShadow = false
 	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 150, 80)
-	light.Range = 18
-	light.Brightness = 1.4
+	light.Color = Color3.fromRGB(255, 170, 110)
+	light.Range = 16
+	light.Brightness = 1.1
 	light.Shadows = true
 	light.Parent = flame
 	CollectionService:AddTag(light, "Flicker")
@@ -256,7 +256,7 @@ function Greybox.build(): Folder
 	-- darkness that still reads: the light you carry matters, but shapes are visible
 	Lighting.ClockTime = 0
 	Lighting.Brightness = 0
-	Lighting.Ambient = Color3.fromRGB(24, 22, 28)
+	Lighting.Ambient = Color3.fromRGB(16, 18, 26)
 	Lighting.OutdoorAmbient = Color3.fromRGB(14, 14, 18)
 	Lighting.EnvironmentDiffuseScale = 0.2
 	Lighting.EnvironmentSpecularScale = 0.3
@@ -264,15 +264,15 @@ function Greybox.build(): Folder
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Density = 0.45
 	atmosphere.Offset = 0
-	atmosphere.Color = Color3.fromRGB(30, 26, 24)
+	atmosphere.Color = Color3.fromRGB(18, 20, 26)
 	atmosphere.Decay = Color3.fromRGB(10, 8, 8)
 	atmosphere.Glare = 0
 	atmosphere.Haze = 2
 	atmosphere.Parent = Lighting
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Contrast = 0.15
-	grade.Saturation = -0.15
-	grade.TintColor = Color3.fromRGB(255, 236, 214)
+	grade.Saturation = -0.25
+	grade.TintColor = Color3.fromRGB(235, 240, 255)
 	grade.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.6
