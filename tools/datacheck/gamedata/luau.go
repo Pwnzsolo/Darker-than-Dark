@@ -26,6 +26,8 @@ var LuauSources = map[string]string{
 	"Items/Affixes.luau":       "Items/affixes.csv",
 	"Items/CarryRules.luau":    "Items/carry_rules.csv",
 	"Items/Bags.luau":          "Items/bags.csv",
+	"Items/Consumables.luau":   "Items/consumables.csv",
+	"World/Locks.luau":         "World/locks.csv",
 	"Loot/RarityWeights.luau":  "Loot/rarity_weights.csv",
 	"Loot/LootTables.luau":     "Loot/loot_tables.csv",
 	"Loot/Families.luau":       "Loot/families.csv",

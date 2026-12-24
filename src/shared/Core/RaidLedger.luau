@@ -6,7 +6,8 @@
 --   * dead players lose everything still marked for the raid when it closes;
 --   * a crashed raid returns marked items and grants nothing (D-007);
 --   * when an item moves between two profiles, the giver's profile is saved before the receiver's,
---     so a crash between the two saves can lose that item but can never duplicate it.
+--     so a crash between the two saves can lose that item but can never duplicate it. The same goes for
+--     units moved from one player's stack to another's (merged).
 -- Pure logic: no Roblox services. The server wraps it with ProfileStore loads and saves.
 
 local RaidLedger = {}
@@ -38,6 +39,7 @@ export type Raid = {
 	closed: boolean,
 	quarantine: { Item },
 	flags: { string },
+	drained: { [number]: boolean }, -- players with units now in someone else's stack: not saved yet
 }
 
 export type SavePlan = { number } -- userIds in the order their profiles must be saved
@@ -62,6 +64,7 @@ function RaidLedger.newRaid(id: string, budget: MintBudget): Raid
 		closed = false,
 		quarantine = {},
 		flags = {},
+		drained = {},
 	}
 end
 
@@ -108,6 +111,52 @@ function RaidLedger.join(raid: Raid, profile: Profile): (boolean, string?)
 		end
 	end
 	return true, nil
+end
+
+-- Stacks. Core/Inventory moves the units; these record it. Items the raid server minted are not in the
+-- pool until someone extracts with them, and need no record.
+
+local function dropIfEmpty(raid: Raid, owner: Profile?, item: Item)
+	if owner and item.quantity <= 0 then
+		owner.items[item.uid] = nil
+		raid.owners[item.uid] = nil
+	end
+end
+
+-- Units went from one stack to another. If the first belonged to another player, that player is saved
+-- before anyone who might now have the units.
+function RaidLedger.merged(raid: Raid, profiles: { [number]: Profile }, from: Item, to: Item)
+	local fromId = raid.owners[from.uid]
+	if fromId ~= nil then
+		if raid.owners[to.uid] ~= fromId then
+			raid.drained[fromId] = true
+		end
+		dropIfEmpty(raid, profiles[fromId], from)
+	end
+end
+
+-- A stack was split: the new part belongs to the same player. Refused if the uid is taken.
+function RaidLedger.split(raid: Raid, profiles: { [number]: Profile }, from: Item, new: Item): boolean
+	local ownerId = raid.owners[from.uid]
+	if ownerId == nil then
+		return true
+	end
+	local owner = profiles[ownerId]
+	if raid.owners[new.uid] ~= nil or owner.items[new.uid] ~= nil then
+		table.insert(raid.flags, "split_duplicate:" .. new.uid)
+		return false
+	end
+	owner.items[new.uid] = new
+	raid.owners[new.uid] = ownerId
+	return true
+end
+
+-- Units were used up (a potion, a key).
+function RaidLedger.spent(raid: Raid, profiles: { [number]: Profile }, item: Item)
+	local ownerId = raid.owners[item.uid]
+	if ownerId ~= nil then
+		dropIfEmpty(raid, profiles[ownerId], item)
+	end
 end
 
 -- Raid server, on extraction. `profiles` holds every loaded profile in the raid.
@@ -182,6 +231,14 @@ function RaidLedger.extract(
 	-- (others may loot it) and is removed at close.
 	extractor.activeRaid = nil
 	raid.extracted[userId] = true
+
+	-- Units from these players' stacks may be leaving in someone else's.
+	for drainedId in raid.drained do
+		if drainedId ~= userId then
+			givers[drainedId] = true
+		end
+	end
+	raid.drained = {}
 
 	local plan: SavePlan = {}
 	for giverId in givers do

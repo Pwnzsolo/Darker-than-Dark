@@ -85,6 +85,7 @@ Items carried out of the raid that originally belonged to **another** player (lo
 - **After a raid:** the server turns each ledger call into one result per player with `Profile.raidResult`, and applies it to the saved profile with `Profile.applyRaidResult`. Save givers first and stop at the first refusal.
 - **No duplication:** items are gained only while the profile is still in that raid, and lost only while still marked for it. A repeated or late result is refused or changes nothing.
 - **One raid at a time:** an item left behind stays marked for its raid until that raid closes or crashes. `RaidLedger.escrow` refuses it for another raid (`item_in_raid`) and marks nothing, because someone may still loot it. The rest of the player's gear can be queued.
+- **Stacks:** splitting a stack (part of it onto the belt) gives the new part its own id and the same owner. When units go from one player's stack to another's, that player is saved first, as with whole items, so a crash can lose units but never copy them.
 - **Versions:** when the shape changes, raise `Profile.VERSION`, add a migration step, and add a saved example of the old version to the tests.
 
 ## 7. Open questions
