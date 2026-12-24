@@ -4,3 +4,6 @@ unlit_focus_per_s,5,focus,Focus gained per second while hidden by Unlit
 armed_shot_s,10,s,How long a prepared arrow (Pinning Shot) waits for the next shot
 max_traps,1,traps,Traps one player can have placed at a time (Trap Expert adds one)
 max_paths,2,paths,Most paths one loadout may mix (Mage: pick 2 of 3 per raid). Path 'any' doesn't count
+ult_charge_per_s,0.15,pct,Ultimate charge gained each second alive; time alone fills it in about 11 minutes
+ult_charge_per_damage_dealt,0.15,pct,Ultimate charge per point of damage dealt to an enemy; a Hollowed gives about 9%
+ult_charge_per_damage_taken,0.2,pct,Ultimate charge per point of health lost to an enemy
