@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local NAMES = {
-	"LootOpened", -- S->C (containerId, title, items)
+	"LootOpened", -- S->C (containerId, title, items, position)
 	"LootTake", -- C->S (containerId, uid)
 	"LootClosed", -- S->C (containerId)
 	"InventoryChanged", -- S->C (snapshot)

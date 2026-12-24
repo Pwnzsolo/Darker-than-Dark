@@ -27,6 +27,17 @@
       "$properties": {
         "EnableMouseLockOption": false
       }
+    },
+    "Workspace": {
+      "$properties": {
+        "AuthorityMode": "Server",
+        "StreamingEnabled": true
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": "Voxel"
+      }
     }
   }
 }

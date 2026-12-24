@@ -42,7 +42,8 @@ function CameraView.start()
 			apply()
 		end
 	end)
-	RunService.RenderStepped:Connect(function()
+	-- Runs after Roblox's camera scripts each frame so our mouse mode wins.
+	RunService:BindToRenderStep("LewterMouse", Enum.RenderPriority.Camera.Value + 1, function()
 		-- Mouse stays centred while playing; the loot window frees it.
 		if player:GetAttribute("UiOpen") then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default

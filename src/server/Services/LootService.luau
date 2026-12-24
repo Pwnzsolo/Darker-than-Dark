@@ -58,7 +58,13 @@ end
 
 local function show(box: Box, player: Player)
 	box.viewers[player] = true
-	opened:FireClient(player, box.id, box.title, view(box.container :: Inventory.Container))
+	opened:FireClient(
+		player,
+		box.id,
+		box.title,
+		view(box.container :: Inventory.Container),
+		box.anchor.Position
+	)
 end
 
 local function contents(box: Box): Inventory.Container

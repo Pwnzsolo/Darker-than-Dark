@@ -31,6 +31,10 @@ export type Combatant = {
 
 local Combatants = {}
 local byModel: { [Model]: Combatant } = {}
+-- Work that is not allowed inside simulation callbacks (Humanoid.Health, remotes, death handling)
+-- is queued during the step and done in Combatants.post(), which runs after the simulation.
+local pendingKills: { { c: Combatant, by: Combatant? } } = {}
+local pendingFeedback: { { any } } = {}
 local feedback = Net.get("CombatFeedback")
 
 local overlap = OverlapParams.new()
@@ -146,13 +150,7 @@ local function inFront(defRoot: BasePart, attackerRoot: BasePart): boolean
 end
 
 local function kill(c: Combatant, by: Combatant?)
-	local hum = c.model:FindFirstChildOfClass("Humanoid")
-	if hum then
-		hum.Health = 0
-	end
-	if c.onDeath then
-		c.onDeath(c, by)
-	end
+	table.insert(pendingKills, { c = c, by = by })
 end
 
 local function swing(c: Combatant, now: number)
@@ -172,7 +170,7 @@ local function swing(c: Combatant, now: number)
 		local owner = hit and hit.Instance:FindFirstAncestorOfClass("Model")
 		if hit and hit.Instance.CanCollide and not (owner and owner:FindFirstChildOfClass("Humanoid")) then
 			Combat.wallBounce(c.fighter, rules, now)
-			feedback:FireAllClients("wall", 0, c.model)
+			table.insert(pendingFeedback, { "wall", 0, c.model })
 			return
 		end
 	end
@@ -202,7 +200,7 @@ local function swing(c: Combatant, now: number)
 				now = now,
 			})
 			if result.kind ~= "ignored" then
-				feedback:FireAllClients(result.kind, result.damage, target.model)
+				table.insert(pendingFeedback, { result.kind, result.damage, target.model })
 				Noise.emit(tRoot.Position, Db.ai.hit_noise_m, c.model)
 				if result.kind == "killed" then
 					kill(target, c)
@@ -220,9 +218,31 @@ local function mirror(c: Combatant)
 	m:SetAttribute("AttackKind", if f.attack then f.attack.kind else nil)
 	m:SetAttribute("SwingDir", c.swingDir)
 	m:SetAttribute("Blocking", f.blocking)
-	local hum = m:FindFirstChildOfClass("Humanoid")
-	if hum and not f.dead then
-		hum.Health = math.max(f.health, 0.01)
+end
+
+-- After the simulation step: sync Humanoid health, send hit feedback, handle deaths.
+function Combatants.post()
+	for _, c in byModel do
+		local hum = c.model:FindFirstChildOfClass("Humanoid")
+		if hum and not c.fighter.dead and hum.Health ~= c.fighter.health then
+			hum.Health = math.max(c.fighter.health, 0.01)
+		end
+	end
+	local feedbackNow = pendingFeedback
+	pendingFeedback = {}
+	for _, fb in feedbackNow do
+		feedback:FireAllClients(fb[1], fb[2], fb[3])
+	end
+	local kills = pendingKills
+	pendingKills = {}
+	for _, k in kills do
+		local hum = k.c.model:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.Health = 0
+		end
+		if k.c.onDeath then
+			k.c.onDeath(k.c, k.by)
+		end
 	end
 end
 
@@ -230,7 +250,7 @@ end
 function Combatants.step(now: number)
 	for _, c in byModel do
 		local f = c.fighter
-		if not f.dead then
+		if not f.dead and c.model.Parent then
 			Combat.update(f, rules, now)
 			if f.phase == "active" then
 				swing(c, now)

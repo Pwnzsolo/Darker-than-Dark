@@ -59,7 +59,7 @@ local function itemText(it: any): string
 	return prefix .. name .. (if it.quantity > 1 then "  ×" .. it.quantity else "")
 end
 
-local function panel(gui: ScreenGui, title: string, pos: UDim2): (Frame, ScrollingFrame)
+local function panel(gui: ScreenGui, title: string, pos: UDim2, onClose: () -> ()): (Frame, ScrollingFrame)
 	local f = Instance.new("Frame")
 	f.Size = UDim2.fromOffset(320, 360)
 	f.Position = pos
@@ -68,7 +68,18 @@ local function panel(gui: ScreenGui, title: string, pos: UDim2): (Frame, Scrolli
 	f.BorderSizePixel = 0
 	f.Visible = false
 	f.Parent = gui
-	label(f, title, UDim2.new(1, -16, 0, 28), UDim2.fromOffset(8, 6)).Name = "Title"
+	label(f, title, UDim2.new(1, -48, 0, 28), UDim2.fromOffset(8, 6)).Name = "Title"
+	local close = Instance.new("TextButton")
+	close.Size = UDim2.fromOffset(28, 28)
+	close.Position = UDim2.new(1, -34, 0, 6)
+	close.BackgroundColor3 = Color3.fromRGB(60, 30, 26)
+	close.BorderSizePixel = 0
+	close.Font = FONT
+	close.TextColor3 = INK
+	close.TextSize = 18
+	close.Text = "X"
+	close.Parent = f
+	close.Activated:Connect(onClose)
 	local list = Instance.new("ScrollingFrame")
 	list.Size = UDim2.new(1, -16, 1, -48)
 	list.Position = UDim2.fromOffset(8, 40)
@@ -122,7 +133,7 @@ function Hud.start()
 	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
 	local hint = label(
 		gui,
-		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · Tab bag",
+		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · Tab bag · Q close",
 		UDim2.new(0.6, 0, 0, 18),
 		UDim2.new(0.2, 0, 1, -24)
 	)
@@ -130,13 +141,24 @@ function Hud.start()
 	local crosshair = label(gui, "·", UDim2.fromOffset(20, 20), UDim2.new(0.5, -10, 0.5, -10))
 	crosshair.TextTransparency = 0.3
 
-	local lootFrame, lootList = panel(gui, "", UDim2.new(0.5, 20, 0.5, -180))
-	local bagFrame, bagList = panel(gui, "Your bag", UDim2.new(0.5, -340, 0.5, -180))
+	local lootFrame: Frame, lootList: ScrollingFrame, bagFrame: Frame, bagList: ScrollingFrame
 	local openBox: string? = nil
+	local openBoxPos: Vector3? = nil
 
 	local function setUi()
 		player:SetAttribute("UiOpen", lootFrame.Visible or bagFrame.Visible)
 	end
+	local function closeLoot()
+		lootFrame.Visible = false
+		openBox, openBoxPos = nil, nil
+		setUi()
+	end
+	local function closeBag()
+		bagFrame.Visible = false
+		setUi()
+	end
+	lootFrame, lootList = panel(gui, "", UDim2.new(0.5, 20, 0.5, -180), closeLoot)
+	bagFrame, bagList = panel(gui, "Your bag", UDim2.new(0.5, -340, 0.5, -180), closeBag)
 
 	local noticeToken = 0
 	Net.get("Notice").OnClientEvent:Connect(function(text: string)
@@ -163,26 +185,25 @@ function Hud.start()
 		weight.Text = string.format("Carrying %.1f kg · bag %dx%d", snap.weightKg, snap.bagW, snap.bagH)
 	end)
 
-	Net.get("LootOpened").OnClientEvent:Connect(function(boxId: string, title: string, items: { any })
-		openBox = boxId
-		lootFrame.Visible = true
-		(lootFrame:FindFirstChild("Title") :: TextLabel).Text = title
-		clear(lootList)
-		if #items == 0 then
-			label(lootList, "Empty", UDim2.new(1, -8, 0, 26), UDim2.new())
-		end
-		for _, it in items do
-			row(lootList, it, function()
-				Net.get("LootTake"):FireServer(boxId, it.uid)
-			end)
-		end
-		setUi()
-	end)
+	Net.get("LootOpened").OnClientEvent
+		:Connect(function(boxId: string, title: string, items: { any }, pos: Vector3?)
+			openBox, openBoxPos = boxId, pos
+			lootFrame.Visible = true
+			(lootFrame:FindFirstChild("Title") :: TextLabel).Text = title
+			clear(lootList)
+			if #items == 0 then
+				label(lootList, "Empty", UDim2.new(1, -8, 0, 26), UDim2.new())
+			end
+			for _, it in items do
+				row(lootList, it, function()
+					Net.get("LootTake"):FireServer(boxId, it.uid)
+				end)
+			end
+			setUi()
+		end)
 	Net.get("LootClosed").OnClientEvent:Connect(function(boxId: string)
 		if openBox == boxId then
-			lootFrame.Visible = false
-			openBox = nil
-			setUi()
+			closeLoot()
 		end
 	end)
 
@@ -213,11 +234,9 @@ function Hud.start()
 		if input.KeyCode == Enum.KeyCode.Tab then
 			bagFrame.Visible = not bagFrame.Visible
 			setUi()
-		elseif input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.E then
-			lootFrame.Visible = false
-			bagFrame.Visible = false
-			openBox = nil
-			setUi()
+		elseif input.KeyCode == Enum.KeyCode.Q then
+			closeLoot()
+			closeBag()
 		end
 	end)
 
@@ -234,8 +253,8 @@ function Hud.start()
 		-- walking away from a chest closes it
 		if openBox and lootFrame.Visible then
 			local root = c:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if not root then
-				lootFrame.Visible = false
+			if not root or (openBoxPos and (root.Position - openBoxPos).Magnitude > 12) then
+				closeLoot()
 			end
 		end
 	end)

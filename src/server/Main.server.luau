@@ -1,5 +1,8 @@
 --!strict
 -- Raid server entry point (R1 "First Blood" prototype).
+-- Two loops: `simulate` holds game rules and may only touch what Server Authority allows inside
+-- simulation callbacks (Luau state and attributes). `after` does everything else: Humanoid writes,
+-- remotes, deaths, monster movement, extraction (which destroys characters).
 local RunService = game:GetService("RunService")
 
 local Services = script.Parent:WaitForChild("Services")
@@ -19,12 +22,18 @@ ExtractionService.start()
 RaidPlayers.start()
 MonsterService.start()
 
-local lastExtractionStep = 0
-local lastThink = 0
-local function step(dt: number)
+local function simulate(dt: number)
 	local now = time()
 	RaidPlayers.step(now * 1000, dt)
 	Combatants.step(now * 1000)
+end
+
+local lastExtractionStep = 0
+local lastThink = 0
+local function after()
+	local now = time()
+	Combatants.post()
+	RaidPlayers.post()
 	if now - lastExtractionStep >= 0.2 then
 		lastExtractionStep = now
 		ExtractionService.step(now)
@@ -35,14 +44,18 @@ local function step(dt: number)
 	end
 end
 
--- Under Server Authority, game logic runs in the fixed simulation step. Without it (older places or
--- AuthorityMode not set yet) fall back to Heartbeat so the prototype still runs.
+-- Under Server Authority, rules run in the fixed simulation step. Without it, fall back to Heartbeat.
 local bound = pcall(function()
-	(RunService :: any):BindToSimulation(step)
+	(RunService :: any):BindToSimulation(simulate)
 end)
-if not bound then
+if bound then
+	RunService.PostSimulation:Connect(after)
+else
 	warn("[Lewter] BindToSimulation unavailable; using Heartbeat. Set Workspace.AuthorityMode = Server.")
-	RunService.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(function(dt)
+		simulate(dt)
+		after()
+	end)
 end
 
 print(

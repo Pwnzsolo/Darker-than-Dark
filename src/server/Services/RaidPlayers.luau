@@ -22,9 +22,11 @@ export type RaidPlayer = {
 	state: "alive" | "dead" | "extracted",
 	attackWasHeld: boolean,
 	nextStep: number,
+	speed: number?,
 }
 
 local RaidPlayers = {}
+local DEBUG = game:GetService("RunService"):IsStudio()
 local byPlayer: { [Player]: RaidPlayer } = {}
 local invChanged = Net.get("InventoryChanged")
 local notice = Net.get("Notice")
@@ -206,6 +208,9 @@ function RaidPlayers.step(now: number, dt: number)
 		if c and rp.state == "alive" and not c.fighter.dead then
 			local attack = Controls.held(player, "Attack")
 			if attack and not rp.attackWasHeld then
+				if DEBUG then
+					print("[Lewter] attack pressed by", player.Name)
+				end
 				Combatants.pressAttack(c, now)
 			elseif not attack and rp.attackWasHeld then
 				Combatants.releaseAttack(c, now)
@@ -229,7 +234,7 @@ function RaidPlayers.step(now: number, dt: number)
 					then p.sprint_speed_mult
 					elseif f.blocking or f.phase ~= "idle" then 0.6
 					else 1
-				hum.WalkSpeed = base * mult
+				rp.speed = base * mult
 				-- footsteps: monsters (and later players' audio) hear you move
 				local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if moving and root and now >= rp.nextStep then
@@ -239,6 +244,17 @@ function RaidPlayers.step(now: number, dt: number)
 					Noise.emit(root.Position, radius, c.model)
 				end
 			end
+		end
+	end
+end
+
+-- After the simulation step: apply movement speed (not written inside simulation callbacks).
+function RaidPlayers.post()
+	for _, rp in byPlayer do
+		local c = rp.combatant
+		local hum = c and c.model:FindFirstChildOfClass("Humanoid")
+		if hum and rp.speed and hum.WalkSpeed ~= rp.speed then
+			hum.WalkSpeed = rp.speed
 		end
 	end
 end
