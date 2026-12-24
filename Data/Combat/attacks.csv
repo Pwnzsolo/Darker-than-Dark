@@ -17,3 +17,5 @@ hollowed_swipe,hollowed,heavy,500,200,700,0,0,1.00,0
 bonewright_shot,bonewright,heavy,900,100,500,0,0,1.00,0
 bonewright_volley,bonewright,heavy,1100,300,600,0,0,0.50,0
 lampwraith_touch,lampwraith,heavy,450,150,600,0,0,1.00,0
+abbess_sweep,abbess,heavy,700,250,900,0,0,1.00,0
+abbess_slam,abbess,heavy,1200,200,1300,0,0,1.60,400
