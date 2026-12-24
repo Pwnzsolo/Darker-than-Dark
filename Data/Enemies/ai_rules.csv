@@ -68,3 +68,27 @@ bulwark_slam_m,2.2,m,Shield slam reach
 bulwark_cleave_m,2.8,m,Cleave reach
 bulwark_charge_m,8,m,It charges at players between cleave reach and this
 bulwark_charge_every_s,10,s,Shortest time between two charges
+abbess_arena_m,14,m,The Abbess wakes for players this close to her altar and never leaves this circle
+abbess_reset_s,15,s,With nobody in the arena for this long she goes home and the fight starts over
+abbess_phase2_health,0.6,share,Below this share of her health she puts out the braziers
+abbess_phase3_health,0.25,share,Below this share the Murk floods the arena
+abbess_sweep_range_m,2.5,m,Censer sweep reach
+abbess_slam_range_m,3.5,m,Censer slam reach
+abbess_slam_every,3,attacks,Every nth attack is a slam
+abbess_retarget_s,8,s,Without a light to hunt she turns to the nearest player this often
+abbess_summon_first_s,8,s,First summoning after she wakes
+abbess_summon_s,30,s,Time between summonings
+abbess_summon_count,4,monsters,Hollowed called each time
+abbess_summon_max,6,monsters,Never more of her Hollowed alive than this
+abbess_summon_cast_s,1.5,s,She stands and tolls the bell this long before Hollowed rise
+abbess_extinguish_cast_s,2.5,s,Warning before the braziers go out
+abbess_extinguish_s,30,s,Shortest time between two times she puts the braziers out
+abbess_extinguish_lit,3,braziers,In phase 2 she puts them out again once this many burn
+abbess_surge_cast_s,2,s,Warning before the Murk floods in
+abbess_brazier_light_m,5,m,A burning brazier reveals her this far
+abbess_torch_light_m,3,m,A carried light reveals her this far
+abbess_reveal_s,1.5,s,She shows herself this long when she attacks
+abbess_stun_s,3,s,Relighting a brazier stuns her this long
+abbess_surge_speed,1.3,mult,Her speed in phase 3
+abbess_murk_per_s,3,damage_per_s,Murk damage to everyone in the arena in phase 3
+abbess_bell_m,60,m,Noise radius of her bell; other teams hear it

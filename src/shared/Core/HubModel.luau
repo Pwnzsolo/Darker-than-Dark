@@ -1,12 +1,16 @@
 --!strict
--- What the hub screen shows and does (K-9): stash, equipment, class, abilities, perks and readiness to
+-- What the hub screen shows and does (K-9, K-10): stash, equipment, class, abilities, perks and readiness to
 -- queue. Pure: no Roblox services. The UI draws HubModel.view and sends actions; the server runs the
 -- same actions on its own copy and is the one that counts.
 --
 -- Actions return a changed copy, or nil and a reason, and leave the original alone.
 --
 -- Equipping does not move an item. It keeps its place in the stash and the loadout points at it, just
--- as an item in a raid does (see Core/Profile), so taking it off again can never fail.
+-- as an item in a raid does (see Core/Profile), so taking it off again can never fail. The belt and the
+-- keyring work the same way.
+--
+-- Loadouts are saved with the profile: HubModel.save writes them, HubModel.open restores them.
+local Belt = require("./Belt")
 local Inventory = require("./Inventory")
 local Profile = require("./Profile")
 local Progression = require("./Progression")
@@ -14,11 +18,7 @@ local RaidLedger = require("./RaidLedger")
 
 local HubModel = {}
 
-export type Loadout = {
-	equipped: { [string]: string }, -- slot -> uid
-	abilities: { string },
-	perks: { string },
-}
+export type Loadout = Profile.Loadout
 
 export type Hub = {
 	profile: Profile.Profile,
@@ -44,9 +44,9 @@ export type ItemView = {
 	quantity: number,
 	stats: string, -- one short line
 	tooltip: string,
-	slot: string?, -- where the current class has it equipped
+	slot: string?, -- where the current class has it: a slot name, "belt1" to "belt5" or "keys"
 	inRaid: boolean, -- left behind in a raid that is still running: show it, but it can't be used
-	usable: boolean, -- the current class can equip it
+	usable: boolean, -- the current class can take it along: worn, on the belt or on the keyring
 }
 
 export type StashView = ItemView & { x: number, y: number, rotated: boolean }
@@ -62,7 +62,7 @@ export type ClassView = {
 	progress: number, -- 0 to 1; 1 at the cap
 }
 
-export type ChoiceView = { -- an ability or a perk
+export type ChoiceView = { -- an ability, an ultimate or a perk
 	id: string,
 	name: string,
 	description: string,
@@ -77,9 +77,12 @@ export type View = {
 	stash: { w: number, h: number, items: { StashView } },
 	overflow: { ItemView },
 	equipped: { [string]: ItemView }, -- by slot
+	belt: { [number]: ItemView }, -- 1 to 5; empty slots are missing
+	keys: { ItemView }, -- on the keyring
 	classes: { ClassView },
 	abilities: { ChoiceView },
 	perks: { ChoiceView },
+	ultimates: { ChoiceView }, -- one can be picked
 	abilitySlots: number,
 	perkSlots: number,
 	ready: boolean,
@@ -132,7 +135,14 @@ end
 -- What a new class starts with fills every slot (D-027), so it is also the default pick.
 local function starting(classId: string, db: Db): Loadout
 	local first = Progression.unlocked(classId, 1, db.progression)
-	return { equipped = {}, abilities = first.abilities, perks = first.perks }
+	return {
+		equipped = {},
+		belt = {},
+		keys = {},
+		abilities = first.abilities,
+		perks = first.perks,
+		ultimate = first.ultimates[1],
+	}
 end
 
 local function copy(hub: Hub): (Hub, Loadout)
@@ -140,6 +150,8 @@ local function copy(hub: Hub): (Hub, Loadout)
 	out.loadouts = table.clone(hub.loadouts)
 	local mine: Loadout = table.clone(hub.loadouts[hub.classId])
 	mine.equipped = table.clone(mine.equipped)
+	mine.belt = table.clone(mine.belt)
+	mine.keys = table.clone(mine.keys)
 	out.loadouts[hub.classId] = mine
 	return out, mine
 end
@@ -157,34 +169,145 @@ local function usable(profile: Profile.Profile, uid: string): (RaidLedger.Item?,
 	return item, nil
 end
 
+-- Take an item out of wherever the loadout has it.
+local function release(mine: Loadout, uid: string)
+	for slot, other in mine.equipped do
+		if other == uid then
+			mine.equipped[slot] = nil
+		end
+	end
+	for slot, other in mine.belt do
+		if other == uid then
+			mine.belt[slot] = nil
+		end
+	end
+	local at = table.find(mine.keys, uid)
+	if at then
+		table.remove(mine.keys, at)
+	end
+end
+
+-- Where may this item go? nil if so, or why not.
+local function wrongSlot(t: any, slot: string, classId: string, db: Db): string?
+	if Inventory.SLOTS[slot] == nil or Inventory.SLOTS[slot] ~= t.slot then
+		return "wrong_slot"
+	end
+	return if Inventory.canClassUse(db.profile.classes[classId], t) then nil else "class_cannot_use"
+end
+
+local function wrongBelt(t: any, classId: string, db: Db): string?
+	if Belt.limit(db.profile.items, t.id) == 0 then
+		return "not_a_belt_item"
+	end
+	return if Inventory.canClassUse(db.profile.classes[classId], t) then nil else "class_cannot_use"
+end
+
 -- State --------------------------------------------------------------------------------------------
 
--- Start from a saved profile, with the first class picked and nothing equipped.
+-- The picks that are still allowed. One that isn't makes way for a starting one, so no slot goes empty
+-- that the player had filled.
+local function keepPicks(saved: { string }, first: { string }, open: { string }, slots: number): { string }
+	local out = {}
+	local count = math.min(#saved, slots)
+	for _, list in { saved, first } do
+		for _, id in list do
+			if #out < count and table.find(open, id) and not table.find(out, id) then
+				table.insert(out, id)
+			end
+		end
+	end
+	return out
+end
+
+-- A loadout with everything left out that can't be used now: items that are gone, stuck in a raid or in
+-- the overflow, in a place they don't fit (the data may have changed), or in two places; and picks the
+-- class's level doesn't allow.
+local function restore(old: Loadout, classId: string, profile: Profile.Profile, db: Db): Loadout
+	local first = starting(classId, db)
+	local new: Loadout = starting(classId, db)
+	local used: { [string]: boolean } = {}
+	local function template(uid: string): any
+		local item = usable(profile, uid)
+		if item == nil or used[uid] then
+			return nil
+		end
+		return db.profile.items.templates[item.templateId]
+	end
+	for _, slot in HubModel.SLOT_ORDER do
+		local uid = old.equipped[slot]
+		local t = if uid then template(uid) else nil
+		if t and wrongSlot(t, slot, classId, db) == nil then
+			new.equipped[slot] = uid
+			used[uid] = true
+		end
+	end
+	for slot = 1, Belt.SLOTS do
+		local uid = old.belt[tostring(slot)]
+		local t = if uid then template(uid) else nil
+		if
+			t
+			and wrongBelt(t, classId, db) == nil
+			and profile.items[uid].quantity <= Belt.limit(db.profile.items, t.id)
+		then
+			new.belt[tostring(slot)] = uid
+			used[uid] = true
+		end
+	end
+	for _, uid in old.keys do
+		local t = template(uid)
+		if t and t.family == "key" then
+			table.insert(new.keys, uid)
+			used[uid] = true
+		end
+	end
+
+	local class = db.profile.classes[classId]
+	local level = levelOf(profile, classId)
+	local have = Progression.unlocked(classId, level, db.progression)
+	local abilities = keepPicks(old.abilities, first.abilities, have.abilities, class.ability_slots)
+	local perks = keepPicks(old.perks, first.perks, have.perks, class.perk_slots)
+	local ultimate = old.ultimate
+	if ultimate and not table.find(have.ultimates, ultimate) then
+		ultimate = first.ultimate
+	end
+	-- Together they may still break a rule, such as too many paths. Then it stays with the starting picks.
+	if Progression.validLoadout(classId, level, abilities, perks, ultimate, db.progression) then
+		new.abilities, new.perks, new.ultimate = abilities, perks, ultimate
+	end
+	return new
+end
+
+-- Start from a saved profile: the class last played, and each class's saved loadout as far as it can
+-- still be used. Run RaidLedger.recover on the profile first, or gear a crashed raid gives back is
+-- missing from the loadout.
 function HubModel.open(profile: Profile.Profile, db: Db): Hub
 	local hub: Hub = { profile = profile, classId = db.classes[1].id, loadouts = {} }
 	for _, class in db.classes do
-		hub.loadouts[class.id] = starting(class.id, db)
+		local saved = profile.loadouts[class.id]
+		hub.loadouts[class.id] = if saved
+			then restore(saved, class.id, profile, db)
+			else starting(class.id, db)
+		if class.id == profile.classId then
+			hub.classId = class.id
+		end
 	end
 	return hub
 end
 
--- Carry on with a changed profile (after a raid or a trade). Items that are gone or stuck in a raid
--- come off, and picks that are no longer allowed go back to the starting ones.
+-- The profile with the current class and loadouts in it. Save this one, also right before a raid: then
+-- the same loadout is back after it, less what was lost.
+function HubModel.save(hub: Hub): Profile.Profile
+	local out: Profile.Profile = table.clone(hub.profile)
+	out.classId = hub.classId
+	out.loadouts = table.clone(hub.loadouts)
+	return out
+end
+
+-- Carry on with a changed profile (after a raid or a trade), with the same rules as HubModel.open.
 function HubModel.withProfile(hub: Hub, profile: Profile.Profile, db: Db): Hub
 	local out: Hub = { profile = profile, classId = hub.classId, loadouts = {} }
 	for classId, old in hub.loadouts do
-		local new: Loadout = { equipped = {}, abilities = old.abilities, perks = old.perks }
-		for slot, uid in old.equipped do
-			if usable(profile, uid) then
-				new.equipped[slot] = uid
-			end
-		end
-		local level = levelOf(profile, classId)
-		if not Progression.validLoadout(classId, level, new.abilities, new.perks, db.progression) then
-			local first = starting(classId, db)
-			new.abilities, new.perks = first.abilities, first.perks
-		end
-		out.loadouts[classId] = new
+		out.loadouts[classId] = restore(old, classId, profile, db)
 	end
 	return out
 end
@@ -224,17 +347,14 @@ function HubModel.equip(hub: Hub, uid: string, slot: string?, db: Db): (Hub?, st
 			end
 		end
 	end
-	if target == nil or Inventory.SLOTS[target] ~= t.slot then
+	if target == nil then
 		return nil, "wrong_slot"
 	end
-	if not Inventory.canClassUse(db.profile.classes[hub.classId], t) then
-		return nil, "class_cannot_use"
+	local why = wrongSlot(t, target, hub.classId, db)
+	if why then
+		return nil, why
 	end
-	for name, other in hub.loadouts[hub.classId].equipped do
-		if other == uid then
-			mine.equipped[name] = nil
-		end
-	end
+	release(mine, uid)
 	mine.equipped[target] = uid
 	return out, nil
 end
@@ -248,6 +368,83 @@ function HubModel.unequip(hub: Hub, slot: string): (Hub?, string?)
 	return out, nil
 end
 
+-- Put a stack from the stash on the belt (slot 1 to 5). What was there comes off, or swaps places if the
+-- stack was on the belt already. A stack too big for the belt is split first, and the belt gets the new
+-- one, named `newUid`; the rest stays where it was.
+function HubModel.toBelt(hub: Hub, uid: string, slot: number, newUid: string, db: Db): (Hub?, string?)
+	local item, err = usable(hub.profile, uid)
+	if item == nil then
+		return nil, err
+	elseif slot % 1 ~= 0 or slot < 1 or slot > Belt.SLOTS then
+		return nil, "unknown_slot"
+	end
+	local t = db.profile.items.templates[item.templateId]
+	local why = wrongBelt(t, hub.classId, db)
+	if why then
+		return nil, why
+	end
+	local out, mine = copy(hub)
+	local limit = Belt.limit(db.profile.items, item.templateId)
+	if item.quantity > limit then
+		local profile, problem = Profile.split(hub.profile, db.profile, uid, limit, newUid)
+		if profile == nil then
+			return nil, problem
+		end
+		out.profile = profile
+		mine.belt[tostring(slot)] = newUid
+		return out, nil
+	end
+	local was: string? = nil
+	for name, other in mine.belt do
+		if other == uid then
+			was = name
+		end
+	end
+	local there = mine.belt[tostring(slot)]
+	release(mine, uid)
+	if was and there then
+		mine.belt[was] = there
+	end
+	mine.belt[tostring(slot)] = uid
+	return out, nil
+end
+
+function HubModel.offBelt(hub: Hub, slot: number): (Hub?, string?)
+	local out, mine = copy(hub)
+	if mine.belt[tostring(slot)] == nil then
+		return nil, "empty_slot"
+	end
+	mine.belt[tostring(slot)] = nil
+	return out, nil
+end
+
+-- Take a key along on the keyring. Keys left in the stash are safe there.
+function HubModel.takeKey(hub: Hub, uid: string, db: Db): (Hub?, string?)
+	local item, err = usable(hub.profile, uid)
+	if item == nil then
+		return nil, err
+	elseif db.profile.items.templates[item.templateId].family ~= "key" then
+		return nil, "not_a_key"
+	end
+	local out, mine = copy(hub)
+	release(mine, uid)
+	if #mine.keys >= Profile.MAX_KEYS then
+		return nil, "keyring_full"
+	end
+	table.insert(mine.keys, uid)
+	return out, nil
+end
+
+function HubModel.leaveKey(hub: Hub, uid: string): (Hub?, string?)
+	local out, mine = copy(hub)
+	local at = table.find(mine.keys, uid)
+	if at == nil then
+		return nil, "not_on_keyring"
+	end
+	table.remove(mine.keys, at)
+	return out, nil
+end
+
 -- Switch class. Each class keeps its own equipment and picks.
 function HubModel.pickClass(hub: Hub, classId: string): (Hub?, string?)
 	if hub.loadouts[classId] == nil then
@@ -258,15 +455,21 @@ function HubModel.pickClass(hub: Hub, classId: string): (Hub?, string?)
 	return out, nil
 end
 
--- Pick abilities and perks for the current class. The reason comes from Progression.validLoadout.
-function HubModel.pick(hub: Hub, abilities: { string }, perks: { string }, db: Db): (Hub?, string?)
+-- Pick abilities, perks and the ultimate for the current class. The reason comes from Progression.validLoadout.
+function HubModel.pick(
+	hub: Hub,
+	abilities: { string },
+	perks: { string },
+	ultimate: string?,
+	db: Db
+): (Hub?, string?)
 	local level = levelOf(hub.profile, hub.classId)
-	local ok, err = Progression.validLoadout(hub.classId, level, abilities, perks, db.progression)
+	local ok, err = Progression.validLoadout(hub.classId, level, abilities, perks, ultimate, db.progression)
 	if not ok then
 		return nil, err
 	end
 	local out, mine = copy(hub)
-	mine.abilities, mine.perks = table.clone(abilities), table.clone(perks)
+	mine.abilities, mine.perks, mine.ultimate = table.clone(abilities), table.clone(perks), ultimate
 	return out, nil
 end
 
@@ -280,21 +483,32 @@ function HubModel.canQueue(hub: Hub, db: Db): (boolean, string?)
 		return false, "overflow_not_empty"
 	end
 	local mine = hub.loadouts[hub.classId]
-	for _, uid in mine.equipped do
+	for _, uid in HubModel.raidItems(hub) do
 		local item, err = usable(hub.profile, uid)
 		if item == nil then
 			return false, err
 		end
 	end
 	local level = levelOf(hub.profile, hub.classId)
-	return Progression.validLoadout(hub.classId, level, mine.abilities, mine.perks, db.progression)
+	return Progression.validLoadout(
+		hub.classId,
+		level,
+		mine.abilities,
+		mine.perks,
+		mine.ultimate,
+		db.progression
+	)
 end
 
--- The uids to give RaidLedger.escrow.
+-- The uids to give RaidLedger.escrow: worn, on the belt and on the keyring. The raid server puts them in
+-- the same places in Core/Inventory from the loadout.
 function HubModel.raidItems(hub: Hub): { string }
-	local out = {}
-	for _, uid in hub.loadouts[hub.classId].equipped do
-		table.insert(out, uid)
+	local mine = hub.loadouts[hub.classId]
+	local out = table.clone(mine.keys)
+	for _, places in { mine.equipped, mine.belt } do
+		for _, uid in places do
+			table.insert(out, uid)
+		end
 	end
 	table.sort(out)
 	return out
@@ -363,13 +577,19 @@ end
 local function itemView(hub: Hub, uid: string, rotated: boolean, db: Db): ItemView
 	local item = hub.profile.items[uid]
 	local t = db.profile.items.templates[item.templateId]
-	local slot: string? = nil
-	for name, equipped in hub.loadouts[hub.classId].equipped do
+	local mine = hub.loadouts[hub.classId]
+	local slot: string? = if table.find(mine.keys, uid) then "keys" else nil
+	for name, equipped in mine.equipped do
 		if equipped == uid then
 			slot = name
 		end
 	end
-	local fits = false
+	for n, belted in mine.belt do
+		if belted == uid then
+			slot = "belt" .. n
+		end
+	end
+	local fits = t.family == "key" or t.belt_stack > 0
 	for _, wants in Inventory.SLOTS do
 		fits = fits or wants == t.slot
 	end
@@ -389,13 +609,15 @@ local function itemView(hub: Hub, uid: string, rotated: boolean, db: Db): ItemVi
 	}
 end
 
--- Every ability or perk of the class in the order it unlocks.
-local function choices(hub: Hub, rows: { [string]: any }, picked: { string }, db: Db): { ChoiceView }
+-- Every ability, ultimate or perk of the class in the order it unlocks.
+local function choices(hub: Hub, slot: string, picked: { string }, db: Db): { ChoiceView }
 	local level = levelOf(hub.profile, hub.classId)
+	local rules = db.progression.rules
 	local out = {}
 	for _, u in db.progression.unlocks[hub.classId] do
-		local row = rows[u.unlock]
-		if row then
+		local ability = rules.abilities[u.unlock]
+		local row = ability or rules.perks[u.unlock]
+		if (if ability then ability.slot else "perk") == slot then
 			table.insert(out, {
 				id = u.unlock,
 				name = row.name,
@@ -414,16 +636,18 @@ end
 function HubModel.view(hub: Hub, db: Db): View
 	local profile, mine = hub.profile, hub.loadouts[hub.classId]
 	local class = db.profile.classes[hub.classId]
-	local rules = db.progression.rules
 	local ready, blocked = HubModel.canQueue(hub, db)
 	local view: View = {
 		gold = profile.gold,
 		stash = { w = db.profile.p.stash_w, h = db.profile.p.stash_h, items = {} },
 		overflow = {},
 		equipped = {},
+		belt = {},
+		keys = {},
 		classes = {},
-		abilities = choices(hub, rules.abilities, mine.abilities, db),
-		perks = choices(hub, rules.perks, mine.perks, db),
+		abilities = choices(hub, "ability", mine.abilities, db),
+		perks = choices(hub, "perk", mine.perks, db),
+		ultimates = choices(hub, "ultimate", { mine.ultimate :: any }, db),
 		abilitySlots = class.ability_slots,
 		perkSlots = class.perk_slots,
 		ready = ready,
@@ -443,6 +667,12 @@ function HubModel.view(hub: Hub, db: Db): View
 	end
 	for slot, uid in mine.equipped do
 		view.equipped[slot] = itemView(hub, uid, false, db)
+	end
+	for slot, uid in mine.belt do
+		view.belt[tonumber(slot) :: number] = itemView(hub, uid, false, db)
+	end
+	for _, uid in mine.keys do
+		table.insert(view.keys, itemView(hub, uid, false, db))
 	end
 	for _, c in db.classes do
 		local now = profile.classes[c.id] or { level = 1, xp = 0 }

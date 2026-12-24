@@ -53,8 +53,9 @@ Level 1: 4 abilities (including the signature) + 1 ultimate + 4 perks, which fil
 
 Rules in `Core/Progression.luau`; numbers in `Data/Classes/xp_curve.csv`, `xp_rules.csv` and `unlocks.csv`:
 - **XP** comes from extracting, from kills (the enemy's `xp`, whether or not the player gets out) and, in a small amount, from dying after a long raid. A crashed raid gives none (D-007).
-- **Slots never grow with level:** 3 abilities and 4 perks, always. A new class can fill them all (D-027).
-- **A loadout** holds unlocked abilities and perks of its own class, each once, from at most 2 paths.
+- **Slots never grow with level:** 4 abilities, 1 ultimate and 4 perks, always. A new class can fill them all (D-027, D-031).
+- **After level 1** the unlocks are 2 abilities (levels 5 and 13), 1 ultimate (level 9) and 4 perks.
+- **A loadout** holds unlocked abilities and perks of its own class, each once, and one ultimate, from at most 2 paths.
 
 ## 7. Ability rules (`Core/Abilities.luau`)
 What each ability does, as numbers, is in `Data/Classes/effects.csv`. Shared rules are in `class_rules.csv`.
@@ -62,8 +63,20 @@ What each ability does, as numbers, is in `Data/Classes/effects.csv`. Shared rul
 - **Letting go early:** full refund, no cooldown.
 - **Interrupts:** a stagger or Pinning Shot breaks any cast. Any damaging hit breaks a cast of 500 ms or more; damage fully absorbed by Ward does not. A broken cast is refunded but goes on cooldown.
 - **Stances** (Hold the Line, Steady Aim, Unlit) last until pressed again, a stagger, or an empty resource. Their cooldown starts when they end.
-- **Stacking:** effects on the same stat don't add up; the strongest counts.
+- **Stacking:** effects on the same stat don't add up; the strongest counts, and a weaker one that is still running takes over when it ends. One place holds these rules for abilities, potions, ancestry and monsters: `Core/Effects.luau` (K-22).
+- **Ultimates** cost a full charge and no other resource. Charge comes from damage dealt to enemies, health lost to them and, slowly, time (`class_rules.csv`). It starts empty each raid and is lost on death. An interrupted ultimate keeps its charge but waits 10 s.
 - **Unlit:** hidden only in darkness while moving slowly. Attacking or standing in light ends it. Other abilities don't.
+
+### Ultimates
+
+| Class | From level 1 | From level 9 |
+|---|---|---|
+| Warrior | **Standfast**: shields the team and draws monsters | **Groundbreaker**: throws back and staggers everyone around |
+| Mage | **False Dawn**: a small sun that cannot be snuffed | **Winter's Hold**: holds, then slows everyone in a circle |
+| Rogue | **Nightfall**: every light nearby dies | **Mirrorwalk**: vanish while three copies run off |
+| Ranger | **The Long Hunt**: the team sees enemies who hurry | **Black Rain**: denies a circle with falling arrows |
+
+Counter-play: stand still or walk against The Long Hunt; attack or wait out Mirrorwalk's 3 s; leave the circle for Black Rain and Winter's Hold; relight after Nightfall's 10 s. All but Mirrorwalk take 500 ms or more to cast, so a hit stops them.
 
 ## 8. Open questions
 - Should Mage's Resonance be restorable from potions (convenience vs. tension)? Proposed: no.

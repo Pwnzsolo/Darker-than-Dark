@@ -24,3 +24,5 @@ gloam_rake,gloamstalker,heavy,450,150,450,0,0,0.60,0
 bulwark_slam,bulwark,heavy,700,200,900,0,0,0.70,600
 bulwark_cleave,bulwark,heavy,1000,250,1000,0,0,1.00,0
 bulwark_charge,bulwark,heavy,1000,900,1100,0,0,1.10,600
+abbess_sweep,abbess,heavy,700,250,900,0,0,1.00,0
+abbess_slam,abbess,heavy,1200,200,1300,0,0,1.60,400

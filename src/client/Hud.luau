@@ -14,6 +14,7 @@ local Db = require(Shared.Data.Db)
 local ItemIcon = require(script.Parent.ItemIcon)
 local InventoryUi = require(script.Parent.InventoryUi)
 local Tooltip = require(script.Parent.Tooltip)
+local Screen = require(script.Parent.Screen)
 local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
@@ -69,6 +70,7 @@ end
 local function panel(gui: ScreenGui, title: string, pos: UDim2, onClose: () -> ()): (Frame, ScrollingFrame)
 	local f = Instance.new("Frame")
 	f.Size = UDim2.fromOffset(320, 360)
+	f.AnchorPoint = Vector2.new(1, 0.5)
 	f.Position = pos
 	f.BackgroundColor3 = PANEL
 	f.BackgroundTransparency = 0.1
@@ -170,6 +172,18 @@ function Hud.start()
 	hint.TextTransparency = 0.5
 	local crosshair = label(gui, "·", UDim2.fromOffset(20, 20), UDim2.new(0.5, -10, 0.5, -10))
 	crosshair.TextTransparency = 0.3
+	-- On touch the thumbstick owns the bottom left, so health and stamina go to the top middle.
+	Screen.watch(function()
+		local touch = Screen.touch()
+		local healthBar, staminaBar = health.Parent :: Frame, stamina.Parent :: Frame
+		hint.Visible = not touch
+		healthBar.Position = if touch then UDim2.new(0.5, -130, 0, 10) else UDim2.new(0, 24, 1, -64)
+		staminaBar.Position = if touch then UDim2.new(0.5, -130, 0, 26) else UDim2.new(0, 24, 1, -46)
+		weight.Position = if touch then UDim2.new(0.5, -130, 0, 41) else UDim2.new(0, 24, 1, -30)
+		weight.Size = UDim2.fromOffset(260, if touch then 14 else 18)
+		weight.TextXAlignment = if touch then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+		notice.Position = if touch then UDim2.new(0.2, 0, 0, 60) else UDim2.fromScale(0.2, 0.12)
+	end)
 
 	local lootFrame: Frame, lootList: ScrollingFrame, bagFrame: Frame
 	local openBox: string? = nil
@@ -211,9 +225,25 @@ function Hud.start()
 		bagFrame.Visible = false
 		setUi()
 	end
-	lootFrame, lootList = panel(gui, "", UDim2.new(1, -350, 0.5, -180), closeLoot)
+	-- Tab (and the touch Bag button): open the bag, or close whatever is open
+	function Hud.toggleBag()
+		if bagFrame.Visible or lootFrame.Visible then
+			closeLoot()
+			closeBag()
+		else
+			bagFrame.Visible = true
+			setUi()
+		end
+	end
+	lootFrame, lootList = panel(gui, "", UDim2.new(1, -30, 0.5, 0), closeLoot)
+	Screen.fit(lootFrame, 8)
+	Screen.watch(function()
+		-- leave the touch Bag button free
+		lootFrame.Position = UDim2.new(1, if Screen.touch() then -100 else -30, 0.5, 0)
+	end)
 	local inventory = InventoryUi.create(gui, closeBag)
 	bagFrame = inventory.frame
+	Screen.fit(bagFrame, 8)
 
 	local noticeToken = 0
 	Net.get("Notice").OnClientEvent:Connect(function(text: string)
@@ -326,14 +356,7 @@ function Hud.start()
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Tab then
-			-- Tab opens the bag, or closes whatever is open
-			if bagFrame.Visible or lootFrame.Visible then
-				closeLoot()
-				closeBag()
-			else
-				bagFrame.Visible = true
-				setUi()
-			end
+			Hud.toggleBag()
 		end
 	end)
 	-- Roblox keeps Esc for its own menu; opening it closes our windows, so the screen is clear after.

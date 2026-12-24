@@ -1,0 +1,19 @@
+id,guild,name,description,kind,target,count,needs_layer,min_rank,weight,gold,rep
+wick_oil,wickwardens,A Little Oil,Bring back 3 flasks of lamp oil found below.,bring,use_lamp_oil,3,1,0,30,70,12
+wick_torches,wickwardens,Spare Torches,Bring back 4 torches found below.,bring,use_torch,4,1,0,20,60,10
+wick_lampwraith,wickwardens,Snuff the Snuffer,Kill a Lampwraith and get out.,kill,en_lampwraith,1,1,0,30,90,14
+wick_lampwraiths,wickwardens,Moth Hunt,Kill 3 Lampwraiths in one raid.,kill,en_lampwraith,3,1,1,20,180,24
+wick_gloam,wickwardens,What Hides from Light,Kill a Gloamstalker.,kill,en_gloamstalker,1,2,1,20,220,30
+wick_last_light,wickwardens,Wait for the Beacon,Leave by the Last Light.,extract,last_light,1,1,2,10,250,35
+sext_hollowed,sextons,Lie Down,Kill 5 Hollowed in one raid.,kill,en_hollowed,5,1,0,30,80,12
+sext_many,sextons,Potter's Field,Kill 10 Hollowed in one raid.,kill,en_hollowed,10,1,1,20,170,22
+sext_archer,sextons,Break the Bow,Kill 2 Bonewright Archers.,kill,en_bonewright,2,1,0,25,100,14
+sext_bone,sextons,A Saint's Due,Bring back a Saint's Finger Bone.,bring,val_saints_bone,1,1,0,20,110,14
+sext_choir,sextons,Silence the Choir,Kill a Choir Sister.,kill,en_choir_sister,1,2,1,20,200,28
+sext_abbess,sextons,The Last Confession,Kill the Abbess Below.,kill,en_abbess,1,3,2,10,400,60
+rope_chests,ropewrights,Lids and Hinges,Open 4 chests in one raid.,open,chest,4,1,0,30,70,12
+rope_large,ropewrights,The Heavy Ones,Open 2 large chests in one raid.,open,chest_large,2,1,0,25,110,15
+rope_climb,ropewrights,Trust the Rope,Leave by a Rope Climb.,extract,rope_climb,1,1,0,25,80,12
+rope_valuables,ropewrights,Worth the Haul,Bring back 3 valuables.,bring,valuable,3,1,1,20,180,24
+rope_gate,ropewrights,Sealed for a Reason,Open a Sealed Gate.,open,sealed_gate,1,2,1,20,250,32
+rope_crystal,ropewrights,Cold Light,Bring back a Murk Crystal.,bring,val_murk_crystal,1,1,2,10,260,35

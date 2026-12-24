@@ -11,6 +11,12 @@ war_cleave,,cast,self,buff,heavy_damage_pct,25,8,0,
 war_cleave,,cast,self,buff,heavy_hits_all,1,8,0,Heavy swings hit every target in the arc
 war_bloodrush,,cast,self,buff,hit_heal_pct,3,8,0,Percent of max health per melee hit
 war_bloodrush,,cast,self,buff,kill_extend_s,2,8,0,Each kill extends Bloodrush
+war_standfast,,cast,self,buff,absorb,50,10,0,
+war_standfast,,cast,allies,buff,absorb,50,10,8,
+war_standfast,,cast,monsters,control,taunt,1,5,8,
+war_groundbreaker,,cast,enemies,damage,physical,30,0,6,
+war_groundbreaker,,cast,enemies,control,stagger,1,1.2,6,
+war_groundbreaker,,cast,enemies,control,knockback,3,0,6,Metres
 mag_kindle,light,cast,point,world,light,1,12,6,Burns webs
 mag_kindle,light,cast,point,world,reveal,1,12,6,Reveals stealthed enemies
 mag_kindle,snuff,cast,point,world,snuff,1,0,6,Puts out every light source
@@ -26,6 +32,11 @@ mag_chain_lightning,,hit,enemy,world,chain_targets,2,0,8,Further targets the bol
 mag_chain_lightning,,hit,wet_or_metal,world,damage_mult,2,0,0,Wet targets or anyone in mail or plate
 mag_ward,ally,cast,ally,buff,absorb,60,8,0,
 mag_ward,dome,cast,point,world,projectile_dome,1,8,5,
+mag_false_dawn,,cast,point,world,light,1,15,20,Cannot be snuffed
+mag_false_dawn,,cast,point,world,reveal,1,15,20,
+mag_winters_hold,,cast,anyone,control,root,1,1.5,8,Not the caster
+mag_winters_hold,,cast,anyone,debuff,slow_pct,50,6.5,8,5 s once the hold ends
+mag_winters_hold,,cast,water,world,freeze,1,30,8,Walkable ice
 rog_unlit,,active,self,buff,unlit,1,0,0,Hidden only in darkness while moving slowly
 rog_snuff,,cast,self,world,snuff,1,6,8,Enemy torches and lanterns too; they stay out for the duration
 rog_ambush,,cast,self,buff,ambush_pct,150,4,0,Next attack if made from Unlit or from behind
@@ -33,6 +44,10 @@ rog_smoke_vial,,cast,point,world,sight_block,1,8,6,Blocks lock-on too
 rog_caltrops,,trap,enemy,debuff,slow_pct,50,2,2,
 rog_caltrops,,trap,enemy,world,noise,15,0,0,Metres; as loud as a weapon hit
 rog_decoy,,cast,point,world,decoy,1,3,0,Footsteps and a door creak
+rog_nightfall,,cast,self,world,snuff,1,10,20,Carried lights too; they stay out for the duration
+rog_nightfall,,cast,self,buff,move_speed_pct,15,10,0,
+rog_mirrorwalk,,cast,self,buff,unseen,1,3,0,Hidden even in light and at any speed; attacking ends it
+rog_mirrorwalk,,cast,self,world,decoy,3,6,0,Copies that run off
 rng_read_signs,,cast,self,world,tracks,60,10,30,Value is the oldest track shown in seconds
 rng_rope_arrow,,cast,surface,world,rope,1,90,0,
 rng_flare_arrow,,cast,point,world,light,1,20,15,
@@ -43,3 +58,6 @@ rng_pinning_shot,,next_shot,enemy,debuff,slow_pct,50,3,0,
 rng_pinning_shot,,next_shot,enemy,control,interrupt,1,0,0,
 rng_steady_aim,,active,self,buff,shot_damage_pct,20,0,0,
 rng_steady_aim,,active,self,buff,no_sway,1,0,0,Zoomed in while drawing
+rng_long_hunt,,cast,team,world,reveal_moving,1,10,35,Only enemies moving faster than a walk
+rng_black_rain,,zone,anyone,damage,physical_per_s,8,5,6,
+rng_black_rain,,zone,anyone,debuff,slow_pct,30,1,6,Refreshed while inside

@@ -1,0 +1,13 @@
+guild,rank,rep,title,title_name,recipe
+wickwardens,1,40,cos_title_lamplit,Lamplit,
+wickwardens,2,120,cos_title_wickhand,Wickhand,craft_stamina_draught
+wickwardens,3,300,cos_title_keeper_of_flames,Keeper of Small Flames,
+wickwardens,4,650,cos_title_unsnuffed,The Unsnuffed,
+sextons,1,40,cos_title_gravehand,Gravehand,
+sextons,2,120,cos_title_bell_warden,Bell Warden,craft_antidote
+sextons,3,300,cos_title_quiet_spade,Quiet Spade,
+sextons,4,650,cos_title_last_rite,The Last Rite,
+ropewrights,1,40,cos_title_splicer,Splicer,
+ropewrights,2,120,cos_title_hauler,Deep Hauler,craft_frame
+ropewrights,3,300,cos_title_knotmaster,Knotmaster,
+ropewrights,4,650,cos_title_never_cut,The Never Cut,
