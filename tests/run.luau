@@ -18,6 +18,7 @@ require("./specs/Bonewright.spec")(T)
 require("./specs/Lampwraith.spec")(T)
 require("./specs/Town.spec")(T)
 require("./specs/Party.spec")(T)
+require("./specs/TownModel.spec")(T)
 require("./specs/LagComp.spec")(T)
 require("./specs/Projectile.spec")(T)
 
