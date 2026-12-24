@@ -63,7 +63,7 @@ What each ability does, as numbers, is in `Data/Classes/effects.csv`. Shared rul
 - **Letting go early:** full refund, no cooldown.
 - **Interrupts:** a stagger or Pinning Shot breaks any cast. Any damaging hit breaks a cast of 500 ms or more; damage fully absorbed by Ward does not. A broken cast is refunded but goes on cooldown.
 - **Stances** (Hold the Line, Steady Aim, Unlit) last until pressed again, a stagger, or an empty resource. Their cooldown starts when they end.
-- **Stacking:** effects on the same stat don't add up; the strongest counts.
+- **Stacking:** effects on the same stat don't add up; the strongest counts, and a weaker one that is still running takes over when it ends. One place holds these rules for abilities, potions, ancestry and monsters: `Core/Effects.luau` (K-22).
 - **Ultimates** cost a full charge and no other resource. Charge comes from damage dealt to enemies, health lost to them and, slowly, time (`class_rules.csv`). It starts empty each raid and is lost on death. An interrupted ultimate keeps its charge but waits 10 s.
 - **Unlit:** hidden only in darkness while moving slowly. Attacking or standing in light ends it. Other abilities don't.
 

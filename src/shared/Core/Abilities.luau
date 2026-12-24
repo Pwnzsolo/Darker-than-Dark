@@ -9,6 +9,7 @@
 -- Rogue's Focus). Ammo stays in the inventory: the caller says how much there is and spends it when the
 -- release event arrives. An ultimate costs charge instead, which only this module holds.
 local Combat = require("./Combat")
+local Effects = require("./Effects")
 
 local Abilities = {}
 
@@ -40,7 +41,7 @@ export type Effect = {
 	radius: number, -- metres
 }
 
-export type Status = { ability: string, stat: string, value: number, until_: number }
+export type Status = Effects.Status
 
 export type Event = {
 	kind: "release" | "interrupted" | "stance_start" | "stance_end" | "trap_removed",
@@ -224,17 +225,8 @@ end
 
 -- Statuses ---------------------------------------------------------------------------------------
 
--- The strongest live effect on a stat, or 0. Effects on the same stat never add up, so two slows are
--- only as bad as the worse one. Monsters can keep a plain list of statuses and use this too.
-function Abilities.strongest(statuses: { Status }, stat: string, now: number): number
-	local best = 0
-	for _, s in statuses do
-		if s.stat == stat and now < s.until_ and math.abs(s.value) > math.abs(best) then
-			best = s.value
-		end
-	end
-	return best
-end
+-- The rules are in Core/Effects; these are the same functions under their old names.
+Abilities.strongest = Effects.strongest
 
 function Abilities.stat(c: Caster, stat: string, now: number): number
 	return Abilities.strongest(c.statuses, stat, now)
@@ -242,21 +234,12 @@ end
 
 -- Add a buff or debuff, replacing an earlier one from the same ability.
 function Abilities.addStatus(statuses: { Status }, e: Effect, now: number)
-	for i = #statuses, 1, -1 do
-		if (statuses[i].ability == e.ability and statuses[i].stat == e.stat) or now >= statuses[i].until_ then
-			table.remove(statuses, i)
-		end
-	end
-	local ends = if e.when == "active" then math.huge else now + e.duration * 1000
-	table.insert(statuses, { ability = e.ability, stat = e.stat, value = e.value, until_ = ends })
+	local seconds = if e.when == "active" then math.huge else e.duration
+	Effects.give(statuses, e.ability, e.stat, e.value, seconds, now)
 end
 
 local function dropStatuses(c: Caster, ability: string)
-	for i = #c.statuses, 1, -1 do
-		if c.statuses[i].ability == ability then
-			table.remove(c.statuses, i)
-		end
-	end
+	Effects.drop(c.statuses, ability)
 end
 
 -- Almost invisible right now: Unlit is on, in darkness, moving slowly; or Mirrorwalk is running.
@@ -610,11 +593,7 @@ function Abilities.update(c: Caster, rules: Rules, now: number, env: Env?): { Ev
 		release(c, rules, cast, now, out)
 	end
 
-	for i = #c.statuses, 1, -1 do
-		if now >= c.statuses[i].until_ then
-			table.remove(c.statuses, i)
-		end
-	end
+	Effects.expire(c.statuses, now)
 	for i = #c.traps, 1, -1 do
 		if now >= c.traps[i].until_ then
 			local gone = newEvent(rules, "trap_removed", c.traps[i].ability, "expired")
