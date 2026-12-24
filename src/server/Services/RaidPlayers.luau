@@ -13,6 +13,7 @@ local Controls = require(Shared.Controls)
 local Net = require(Shared.Net)
 local Combatants = require(script.Parent.Combatants)
 local Noise = require(script.Parent.Noise)
+local WornGear = require(script.Parent.WornGear)
 local Hollowed = require(Shared.Core.Hollowed)
 local TownSquare = require(script.Parent.Parent.TownSquare)
 
@@ -135,6 +136,7 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 		c.model:SetAttribute("ArmorNoise", s.noise)
 		c.model:SetAttribute("WeaponTemplate", if w then w.templateId else nil)
 		updateTorch(rp, c.model)
+		WornGear.apply(c.model, rp.inventory.equipped)
 	end
 	invChanged:FireClient(rp.player, snapshot(rp.inventory))
 end
