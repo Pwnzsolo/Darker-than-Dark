@@ -31,6 +31,7 @@ export type Combatant = {
 	checkedWall: boolean,
 	onDeath: ((Combatant, Combatant?) -> ())?,
 	history: LagComp.History<CFrame>?, -- recent root positions, for rewinding
+	onHit: ((Combatant, Combatant, string) -> ())?, -- (self, target, result kind) after a landed blow
 }
 
 local Combatants = {}
@@ -201,6 +202,9 @@ local function judge(
 		Noise.emit(tRoot.Position, Db.ai.hit_noise_m, c.model)
 		if result.kind == "killed" then
 			kill(target, c)
+		end
+		if c.onHit then
+			c.onHit(c, target, result.kind)
 		end
 	end
 end

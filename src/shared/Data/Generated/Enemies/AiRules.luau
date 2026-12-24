@@ -32,4 +32,5 @@ return table.freeze({
 	table.freeze({ param = "lampwraith_anger_range_m", value = 6, unit = "m", notes = "How far it looks for someone to attack after snuffing" }),
 	table.freeze({ param = "lampwraith_slow_pct", value = 30, unit = "pct", notes = "Chilling touch slows by this much" }),
 	table.freeze({ param = "lampwraith_slow_s", value = 2, unit = "s", notes = "How long the chill lasts" }),
+	table.freeze({ param = "lampwraith_relight_s", value = 15, unit = "s", notes = "A snuffed carried torch can't be relit for this long" }),
 })

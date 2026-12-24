@@ -29,3 +29,4 @@ lampwraith_anger_s,5,s,After snuffing a light it attacks whoever is nearest for 
 lampwraith_anger_range_m,6,m,How far it looks for someone to attack after snuffing
 lampwraith_slow_pct,30,pct,Chilling touch slows by this much
 lampwraith_slow_s,2,s,How long the chill lasts
+lampwraith_relight_s,15,s,A snuffed carried torch can't be relit for this long
