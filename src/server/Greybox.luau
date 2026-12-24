@@ -382,6 +382,9 @@ function Greybox.build(): Folder
 			sp.CanQuery = false
 			sp:SetAttribute("Enemy", pk.enemy)
 			sp:SetAttribute("Count", pk.count)
+			-- the room's floor box: idle monsters wander only inside it (MonsterService)
+			sp:SetAttribute("RoomCentre", centre)
+			sp:SetAttribute("RoomHalf", Vector3.new(room.w * half - 3, 0, room.d * half - 3))
 			CollectionService:AddTag(sp, "MonsterSpawn")
 		end
 		local usedCorners: { [string]: boolean } = {}

@@ -30,6 +30,8 @@ type Monster = {
 	restUntil: number?, -- Lampwraith: ignores fixtures until then, so the map doesn't go dark too fast
 	aimAt: Model?, -- Bonewright: who the shot being drawn is for
 	home: Vector3, -- where it spawned; idle wandering stays in sight of it (its own room)
+	roomCentre: Vector3?, -- its room's floor box, when the map says (Greybox); idle wandering stays inside
+	roomHalf: Vector3?,
 }
 
 local KIND = { en_lampwraith = "lampwraith", en_bonewright = "bonewright" }
@@ -166,7 +168,7 @@ local function buildModel(row: any): Model
 	return model
 end
 
-local function spawnOne(row: any, at: Vector3)
+local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: Vector3?)
 	local model = buildModel(row)
 	model:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
 	model.Parent = workspace
@@ -261,6 +263,8 @@ local function spawnOne(row: any, at: Vector3)
 		restUntil = nil :: number?,
 		aimAt = nil :: Model?,
 		home = at,
+		roomCentre = roomCentre,
+		roomHalf = roomHalf,
 	}
 	monsters[model] = m
 	Combatants.add(c)
@@ -276,7 +280,12 @@ local function addSpawn(inst: Instance)
 	end
 	for i = 1, (inst:GetAttribute("Count") :: number?) or 3 do
 		local offset = Vector3.new(math.cos(i * 2.1) * 4, 0, math.sin(i * 2.1) * 4)
-		spawnOne(row, inst.Position + offset)
+		spawnOne(
+			row,
+			inst.Position + offset,
+			inst:GetAttribute("RoomCentre") :: Vector3?,
+			inst:GetAttribute("RoomHalf") :: Vector3?
+		)
 	end
 end
 
@@ -534,9 +543,17 @@ function MonsterService.think(now: number)
 			-- idle wandering never leaves the room it spawned in (no drifting into entrance rooms)
 			if intent.moveTo and intent.state == "wander" then
 				local to = toStuds(intent.moveTo)
-				local up = Vector3.new(0, 2, 0)
-				if walled(m.home + up, Vector3.new(to.X, m.home.Y, to.Z) + up) then
-					intent.moveTo = nil
+				local c, h = m.roomCentre, m.roomHalf
+				if c and h then
+					-- keep the spot inside its own room's walls
+					local x = math.clamp(to.X, c.X - h.X, c.X + h.X)
+					local z = math.clamp(to.Z, c.Z - h.Z, c.Z + h.Z)
+					intent.moveTo = toMetres(Vector3.new(x, to.Y, z))
+				else
+					local up = Vector3.new(0, 2, 0)
+					if walled(m.home + up, Vector3.new(to.X, m.home.Y, to.Z) + up) then
+						intent.moveTo = nil
+					end
 				end
 			end
 			if intent.moveTo then
