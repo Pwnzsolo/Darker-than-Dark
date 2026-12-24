@@ -1,0 +1,58 @@
+--!strict
+-- First person and over-the-shoulder third person, switchable with V (D-006). Presentation only.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local CameraView = {}
+local firstPerson = false
+
+local SHOULDER = Vector3.new(1.8, 0.4, 0)
+
+local function apply()
+	local character = player.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	if firstPerson then
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+		if hum then
+			hum.CameraOffset = Vector3.zero
+		end
+	else
+		player.CameraMode = Enum.CameraMode.Classic
+		player.CameraMinZoomDistance = 7
+		player.CameraMaxZoomDistance = 7
+		if hum then
+			hum.CameraOffset = SHOULDER
+		end
+	end
+end
+
+function CameraView.start()
+	pcall(function()
+		UserSettings():GetService("UserGameSettings").RotationType = Enum.RotationType.CameraRelative
+	end)
+	player.CharacterAdded:Connect(function()
+		task.wait()
+		apply()
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == Enum.KeyCode.V then
+			firstPerson = not firstPerson
+			apply()
+		end
+	end)
+	RunService.RenderStepped:Connect(function()
+		-- Mouse stays centred while playing; the loot window frees it.
+		if player:GetAttribute("UiOpen") then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+			UserInputService.MouseIconEnabled = true
+		else
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+			UserInputService.MouseIconEnabled = false
+		end
+	end)
+	apply()
+end
+
+return CameraView

@@ -1,0 +1,198 @@
+--!strict
+-- Code-built greybox raid map for R1 playtests, so the whole prototype lives in Git and needs no
+-- uploaded assets (D-023). A 3x3 grid of stone rooms joined by doorways, one 2 m corridor for testing
+-- wall bounces, chests in every room, a lift in the centre, spawns in the corners, and real darkness.
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+
+local Greybox = {}
+
+local ROOM = 40 -- studs, room size
+local WALL_H = 14
+local WALL_T = 2
+local DOOR = 9
+local GRID = 3
+
+local STONE = Color3.fromRGB(58, 56, 60)
+local FLOOR = Color3.fromRGB(42, 40, 44)
+
+local function part(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3?,
+	material: Enum.Material?
+)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color or STONE
+	p.Material = material or Enum.Material.Slate
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- A wall segment from a to b (on the floor plane) with an optional centred doorway.
+local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?)
+	local len = (b - a).Magnitude
+	local dir = (b - a).Unit
+	local function seg(from: number, to: number)
+		if to - from < 0.5 then
+			return
+		end
+		local mid = a + dir * ((from + to) / 2) + Vector3.new(0, WALL_H / 2, 0)
+		local cf = CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.rad(90), 0)
+		part(parent, "Wall", Vector3.new(to - from, WALL_H, WALL_T), cf)
+	end
+	if door and door > 0 then
+		seg(0, (len - door) / 2)
+		seg((len + door) / 2, len)
+		local mid = a + dir * (len / 2) + Vector3.new(0, WALL_H - 2, 0)
+		part(
+			parent,
+			"Lintel",
+			Vector3.new(door, 4, WALL_T),
+			CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.rad(90), 0)
+		)
+	else
+		seg(0, len)
+	end
+end
+
+local function brazier(parent: Instance, pos: Vector3)
+	local p = part(
+		parent,
+		"Brazier",
+		Vector3.new(2, 3, 2),
+		CFrame.new(pos + Vector3.new(0, 1.5, 0)),
+		Color3.fromRGB(70, 50, 30),
+		Enum.Material.Metal
+	)
+	local fire = part(
+		parent,
+		"Embers",
+		Vector3.new(1.6, 0.4, 1.6),
+		CFrame.new(pos + Vector3.new(0, 3.2, 0)),
+		Color3.fromRGB(255, 120, 40),
+		Enum.Material.Neon
+	)
+	fire.CanCollide = false
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 150, 80)
+	light.Range = 22
+	light.Brightness = 1.2
+	light.Shadows = true
+	light.Parent = fire
+	return p
+end
+
+local function chest(parent: Instance, pos: Vector3, large: boolean)
+	local size = if large then Vector3.new(5, 3, 3) else Vector3.new(3.5, 2.4, 2.4)
+	local c = part(
+		parent,
+		if large then "LargeChest" else "Chest",
+		size,
+		CFrame.new(pos + Vector3.new(0, size.Y / 2, 0)),
+		Color3.fromRGB(92, 64, 40),
+		Enum.Material.Wood
+	)
+	c:SetAttribute("Title", if large then "Iron-bound chest" else "Chest")
+	c:SetAttribute("LootTable", if large then "lt_container_large" else "lt_container_small")
+	c:SetAttribute("SourceTier", if large then "container_large" else "container_small")
+	CollectionService:AddTag(c, "LootContainer")
+end
+
+function Greybox.build(): Folder
+	local map = Instance.new("Folder")
+	map.Name = "Map"
+	map.Parent = workspace
+	local size = ROOM * GRID
+	local origin = Vector3.new(-size / 2, 0, -size / 2)
+
+	part(map, "Floor", Vector3.new(size + 4, 2, size + 4), CFrame.new(0, -1, 0), FLOOR)
+	local ceiling =
+		part(map, "Ceiling", Vector3.new(size + 4, 2, size + 4), CFrame.new(0, WALL_H + 1, 0), FLOOR)
+	ceiling.CastShadow = true
+
+	-- outer walls
+	local c0, c1 = origin, origin + Vector3.new(size, 0, size)
+	wall(map, Vector3.new(c0.X, 0, c0.Z), Vector3.new(c1.X, 0, c0.Z))
+	wall(map, Vector3.new(c1.X, 0, c0.Z), Vector3.new(c1.X, 0, c1.Z))
+	wall(map, Vector3.new(c1.X, 0, c1.Z), Vector3.new(c0.X, 0, c1.Z))
+	wall(map, Vector3.new(c0.X, 0, c1.Z), Vector3.new(c0.X, 0, c0.Z))
+
+	-- inner walls with doorways; the wall between rooms (0,1) and (1,1) has a narrow 2 m (7 stud) door
+	for i = 1, GRID - 1 do
+		for j = 0, GRID - 1 do
+			local x = origin.X + i * ROOM
+			local z0, z1 = origin.Z + j * ROOM, origin.Z + (j + 1) * ROOM
+			wall(map, Vector3.new(x, 0, z0), Vector3.new(x, 0, z1), if i == 1 and j == 1 then 7 else DOOR)
+			local z = origin.Z + i * ROOM
+			local x0, x1 = origin.X + j * ROOM, origin.X + (j + 1) * ROOM
+			wall(
+				map,
+				Vector3.new(x0, 0, z),
+				Vector3.new(x1, 0, z),
+				if (i + j) % 2 == 0 then DOOR else DOOR + 4
+			)
+		end
+	end
+
+	-- room contents
+	local spawnRooms = { ["0,0"] = true, ["2,0"] = true, ["0,2"] = true, ["2,2"] = true }
+	for i = 0, GRID - 1 do
+		for j = 0, GRID - 1 do
+			local centre = origin + Vector3.new((i + 0.5) * ROOM, 0, (j + 0.5) * ROOM)
+			local key = i .. "," .. j
+			if spawnRooms[key] then
+				local s = Instance.new("SpawnLocation")
+				s.Anchored = true
+				s.Size = Vector3.new(6, 1, 6)
+				s.CFrame = CFrame.new(centre + Vector3.new(0, 0.5, 0))
+				s.Neutral = true
+				s.Duration = 0
+				s.Transparency = 0.6
+				s.Color = FLOOR
+				s.Parent = map
+				brazier(map, centre + Vector3.new(ROOM / 2 - 5, 0, ROOM / 2 - 5))
+			elseif key == "1,1" then
+				local lift = part(
+					map,
+					"LiftPlatform",
+					Vector3.new(14, 1, 14),
+					CFrame.new(centre + Vector3.new(0, 0.5, 0)),
+					Color3.fromRGB(80, 74, 60),
+					Enum.Material.DiamondPlate
+				)
+				lift:SetAttribute("Kind", "lift")
+				CollectionService:AddTag(lift, "Extraction")
+				brazier(map, centre + Vector3.new(9, 0, 9))
+				brazier(map, centre + Vector3.new(-9, 0, -9))
+			end
+			chest(map, centre + Vector3.new(-ROOM / 2 + 4, 0, -ROOM / 2 + 4), key == "1,0" or key == "1,2")
+			if (i + j) % 2 == 1 then
+				chest(map, centre + Vector3.new(ROOM / 2 - 5, 0, -ROOM / 2 + 4), false)
+			end
+		end
+	end
+
+	-- darkness: the light you carry matters
+	Lighting.ClockTime = 0
+	Lighting.Brightness = 0
+	Lighting.Ambient = Color3.fromRGB(6, 6, 8)
+	Lighting.OutdoorAmbient = Color3.fromRGB(4, 4, 6)
+	Lighting.EnvironmentDiffuseScale = 0
+	Lighting.EnvironmentSpecularScale = 0
+	Lighting.FogColor = Color3.fromRGB(4, 4, 6)
+	Lighting.FogStart = 10
+	Lighting.FogEnd = 110
+	Lighting.GlobalShadows = true
+	return map
+end
+
+return Greybox

@@ -1,0 +1,244 @@
+--!strict
+-- Prototype HUD: health and stamina, notices, hit feedback, the loot window and the bag view.
+-- Greybox UI built in code; the art pass comes in R4.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared.Net)
+local Db = require(Shared.Data.Db)
+
+local player = Players.LocalPlayer
+local Hud = {}
+
+local FONT = Enum.Font.Merriweather
+local INK = Color3.fromRGB(225, 215, 195)
+local PANEL = Color3.fromRGB(18, 16, 15)
+
+local function label(parent: Instance, text: string, size: UDim2, pos: UDim2): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextColor3 = INK
+	l.TextScaled = true
+	l.Text = text
+	l.Size = size
+	l.Position = pos
+	l.Parent = parent
+	return l
+end
+
+local function bar(parent: Instance, y: number, color: Color3): Frame
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromOffset(260, 12)
+	back.Position = UDim2.new(0, 24, 1, y)
+	back.BackgroundColor3 = PANEL
+	back.BorderSizePixel = 0
+	back.Parent = parent
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	return fill
+end
+
+local function rarityColor(r: number): Color3
+	local row = Db.rarities[r]
+	return if row then Color3.fromHex(row.color_hex) else INK
+end
+
+local function itemText(it: any): string
+	local t = Db.items.templates[it.templateId]
+	local name = if t then t.name else it.templateId
+	local r = Db.rarities[it.rarity]
+	local prefix = if r and it.rarity ~= 1 then r.name .. " " else ""
+	return prefix .. name .. (if it.quantity > 1 then "  ×" .. it.quantity else "")
+end
+
+local function panel(gui: ScreenGui, title: string, pos: UDim2): (Frame, ScrollingFrame)
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromOffset(320, 360)
+	f.Position = pos
+	f.BackgroundColor3 = PANEL
+	f.BackgroundTransparency = 0.1
+	f.BorderSizePixel = 0
+	f.Visible = false
+	f.Parent = gui
+	label(f, title, UDim2.new(1, -16, 0, 28), UDim2.fromOffset(8, 6)).Name = "Title"
+	local list = Instance.new("ScrollingFrame")
+	list.Size = UDim2.new(1, -16, 1, -48)
+	list.Position = UDim2.fromOffset(8, 40)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	list.Parent = f
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 4)
+	layout.Parent = list
+	return f, list
+end
+
+local function clear(list: Instance)
+	for _, c in list:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+end
+
+local function row(list: Instance, it: any, onClick: (() -> ())?)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, -8, 0, 30)
+	b.BackgroundColor3 = Color3.fromRGB(34, 30, 28)
+	b.BorderSizePixel = 0
+	b.Font = FONT
+	b.TextSize = 16
+	b.TextXAlignment = Enum.TextXAlignment.Left
+	b.TextColor3 = rarityColor(it.rarity)
+	b.Text = "  " .. itemText(it)
+	b.AutoButtonColor = onClick ~= nil
+	b.Parent = list
+	if onClick then
+		b.Activated:Connect(onClick)
+	end
+end
+
+function Hud.start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "LewterHud"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local health = bar(gui, -64, Color3.fromRGB(150, 30, 30))
+	local stamina = bar(gui, -46, Color3.fromRGB(200, 170, 70))
+	local weight = label(gui, "", UDim2.fromOffset(260, 18), UDim2.new(0, 24, 1, -30))
+	weight.TextXAlignment = Enum.TextXAlignment.Left
+	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.new(0.2, 0, 0.12, 0))
+	local hint = label(
+		gui,
+		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · Tab bag",
+		UDim2.new(0.6, 0, 0, 18),
+		UDim2.new(0.2, 0, 1, -24)
+	)
+	hint.TextTransparency = 0.5
+	local crosshair = label(gui, "·", UDim2.fromOffset(20, 20), UDim2.new(0.5, -10, 0.5, -10))
+	crosshair.TextTransparency = 0.3
+
+	local lootFrame, lootList = panel(gui, "", UDim2.new(0.5, 20, 0.5, -180))
+	local bagFrame, bagList = panel(gui, "Your bag", UDim2.new(0.5, -340, 0.5, -180))
+	local openBox: string? = nil
+
+	local function setUi()
+		player:SetAttribute("UiOpen", lootFrame.Visible or bagFrame.Visible)
+	end
+
+	local noticeToken = 0
+	Net.get("Notice").OnClientEvent:Connect(function(text: string)
+		noticeToken += 1
+		local mine = noticeToken
+		notice.Text = text
+		task.delay(4, function()
+			if noticeToken == mine then
+				notice.Text = ""
+			end
+		end)
+	end)
+
+	Net.get("InventoryChanged").OnClientEvent:Connect(function(snap)
+		clear(bagList)
+		for slot, it in snap.equipped do
+			row(bagList, { templateId = it.templateId, rarity = it.rarity, quantity = it.quantity })
+			local last = bagList:GetChildren()[#bagList:GetChildren()] :: TextButton
+			last.Text = last.Text .. "   [" .. slot .. "]"
+		end
+		for _, it in snap.bag do
+			row(bagList, it)
+		end
+		weight.Text = string.format("Carrying %.1f kg · bag %dx%d", snap.weightKg, snap.bagW, snap.bagH)
+	end)
+
+	Net.get("LootOpened").OnClientEvent:Connect(function(boxId: string, title: string, items: { any })
+		openBox = boxId
+		lootFrame.Visible = true
+		(lootFrame:FindFirstChild("Title") :: TextLabel).Text = title
+		clear(lootList)
+		if #items == 0 then
+			label(lootList, "Empty", UDim2.new(1, -8, 0, 26), UDim2.new())
+		end
+		for _, it in items do
+			row(lootList, it, function()
+				Net.get("LootTake"):FireServer(boxId, it.uid)
+			end)
+		end
+		setUi()
+	end)
+	Net.get("LootClosed").OnClientEvent:Connect(function(boxId: string)
+		if openBox == boxId then
+			lootFrame.Visible = false
+			openBox = nil
+			setUi()
+		end
+	end)
+
+	Net.get("CombatFeedback").OnClientEvent:Connect(function(kind: string, damage: number, target: Instance?)
+		if not target or not target:IsA("Model") then
+			return
+		end
+		local h = Instance.new("Highlight")
+		h.FillTransparency = 0.6
+		h.OutlineTransparency = 1
+		h.FillColor = if kind == "parried"
+			then Color3.fromRGB(255, 255, 255)
+			elseif kind == "blocked" then Color3.fromRGB(120, 140, 255)
+			else Color3.fromRGB(255, 40, 40)
+		h.Parent = target
+		task.delay(0.15, function()
+			h:Destroy()
+		end)
+		if target == player.Character and damage > 0 then
+			notice.Text = string.format("-%d", math.floor(damage + 0.5))
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Tab then
+			bagFrame.Visible = not bagFrame.Visible
+			setUi()
+		elseif input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.E then
+			lootFrame.Visible = false
+			bagFrame.Visible = false
+			openBox = nil
+			setUi()
+		end
+	end)
+
+	RunService.RenderStepped:Connect(function()
+		local c = player.Character
+		if not c then
+			return
+		end
+		local hum = c:FindFirstChildOfClass("Humanoid")
+		local hp = c:GetAttribute("Health")
+		local maxHp = if hum then hum.MaxHealth else 100
+		health.Size = UDim2.fromScale(math.clamp((hp or maxHp) / maxHp, 0, 1), 1)
+		stamina.Size = UDim2.fromScale(math.clamp((c:GetAttribute("Stamina") or 100) / 100, 0, 1), 1)
+		-- walking away from a chest closes it
+		if openBox and lootFrame.Visible then
+			local root = c:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not root then
+				lootFrame.Visible = false
+			end
+		end
+	end)
+end
+
+return Hud

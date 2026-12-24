@@ -1,0 +1,36 @@
+--!strict
+-- Remote events. The server creates them; clients wait for them. Clients send intents only.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local NAMES = {
+	"LootOpened", -- S->C (containerId, title, items)
+	"LootTake", -- C->S (containerId, uid)
+	"LootClosed", -- S->C (containerId)
+	"InventoryChanged", -- S->C (snapshot)
+	"Notice", -- S->C (text)
+	"CombatFeedback", -- S->C (kind, damage)
+}
+
+local Net = {}
+
+function Net.get(name: string): RemoteEvent
+	local folder: Instance
+	if RunService:IsServer() then
+		folder = ReplicatedStorage:FindFirstChild("Net") or Instance.new("Folder")
+		folder.Name = "Net"
+		folder.Parent = ReplicatedStorage
+		for _, n in NAMES do
+			if not folder:FindFirstChild(n) then
+				local e = Instance.new("RemoteEvent")
+				e.Name = n
+				e.Parent = folder
+			end
+		end
+	else
+		folder = ReplicatedStorage:WaitForChild("Net")
+	end
+	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+return Net

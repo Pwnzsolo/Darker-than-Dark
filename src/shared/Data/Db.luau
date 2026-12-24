@@ -1,0 +1,40 @@
+--!strict
+-- One place that loads generated data and builds the lookups the Core modules need.
+local Generated = script.Parent:WaitForChild("Generated")
+local Core = script.Parent.Parent:WaitForChild("Core")
+
+local Combat = require(Core:WaitForChild("Combat"))
+local Loot = require(Core:WaitForChild("Loot"))
+local Inventory = require(Core:WaitForChild("Inventory"))
+local Extraction = require(Core:WaitForChild("Extraction"))
+
+local function g(folder: string, name: string): any
+	return require(Generated:WaitForChild(folder):WaitForChild(name))
+end
+
+local templates = g("Items", "ItemTemplates")
+
+local classes = {}
+for _, c in g("Classes", "Classes") do
+	classes[c.id] = c
+end
+
+local rarityByIndex = {}
+for _, r in g("Items", "Rarities") do
+	rarityByIndex[r.rarity] = r
+end
+
+return table.freeze({
+	combat = Combat.rules(g("Combat", "CombatRules"), g("Combat", "Attacks")),
+	loot = Loot.index({
+		templates = templates,
+		rarities = g("Items", "Rarities"),
+		rarityWeights = g("Loot", "RarityWeights"),
+		lootTables = g("Loot", "LootTables"),
+		families = g("Loot", "Families"),
+	}),
+	items = Inventory.db(templates, g("Items", "Bags"), g("Items", "CarryRules")),
+	extractions = Extraction.rows(g("Raid", "Extractions")),
+	classes = classes,
+	rarities = rarityByIndex,
+})

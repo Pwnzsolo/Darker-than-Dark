@@ -1,0 +1,1 @@
+-- Replaces Roblox's default health regeneration: health is decided by the server combat rules.

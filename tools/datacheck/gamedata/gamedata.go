@@ -122,7 +122,8 @@ func Load(dir string) (*Data, error) {
 var requiredCombatRules = []string{
 	"armor_k", "armor_cap", "zone_head", "zone_torso", "zone_limb", "friendly_fire", "block_cone_deg",
 	"block_stamina_per_damage", "block_chip", "parry_window_ms", "feint_stamina", "stamina_regen_delay_ms",
-	"heavy_hold_ms", "plate_stamina_mult", "wall_bounce_recovery_ms", "rewind_cap_ms",
+	"heavy_hold_ms", "plate_stamina_mult", "wall_bounce_recovery_ms", "rewind_cap_ms", "sprint_speed_mult",
+	"sprint_stamina_per_s",
 }
 
 var (

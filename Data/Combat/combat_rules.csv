@@ -15,3 +15,5 @@ heavy_hold_ms,250,ms,Hold attack this long for a heavy
 plate_stamina_mult,1.2,mult,Stamina cost multiplier when wearing plate chest armour
 wall_bounce_recovery_ms,300,ms,Extra recovery when a swing hits world geometry
 rewind_cap_ms,200,ms,Maximum lag-compensation rewind
+sprint_speed_mult,1.5,mult,Sprint speed relative to walk
+sprint_stamina_per_s,10,stamina,Stamina drained per second of sprinting

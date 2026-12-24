@@ -89,6 +89,11 @@ local function spend(f: Fighter, rules: Rules, amount: number, now: number)
 	f.lastSpend = now
 end
 
+-- Spend stamina outside attacks (sprinting). Plate multiplier applies.
+function Combat.spendStamina(f: Fighter, rules: Rules, amount: number, now: number)
+	spend(f, rules, amount, now)
+end
+
 local function enter(f: Fighter, phase: Phase, endsAt: number)
 	f.phase = phase
 	f.phaseEnd = endsAt

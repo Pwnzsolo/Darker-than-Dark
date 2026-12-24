@@ -1,0 +1,20 @@
+--!strict
+-- R1 playtest settings. Gameplay numbers live in /Data; this file is only for the prototype harness.
+return table.freeze({
+	Class = "warrior",
+	-- Starting loadout for every player (template ids from item_templates.csv).
+	Kit = table.freeze({
+		{ slot = "chest", template = "arm_gambeson" },
+		{ slot = "head", template = "arm_leather_cap" },
+		{ slot = "primary", template = "wpn_arming_sword" },
+		{ slot = "utility1", template = "use_torch" },
+		{ slot = "back", template = "bag_satchel" },
+		{ bag = true, template = "use_bandage", quantity = 3 },
+	}),
+	-- Respawn with a fresh kit after death or extraction (playtest only; the real raid has no respawns).
+	RespawnForTesting = true,
+	RespawnDelayS = 8,
+	StudsPerMetre = 3.5,
+	LootRange = 10, -- studs; server rejects loot requests from further away
+	Layer = 1,
+})

@@ -1,0 +1,194 @@
+--!strict
+-- Chests and bodies. Contents are rolled on the server the first time someone opens a chest, kept in
+-- server memory, and shown only to players who open it. Clients ask to take an item by uid; the server
+-- checks range, life and space before moving it.
+--
+-- Map setup: tag a Part or Model "LootContainer" and give it attributes
+--   LootTable (e.g. "lt_container_small"), SourceTier (e.g. "container_small"), Layer (number, optional).
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Inventory = require(Shared.Core.Inventory)
+local Loot = require(Shared.Core.Loot)
+local Rng = require(Shared.Core.Rng)
+local Db = require(Shared.Data.Db)
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local RaidPlayers = require(script.Parent.RaidPlayers)
+
+type Box = {
+	id: string,
+	title: string,
+	anchor: BasePart,
+	container: Inventory.Container?,
+	tableId: string?,
+	tier: string?,
+	layer: number,
+	viewers: { [Player]: boolean },
+}
+
+local LootService = {}
+local boxes: { [string]: Box } = {}
+local rng = Rng.new(math.floor(os.clock() * 1e6) % 2 ^ 31)
+local opened = Net.get("LootOpened")
+local closed = Net.get("LootClosed")
+local take = Net.get("LootTake")
+local lastTake: { [Player]: number } = {}
+
+local function anchorOf(inst: Instance): BasePart?
+	if inst:IsA("BasePart") then
+		return inst
+	elseif inst:IsA("Model") then
+		return inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)
+	end
+	return nil
+end
+
+local function view(c: Inventory.Container)
+	local out = {}
+	for _, it in c.items do
+		table.insert(
+			out,
+			{ uid = it.uid, templateId = it.templateId, rarity = it.rarity, quantity = it.quantity }
+		)
+	end
+	return out
+end
+
+local function show(box: Box, player: Player)
+	box.viewers[player] = true
+	opened:FireClient(player, box.id, box.title, view(box.container :: Inventory.Container))
+end
+
+local function contents(box: Box): Inventory.Container
+	if box.container == nil then
+		local items = {}
+		if box.tableId then
+			for _, d in Loot.roll(Db.loot, rng, box.tableId, box.tier or "container_small", box.layer) do
+				table.insert(items, {
+					uid = RaidPlayers.newUid(),
+					templateId = d.templateId,
+					rarity = d.rarity,
+					quantity = d.quantity,
+				})
+			end
+		end
+		box.container = { items = items }
+	end
+	return box.container :: Inventory.Container
+end
+
+local function inRange(player: Player, box: Box): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root ~= nil and (root.Position - box.anchor.Position).Magnitude <= Config.LootRange
+end
+
+local function register(anchor: BasePart, title: string, prompt: string, container: Inventory.Container?): Box
+	local id = RaidPlayers.newUid()
+	local box: Box = {
+		id = id,
+		title = title,
+		anchor = anchor,
+		container = container,
+		tableId = nil,
+		tier = nil,
+		layer = Config.Layer,
+		viewers = {},
+	}
+	boxes[id] = box
+	local pp = Instance.new("ProximityPrompt")
+	pp.ActionText = prompt
+	pp.ObjectText = title
+	pp.HoldDuration = 0.6
+	pp.MaxActivationDistance = Config.LootRange - 2
+	pp.RequiresLineOfSight = false
+	pp.Parent = anchor
+	pp.Triggered:Connect(function(player)
+		local rp = RaidPlayers.get(player)
+		if rp and rp.state == "alive" and inRange(player, box) then
+			contents(box)
+			show(box, player)
+		end
+	end)
+	anchor.Destroying:Connect(function()
+		boxes[id] = nil
+	end)
+	return box
+end
+
+local function addChest(inst: Instance)
+	local anchor = anchorOf(inst)
+	if not anchor then
+		return
+	end
+	local box = register(anchor, inst:GetAttribute("Title") or "Chest", "Search", nil)
+	box.tableId = inst:GetAttribute("LootTable") or "lt_container_small"
+	box.tier = inst:GetAttribute("SourceTier") or "container_small"
+	box.layer = inst:GetAttribute("Layer") or Config.Layer
+end
+
+-- A dead character leaves a body holding everything they carried.
+function LootService.dropBody(name: string, position: Vector3, container: Inventory.Container)
+	local part = Instance.new("Part")
+	part.Name = "Body"
+	part.Size = Vector3.new(2, 0.6, 5)
+	part.Color = Color3.fromRGB(40, 34, 30)
+	part.Material = Enum.Material.Fabric
+	part.Anchored = true
+	part.CanCollide = false
+	part.CFrame = CFrame.new(position.X, position.Y - 2.6, position.Z)
+	part.Parent = workspace
+	register(part, name, "Loot", container)
+end
+
+function LootService.start()
+	for _, inst in CollectionService:GetTagged("LootContainer") do
+		addChest(inst)
+	end
+	CollectionService:GetInstanceAddedSignal("LootContainer"):Connect(addChest)
+
+	RaidPlayers.onDeath = function(rp, character)
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local body = Inventory.toBody(rp.inventory)
+		LootService.dropBody(rp.player.DisplayName, if root then root.Position else Vector3.zero, body)
+		RaidPlayers.refresh(rp)
+	end
+
+	take.OnServerEvent:Connect(function(player, boxId, uid)
+		if typeof(boxId) ~= "string" or typeof(uid) ~= "string" then
+			return
+		end
+		local t = os.clock()
+		if lastTake[player] and t - lastTake[player] < 0.1 then
+			return -- rate limit: 10 takes per second
+		end
+		lastTake[player] = t
+		local box = boxes[boxId]
+		local rp = RaidPlayers.get(player)
+		if not box or not rp or rp.state ~= "alive" or not box.container then
+			return
+		end
+		if not inRange(player, box) then
+			box.viewers[player] = nil
+			closed:FireClient(player, box.id)
+			return
+		end
+		if Inventory.lootFrom(rp.inventory, box.container, uid) then
+			RaidPlayers.refresh(rp)
+		else
+			RaidPlayers.notify(player, "No room in your bag.")
+		end
+		-- everyone looking at this box sees the new contents
+		for viewer in box.viewers do
+			if viewer.Parent and inRange(viewer, box) then
+				show(box, viewer)
+			else
+				box.viewers[viewer] = nil
+			end
+		end
+	end)
+end
+
+return LootService
