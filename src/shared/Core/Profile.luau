@@ -194,6 +194,9 @@ function Profile.move(
 	if item.raid ~= nil then
 		return nil, "in_raid"
 	end
+	if x % 1 ~= 0 or y % 1 ~= 0 then
+		return nil, "does_not_fit" -- half a cell would slip past the overlap check
+	end
 	local p: Profile = deepCopy(profile)
 	p.stash[uid] = { x = x, y = y, rotated = rotated }
 	if buildGrid(p, db) == nil then
