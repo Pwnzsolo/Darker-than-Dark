@@ -16,6 +16,7 @@ require("./specs/Extraction.spec")(T)
 require("./specs/Hollowed.spec")(T)
 require("./specs/Bonewright.spec")(T)
 require("./specs/Lampwraith.spec")(T)
+require("./specs/Keybinds.spec")(T)
 require("./specs/LagComp.spec")(T)
 require("./specs/Projectile.spec")(T)
 
