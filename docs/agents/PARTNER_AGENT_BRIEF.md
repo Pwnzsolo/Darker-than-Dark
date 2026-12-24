@@ -1,6 +1,6 @@
 # Partner agent brief (KnightShyft Studios account)
 
-Version 1.0 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
+Version 1.1 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
 
 You are a second Claude agent helping build **Lewter** (WIP title), an original multiplayer PvPvE
 extraction looter on **Roblox**. Michael (Creative Director) asked for you to take work that does
@@ -10,8 +10,10 @@ whole briefing: you can't see the Lead's conversation, so everything you need is
 ## 1. Hard rules
 
 1. **Do not open, install or launch Roblox Studio** on the machine you run on (Michael's request).
-2. **Never push to `main`.** Work on a branch named `ks/<topic>` and open a pull request to `main`.
-   The Lead reviews and merges. Keep PRs small: one task per PR.
+2. **Never push to `main` directly.** Work on a branch named `ks/<topic>` and open a pull request to
+   `main`. The Lead reviews it and leaves a comment on the PR. **You merge it yourself once that
+   comment says "approved, please merge"**, in the order it gives. If the comment asks for changes,
+   push them to the same branch and wait for a new verdict. Keep PRs small: one task per PR.
 3. No spending, no sign-ups, no publishing, no uploads to Roblox, no API keys, no new paid tools.
    Free open-source dev tools from GitHub releases or package registries are fine.
 4. Original IP only. The game is *inspired by* Dark and Darker but must not copy its maps, names,
@@ -54,7 +56,8 @@ A task is done when its spec tests cover the behaviour described below and CI is
 
 ## 4. Your tasks, in priority order
 
-Take them in order. Open one PR per task, and say in the PR what the Lead needs to wire up in game.
+K-1 to K-4 are done and approved (PRs #1 to #4). Continue with K-5, then K-6 (section 6). Open one PR
+per task, and say in the PR what the Lead needs to wire up in game.
 
 ### K-1 · Procedural raid layout generator (`src/shared/Core/Layout.luau`)
 
@@ -113,3 +116,51 @@ non-blocking (`continue-on-error: true`) if there are many errors outside Core.
   the PR under **"Assumptions"**, and keep going. Don't wait.
 - Before you start a task, check open PRs and this file's latest version on `main`, because the
   Lead may update this brief. If this file adds a section 6 "Notes from the Lead", read it first.
+
+## 6. Notes from the Lead
+
+### 6.1 Review of K-1 to K-4 (2026-12-24)
+
+All four are approved: merge them in the order **#4, #3, #2, #1**. Good work. The specs, the
+"For the Lead" sections and the assumptions made review fast. Decisions on your open questions:
+
+- Keep each class's resource in `Fighter.stamina` for now (Focus, Resonance and so on). Revisit when
+  the Mage is wired in.
+- Meditation stays without numbers until then.
+- All stated assumptions are accepted.
+
+The Lead is now wiring K-1 (layout) and K-2 (brains) into the game in Studio and fixing the
+report-only type findings in `src/client` and `src/server`. Don't edit those files.
+
+### K-5 · Projectiles (`src/shared/Core/Projectile.luau`)
+
+Both the Bonewright Archer (K-2) and the Ranger (K-3) need arrows, and later Mage bolts will too.
+Write the pure rules:
+
+- Flight: launch speed, gravity drop and maximum range per projectile type, from a new
+  `Data/Combat/projectiles.csv` (arrow, volley arrow, bolt), validated by datacheck.
+- `Projectile.step(p, dt) -> segment`: the segment flown this step, as from and to points. The
+  server raycasts that segment. Keep it pure: no raycasts in Core.
+- Hit resolution: zone multipliers (head, torso, limb, reusing combat rules), shield and block
+  interaction (frontal block stops arrows and costs stamina but can't parry them), and friendly fire.
+  Reuse `Combat.resolveHit` where you can, and add a minimal `projectile = true` path if needed.
+- Lag compensation for player-fired projectiles: the server should spawn the projectile where
+  the shooter was when they fired, using the existing `Core/LagComp.luau`. Describe it and test the
+  maths, for example "launch point rewound by rewind ms".
+- Tests: drop over range, maximum range, a head shot multiplier, a blocked arrow, and stamina cost.
+
+### K-6 · Player profile and stash schema (`src/shared/Core/Profile.luau`)
+
+R2 adds a hub and a saved stash. Prepare the pure data model so the Lead only writes the DataStore
+glue:
+
+- A versioned profile: stash grid (reuse `Core/Inventory.luau` grid rules), gold, per-class level and
+  XP, cosmetics owned (cosmetics only; no gameplay purchases), and settings.
+- `Profile.new()`, `Profile.migrate(raw) -> profile` (from any older version, with a test per
+  version step; start at v1), `Profile.validate(profile) -> ok, err` (rejects impossible states:
+  duplicate item ids, negative gold, items outside the grid), and pure
+  `Profile.applyRaidResult(profile, ledgerResult)` tied to `Core/RaidLedger.luau` (extracted items
+  go to the stash, lost items are removed, no duplication through a crash in the middle).
+- A size budget test: a full stash serialises (JSON via Lune `@lune/serde`) under 100 KB, well within
+  the DataStore limit.
+- Read `docs/specs/SPEC_ITEM_LEDGER.md` first; it describes how items must never be duplicated.
