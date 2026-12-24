@@ -12,6 +12,7 @@ local ItemModels = require(Shared.ItemModels)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local SwingTiming = require(script.Parent:WaitForChild("SwingTiming"))
+local Poses = require(script.Parent:WaitForChild("Poses"))
 
 local WeaponVisuals = {}
 
@@ -22,8 +23,7 @@ type Rig = {
 	weapon: Model?,
 	weaponId: string?,
 	trail: Trail?,
-	waist: Joint?,
-	shoulder: Joint?,
+	joints: { [string]: Joint }, -- by Poses.JOINTS key
 	lastPhase: string,
 	flinchAt: number?, -- when this character was last hit, for a short recoil
 }
@@ -44,8 +44,8 @@ end
 
 local function applyJoints()
 	for _, rig in rigs do
-		for _, j in { rig.waist, rig.shoulder } do
-			if j and j.active then
+		for _, j in rig.joints do
+			if j.active then
 				pcall(function()
 					j.inst.Transform = j.current * j.extra
 				end)
@@ -68,20 +68,6 @@ local GRIP = {
 	active_overhead = CFrame.new(0, 0, -0.3) * A(rad(-160), 0, 0),
 	recovery = CFrame.new(0, -0.2, -0.2) * A(rad(-140), 0, 0),
 	stagger = CFrame.new(0, -0.4, 0.2) * A(rad(-140), 0, 0),
-}
-
--- Torso twist (waist) and arm raise (shoulder) per pose.
-local BODY = {
-	idle = { A(0, 0, 0), A(0, 0, 0) },
-	block = { A(0, rad(20), 0), A(rad(70), 0, rad(-30)) },
-	windup_left = { A(0, rad(-45), 0), A(rad(100), 0, rad(30)) },
-	windup_right = { A(0, rad(40), 0), A(rad(100), 0, rad(-40)) },
-	windup_overhead = { A(rad(10), 0, 0), A(rad(170), 0, 0) },
-	active_left = { A(0, rad(40), 0), A(rad(80), 0, rad(-50)) },
-	active_right = { A(0, rad(-40), 0), A(rad(80), 0, rad(50)) },
-	active_overhead = { A(rad(-20), 0, 0), A(rad(60), 0, 0) },
-	recovery = { A(0, 0, 0), A(rad(30), 0, 0) },
-	stagger = { A(rad(-15), rad(10), 0), A(rad(-20), 0, 0) },
 }
 
 -- How quickly each pose is reached (higher = snappier). Strikes snap, wind-ups ease in.
@@ -164,10 +150,14 @@ local function attach(character: Model)
 	if not hand or not hand:IsA("BasePart") then
 		return
 	end
-	local upper = character:FindFirstChild("UpperTorso")
-	local arm = character:FindFirstChild("RightUpperArm")
-	local waist = joint(upper and upper:FindFirstChild("Waist"))
-	local shoulder = joint(arm and arm:FindFirstChild("RightShoulder"))
+	local joints: { [string]: Joint } = {}
+	for _, spec in Poses.JOINTS do
+		local part = character:FindFirstChild(spec.part)
+		local j = joint(part and part:FindFirstChild(spec.name))
+		if j then
+			joints[spec.key] = j
+		end
+	end
 	local rig: Rig = {
 		character = character,
 		hand = hand,
@@ -175,8 +165,7 @@ local function attach(character: Model)
 		weapon = nil,
 		weaponId = nil,
 		trail = nil,
-		waist = waist,
-		shoulder = shoulder,
+		joints = joints,
 		lastPhase = "idle",
 	}
 	rigs[character] = rig
@@ -232,17 +221,18 @@ function WeaponVisuals.start()
 		for m, rig in rigs do
 			local key, phase = poseKey(m)
 			local alpha = math.min(1, dt * (SPEED[phase] or 10))
-			local grip, body = GRIP[key], BODY[key] or BODY.idle
-			-- the strike sweeps along an arc from the wind-up to the follow-through over the active
-			-- window, instead of snapping to one pose
+			local grip = GRIP[key]
+			local body: Poses.Pose = Poses.POSE[key] or Poses.POSE.idle
+			-- the strike plays as a keyframe track (wind-up -> through -> follow-through) over the
+			-- active window, instead of snapping to one pose
 			local _, _, progress = SwingTiming.progress(m)
 			if phase == "active" and not m:GetAttribute("Monster") then
+				local t = SwingTiming.easeOut(progress)
+				local track = Poses.strike(key, t)
 				local from = string.gsub(key, "^active", "windup")
-				if GRIP[from] then
-					local t = SwingTiming.easeOut(progress)
+				if track and GRIP[from] then
 					grip = GRIP[from]:Lerp(GRIP[key], t)
-					local b0 = BODY[from]
-					body = { b0[1]:Lerp(body[1], t), b0[2]:Lerp(body[2], t) }
+					body = track
 					alpha = 1
 				end
 			end
@@ -251,18 +241,13 @@ function WeaponVisuals.start()
 			end
 			-- recoil when hit: the torso snaps back and recovers over a quarter second
 			local flinch = rig.flinchAt and math.max(0, 1 - (now - rig.flinchAt) / 0.25) or 0
-			for i, j in { rig.waist, rig.shoulder } do
-				if j then
-					j.current = j.current:Lerp(body[i], alpha)
-					-- hand the joint back to animations once the pose has eased out to idle
-					local _, angle = j.current:ToAxisAngle()
-					j.active = flinch > 0 or not (key == "idle" and math.abs(angle) < 0.02)
-				end
-			end
-			if rig.waist then
-				rig.waist.extra = if flinch > 0
-					then A(rad(-18) * flinch, rad(8) * flinch, 0)
-					else CFrame.identity
+			local overlay = if flinch > 0 then Poses.add({}, Poses.POSE.flinch, flinch) else nil
+			for k, j in rig.joints do
+				j.current = j.current:Lerp(body[k] or CFrame.identity, alpha)
+				j.extra = if overlay and overlay[k] then overlay[k] else CFrame.identity
+				-- hand the joint back to animations once the pose has eased out to idle
+				local _, angle = j.current:ToAxisAngle()
+				j.active = flinch > 0 or not (key == "idle" and math.abs(angle) < 0.02)
 			end
 			if rig.trail then
 				rig.trail.Enabled = phase == "active"

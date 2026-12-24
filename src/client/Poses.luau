@@ -1,0 +1,173 @@
+--!strict
+-- Upper-body keyframe poses for code-driven combat animation (third person). Player characters are
+-- predicted under Server Authority, so AnimationTracks played outside the simulation don't run on
+-- them; WeaponVisuals writes these poses to the R15 joints' Transform inside the simulation step.
+--
+-- Each pose gives a rotation per joint (missing joints = rest). Strikes are keyframe tracks:
+-- wind-up -> through -> follow-through, sampled by the phase's progress (SwingTiming).
+-- Angles: X raises an arm forward / bends an elbow / tips the torso back (+) or forward (-);
+-- Y twists (+ = to the character's left); Z rolls.
+local A = CFrame.Angles
+local rad = math.rad
+
+local Poses = {}
+
+Poses.JOINTS = table.freeze({
+	{ key = "waist", part = "UpperTorso", name = "Waist" },
+	{ key = "neck", part = "Head", name = "Neck" },
+	{ key = "rShoulder", part = "RightUpperArm", name = "RightShoulder" },
+	{ key = "rElbow", part = "RightLowerArm", name = "RightElbow" },
+	{ key = "lShoulder", part = "LeftUpperArm", name = "LeftShoulder" },
+	{ key = "lElbow", part = "LeftLowerArm", name = "LeftElbow" },
+})
+
+export type Pose = { [string]: CFrame }
+
+local function P(t: { [string]: { number } }): Pose
+	local out: Pose = {}
+	for k, v in t do
+		out[k] = A(rad(v[1] or 0), rad(v[2] or 0), rad(v[3] or 0))
+	end
+	return table.freeze(out)
+end
+
+Poses.POSE = table.freeze({
+	idle = P({}),
+	block = P({
+		waist = { 0, 20, 0 },
+		neck = { -5, -15, 0 },
+		rShoulder = { 70, 0, -30 },
+		rElbow = { 40 },
+		lShoulder = { 85, 0, 25 },
+		lElbow = { 70 },
+	}),
+	-- "left" swings wind up on the right and sweep leftwards
+	windup_left = P({
+		waist = { 5, -45, 0 },
+		neck = { 0, 35, 0 },
+		rShoulder = { 100, 0, 30 },
+		rElbow = { 65 },
+		lShoulder = { 35, 0, -15 },
+		lElbow = { 30 },
+	}),
+	through_left = P({
+		waist = { -5, 0, 0 },
+		neck = { 0, 0, 0 },
+		rShoulder = { 95, 0, -5 },
+		rElbow = { 20 },
+		lShoulder = { 20, 0, -5 },
+		lElbow = { 20 },
+	}),
+	active_left = P({
+		waist = { -5, 40, 0 },
+		neck = { 0, -30, 0 },
+		rShoulder = { 80, 0, -50 },
+		rElbow = { 5 },
+		lShoulder = { 10, 0, 10 },
+		lElbow = { 25 },
+	}),
+	windup_right = P({
+		waist = { 5, 40, 0 },
+		neck = { 0, -30, 0 },
+		rShoulder = { 100, 0, -40 },
+		rElbow = { 70 },
+		lShoulder = { 20, 0, 10 },
+		lElbow = { 40 },
+	}),
+	through_right = P({
+		waist = { -5, 0, 0 },
+		rShoulder = { 90, 0, 10 },
+		rElbow = { 20 },
+		lShoulder = { 25, 0, 0 },
+		lElbow = { 25 },
+	}),
+	active_right = P({
+		waist = { -5, -40, 0 },
+		neck = { 0, 30, 0 },
+		rShoulder = { 80, 0, 50 },
+		rElbow = { 5 },
+		lShoulder = { 30, 0, -20 },
+		lElbow = { 30 },
+	}),
+	windup_overhead = P({
+		waist = { 12, 0, 0 },
+		neck = { -10, 0, 0 },
+		rShoulder = { 170, 0, 0 },
+		rElbow = { 75 },
+		lShoulder = { 120, 0, 20 },
+		lElbow = { 60 },
+	}),
+	through_overhead = P({
+		waist = { -5, 0, 0 },
+		rShoulder = { 125, 0, 0 },
+		rElbow = { 30 },
+		lShoulder = { 90, 0, 15 },
+		lElbow = { 35 },
+	}),
+	active_overhead = P({
+		waist = { -22, 0, 0 },
+		neck = { 12, 0, 0 },
+		rShoulder = { 60, 0, 0 },
+		rElbow = { 10 },
+		lShoulder = { 45, 0, 10 },
+		lElbow = { 25 },
+	}),
+	recovery = P({
+		waist = { -5, 0, 0 },
+		rShoulder = { 30, 0, 0 },
+		rElbow = { 30 },
+		lShoulder = { 10 },
+		lElbow = { 20 },
+	}),
+	stagger = P({
+		waist = { 16, 12, 0 },
+		neck = { -20, 10, 0 },
+		rShoulder = { -20, 0, 15 },
+		rElbow = { 25 },
+		lShoulder = { -10, 0, -35 },
+		lElbow = { 45 },
+	}),
+	-- overlay added on top of the current pose when hit, fading over a quarter second
+	flinch = P({
+		waist = { 18, 8, 0 },
+		neck = { -15, 0, 10 },
+		lShoulder = { 15, 0, -20 },
+	}),
+})
+
+local function blend(a: Pose, b: Pose, t: number): Pose
+	local out: Pose = {}
+	for _, j in Poses.JOINTS do
+		local ca, cb = a[j.key] or CFrame.identity, b[j.key] or CFrame.identity
+		out[j.key] = ca:Lerp(cb, t)
+	end
+	return out
+end
+Poses.blend = blend
+
+-- The strike track for an active pose key ("active_left" ...): wind-up -> through -> follow-through.
+function Poses.strike(key: string, t: number): Pose?
+	local dir = string.match(key, "^active_(.+)$")
+	if not dir then
+		return nil
+	end
+	local w, m, e = Poses.POSE["windup_" .. dir], Poses.POSE["through_" .. dir], Poses.POSE[key]
+	if not (w and m and e) then
+		return nil
+	end
+	if t < 0.45 then
+		return blend(w, m, t / 0.45)
+	end
+	return blend(m, e, (t - 0.45) / 0.55)
+end
+
+-- Add `overlay` scaled by `amount` (0..1) on top of `pose`.
+function Poses.add(pose: Pose, overlay: Pose, amount: number): Pose
+	local out: Pose = table.clone(pose)
+	for k, cf in overlay do
+		out[k] = (out[k] or CFrame.identity) * CFrame.identity:Lerp(cf, amount)
+	end
+	return out
+end
+
+return table.freeze(Poses)
