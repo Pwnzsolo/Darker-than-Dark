@@ -151,6 +151,13 @@ decides; `AbilityBar` (client) shows names, cooldowns, ultimate charge and the c
 - Not wired: the perks Plate Trained and Momentum. Normal swings already hit everyone in reach, so
   Cleave's "hits all targets" adds nothing yet (its extra damage works).
 
+**Open problem, found 2026-12-24 (T-046):** after the gate takes you into the dungeon, everything but the
+flames is black for about 10 to 12 s, longer than the 5 s of peace. Seen on every entry timed in Studio on
+the desktop at 25 fps. The map is fully loaded after 2 s. Turning off the lights' shadows or their
+flicker made no difference (watched for about 5 s and 10 s). The likely cause, not proven, is the engine rebuilding its
+light after the 4,000-stud jump from town. Check on a faster frame rate; then either cover the arrival and start
+the peace when it ends, or move town and dungeon closer together.
+
 **Written but not yet played:**
 1. The perfect-block flash and sound, the stash count, town stalls and long chases.
 2. A roll looks slightly choppy (about 20 steps a second), and the hotbar may touch the health bar
