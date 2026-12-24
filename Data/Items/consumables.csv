@@ -1,0 +1,5 @@
+item,when,kind,stat,value,duration_s,use_ms,notes
+use_bandage,belt,heal,health,20,0,2500,Slow and cheap
+use_healing_draught,belt,heal,health,50,0,1200,
+use_stamina_draught,belt,buff,stamina_regen_pct,50,15,1000,Does nothing for classes without stamina
+use_antidote,belt,cure,poison_per_s,1,0,1000,Ends every poison
