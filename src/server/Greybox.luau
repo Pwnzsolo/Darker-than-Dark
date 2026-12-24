@@ -379,7 +379,7 @@ function Greybox.build(): Folder
 				map
 			)
 			if (i + j) % 2 == 1 then
-				Lights.place("candelabra", theme, CFrame.new(centre + Vector3.new(ROOM / 2 - 4, 0, -16)), map)
+				Lights.place("candelabra", theme, CFrame.new(centre + Vector3.new(ROOM / 2 - 3, 0, -4)), map)
 			end
 			-- dressing: pillars in the corners, rubble, barrels, a banner
 			if not spawnRooms[key] and key ~= "1,1" then

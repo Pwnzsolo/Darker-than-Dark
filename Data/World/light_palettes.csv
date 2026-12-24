@@ -4,6 +4,6 @@ hearth,Hearth,FFB45A,FFC88C,E0B070,1.5,7,0.25,1,Softer amber for safe rooms and 
 candle,Candle,FFD28C,FFDCA0,F0D8A0,0.9,4,0.45,0,Small warm points; never casts shadows
 ghostfire,Ghostfire,2E9BFF,6CBCFF,4A90D8,1.3,7,0.2,1,Cold blue spirit flame for crypts
 witchlight,Witchlight,8CFF5A,A0FF8C,70C850,1.2,6,0.3,1,Sickly green for bogs and alchemists
-bloodfire,Bloodfire,FF3C3C,FF6450,B43C3C,1.3,6,0.4,1,Deep red for cult shrines and bosses
+bloodfire,Bloodfire,FF3C3C,FF6450,B43C3C,1.7,7,0.4,1,Deep red for cult shrines and bosses
 arcane,Arcane,B464FF,C896FF,9664DC,1.2,6,0.15,1,Violet magic glow for crystals and wards
 moonlight,Moonlight,C8D2FF,D2DCFF,A0AAC8,0.8,8,0.05,1,Pale steady light through cracks and grates

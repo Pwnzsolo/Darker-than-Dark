@@ -29,8 +29,26 @@ function Flicker.start()
 			add(inst)
 		end
 	end)
+	-- Shadows only on big lights near the camera: shadow-casting lights are the main frame cost.
+	local SHADOW_RANGE = 70
+	local nextShadowCheck = 0
 	RunService.RenderStepped:Connect(function()
 		local t = os.clock()
+		if t >= nextShadowCheck then
+			nextShadowCheck = t + 0.25
+			local cam = (workspace.CurrentCamera :: Camera).CFrame.Position
+			for light in base do
+				if light:GetAttribute("CastsShadow") then
+					local p = light.Parent
+					local near = p ~= nil
+						and p:IsA("BasePart")
+						and (p.Position - cam).Magnitude < SHADOW_RANGE
+					if light.Shadows ~= near then
+						light.Shadows = near
+					end
+				end
+			end
+		end
 		for light, b in base do
 			if light.Parent then
 				local seed = seeds[light] or 0

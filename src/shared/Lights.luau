@@ -70,6 +70,14 @@ local BURNS = {
 	chandelier = true,
 }
 
+local SHADOW_KINDS = {
+	wall_torch = true,
+	wall_sconce_iron = true,
+	hanging_lantern = true,
+	brazier_bowl = true,
+	chandelier = true,
+}
+local SMALL_KINDS = { candle_cluster = true, candelabra = true, glow_crystal = true, glow_mushrooms = true }
 local SMOKELESS = { ghostfire = true, witchlight = true, arcane = true, moonlight = true }
 
 local IRON = Color3.fromRGB(42, 40, 38)
@@ -467,7 +475,7 @@ local function fromAssets(kind: string): Model?
 	return nil
 end
 
-local function tint(model: Model, palette: Palette, burns: boolean)
+local function tint(model: Model, kind: string, palette: Palette, burns: boolean)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			if d.Name == "Flame" then
@@ -487,7 +495,13 @@ local function tint(model: Model, palette: Palette, burns: boolean)
 			d.Color = palette.light
 			d.Brightness = palette.brightness
 			d.Range = palette.range
-			d.Shadows = palette.shadows
+			-- only the big fires cast shadows; small lights would cost frames for little look
+			local casts = palette.shadows and SHADOW_KINDS[kind] == true
+			d.Shadows = casts
+			d:SetAttribute("CastsShadow", casts)
+			if SMALL_KINDS[kind] then
+				d.Range = palette.range * 0.6
+			end
 			d:SetAttribute("Flicker", if burns then palette.flicker else palette.flicker * 0.3)
 			CollectionService:AddTag(d, "Flicker")
 		end
@@ -517,7 +531,7 @@ function Lights.place(
 	m.Name = kind
 	m:SetAttribute("Palette", palette.id)
 	local burns = BURNS[kind] == true and palette.id ~= "moonlight"
-	tint(m, palette, burns)
+	tint(m, kind, palette, burns)
 	if opts and opts.range then
 		local l = m:FindFirstChild("Light", true)
 		if l and l:IsA("Light") then
