@@ -11,6 +11,7 @@ Depends on: D-002 (Nakama + PostgreSQL), TECHNICAL_ARCHITECTURE §3.1–3.2
 3. **Exactly-once:** every state-changing request carries an idempotency key; a repeated key returns the original result and changes nothing.
 4. **One owner at a time:** an item is in exactly one location: `stash`, `escrow`, `merchant`, `mail`, or `destroyed`.
 5. The client never talks to the ledger for raid outcomes. Only signed raid servers do.
+6. **Town exchanges are one step.** Merchants, the crafter and the smith change a profile only through `Profile.trade`: gold, items given up, new items and changed items all happen or none do (K-17).
 
 ## 2. Data model (PostgreSQL)
 ```sql
@@ -80,12 +81,13 @@ Items carried out of the raid that originally belonged to **another** player (lo
 | L6 | Forged raid token | Rejected |
 
 ## 6. Saved profile (Roblox, `Core/Profile.luau`)
-- **Contents:** items, stash places, overflow, gold, level and XP per class, owned cosmetics and settings. Limits are in `Data/Profile/rules.csv`.
+- **Contents:** items, stash places, overflow, gold, level and XP per class, the last class and one loadout per class, lineage and looks, today's purchases and contracts, owned cosmetics, and settings with their keybinds. Limits are in `Data/Profile/rules.csv`.
 - **Stash:** a grid with the same rules as the raid bag. Items in a raid keep their place, so they always fit when a crashed raid gives them back. Loot that doesn't fit goes to the overflow, which must be empty before the next raid.
 - **After a raid:** the server turns each ledger call into one result per player with `Profile.raidResult`, and applies it to the saved profile with `Profile.applyRaidResult`. Save givers first and stop at the first refusal.
 - **No duplication:** items are gained only while the profile is still in that raid, and lost only while still marked for it. A repeated or late result is refused or changes nothing.
 - **One raid at a time:** an item left behind stays marked for its raid until that raid closes or crashes. `RaidLedger.escrow` refuses it for another raid (`item_in_raid`) and marks nothing, because someone may still loot it. The rest of the player's gear can be queued.
 - **Stacks:** splitting a stack (part of it onto the belt) gives the new part its own id and the same owner. When units go from one player's stack to another's, that player is saved first, as with whole items, so a crash can lose units but never copy them.
+- **Loadouts** (version 2) point at stash items by id: what is worn, on the belt and on the keyring, plus abilities, perks and the ultimate. Belt and keyring contents stay in the stash. `HubModel.save` writes them and `HubModel.open` restores them, leaving out items that are gone or in a raid and picks the level doesn't allow. Since a loadout only points at items, a stale one can never copy or bring back anything.
 - **Versions:** when the shape changes, raise `Profile.VERSION`, add a migration step, and add a saved example of the old version to the tests.
 
 ## 7. Open questions
