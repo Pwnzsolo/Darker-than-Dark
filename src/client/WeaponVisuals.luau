@@ -56,18 +56,19 @@ end
 local A = CFrame.Angles
 local rad = math.rad
 
--- Weapon pose relative to the hand (the weapon's +Y is its blade direction).
+-- Weapon pose relative to the hand (the weapon's +Y is its blade direction). X near 180 lines the
+-- blade up with the forearm. These depend on the elbow bends in Poses.luau, so retune them together.
 local GRIP = {
 	idle = CFrame.new(0, -0.3, -0.2) * A(rad(-60), 0, 0),
-	block = CFrame.new(0, 0, -0.4) * A(rad(-10), 0, rad(80)),
-	windup_left = CFrame.new(0, 0, 0) * A(rad(20), 0, rad(-70)),
-	windup_right = CFrame.new(0, 0, 0) * A(rad(20), 0, rad(70)),
+	block = CFrame.new(0, 0, -0.4) * A(rad(-172), rad(3), rad(45)),
+	windup_left = CFrame.new(0, 0, 0) * A(rad(178), 0, rad(-23)),
+	windup_right = CFrame.new(0, 0, 0) * A(rad(172), rad(-2), rad(32)),
 	windup_overhead = CFrame.new(0, 0, 0) * A(rad(-150), 0, 0),
-	active_left = CFrame.new(0, 0, -0.3) * A(rad(-180), 0, 0),
-	active_right = CFrame.new(0, 0, -0.3) * A(rad(-180), 0, 0),
+	active_left = CFrame.new(0, 0, -0.3) * A(rad(-169), rad(-2), rad(-17)),
+	active_right = CFrame.new(0, 0, -0.3) * A(rad(-166), rad(2), rad(16)),
 	active_overhead = CFrame.new(0, 0, -0.3) * A(rad(-160), 0, 0),
 	recovery = CFrame.new(0, -0.2, -0.2) * A(rad(-140), 0, 0),
-	stagger = CFrame.new(0, -0.4, 0.2) * A(rad(-140), 0, 0),
+	stagger = CFrame.new(0, -0.1, -0.1) * A(rad(-140), 0, 0),
 }
 
 -- How quickly each pose is reached (higher = snappier). Strikes snap, wind-ups ease in.

@@ -36,10 +36,10 @@ Poses.POSE = table.freeze({
 	block = P({
 		waist = { 0, 20, 0 },
 		neck = { -5, -15, 0 },
-		rShoulder = { 70, 0, -30 },
-		rElbow = { 40 },
-		lShoulder = { 85, 0, 25 },
-		lElbow = { 70 },
+		rShoulder = { 65, 0, -15 },
+		rElbow = { 50 },
+		lShoulder = { 65, 0, 20 },
+		lElbow = { 75 },
 	}),
 	-- "left" swings wind up on the right and sweep leftwards
 	windup_left = P({
@@ -53,39 +53,39 @@ Poses.POSE = table.freeze({
 	through_left = P({
 		waist = { -5, 0, 0 },
 		neck = { 0, 0, 0 },
-		rShoulder = { 95, 0, -5 },
-		rElbow = { 20 },
+		rShoulder = { 72, 0, -5 },
+		rElbow = { 18 },
 		lShoulder = { 20, 0, -5 },
 		lElbow = { 20 },
 	}),
 	active_left = P({
 		waist = { -5, 40, 0 },
 		neck = { 0, -30, 0 },
-		rShoulder = { 80, 0, -50 },
-		rElbow = { 5 },
-		lShoulder = { 10, 0, 10 },
+		rShoulder = { 65, 0, -45 },
+		rElbow = { 8 },
+		lShoulder = { 10, 0, -10 },
 		lElbow = { 25 },
 	}),
 	windup_right = P({
 		waist = { 5, 40, 0 },
 		neck = { 0, -30, 0 },
-		rShoulder = { 100, 0, -40 },
+		rShoulder = { 80, 0, -45 },
 		rElbow = { 70 },
-		lShoulder = { 20, 0, 10 },
+		lShoulder = { 20, 0, -10 },
 		lElbow = { 40 },
 	}),
 	through_right = P({
 		waist = { -5, 0, 0 },
-		rShoulder = { 90, 0, 10 },
-		rElbow = { 20 },
+		rShoulder = { 72, 0, 10 },
+		rElbow = { 18 },
 		lShoulder = { 25, 0, 0 },
 		lElbow = { 25 },
 	}),
 	active_right = P({
 		waist = { -5, -40, 0 },
 		neck = { 0, 30, 0 },
-		rShoulder = { 80, 0, 50 },
-		rElbow = { 5 },
+		rShoulder = { 65, 0, 45 },
+		rElbow = { 8 },
 		lShoulder = { 30, 0, -20 },
 		lElbow = { 30 },
 	}),
@@ -165,7 +165,7 @@ end
 function Poses.add(pose: Pose, overlay: Pose, amount: number): Pose
 	local out: Pose = table.clone(pose)
 	for k, cf in overlay do
-		out[k] = (out[k] or CFrame.identity) * CFrame.identity:Lerp(cf, amount)
+		out[k] = (out[k] or CFrame.identity) * CFrame.new():Lerp(cf, amount)
 	end
 	return out
 end
