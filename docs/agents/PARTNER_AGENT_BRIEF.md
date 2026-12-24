@@ -1,6 +1,6 @@
 # Partner agent brief (KnightShyft Studios account)
 
-Version 1.5 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
+Version 1.6 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
 
 You are a second Claude agent helping build **Lewter** (WIP title), an original multiplayer PvPvE
 extraction looter on **Roblox**. Michael (Creative Director) asked for you to take work that does
@@ -56,7 +56,7 @@ A task is done when its spec tests cover the behaviour described below and CI is
 
 ## 4. Your tasks, in priority order
 
-K-1 to K-9 are done and approved. **Work through section 6.5 next: K-12 to K-17, then K-10 and K-11.** Open one PR
+K-1 to K-9 are done and approved (merge #9 if it is still open). **Read section 6.6 first: you now work on several tasks at once.** The queue is K-12 to K-17 (section 6.5), then K-18 to K-23 (section 6.6), then K-10 and K-11. Open one PR
 per task, and say in the PR what the Lead needs to wire up in game.
 
 ### K-1 · Procedural raid layout generator (`src/shared/Core/Layout.luau`)
@@ -323,3 +323,70 @@ anything yet). Balance so no lineage is a clear best pick; explain the numbers i
 
 Do this after K-17, as **one** profile version bump covering: saved loadouts (as before),
 ancestry, keybinds, ultimate/ability picks, and belt/keyring contents in the stash.
+
+### 6.6 Batch mode and more work (2026-12-24, v1.6)
+
+Michael wants you to get through more at once. From now on:
+
+1. **Merge #9 now** (approved earlier) if it is still open.
+2. **Don't wait for a review between tasks.** Start each task on its own `ks/<topic>` branch from the
+   latest `main`, open its PR as soon as CI is green, and go straight on to the next one. Keep going
+   down the queue until it is empty or you are told to stop. The Lead reviews PRs as they come in.
+3. **Keep PRs independent** so they can merge in any order: one task per branch, branched from
+   `main`, not from each other. Where two tasks must touch the same file (for example K-12 and K-14
+   both touch data, K-14 and K-17 both touch the ledger), keep the shared edits small and say in the
+   PR which other PR it overlaps. If one merges first, rebase the other on `main` and push again.
+4. **Merge only on "approved, please merge"**, as before, in the order the comments give. If a PR
+   gets "changes requested", fix it on the same branch before starting anything new.
+5. Still no Studio, no spending, no publishing. Core stays pure Luau.
+
+Queue after K-12 to K-17:
+
+### K-18 · Loot balance pass (`Data/Loot/*.csv`, `docs/balance/LOOT.md`)
+
+Playtests found monster bodies are often empty and the loot feels flat. Write a Lune script under
+`tools/` that rolls `Core/Loot` many times per container and monster, and reports the chance of an
+empty roll, items per roll, rarity mix and gold value per source. Then tune the tables so a body
+is empty at most about 1 time in 4, chests always give something, deeper and rarer sources pay
+better, and a full clear of a 4x4 raid (use `Core/Layout` to count sources) is worth a sensible
+amount next to K-17 merchant prices. Put the before and after numbers in `docs/balance/LOOT.md`.
+
+### K-19 · Boss brain: The Abbess Below (`Core/Abbess.luau`)
+
+The boss in `docs/specs/SPEC_ENEMIES_ABBEY.md` and the GDD: multi-phase (thresholds by health),
+plunges the arena into darkness (intent asks the server to snuff and later relight the arena's
+lights), summons a few Hollowed, has telegraphed attacks with clear wind-ups, and rewards light
+management and teamwork. Same shape as the other brains (`new`, `step(...) -> Intent`), data in
+`enemies.csv`, `attacks.csv` and `ai_rules.csv`, tests for each phase and transition. List exactly
+what the server must supply each think.
+
+### K-20 · Raid timeline and the Murk (`Core/RaidTimeline.luau`)
+
+Pure rules for `Data/Raid/raid_timeline.csv` and `raid_rules.csv`: given the raid clock, which
+events have fired, which layers are sealed or swallowed, when Rope Climbs open, when the Last Light
+lights and where (seeded choice among sites), and the Murk's damage to anyone left in a swallowed
+layer. Return events once each, so the server can announce them. Tests over a full raid timeline.
+
+### K-21 · Contracts and guild reputation (`Core/Contracts.luau`, `Data/Town/contracts.csv`)
+
+Pre-raid objectives from the GDD (for example "extract with 3 lantern oils", "kill 5 Hollowed",
+"open a Sealed Gate"): offering a few contracts per day, accepting up to 2, tracking progress from
+plain events (`kill`, `loot`, `extract`, `open`), completing on extraction, rewards in gold and
+reputation with three guilds (names and flavour in the spec). Rewards must stay sidegrades: gold,
+cosmetic titles and recipe unlocks, never stat power. Tests.
+
+### K-22 · Status effects runtime (`Core/Effects.luau`)
+
+One place for timed effects on a fighter: apply, refresh, stack by the strongest-wins rule in
+SPEC_CLASSES §7, expire, and read the combined modifiers (speed, damage taken, healing over time,
+damage over time, hidden, revealed). Abilities (K-12), potions (K-14), ancestry (K-16), the Choir
+Sister (K-11) and the Lampwraith chill should all use it. If `Core/Abilities.luau` already does part
+of this, move that part here and keep Abilities using it. Tests.
+
+### K-23 · Town windows view-model (`Core/TownModel.luau`)
+
+After K-17: like K-9's HubModel, the pure state behind the Town Square windows the Lead will draw.
+Merchant (buy list, sell list from the player's stash with prices, confirm), crafter (recipes with
+"can make" and missing materials), smith (repair and upgrade options with costs), party board
+(open parties, invite, ready check). Every action returns the new state or a reason it was refused,
+and goes through K-17's rules. Tests.
