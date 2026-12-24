@@ -68,6 +68,21 @@ func (r *RaidData) Validate() []string {
 	if end == 0 {
 		bad("raid_timeline: no raid_end")
 	}
+	// Core/RaidTimeline looks these up by name, so each must be there once.
+	count := map[string]int{}
+	for _, e := range r.Timeline.Rows {
+		count[e["event"]]++
+	}
+	for _, k := range []string{"raid_start", "rope_climbs_open", "last_light_warning", "last_light", "raid_end"} {
+		if count[k] != 1 {
+			bad("raid_timeline: want exactly one %s, got %d", k, count[k])
+		}
+	}
+	for _, p := range []string{"damage_start", "damage_ramp", "light_radius_mult", "monster_damage_mult"} {
+		if r.MurkParam(p) <= 0 {
+			bad("raid_rules: %s must be present and positive", p)
+		}
+	}
 	// Deeper layers must fall first, so the Murk always pushes players upward.
 	if swallowed[3] == 0 || swallowed[2] == 0 || swallowed[3] >= swallowed[2] {
 		bad("raid_timeline: layer 3 must be swallowed before layer 2")
