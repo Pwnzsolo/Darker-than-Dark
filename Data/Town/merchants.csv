@@ -1,0 +1,4 @@
+id,name,title,description,buys,sell_cut,buy_mult
+provisioner,Oda Marrick,Provisioner,"Lamp oil, clean linen and advice nobody asked for.",consumables|materials,0.4,1.25
+outfitter,Harl Brannock,Outfitter,"Second-hand steel. He never says whose hand was first.",weapons|armor|bag,0.4,1.25
+curios,Tamsin Vey,Curios,"Pays well for anything the Abbey would want back.",valuables|jewelry|key,0.6,1.5

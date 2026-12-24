@@ -4,12 +4,13 @@ import "fmt"
 
 // Unlocks at level 1 besides the signature ability (SPEC_CLASSES section 6).
 const (
-	StartAbilities = 2
+	StartAbilities = 3
+	StartUltimates = 1
 	StartPerks     = 4
 )
 
 // validateProgression checks the XP curve and that every class unlocks what SPEC_CLASSES section 6 says:
-// the signature, 2 abilities and 4 perks at level 1, then one more thing every 2 levels until nothing is left.
+// the signature, 3 more abilities, an ultimate and 4 perks at level 1, then one more thing every 2 levels until nothing is left.
 func (d *Data) validateProgression() []string {
 	var errs []string
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
@@ -55,6 +56,8 @@ func (d *Data) validateProgression() []string {
 		kind[a["id"]], owner[a["id"]] = "ability", a["class"]
 		if a["signature"] == "1" {
 			kind[a["id"]] = "signature"
+		} else if a["slot"] == "ultimate" {
+			kind[a["id"]] = "ultimate"
 		}
 	}
 	for _, p := range d.Perks.Rows {
@@ -96,8 +99,11 @@ func (d *Data) validateProgression() []string {
 	}
 	for _, c := range d.Classes.Rows {
 		f := first[c["id"]]
-		if f["signature"] != 1 || f["ability"] != StartAbilities || f["perk"] != StartPerks {
-			bad("unlocks: %s must start with its signature, %d abilities and %d perks", c["id"], StartAbilities, StartPerks)
+		if f["signature"] != 1 || f["ability"] != StartAbilities || f["ultimate"] != StartUltimates || f["perk"] != StartPerks {
+			bad("unlocks: %s must start with its signature, %d more abilities, %d ultimate and %d perks", c["id"], StartAbilities, StartUltimates, StartPerks)
+		}
+		if c.Int("ability_slots") != StartAbilities+1 || c.Int("perk_slots") != StartPerks {
+			bad("unlocks: a new %s cannot fill every slot", c["id"])
 		}
 		for level := 3; level <= maxLevel; level += 2 {
 			if n := later[step{c["id"], level}]; n != 1 {
