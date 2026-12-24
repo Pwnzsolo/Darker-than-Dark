@@ -37,10 +37,17 @@ Poses.POSE = (
 		-- hand over hand up a rope
 		climb = P({
 			neck = { 25, 0, 0 },
-			rShoulder = { 165, 0, 10 },
+			rShoulder = { 165, 0, -14 },
 			rElbow = { 40 },
-			lShoulder = { 140, 0, -10 },
+			lShoulder = { 140, 0, 14 },
 			lElbow = { 70 },
+		}),
+		climb_other = P({
+			neck = { 25, 0, 0 },
+			rShoulder = { 140, 0, -14 },
+			rElbow = { 70 },
+			lShoulder = { 165, 0, 14 },
+			lElbow = { 40 },
 		}),
 		block = P({
 			waist = { 0, 20, 0 },

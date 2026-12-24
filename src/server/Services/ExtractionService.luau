@@ -119,7 +119,8 @@ local function summary(items: { any }): string
 end
 
 -- Height a rope climb reaches, in studs above the zone (the rope part hangs from the ceiling).
-local CLIMB_STUDS = 11
+-- Ends with the head at the ceiling, not through it.
+local CLIMB_STUDS = 6.5
 
 -- Hold the climber on the rope and lift them as the channel runs, so the climb can be seen.
 local function holdOnRope(site: Site, now: number)
@@ -131,17 +132,18 @@ local function holdOnRope(site: Site, now: number)
 	end
 	local total = site.point.row.channel_s
 	local t = math.clamp(1 - Extraction.remaining(site.point, now) / total, 0, 1)
-	local base = site.part.Position + Vector3.new(0, site.part.Size.Y / 2 + 3, 0)
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	local stand = if hum then hum.HipHeight + root.Size.Y / 2 else 3 -- feet on the platform at the start
+	local base = site.part.Position + Vector3.new(0, site.part.Size.Y / 2 + stand, 0)
 	local facing = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	if facing.Magnitude < 1e-3 then
 		facing = Vector3.zAxis
 	end
 	-- stand just off the rope, facing it
 	local at = base + Vector3.new(0, CLIMB_STUDS * t, 0) - facing.Unit * 1.2
+	root.Anchored = true -- or gravity drags them back down the rope between updates
 	root.CFrame = CFrame.lookAt(at, at + facing)
-	root.AssemblyLinearVelocity = Vector3.zero
 	model:SetAttribute("Climbing", true)
-	local hum = model:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum.PlatformStand = true
 	end
@@ -152,9 +154,22 @@ local function letGo(model: Model?)
 		return
 	end
 	model:SetAttribute("Climbing", nil)
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		root.Anchored = false
+	end
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum.PlatformStand = false
+	end
+end
+
+-- Every frame, so the climb is smooth (step runs a few times a second).
+function ExtractionService.hold(now: number)
+	for _, site in sites do
+		if site.kind == "rope_climb" and site.point.climber then
+			holdOnRope(site, now)
+		end
 	end
 end
 
@@ -192,12 +207,8 @@ function ExtractionService.step(now: number)
 			end
 			lastHp[climber] = hp
 		end
-		if site.kind == "rope_climb" then
-			if site.point.climber then
-				holdOnRope(site, now)
-			elseif climbModel and climbModel.Parent then
-				letGo(climbModel) -- knocked off: they fall back down
-			end
+		if site.kind == "rope_climb" and not site.point.climber and climbModel and climbModel.Parent then
+			letGo(climbModel) -- knocked off: they fall back down
 		end
 		site.part:SetAttribute("State", site.point.state)
 		site.part:SetAttribute("Remaining", math.ceil(Extraction.remaining(site.point, now)))

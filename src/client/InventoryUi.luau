@@ -52,7 +52,8 @@ local function text(parent: Instance, s: string, size: number, color: Color3?): 
 	return l
 end
 
-local function describe(it: any): string
+-- `action` replaces the click hint where a click does something else (a chest: take it).
+local function describe(it: any, action: string?): string
 	local t = Db.items.templates[it.templateId]
 	if not t then
 		return it.templateId
@@ -76,8 +77,7 @@ local function describe(it: any): string
 		.. "\n"
 		.. table.concat(bits, "  ·  ")
 		.. "\n"
-		.. hint
-		.. "  ·  Right-click to drop"
+		.. (action or hint .. "  ·  Right-click to drop")
 end
 InventoryUi.describe = describe
 
@@ -143,9 +143,9 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 
 	local action = Net.get("InventoryAction")
 
-	local function hover(button: GuiButton, it: any?, emptyText: string?)
+	local function hover(button: GuiButton, it: any?, emptyText: string?, act: string?)
 		Tooltip.attach(button, function()
-			return if it then describe(it) else (emptyText or "")
+			return if it then describe(it, act) else (emptyText or "")
 		end, if it then ItemIcon.rarityColor(it.rarity) else nil)
 	end
 
@@ -181,7 +181,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 				l.Size = UDim2.fromScale(1, 1)
 				l.TextXAlignment = Enum.TextXAlignment.Center
 			end
-			hover(b, it, label .. " (empty)")
+			hover(b, it, label .. " (empty)", "Click to take off")
 		end
 
 		clear(bagArea)

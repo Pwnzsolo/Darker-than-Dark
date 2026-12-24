@@ -45,6 +45,7 @@ local function after()
 	lastAfter = now
 	Combatants.post()
 	RaidPlayers.post()
+	ExtractionService.hold(now)
 	if now - lastExtractionStep >= 0.2 then
 		lastExtractionStep = now
 		ExtractionService.step(now)

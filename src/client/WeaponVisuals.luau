@@ -227,8 +227,11 @@ function WeaponVisuals.start()
 		for m, rig in rigs do
 			local key, phase = poseKey(m)
 			local alpha = math.min(1, dt * (SPEED[phase] or 10))
-			local grip = GRIP[key]
+			local grip = GRIP[key] or GRIP.idle -- some poses (climb, draw) have no weapon grip of their own
 			local body: Poses.Pose = Poses.POSE[key] or Poses.POSE.idle
+			if key == "climb" then -- hand over hand
+				body = Poses.blend(body, Poses.POSE.climb_other, 0.5 + 0.5 * math.sin(now * 4))
+			end
 			-- the strike plays as a keyframe track (wind-up -> through -> follow-through) over the
 			-- active window, instead of snapping to one pose
 			local _, _, progress = SwingTiming.progress(m)

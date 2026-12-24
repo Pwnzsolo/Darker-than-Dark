@@ -132,7 +132,7 @@ local function row(list: Instance, it: any, onClick: (() -> ())?)
 	holder.Parent = b
 	ItemIcon.create(holder, it)
 	Tooltip.attach(b, function()
-		return InventoryUi.describe(it)
+		return InventoryUi.describe(it, "Click to take")
 	end, rarityColor(it.rarity))
 	if onClick then
 		b.Activated:Connect(function()
@@ -186,11 +186,15 @@ function Hud.start()
 		local open = lootFrame.Visible or bagFrame.Visible
 		player:SetAttribute("UiOpen", open)
 		modal.Visible = open
+		Tooltip.hide() -- a closed window sends no MouseLeave, so its tooltip would stay
 		-- free the pointer this frame instead of waiting for the next render step
 		UserInputService.MouseBehavior = if open
 			then Enum.MouseBehavior.Default
 			else Enum.MouseBehavior.LockCenter
 		UserInputService.MouseIconEnabled = open
+		pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, not open) -- chat would draw over the bag
+		end)
 		-- clicks in a window must not swing the sword: switch gameplay input off while it's open
 		local ctx = player:FindFirstChild("Controls")
 		if ctx and ctx:IsA("InputContext") then

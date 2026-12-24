@@ -203,7 +203,7 @@ function TownSquare.build(): Model
 			Enum.Material.Limestone
 		)
 	end
-	part(
+	local arch = part(
 		m,
 		"GateArch",
 		Vector3.new(15, 3, 3),
@@ -220,7 +220,7 @@ function TownSquare.build(): Model
 		Enum.Material.Slate
 	)
 	door.CanCollide = false
-	sign(door, "Raid Gate: the Sunken Abbey")
+	sign(arch, "Raid Gate: the Sunken Abbey") -- above the arch, which would hide it
 	prompt(door, "Enter the dungeon", "Raid Gate", Enum.KeyCode.G, function(player)
 		if TownSquare.onEnterRaid then
 			TownSquare.onEnterRaid(player)
@@ -231,7 +231,8 @@ function TownSquare.build(): Model
 	end
 	Lights.fill("ember", gateAt + Vector3.new(0, 8, -6), m)
 
-	spawnAt = CFrame.lookAt(ORIGIN + Vector3.new(0, 3, 22), ORIGIN + Vector3.new(0, 3, 0))
+	-- to one side, so the fountain's pillar doesn't hide the merchant
+	spawnAt = CFrame.lookAt(ORIGIN + Vector3.new(13, 3, 22), ORIGIN + Vector3.new(0, 3, 0))
 	m.Parent = workspace
 	town = m
 	return m
