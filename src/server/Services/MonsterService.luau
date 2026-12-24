@@ -25,6 +25,7 @@ type Monster = {
 	brain: any,
 	combatant: Combatants.Combatant,
 	lastAttack: number,
+	restUntil: number?, -- Lampwraith: ignores fixtures until then, so the map doesn't go dark too fast
 }
 
 local MonsterService = {}
@@ -164,10 +165,18 @@ local function spawnOne(row: any, at: Vector3)
 			end
 		end
 	end
-	local brain = if kind == "lampwraith"
+	local brain: any = if kind == "lampwraith"
 		then Lampwraith.new(toMetres(at), seed)
 		else Hollowed.new(toMetres(at), seed)
-	m = { model = model, row = row, kind = kind, brain = brain, combatant = c, lastAttack = 0 }
+	m = {
+		model = model,
+		row = row,
+		kind = kind,
+		brain = brain,
+		combatant = c,
+		lastAttack = 0,
+		restUntil = nil :: number?,
+	}
 	monsters[model] = m
 	Combatants.add(c)
 end
@@ -307,13 +316,16 @@ function MonsterService.think(now: number)
 						visible = visible,
 					})
 				end
-				local fixtures = litFixtures(root.Position, Db.ai.lampwraith_light_range_m * S, { model })
+				local fixtures = if now < (m.restUntil or 0)
+					then {}
+					else litFixtures(root.Position, Db.ai.lampwraith_light_range_m * S, { model })
 				intent = Lampwraith.step(m.brain, Db.ai, now, pos, noises, targets, fixtures)
 				local snuffed = intent.snuff
 				if typeof(snuffed) == "Instance" then
 					local inst = snuffed :: Instance
 					if inst:IsA("Light") then
 						snuffFixture(inst)
+						m.restUntil = now + Db.ai.lampwraith_rest_s
 					elseif inst:IsA("Model") then
 						snuffPlayer(inst)
 					end

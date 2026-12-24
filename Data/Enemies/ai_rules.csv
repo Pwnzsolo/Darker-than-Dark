@@ -30,3 +30,4 @@ lampwraith_anger_range_m,6,m,How far it looks for someone to attack after snuffi
 lampwraith_slow_pct,30,pct,Chilling touch slows by this much
 lampwraith_slow_s,2,s,How long the chill lasts
 lampwraith_relight_s,15,s,A snuffed carried torch can't be relit for this long
+lampwraith_rest_s,12,s,After snuffing a fixture a Lampwraith ignores other fixtures this long (a carried torch still draws it)
