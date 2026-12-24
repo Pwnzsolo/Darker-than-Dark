@@ -47,6 +47,10 @@ local feedback = Net.get("CombatFeedback")
 
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Exclude
+-- Line of sight for hits: only solid world parts block, never characters or decorations without collision.
+local losRay = RaycastParams.new()
+losRay.FilterType = Enum.RaycastFilterType.Exclude
+losRay.RespectCanCollide = true
 
 function Combatants.add(c: Combatant)
 	byModel[c.model] = c
@@ -286,6 +290,23 @@ local function swing(c: Combatant, now: number)
 			end
 		end
 	end
+	-- No hits through walls: something solid between the attacker's chest and the target cancels it.
+	local bodies: { Instance } = {}
+	for model in byModel do
+		table.insert(bodies, model)
+	end
+	local folder = workspace:FindFirstChild("Projectiles")
+	if folder then
+		table.insert(bodies, folder)
+	end
+	losRay.FilterDescendantsInstances = bodies
+	local from = root.Position + Vector3.new(0, 1, 0)
+	for target in best do
+		local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart
+		if workspace:Raycast(from, tRoot.Position - from, losRay) then
+			best[target] = nil
+		end
+	end
 	for target, zone in best do
 		if target.player then
 			-- hold the hit so a block already on its way from the defender can count
@@ -347,6 +368,7 @@ local function mirror(c: Combatant)
 	m:SetAttribute("AttackKind", if f.attack then f.attack.kind else nil)
 	m:SetAttribute("SwingDir", c.swingDir)
 	m:SetAttribute("Blocking", f.blocking)
+	m:SetAttribute("Riposte", if f.attack ~= nil and f.attack == f.riposteAttack then true else nil)
 end
 
 -- After the simulation step: sync Humanoid health, send hit feedback, handle deaths.

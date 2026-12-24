@@ -56,8 +56,8 @@ M0 tasks T-005, T-007, T-008, T-009 and T-012 were Unreal-specific and are close
 | T-036 | Light fixtures with colour palettes: 8 kinds (wall torch, iron sconce, lantern, candles, candelabra, brazier, chandelier, crystal), palettes in Data/World/light_palettes.csv, code fallbacks plus Studio-built models in assets/lights | Lead + laptop | done | | Every room lit by fixtures; palette swap changes flame, glass, particles and light |
 | T-037 | First-person view model: arm and weapon drawn in camera space with swing, block and stagger poses | Lead | done | | Swings read clearly in first person; Michael feel check |
 | T-038 | Bonewright Archer in play: server arrows, sight, rattle, volleys | Lead + laptop | done | K-2, K-5 | Archer fights as specced in solo test |
-| T-039 | Playtest fixes: no hits or tracking through walls, visible rope climb to town, windows close with menu, tooltip at cursor | Lead | doing | | Michael replays and confirms |
-| T-040 | Perfect block: clear feedback, stagger for a counter, faster riposte | Lead | todo | T-035 | Michael feels it |
+| T-039 | Playtest fixes: no hits or tracking through walls, visible rope climb to town, windows close with menu, tooltip at cursor | Lead | in review | | Michael replays and confirms |
+| T-040 | Perfect block: clear feedback, stagger for a counter, faster riposte | Lead | in review | T-035 | Michael feels it |
 | T-041 | Dodge roll wiring (rules K-13) | Lead | todo | K-13 | Roll avoids a swing in play |
 | T-042 | Visible worn gear (armour and weapons on the avatar) | Lead + laptop | todo | | Equipped gear shows in first and third person |
 | T-043 | Ability hotbar Q E R Z X, belt 1-5, mobile buttons, Controls menu | Lead | todo | K-12, K-14, K-15 | All usable on PC and mobile |

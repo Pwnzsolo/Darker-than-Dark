@@ -370,19 +370,75 @@ local function turnTo(root: BasePart, target: Model)
 end
 
 -- Think at a few Hz; movement and attacks then play out in the simulation step.
+-- Walls between a monster and a point: solid world parts only (characters and arrows ignored).
+local wallRay = RaycastParams.new()
+wallRay.FilterType = Enum.RaycastFilterType.Exclude
+wallRay.RespectCanCollide = true
+
+local function walled(from: Vector3, to: Vector3): boolean
+	return workspace:Raycast(from, to - from, wallRay) ~= nil
+end
+
+-- What this monster can hear: a noise through a wall carries only `wall_muffle` of its radius, so
+-- monsters in the next room don't come running at every footstep.
+local function heardBy(root: BasePart, noises: { any }): { any }
+	local out = {}
+	local eye = root.Position + Vector3.new(0, 1.5, 0)
+	for _, n in noises do
+		local at = toStuds(n.pos) + Vector3.new(0, 1.5, 0)
+		local d = (at - eye).Magnitude / S
+		if d <= n.radius then
+			if walled(eye, at) then
+				local r = n.radius * Db.ai.wall_muffle
+				if d <= r then
+					table.insert(out, { pos = n.pos, radius = r, at = n.at, source = n.source })
+				end
+			else
+				table.insert(out, n)
+			end
+		end
+	end
+	return out
+end
+
+-- Players this monster could notice up close: only those it can actually see.
+local function seenBy(root: BasePart, players: { Hollowed.Target }): { Hollowed.Target }
+	local out = {}
+	local eye = root.Position + Vector3.new(0, 1.5, 0)
+	for _, t in players do
+		local tRoot = (t.id :: Model):FindFirstChild("HumanoidRootPart") :: BasePart?
+		local near = tRoot and (tRoot.Position - root.Position).Magnitude <= Db.ai.sight_close_m * S + 2
+		if tRoot and (not near or not walled(eye, tRoot.Position)) then
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
 function MonsterService.think(now: number)
-	local noises = Noise.recentMetres()
-	local players = nearbyPlayers()
+	local allNoises = Noise.recentMetres()
+	local allPlayers = nearbyPlayers()
+	local ignore: { Instance } = {}
+	for _, c in Combatants.all() do
+		table.insert(ignore, c.model)
+	end
+	local arrows = workspace:FindFirstChild("Projectiles")
+	if arrows then
+		table.insert(ignore, arrows)
+	end
+	wallRay.FilterDescendantsInstances = ignore
 	for model, m in monsters do
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local hum = model:FindFirstChildOfClass("Humanoid")
 		if root and hum and not m.combatant.fighter.dead then
 			local pos = toMetres(root.Position)
+			local noises = heardBy(root, allNoises)
+			local players = seenBy(root, allPlayers)
 			local intent: any
 			if m.kind == "lampwraith" then
 				-- what it senses: lights players carry (behind walls or not) and lit fixtures
 				local targets = {}
-				for _, t in players do
+				for _, t in allPlayers do -- it senses carried light through walls
 					local character = t.id :: Model
 					local tRoot = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 					local lit = character:GetAttribute("TorchLit") == true

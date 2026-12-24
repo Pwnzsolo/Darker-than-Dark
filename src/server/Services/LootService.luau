@@ -122,6 +122,7 @@ local function register(anchor: BasePart, title: string, prompt: string, contain
 	boxes[id] = box
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = prompt
+	pp.KeyboardKeyCode = Enum.KeyCode.F -- E is an ability key (Q E R Z X)
 	pp.ObjectText = title
 	pp.HoldDuration = 0.6
 	pp.MaxActivationDistance = Config.LootRange - 2

@@ -9,6 +9,7 @@ local Net = require(Shared.Net)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local ItemIcon = require(script.Parent.ItemIcon)
+local Tooltip = require(script.Parent.Tooltip)
 
 local InventoryUi = {}
 
@@ -56,7 +57,7 @@ local function describe(it: any): string
 	if not t then
 		return it.templateId
 	end
-	local bits = { ItemIcon.displayName(it) }
+	local bits = {}
 	if t.damage > 0 then
 		table.insert(bits, string.format("Damage %d", t.damage))
 	end
@@ -71,8 +72,14 @@ local function describe(it: any): string
 		then "Click to use"
 		elseif t.slot == "loot" then "Valuable: extract with it"
 		else "Click to equip"
-	return table.concat(bits, "  ·  ") .. "\n" .. hint .. "  ·  Right-click to drop"
+	return ItemIcon.displayName(it)
+		.. "\n"
+		.. table.concat(bits, "  ·  ")
+		.. "\n"
+		.. hint
+		.. "  ·  Right-click to drop"
 end
+InventoryUi.describe = describe
 
 export type Ui = { frame: Frame, render: (any) -> () }
 
@@ -130,18 +137,16 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	local stats = text(frame, "", 14, DIM)
 	stats.Size = UDim2.new(1, -32, 0, 18)
 	stats.Position = UDim2.new(0, 16, 1, -84)
-	local tip = text(frame, "Hover over an item", 15)
-	tip.Size = UDim2.new(1, -32, 0, 44)
-	tip.Position = UDim2.new(0, 16, 1, -60)
-	tip.TextWrapped = true
-	tip.TextYAlignment = Enum.TextYAlignment.Top
+	local tip = text(frame, "Hover over an item for details · Tab or X to close", 14, DIM)
+	tip.Size = UDim2.new(1, -32, 0, 20)
+	tip.Position = UDim2.new(0, 16, 1, -50)
 
 	local action = Net.get("InventoryAction")
 
 	local function hover(button: GuiButton, it: any?, emptyText: string?)
-		button.MouseEnter:Connect(function()
-			tip.Text = if it then describe(it) else (emptyText or "")
-		end)
+		Tooltip.attach(button, function()
+			return if it then describe(it) else (emptyText or "")
+		end, if it then ItemIcon.rarityColor(it.rarity) else nil)
 	end
 
 	local function clear(f: Instance)

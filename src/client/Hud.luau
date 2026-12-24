@@ -13,6 +13,8 @@ local Db = require(Shared.Data.Db)
 
 local ItemIcon = require(script.Parent.ItemIcon)
 local InventoryUi = require(script.Parent.InventoryUi)
+local Tooltip = require(script.Parent.Tooltip)
+local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
 local Hud = {}
@@ -129,6 +131,9 @@ local function row(list: Instance, it: any, onClick: (() -> ())?)
 	holder.Position = UDim2.fromOffset(-55, 1) -- sits in the row's left padding
 	holder.Parent = b
 	ItemIcon.create(holder, it)
+	Tooltip.attach(b, function()
+		return InventoryUi.describe(it)
+	end, rarityColor(it.rarity))
 	if onClick then
 		b.Activated:Connect(function()
 			onClick()
@@ -157,7 +162,7 @@ function Hud.start()
 	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
 	local hint = label(
 		gui,
-		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · E search · F lift · Tab inventory · Q close",
+		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · F search · G lift/rope · Tab inventory",
 		UDim2.new(0.6, 0, 0, 18),
 		UDim2.new(0.2, 0, 1, -24)
 	)
@@ -244,45 +249,93 @@ function Hud.start()
 		end
 	end)
 
-	Net.get("CombatFeedback").OnClientEvent:Connect(function(kind: string, damage: number, target: Instance?)
-		if not target or not target:IsA("Model") then
-			return
-		end
-		local h = Instance.new("Highlight")
-		h.FillTransparency = 0.6
-		h.OutlineTransparency = 1
-		h.FillColor = if kind == "parried"
-			then Color3.fromRGB(255, 255, 255)
-			elseif kind == "blocked" then Color3.fromRGB(120, 140, 255)
-			elseif kind == "contact" then Color3.fromRGB(255, 200, 150)
-			else Color3.fromRGB(255, 40, 40)
-		h.Parent = target
-		task.delay(0.15, function()
-			h:Destroy()
+	-- Perfect block: a white flash and a big word for the defender, a red one for the attacker.
+	local flash = Instance.new("Frame")
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.BackgroundTransparency = 1
+	flash.BorderSizePixel = 0
+	flash.ZIndex = 0
+	flash.Parent = gui
+	local big = label(gui, "", UDim2.new(0.6, 0, 0, 48), UDim2.fromScale(0.2, 0.3))
+	big.TextSize = 40
+	big.TextStrokeTransparency = 0.3
+	local bigToken = 0
+	local function shout(text: string, color: Color3)
+		bigToken += 1
+		local mine = bigToken
+		big.Text, big.TextColor3 = text, color
+		flash.BackgroundColor3 = color
+		flash.BackgroundTransparency = 0.55
+		local start = os.clock()
+		task.spawn(function()
+			while bigToken == mine and os.clock() - start < 1.1 do
+				local t = os.clock() - start
+				flash.BackgroundTransparency = math.min(1, 0.55 + t * 2.5)
+				big.TextTransparency = math.max(0, (t - 0.7) / 0.4)
+				task.wait()
+			end
+			if bigToken == mine then
+				big.Text = ""
+				flash.BackgroundTransparency = 1
+			end
 		end)
-		if target == player.Character and damage > 0 then
-			noticeToken += 1
-			local mine = noticeToken
-			notice.Text = string.format("-%d", math.floor(damage + 0.5))
-			task.delay(1.2, function()
-				if noticeToken == mine then
-					notice.Text = ""
-				end
+	end
+
+	Net.get("CombatFeedback").OnClientEvent
+		:Connect(function(kind: string, damage: number, target: Instance?, attacker: Instance?)
+			if not target or not target:IsA("Model") then
+				return
+			end
+			if kind == "parried" and target == player.Character then
+				shout("PERFECT BLOCK · strike back!", Color3.fromRGB(255, 245, 210))
+			elseif kind == "parried" and attacker == player.Character then
+				shout("PARRIED", Color3.fromRGB(255, 90, 70))
+			end
+			local h = Instance.new("Highlight")
+			h.FillTransparency = 0.6
+			h.OutlineTransparency = 1
+			h.FillColor = if kind == "parried"
+				then Color3.fromRGB(255, 255, 255)
+				elseif kind == "blocked" then Color3.fromRGB(120, 140, 255)
+				elseif kind == "contact" then Color3.fromRGB(255, 200, 150)
+				else Color3.fromRGB(255, 40, 40)
+			h.Parent = target
+			task.delay(0.15, function()
+				h:Destroy()
 			end)
-		end
-	end)
+			if target == player.Character and damage > 0 then
+				noticeToken += 1
+				local mine = noticeToken
+				notice.Text = string.format("-%d", math.floor(damage + 0.5))
+				task.delay(1.2, function()
+					if noticeToken == mine then
+						notice.Text = ""
+					end
+				end)
+			end
+		end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Tab then
-			bagFrame.Visible = not bagFrame.Visible
-			setUi()
-		elseif input.KeyCode == Enum.KeyCode.Q then
-			closeLoot()
-			closeBag()
+			-- Tab opens the bag, or closes whatever is open
+			if bagFrame.Visible or lootFrame.Visible then
+				closeLoot()
+				closeBag()
+			else
+				bagFrame.Visible = true
+				setUi()
+			end
 		end
+	end)
+	-- Roblox keeps Esc for its own menu; opening it closes our windows, so the screen is clear after.
+	GuiService.MenuOpened:Connect(function()
+		closeLoot()
+		closeBag()
+		Tooltip.hide()
 	end)
 
 	RunService.RenderStepped:Connect(function()

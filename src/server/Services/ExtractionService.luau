@@ -24,7 +24,7 @@ local function sound(parent: Instance, s: any, maxDistance: number)
 end
 local RaidPlayers = require(script.Parent.RaidPlayers)
 
-type Site = { part: BasePart, point: Extraction.Point, prompt: ProximityPrompt }
+type Site = { part: BasePart, point: Extraction.Point, prompt: ProximityPrompt, kind: string }
 
 local ExtractionService = {}
 local sites: { Site } = {}
@@ -70,11 +70,11 @@ local function add(part: Instance)
 	pp.ActionText = PROMPT[kind] or "Use"
 	pp.ObjectText = if kind == "lift" then "Lift" else "Rope"
 	pp.HoldDuration = 1
-	pp.KeyboardKeyCode = Enum.KeyCode.F -- E is for loot; bodies on the platform must not steal the prompt
+	pp.KeyboardKeyCode = Enum.KeyCode.G -- F is for loot; bodies on the platform must not steal the prompt
 	pp.GamepadKeyCode = Enum.KeyCode.ButtonY
 	pp.RequiresLineOfSight = false
 	pp.Parent = part
-	local site: Site = { part = part, point = point, prompt = pp }
+	local site: Site = { part = part, point = point, prompt = pp, kind = kind }
 	pp.Triggered:Connect(function(player)
 		local rp = RaidPlayers.get(player)
 		if not rp or rp.state ~= "alive" then
@@ -118,9 +118,54 @@ local function summary(items: { any }): string
 	return string.format("Extracted with %d items worth %d gold.", count, math.floor(value))
 end
 
+-- Height a rope climb reaches, in studs above the zone (the rope part hangs from the ceiling).
+local CLIMB_STUDS = 11
+
+-- Hold the climber on the rope and lift them as the channel runs, so the climb can be seen.
+local function holdOnRope(site: Site, now: number)
+	local climber = site.point.climber
+	local model = climber and climber.combatant and climber.combatant.model
+	local root = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (model and root) then
+		return
+	end
+	local total = site.point.row.channel_s
+	local t = math.clamp(1 - Extraction.remaining(site.point, now) / total, 0, 1)
+	local base = site.part.Position + Vector3.new(0, site.part.Size.Y / 2 + 3, 0)
+	local facing = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if facing.Magnitude < 1e-3 then
+		facing = Vector3.zAxis
+	end
+	-- stand just off the rope, facing it
+	local at = base + Vector3.new(0, CLIMB_STUDS * t, 0) - facing.Unit * 1.2
+	root.CFrame = CFrame.lookAt(at, at + facing)
+	root.AssemblyLinearVelocity = Vector3.zero
+	model:SetAttribute("Climbing", true)
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.PlatformStand = true
+	end
+end
+
+local function letGo(model: Model?)
+	if not model then
+		return
+	end
+	model:SetAttribute("Climbing", nil)
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.PlatformStand = false
+	end
+end
+
 function ExtractionService.step(now: number)
 	for _, site in sites do
 		local inside = insideOf(site.part)
+		local climbing = site.point.climber
+		local climbModel = climbing and climbing.combatant and climbing.combatant.model
+		if site.kind == "rope_climb" and climbing and not table.find(inside, climbing) then
+			table.insert(inside, climbing) -- they're up the rope, above the zone
+		end
 		local events = Extraction.step(site.point, inside, now)
 		for _, ev in events do
 			if ev.kind == "extracted" then
@@ -146,6 +191,13 @@ function ExtractionService.step(now: number)
 				RaidPlayers.notify(climber.player, "You were knocked off the rope.")
 			end
 			lastHp[climber] = hp
+		end
+		if site.kind == "rope_climb" then
+			if site.point.climber then
+				holdOnRope(site, now)
+			elseif climbModel and climbModel.Parent then
+				letGo(climbModel) -- knocked off: they fall back down
+			end
 		end
 		site.part:SetAttribute("State", site.point.state)
 		site.part:SetAttribute("Remaining", math.ceil(Extraction.remaining(site.point, now)))

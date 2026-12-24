@@ -13,6 +13,8 @@ return table.freeze({
 	}),
 	-- Respawn with a fresh kit after death or extraction (playtest only; the real raid has no respawns).
 	RespawnForTesting = true,
+	-- New players start in the Town Square and enter the dungeon through the raid gate.
+	StartInTown = true,
 	RespawnDelayS = 8,
 	StudsPerMetre = 3.5,
 	LootRange = 10, -- studs; server rejects loot requests from further away

@@ -61,8 +61,9 @@ return function(T)
 		T.eq(d.health, d.maxHealth - SWORD)
 	end)
 
-	T.test("C3: parry at 140 ms before impact succeeds, 160 ms fails", function()
-		for _, case in { { 140, "parried" }, { 160, "blocked" } } do
+	T.test("C3: a block raised within the perfect-block window parries, just outside it blocks", function()
+		local w = rules.p.parry_window_ms
+		for _, case in { { w - 10, "parried" }, { w + 10, "blocked" } } do
 			local a, d = warrior(), warrior()
 			local active = swingAt(a, "sword_heavy", 0)
 			assert(Combat.startBlock(d, rules, active - case[1]))
@@ -74,6 +75,48 @@ return function(T)
 		hit(a, d, active)
 		T.eq(a.phase, "stagger", "a parried attacker is staggered")
 		T.eq(a.phaseEnd, active + rules.attacks.parry.stagger_ms)
+	end)
+
+	T.test("a perfect block earns a riposte: faster wind-up, more damage, once", function()
+		local a, d = warrior(), warrior()
+		local active = swingAt(a, "sword_heavy", 0)
+		Combat.startBlock(d, rules, active - 50)
+		T.eq(hit(a, d, active).kind, "parried")
+		T.eq(d.riposteUntil, active + rules.p.riposte_window_ms)
+		Combat.stopBlock(d, rules, active + 10)
+		local light = rules.attacks.sword_light
+		local t = active + 20
+		assert(Combat.startAttack(d, rules, "sword_light", t))
+		T.eq(d.phaseEnd, t + light.windup_ms * rules.p.riposte_windup_mult, "riposte winds up faster")
+		local strike = t + light.windup_ms * rules.p.riposte_windup_mult
+		local before = a.health
+		local r = Combat.resolveHit(
+			rules,
+			d,
+			a,
+			{ weaponDamage = SWORD, zone = "torso", direction = "left", inFront = false, now = strike }
+		)
+		T.eq(r.kind, "hit")
+		local expected = SWORD
+			* light.damage_mult
+			* rules.p.riposte_damage_mult
+			* (1 - Combat.armorReduction(rules, a.armor))
+		T.ok(math.abs((before - a.health) - expected) < 1e-6, "riposte hits harder")
+		-- the next attack is an ordinary one
+		local later = strike + 5000
+		assert(Combat.startAttack(d, rules, "sword_light", later))
+		T.eq(d.phaseEnd, later + light.windup_ms)
+	end)
+
+	T.test("a riposte window runs out", function()
+		local a, d = warrior(), warrior()
+		local active = swingAt(a, "sword_heavy", 0)
+		Combat.startBlock(d, rules, active - 50)
+		hit(a, d, active)
+		Combat.stopBlock(d, rules, active + 10)
+		local t = active + rules.p.riposte_window_ms + 1
+		assert(Combat.startAttack(d, rules, "sword_light", t))
+		T.eq(d.phaseEnd, t + rules.attacks.sword_light.windup_ms)
 	end)
 
 	T.test("blocks stop damage from the front only and drain stamina", function()

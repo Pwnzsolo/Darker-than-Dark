@@ -31,8 +31,9 @@ function SwingTiming.progress(m: Model): (string, number, number)
 	end
 	local elapsed = now - s.at
 	local a = attackOf(m)
+	local riposte = if m:GetAttribute("Riposte") then Db.combat.p.riposte_windup_mult else 1
 	local ms = if a and phase == "windup"
-		then a.windup_ms
+		then a.windup_ms * riposte
 		elseif a and phase == "active" then a.active_ms
 		elseif a and phase == "recovery" then a.recovery_ms
 		else 250

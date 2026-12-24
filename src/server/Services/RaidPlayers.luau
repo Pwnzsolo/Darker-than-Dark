@@ -14,12 +14,15 @@ local Net = require(Shared.Net)
 local Combatants = require(script.Parent.Combatants)
 local Noise = require(script.Parent.Noise)
 local Hollowed = require(Shared.Core.Hollowed)
+local TownSquare = require(script.Parent.Parent.TownSquare)
 
 export type RaidPlayer = {
 	player: Player,
 	inventory: Inventory.Inventory,
 	combatant: Combatants.Combatant?,
-	state: "alive" | "dead" | "extracted",
+	state: "alive" | "dead" | "extracted" | "town",
+	place: "town" | "raid", -- where the next character spawns
+	stash: { Inventory.Item }, -- what this player extracted this session (saving needs publishing)
 	attackWasHeld: boolean,
 	nextStep: number,
 	speed: number?,
@@ -151,7 +154,75 @@ local function giveKit(inv: Inventory.Inventory)
 	end
 end
 
+-- Back to the Town Square after a raid ends (extracted or dead).
+local function sendToTown(rp: RaidPlayer, delay: number)
+	rp.place = "town"
+	task.delay(delay, function()
+		if rp.player.Parent then
+			rp.player:LoadCharacter()
+		end
+	end)
+end
+
+-- A character in town: no fighting, no kit; it stands by the fountain.
+local function inTown(rp: RaidPlayer, character: Model)
+	rp.state = "town"
+	rp.combatant = nil
+	rp.inventory = Inventory.new(Db.items, Db.classes[Config.Class])
+	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+	if root then
+		character:PivotTo(TownSquare.arrival())
+	end
+	RaidPlayers.refresh(rp)
+end
+
+-- The raid gate: the next character starts in the dungeon with a fresh kit.
+function RaidPlayers.enterRaid(player: Player)
+	local rp = byPlayer[player]
+	if rp and rp.state == "town" then
+		rp.place = "raid"
+		player:LoadCharacter()
+	end
+end
+
+local STALL_SOON = {
+	merchant = "The merchant opens soon: buying and selling loot.",
+	crafter = "The crafter opens soon: bags, potions and belt items.",
+	smith = "The smith opens soon: repairs and upgrades.",
+	party = "The party board opens soon: form a party of up to 4.",
+}
+
+-- A Town Square stall. Only the stash has anything yet, and only for this session.
+function RaidPlayers.stall(player: Player, id: string)
+	local rp = byPlayer[player]
+	if not rp then
+		return
+	end
+	if id == "stash" then
+		local value = 0
+		for _, it in rp.stash do
+			local t = Db.items.templates[it.templateId]
+			local r = Db.rarities[it.rarity]
+			value += (t and t.base_value or 0) * it.quantity * (if r then r.value_mult else 1)
+		end
+		RaidPlayers.notify(
+			player,
+			string.format(
+				"Your stash holds %d items worth %d gold (kept until you leave).",
+				#rp.stash,
+				math.floor(value)
+			)
+		)
+	else
+		RaidPlayers.notify(player, STALL_SOON[id] or "Opens soon.")
+	end
+end
+
 local function onCharacter(rp: RaidPlayer, character: Model)
+	if rp.place == "town" then
+		inTown(rp, character)
+		return
+	end
 	local class = Db.classes[Config.Class]
 	rp.inventory = Inventory.new(Db.items, class)
 	giveKit(rp.inventory)
@@ -174,13 +245,7 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 				RaidPlayers.onDeath(rp, character)
 			end
 			RaidPlayers.notify(rp.player, "You died. Everything you carried stays on your body.")
-			if Config.RespawnForTesting then
-				task.delay(Config.RespawnDelayS, function()
-					if rp.player.Parent then
-						rp.player:LoadCharacter()
-					end
-				end)
-			end
+			sendToTown(rp, Config.RespawnDelayS)
 		end,
 	}
 	rp.combatant = c
@@ -205,13 +270,10 @@ function RaidPlayers.extract(rp: RaidPlayer): { Inventory.Item }
 		Combatants.remove(c.model)
 		c.model:Destroy()
 	end
-	if Config.RespawnForTesting then
-		task.delay(Config.RespawnDelayS, function()
-			if rp.player.Parent then
-				rp.player:LoadCharacter()
-			end
-		end)
+	for _, it in items do
+		table.insert(rp.stash, it)
 	end
+	sendToTown(rp, 1.5)
 	return items
 end
 
@@ -291,6 +353,8 @@ function RaidPlayers.start()
 			inventory = Inventory.new(Db.items, Db.classes[Config.Class]),
 			combatant = nil,
 			state = "alive",
+			place = if Config.StartInTown then "town" else "raid",
+			stash = {},
 			attackWasHeld = false,
 			nextStep = 0,
 		}

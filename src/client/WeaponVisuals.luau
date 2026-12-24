@@ -78,7 +78,9 @@ local SPEED: { [string]: number } =
 local function poseKey(m: Model): (string, string)
 	local phase = (m:GetAttribute("CombatPhase") :: string?) or "idle"
 	local dir = (m:GetAttribute("SwingDir") :: string?) or "left"
-	if m:GetAttribute("Blocking") then
+	if m:GetAttribute("Climbing") then
+		return "climb", "idle"
+	elseif m:GetAttribute("Blocking") then
 		return "block", "block"
 	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") == "en_bonewright" then
 		return "draw", phase

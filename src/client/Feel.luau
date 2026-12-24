@@ -161,7 +161,9 @@ function Feel.start()
 		elseif kind == "blocked" or kind == "guard_broken" then
 			play(Sounds.block, root)
 		elseif kind == "parried" then
-			play(Sounds.parry, root)
+			-- a perfect block rings: the parry clang plus a low, slowed block for weight
+			play({ id = Sounds.parry.id, volume = 1 }, root, 1.1)
+			play({ id = Sounds.block.id, volume = 0.8 }, root, 0.7)
 		end
 	end)
 

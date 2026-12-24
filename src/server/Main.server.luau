@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Services = script.Parent:WaitForChild("Services")
 local Greybox = require(script.Parent:WaitForChild("Greybox"))
+local TownSquare = require(script.Parent:WaitForChild("TownSquare"))
 local Combatants = require(Services.Combatants)
 local RaidPlayers = require(Services.RaidPlayers)
 local LootService = require(Services.LootService)
@@ -18,6 +19,10 @@ local ProjectileService = require(Services.ProjectileService)
 if workspace:GetAttribute("BuildGreybox") ~= false and not workspace:FindFirstChild("Map") then
 	Greybox.build()
 end
+
+TownSquare.build()
+TownSquare.onEnterRaid = RaidPlayers.enterRaid
+TownSquare.onStall = RaidPlayers.stall
 
 LootService.start()
 ExtractionService.start()

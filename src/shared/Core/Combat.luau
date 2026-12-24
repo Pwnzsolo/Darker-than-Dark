@@ -35,6 +35,10 @@ export type Fighter = {
 	blocking: boolean,
 	blockSince: number,
 
+	-- perfect block (parry): an attack started before riposteUntil is a riposte, faster and harder
+	riposteUntil: number,
+	riposteAttack: any?, -- the attack row of the riposte in progress, if any
+
 	-- set by Core/Abilities
 	casting: boolean, -- no attacks or guard until the cast ends; a stagger or death clears it
 	shield: number, -- damage a Ward still absorbs
@@ -84,6 +88,8 @@ function Combat.newFighter(classRow: any, opts: FighterOpts?): Fighter
 		hitThisSwing = {},
 		blocking = false,
 		blockSince = 0,
+		riposteUntil = -math.huge,
+		riposteAttack = nil,
 		casting = false,
 		shield = 0,
 		shieldUntil = 0,
@@ -164,7 +170,11 @@ function Combat.startAttack(f: Fighter, rules: Rules, attackId: string, now: num
 	f.attack = a
 	f.chain = if chaining then f.chain + 1 else 1
 	f.hitThisSwing = {}
-	enter(f, "windup", now + a.windup_ms)
+	-- the counter after a perfect block winds up faster
+	local riposte = now <= f.riposteUntil
+	f.riposteAttack = if riposte then a else nil
+	f.riposteUntil = if riposte then -math.huge else f.riposteUntil
+	enter(f, "windup", now + a.windup_ms * (if riposte then rules.p.riposte_windup_mult or 1 else 1))
 	return true, nil
 end
 
@@ -296,11 +306,15 @@ function Combat.resolveHit(
 		mult *= rules.p.friendly_fire
 	end
 	local raw = hit.weaponDamage * a.damage_mult * mult
+	if attacker.riposteAttack ~= nil and attacker.riposteAttack == a then
+		raw *= rules.p.riposte_damage_mult or 1
+	end
 
 	if defender.blocking and hit.inFront then
 		if not hit.projectile and now - defender.blockSince <= rules.p.parry_window_ms then
 			local parry = rules.attacks.parry
 			Combat.stagger(attacker, rules, if parry then parry.stagger_ms else 600, now)
+			defender.riposteUntil = now + (rules.p.riposte_window_ms or 0)
 			return { kind = "parried", damage = 0 }
 		end
 		spend(defender, rules, raw * rules.p.block_stamina_per_damage, now)
