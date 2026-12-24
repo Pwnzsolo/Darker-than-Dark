@@ -10,7 +10,7 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
   - Mage: **Resonance**, 6 prepared charges with no regen in combat, restored by meditating in quiet places. Every spell is a decision.
   - Rogue: **Focus**, built while hidden (Unlit) and spent on burst or escape. Rewards patience.
   - Ranger: **Stamina + physical ammo**. Rope and flare arrows are items that must be carried, crafted or looted.
-- **6 abilities per class, 3 equipped.** Exactly one *signature* ability that ties the class to the Light & Dark system.
+- **4 abilities and 1 ultimate equipped (Q E R Z + X), D-031.** Superseded the earlier "6 abilities per class, 3 equipped". Exactly one of the 4 is the *signature* ability that ties the class to the Light & Dark system.
 - **8 perks per class, 4 equipped**, all sidegrades. No perk is strictly better than another.
 - **Equipment rules** come from armour and weapon families: Mage wears cloth only, Rogue cloth/leather, Ranger up to mail, Warrior up to plate. Heavier armour means more noise and slower movement.
 
@@ -49,7 +49,7 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
 Rule: no class should win more than 55% of even 1v1s across all matchups, and each class should beat at least one other class more than 50% of the time.
 
 ## 6. Progression (unlock order)
-Level 1: signature + 2 abilities + 4 perks, which fills every slot. One more ability or perk every 2 levels up to level 15, when everything is unlocked. All unlocks are sidegrades, so a level-15 character has **more options**, not more power.
+Level 1: 4 abilities (including the signature) + 1 ultimate + 4 perks, which fills every slot (D-031, see SPEC_R2_PLAYTEST_ADDITIONS §4). One more ability or perk every 2 levels up to level 15, when everything is unlocked. All unlocks are sidegrades, so a level-15 character has **more options**, not more power.
 
 Rules in `Core/Progression.luau`; numbers in `Data/Classes/xp_curve.csv`, `xp_rules.csv` and `unlocks.csv`:
 - **XP** comes from extracting, from kills (the enemy's `xp`, whether or not the player gets out) and, in a small amount, from dying after a long raid. A crashed raid gives none (D-007).

@@ -45,3 +45,31 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 ## D-027 · Level 1 has a full perk loadout (2026-12-24)
 **Decision:** a new class starts with its signature, 2 abilities and **4 perks**, filling every perk slot, so it is never weaker than a levelled one. The remaining 7 unlocks fall one each on levels 3, 5, ..., 15, so everything is unlocked at the cap. Updates SPEC_CLASSES §6 (was "2 perks"). Keeps progression to sidegrades only.
 **Status:** Accepted (Lead, from the K-8 review)
+
+## D-028 · Playtest fixes first (2026-12-24)
+**Decision:** from Michael's first playtest, fix what was played before adding features: hits and tracking through walls, the rope, windows closing with the menu, tooltips at the cursor, and a noticeable perfect block. Everything is specified in `docs/specs/SPEC_R2_PLAYTEST_ADDITIONS.md`.
+**Status:** Accepted (Creative Director)
+
+## D-029 · Controls and rebinding (2026-12-24)
+**Decision:** abilities on Q E R Z, ultimate on X, potion belt on 1-5, dodge on C, interact moves from E to F, extraction from F to G. All PC keys can be rebound and are saved with the profile; mobile uses on-screen buttons. Esc stays the Roblox menu (Roblox doesn't allow blocking it); opening it closes game windows.
+**Status:** Accepted (Creative Director asked for QERZX and rebinding; key details by Lead)
+
+## D-030 · Dodge roll (2026-12-24)
+**Decision:** add a dodge roll with brief invulnerability, stamina cost and cooldown; heavier armour rolls shorter.
+**Status:** Accepted (Creative Director)
+
+## D-031 · Four abilities and an ultimate per class (2026-12-24)
+**Decision:** each class has 4 ability slots and 1 ultimate, all filled at level 1; levels unlock alternatives (sidegrades). Replaces "6 abilities, 3 equipped" in SPEC_CLASSES and updates D-027's starting set.
+**Status:** Accepted (Creative Director)
+
+## D-032 · Potion belt, keyring and bags (2026-12-24)
+**Decision:** a 5-slot potion belt is its own container used with keys 1-5; keys live on a keyring that takes no bag space and is used automatically; bags are found, crafted or bought. Belt and keyring contents drop on death.
+**Status:** Accepted (Creative Director)
+
+## D-033 · Town Square hub (2026-12-24)
+**Decision:** extraction takes players to a Town Square with stash, merchants, crafting, smith, party board and the raid gate. First built in the same place as the dungeon so it works unpublished; separate places and saved progress need a published experience, which waits on the Roblox group (D-023).
+**Status:** Accepted (Creative Director)
+
+## D-034 · Ancestry instead of races (2026-12-24)
+**Decision:** players use their own Roblox avatars, so there are no races. A character's ancestry (up to three lineages with shares) gives small, free gameplay bonuses and appearance options. Bonuses are never sold. Every ancestry has free baseline looks; unique premium appearance options may be sold later, around publishing. No monetization is built now.
+**Status:** Accepted (Creative Director, 2026-12-24: "yes and there will be free appearance options baseline but later after the game is published or right before we can add some really awesome unique ones")

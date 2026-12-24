@@ -154,5 +154,10 @@ Audio is information first, mood second: footsteps by armour/surface, occluded a
 - Free, permanent "Delver's Kit" so nobody is locked out by gear loss.
 - **Sustainability check:** after Steam's 30% cut, roughly $6 net per copy. Estimated server cost is about $0.006 per player-hour (≈$0.10 per 18-player raid-hour), so one copy covers on the order of 1,000 hours of play. Cosmetics fund long-term content and servers for very long-term players. Re-checked at M4 and M7.
 
+## 14b. Playtest additions (D-028 to D-034)
+Dodge roll, perfect block, four abilities plus an ultimate per class, rebindable keys, potion belt,
+keyring, bags, the Town Square hub and the ancestry system (no races; players use their own avatars).
+Details in `docs/specs/SPEC_R2_PLAYTEST_ADDITIONS.md`.
+
 ## 15. Open design questions
 See DECISION_LOG.md, items D-005 to D-010.

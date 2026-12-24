@@ -1,6 +1,6 @@
 # Partner agent brief (KnightShyft Studios account)
 
-Version 1.4 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
+Version 1.5 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
 
 You are a second Claude agent helping build **Lewter** (WIP title), an original multiplayer PvPvE
 extraction looter on **Roblox**. Michael (Creative Director) asked for you to take work that does
@@ -56,7 +56,7 @@ A task is done when its spec tests cover the behaviour described below and CI is
 
 ## 4. Your tasks, in priority order
 
-K-1 to K-9 are done and approved. Continue with K-10, then K-11 (section 6.4). Open one PR
+K-1 to K-9 are done and approved. **Work through section 6.5 next: K-12 to K-17, then K-10 and K-11.** Open one PR
 per task, and say in the PR what the Lead needs to wire up in game.
 
 ### K-1 · Procedural raid layout generator (`src/shared/Core/Layout.luau`)
@@ -251,3 +251,75 @@ Write them like K-2 (`new`, `step(...) -> Intent`, data in `ai_rules.csv` and `a
 - Add `layout_packs.csv` rows so the layout can place elites in larger halls (weights low).
 - Tests: each behaviour, including edge cases. Note that the Lead wires these into the game
   afterwards, so state clearly what the server must supply each think.
+
+### 6.5 New work from Michael's first playtest (2026-12-24)
+
+Michael played the build and asked for a lot of new systems. The design is in
+**`docs/specs/SPEC_R2_PLAYTEST_ADDITIONS.md`** (read it first) and decisions D-028 to D-034. You build
+the rules and data; the Lead fixes the played problems and wires everything into Studio.
+**New order: K-12, K-13, K-14, K-15, K-16, K-17, then K-10 (now also covering the new profile
+fields) and K-11.** One PR per task, as before. Don't edit `Core/Combat.luau` for these unless a
+task says so; the Lead is changing parry in it now.
+
+### K-12 · Abilities v2: four plus an ultimate (`Core/Abilities.luau`, `abilities.csv`, `effects.csv`)
+
+- Each class gets 4 ability slots and 1 ultimate (spec §4). Design **4 starting abilities and 1
+  ultimate per class** (keep the signature and the best existing ones; existing extras become
+  unlockable alternatives), plus at least one alternative ultimate per class for later levels.
+  Original names and effects; class-appropriate; no pure damage-multiplier ultimates.
+- Add an `ultimate` flag (or `slot` column) to `abilities.csv`, and ultimate charge rules: charge
+  from damage dealt and taken and slowly over time, reset on death, not carried between raids
+  (`class_rules.csv`). Pure functions in `Abilities` for gaining, reading and spending charge.
+- Update `Core/Progression.luau` and `Core/HubModel.luau` picks for 4 + 1 slots at level 1 and
+  unlocks of alternatives; update `unlocks.csv` and SPEC_CLASSES §6. Tests for all of it.
+
+### K-13 · Dodge roll rules (`Core/Dodge.luau`, numbers in `combat_rules.csv`)
+
+`Dodge.try(state, fighter, rules, dir, armorWeightClass, now)` -> ok/why, with stamina cost,
+cooldown, invulnerability window (`Dodge.invulnerable(state, now)`), roll distance and duration
+scaled by armour weight class, and refusals while attacking, casting, staggered or out of stamina.
+Return the roll path as plain data (start, direction, distance, duration) for the server to move
+the character. The Lead adds the hook in Combat. Tests for every rule and edge.
+
+### K-14 · Potion belt, keyring and bags (`Core/Belt.luau`, `Core/Keyring.luau`, data)
+
+- Belt: 5 slots, one item kind per slot, stacks up to a per-item `belt_stack` (new column in
+  `item_templates.csv`, only for belt-flagged items); add, remove, move between bag and belt, use
+  from slot n (returns the item to consume). Belt and keyring contents must go through the item
+  ledger like everything else (`Core/RaidLedger.luau`, `Core/Inventory.luau`): they count for
+  weight, drop with the body, extract with the player. Extend those modules as needed, with tests
+  that the ledger stays exact.
+- Keyring: holds key items with no grid space; `Keyring.find(ring, lockId)` and consuming keys
+  that are single-use. Add key templates (chest key, door key, lower-level key) and a `lock`
+  concept in data that chests and doors refer to.
+- Bags: add more bags to `bags.csv` (at least a belt pouch-sized bag and a large frame pack), loot
+  table rows to find them, and mark which can be crafted or bought (used by K-17).
+- A few potion templates if missing (health, stamina, antidote), with belt stack sizes.
+
+### K-15 · Keybinds (`Core/Keybinds.luau`)
+
+Pure model of spec §2: action list with PC and gamepad defaults, `bind(map, action, key)` that
+refuses reserved keys and reports a conflict to swap, `reset`, and `encode`/`decode` for saving
+in the profile (keys as strings, since Core can't use Enum). Tests.
+
+### K-16 · Ancestry (`Core/Ancestry.luau`, `Data/Classes/ancestries.csv`)
+
+Spec §7. Up to 3 lineages with shares that sum to 100 (in steps of 25); bonuses scale by share;
+validate and compute the combined bonus table; list the appearance options a lineage unlocks
+(ids only, tagged `free` or `premium`; premium options are cosmetic only and nothing sells
+anything yet). Balance so no lineage is a clear best pick; explain the numbers in
+`docs/balance/`. Tests.
+
+### K-17 · Town economy and parties (`Core/Merchant`, `Core/Crafting`, `Core/Upgrade`, `Core/Party`)
+
+- Merchant: buy and sell prices from item value and rarity, a sell-price cut, vendor stock lists
+  per merchant in data, refreshing on a timer. Crafting: recipes in data (bags, potions, belt
+  items), checking and consuming materials and gold. Upgrade: repair costs and the smith's
+  upgrades, which must stay within the item's affix budget (no power beyond found gear).
+- Party: create, invite, accept, leave, kick, leader hand-off, max 4, ready check for the raid gate.
+- Everything goes through the ledger so gold and items are never created or lost by mistake. Tests.
+
+### K-10 (updated) · Profile v2
+
+Do this after K-17, as **one** profile version bump covering: saved loadouts (as before),
+ancestry, keybinds, ultimate/ability picks, and belt/keyring contents in the stash.
