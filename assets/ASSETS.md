@@ -74,3 +74,25 @@ DailySoundsFX states the bell is synthesized from scratch. The origin of YuvoNet
 | 10284047509, 14906001568, 13154785182 | Shields | Plain disc, poor quality, broken |
 | 5078189267 | Broadsword | Not needed |
 | Various | Sounds named after Silksong, Team Fortress 2, Limbus Company and others | Taken from other games |
+
+## Light fixtures (`assets/lights/`) - our own work, no store assets
+
+Built by `tools/build_lights.luau`; change the script and run `lune run tools/build_lights` rather than editing
+the files by hand. Plain parts plus Roblox's built-in particle textures. No scripts, no sounds, nothing uploaded.
+
+| File | Goes on | Parts | Light range / brightness | Shadows |
+|---|---|---|---|---|
+| wall_torch.rbxm | wall | 12 | 20 / 1.3 | yes |
+| wall_sconce_iron.rbxm | wall | 14 | 19 / 1.2 | yes |
+| hanging_lantern.rbxm | ceiling, hangs 5.1 studs | 28 | 22 / 1.3 | yes |
+| chandelier.rbxm | ceiling, hangs 4.6 studs, 4.8 wide | 39 | 30 / 1.6 | yes |
+| candle_cluster.rbxm | table or floor | 15 | 11 / 0.9 | no |
+| candelabra.rbxm | floor, 5 studs tall | 28 | 18 / 1.1 | yes |
+| brazier_bowl.rbxm | floor, the only one that blocks movement | 28 | 26 / 1.8 | yes |
+| glow_crystal.rbxm | floor | 25 | 18 / 1.2 | no |
+| glow_mushrooms.rbxm | floor | 13 | 13 / 0.9 | no |
+
+- Pivot = PrimaryPart `Mount`, the point touching the surface. Wall pieces face -Z into the room.
+- To recolour, tint parts named `Flame` and `Glass`, the PointLight `Light`, and the `Fire` and `Embers` emitters.
+- Lights are not tagged "Flicker"; tag the fire ones in code and leave the crystal and mushrooms steady.
+- Previews: `preview-gallery.jpg`, `preview-wall-torches.jpg`, `preview-colours.jpg` (six example colours).
