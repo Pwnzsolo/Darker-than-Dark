@@ -18,8 +18,9 @@ func TestProgressionValidatorCatchesBadData(t *testing.T) {
 		{func(d *Data) *Table { return d.XpRules }, 0, "param", "extract", "extraction_xp must be"},
 		{func(d *Data) *Table { return d.Unlocks }, 0, "unlock", "mag_kindle", "warrior has no ability or perk"},
 		{func(d *Data) *Table { return d.Unlocks }, 0, "unlock", "war_brace", "war_brace is listed twice"},
+		{func(d *Data) *Table { return d.Unlocks }, 0, "unlock", "war_brace", "war_hold_the_line never opens"},
 		{func(d *Data) *Table { return d.Unlocks }, 0, "level", "3", "warrior must start with its signature"},
-		{func(d *Data) *Table { return d.Unlocks }, 5, "level", "4", "opens 0 things at level 3"},
+		{func(d *Data) *Table { return d.Unlocks }, 7, "level", "4", "opens 0 things at level 3"},
 		{func(d *Data) *Table { return d.ProfileRules }, 2, "value", "20", "has 15 levels, want 20"},
 	} {
 		d, err := Load("../../../Data")

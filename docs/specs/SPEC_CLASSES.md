@@ -49,11 +49,11 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
 Rule: no class should win more than 55% of even 1v1s across all matchups, and each class should beat at least one other class more than 50% of the time.
 
 ## 6. Progression (unlock order)
-Level 1: signature + 2 abilities + 2 perks. One more ability or perk every 2 levels up to level 15. All unlocks are sidegrades, so a level-15 character has **more options**, not more power.
+Level 1: signature + 2 abilities + 4 perks, which fills every slot. One more ability or perk every 2 levels up to level 15, when everything is unlocked. All unlocks are sidegrades, so a level-15 character has **more options**, not more power.
 
 Rules in `Core/Progression.luau`; numbers in `Data/Classes/xp_curve.csv`, `xp_rules.csv` and `unlocks.csv`:
 - **XP** comes from extracting, from kills (the enemy's `xp`, whether or not the player gets out) and, in a small amount, from dying after a long raid. A crashed raid gives none (D-007).
-- **Slots never grow with level:** 3 abilities and 4 perks, always. Levels 3 and 5 unlock perks, so a new class has something for every slot by level 5.
+- **Slots never grow with level:** 3 abilities and 4 perks, always. A new class can fill them all (D-027).
 - **A loadout** holds unlocked abilities and perks of its own class, each once, from at most 2 paths.
 
 ## 7. Ability rules (`Core/Abilities.luau`)

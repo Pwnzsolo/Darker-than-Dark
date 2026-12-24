@@ -99,7 +99,7 @@ return function(T)
 		T.eq(#events, 2)
 		T.eq(events[1].level, 2)
 		T.eq(events[2].level, 3)
-		T.eq(events[2].unlocked[1], "mag_lantern_soul")
+		T.eq(events[2].unlocked[1], "mag_wildfire")
 		T.eq(out.classes.mage.xp, 1600 - curve[1].xp_to_next - curve[2].xp_to_next)
 		T.eq(p.classes.mage.level, 1, "the original is left alone")
 		T.eq(p.classes.mage.xp, 0)
@@ -139,17 +139,18 @@ return function(T)
 			for level = 1, MAX do
 				local have = Progression.unlocked(class.id, level, db)
 				local total = #have.abilities + #have.perks
-				T.eq(total, 5 + (level - 1) // 2, class.id .. " at level " .. level)
+				T.eq(total, 7 + (level - 1) // 2, class.id .. " at level " .. level)
 				T.ok(total >= before, "nothing is taken away")
 				before = total
 				if level == 1 then
 					T.eq(#have.abilities, 3, "signature and 2 abilities")
-					T.eq(#have.perks, 2)
+					T.eq(#have.perks, 4)
 					T.eq(rules.abilities[have.abilities[1]].class, class.id)
 				end
 			end
 			local all = Progression.unlocked(class.id, MAX, db)
 			T.eq(#all.abilities, 6, "every ability is open by the cap")
+			T.eq(#all.perks, 8, "and every perk")
 			local signatures = 0
 			for _, id in Progression.unlocked(class.id, 1, db).abilities do
 				signatures += rules.abilities[id].signature
@@ -172,11 +173,11 @@ return function(T)
 				tooMany = table.move(have.perks, 1, class.perk_slots + 1, 1, {})
 				T.eq((select(2, Progression.validLoadout(class.id, level, {}, tooMany, db))), "too many")
 			end
-			-- By level 5 every slot can be filled.
-			local five = Progression.unlocked(class.id, 5, db)
-			T.eq(#five.abilities, class.ability_slots)
-			T.eq(#five.perks, class.perk_slots)
-			local ok, err = Progression.validLoadout(class.id, 5, five.abilities, five.perks, db)
+			-- A new class can fill every slot, so it is never weaker (D-027).
+			local new = Progression.unlocked(class.id, 1, db)
+			T.eq(#new.abilities, class.ability_slots)
+			T.eq(#new.perks, class.perk_slots)
+			local ok, err = Progression.validLoadout(class.id, 1, new.abilities, new.perks, db)
 			T.ok(ok, err)
 		end
 	end)
@@ -188,9 +189,9 @@ return function(T)
 			return err
 		end
 		T.eq(why("warrior", 1, {}, {}), nil, "empty slots are allowed")
-		T.eq(why("warrior", 14, { "war_brace" }, {}), "locked war_brace")
-		T.eq(why("warrior", 15, { "war_brace" }, {}), nil)
-		T.eq(why("warrior", 2, {}, { "war_iron_skin" }), "locked war_iron_skin")
+		T.eq(why("warrior", 12, { "war_brace" }, {}), "locked war_brace")
+		T.eq(why("warrior", 13, { "war_brace" }, {}), nil)
+		T.eq(why("warrior", 2, {}, { "war_unbreakable" }), "locked war_unbreakable")
 		T.eq(why("warrior", 15, { "mag_ward" }, {}), "mag_ward belongs to another class")
 		T.eq(why("warrior", 15, { "war_iron_skin" }, {}), "unknown war_iron_skin", "a perk is not an ability")
 		T.eq(why("warrior", 15, { "war_cleave", "war_cleave" }, {}), "duplicate war_cleave")

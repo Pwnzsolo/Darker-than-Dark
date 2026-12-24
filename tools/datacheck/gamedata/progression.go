@@ -5,11 +5,11 @@ import "fmt"
 // Unlocks at level 1 besides the signature ability (SPEC_CLASSES section 6).
 const (
 	StartAbilities = 2
-	StartPerks     = 2
+	StartPerks     = 4
 )
 
 // validateProgression checks the XP curve and that every class unlocks what SPEC_CLASSES section 6 says:
-// the signature, 2 abilities and 2 perks at level 1, then one more thing every 2 levels.
+// the signature, 2 abilities and 4 perks at level 1, then one more thing every 2 levels until nothing is left.
 func (d *Data) validateProgression() []string {
 	var errs []string
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
@@ -87,6 +87,11 @@ func (d *Data) validateProgression() []string {
 			if level < 1 || level > maxLevel || level%2 == 0 {
 				bad("unlocks: %s cannot open at level %s", id, u["level"])
 			}
+		}
+	}
+	for id := range kind {
+		if !seen[id] {
+			bad("unlocks: %s never opens", id)
 		}
 	}
 	for _, c := range d.Classes.Rows {
