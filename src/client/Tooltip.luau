@@ -5,6 +5,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Screen = require(script.Parent:WaitForChild("Screen"))
+
 local Tooltip = {}
 
 local FONT = Enum.Font.Merriweather
@@ -106,7 +108,7 @@ function Tooltip.show(button: GuiObject, text: string, color: Color3?)
 	b.Visible = b.Text ~= ""
 	owner = button
 	touchAt = nil
-	if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
+	if Screen.touch() then
 		touchAt = button.AbsolutePosition + button.AbsoluteSize / 2 + GuiService:GetGuiInset()
 	end
 	f.Visible = true

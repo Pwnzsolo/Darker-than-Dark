@@ -10,7 +10,8 @@ const MaxLockdown = 2.0
 
 var effectWhen = set("cast", "active", "hit", "zone", "trap", "next_shot")
 var effectKinds = set("damage", "buff", "debuff", "control", "resource", "world")
-var requiredClassRules = []string{"hit_interrupt_cast_ms", "unlit_focus_per_s", "armed_shot_s", "max_traps", "max_paths"}
+var requiredClassRules = []string{"hit_interrupt_cast_ms", "unlit_focus_per_s", "armed_shot_s", "max_traps", "max_paths",
+	"ult_charge_per_s", "ult_charge_per_damage_dealt", "ult_charge_per_damage_taken"}
 
 // validateEffects checks that every ability does something and that its effects suit its kind.
 func (d *Data) validateEffects() []string {

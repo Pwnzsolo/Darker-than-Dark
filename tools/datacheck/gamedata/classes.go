@@ -7,7 +7,9 @@ import "fmt"
 const (
 	AttributeBudget   = 75
 	AbilitiesPerClass = 6
+	UltimatesPerClass = 2
 	PerksPerClass     = 8
+	UltimateCost      = 100 // a full charge, in percent
 )
 
 var attributes = []string{"might", "agility", "will", "vigor", "wits"}
@@ -106,6 +108,7 @@ func (d *Data) validateClasses() []string {
 	}
 
 	count := map[string]int{}
+	ults := map[string]int{}
 	sig := map[string]int{}
 	ids := map[string]bool{}
 	for _, a := range d.Abilities.Rows {
@@ -118,12 +121,22 @@ func (d *Data) validateClasses() []string {
 			bad("abilities: %s has unknown class %q", a["id"], cid)
 			continue
 		}
-		count[cid]++
+		if a["slot"] != "ability" && a["slot"] != "ultimate" {
+			bad("abilities: %s has invalid slot %q", a["id"], a["slot"])
+		}
+		if a["slot"] == "ultimate" {
+			ults[cid]++
+			if a["cost_resource"] != "charge" || a.Int("cost") != UltimateCost || a["signature"] == "1" {
+				bad("abilities: %s is an ultimate, so it must cost %d charge and not be a signature", a["id"], UltimateCost)
+			}
+		} else {
+			count[cid]++
+		}
 		sig[cid] += a.Int("signature")
 		if !validPaths[cid][a["path"]] {
 			bad("abilities: %s has invalid path %q for %s", a["id"], a["path"], cid)
 		}
-		if a["cost_resource"] != classes[cid]["resource"] && a["cost_resource"] != "ammo" && a["cost_resource"] != "stamina" {
+		if a["slot"] != "ultimate" && a["cost_resource"] != classes[cid]["resource"] && a["cost_resource"] != "ammo" && a["cost_resource"] != "stamina" {
 			bad("abilities: %s costs %s but %s uses %s", a["id"], a["cost_resource"], cid, classes[cid]["resource"])
 		}
 		if a.Float("cooldown_s") <= 0 {
@@ -148,6 +161,9 @@ func (d *Data) validateClasses() []string {
 	for cid := range classes {
 		if count[cid] != AbilitiesPerClass {
 			bad("abilities: %s has %d abilities, want %d", cid, count[cid], AbilitiesPerClass)
+		}
+		if ults[cid] != UltimatesPerClass {
+			bad("abilities: %s has %d ultimates, want %d", cid, ults[cid], UltimatesPerClass)
 		}
 		if sig[cid] != 1 {
 			bad("abilities: %s has %d signature abilities, want 1", cid, sig[cid])
