@@ -1,25 +1,33 @@
-id,class,name,path,signature,kind,cost_resource,cost,cooldown_s,cast_ms,range_m,radius_m,duration_s,noise,light,description
-war_hold_the_line,warrior,Hold the Line,any,1,stance,stamina,8,6,300,0,4,0,1,none,Plant your feet: you take 20% less damage and allies within 4 m behind you take 30% less. Drains 8 stamina/s; cannot move faster than a walk.
-war_shield_charge,warrior,Shield Charge,bulwark,0,dash,stamina,30,14,150,8,0,0,2,none,Charge up to 8 m with shield raised; the first enemy hit is staggered for 700 ms and knocked back.
-war_brace,warrior,Brace,bulwark,0,interact,stamina,20,30,1200,1.5,0,20,1,none,Bar a door shut for 20 s. Enemies must break it (300 HP) or find another route.
-war_war_cry,warrior,War Cry,bulwark,0,instant,stamina,25,35,400,0,10,6,3,none,Monsters within 10 m switch their attention to you for 6 s; allies in range regain 20 stamina.
-war_cleave,warrior,Cleave,reaver,0,buff,stamina,20,18,0,0,0,8,1,none,For 8 s your heavy attacks hit every target in the swing arc and deal 25% more damage.
-war_bloodrush,warrior,Bloodrush,reaver,0,buff,stamina,15,40,0,0,0,8,1,none,For 8 s each melee hit heals you for 3% of max health; each kill extends it by 2 s.
-mag_kindle,mage,Kindle,any,1,cast,resonance,1,8,600,25,6,12,1,create_or_snuff,"Create a floating light at a point for 12 s, or snuff every light source in a 6 m radius. Lights you create burn webs and reveal stealthed enemies."
-mag_firebolt,mage,Firebolt,pyre,0,projectile,resonance,1,2,700,35,1,4,2,brief,"Fire bolt for 30 damage that sets the target burning (4 dmg/s for 4 s). Ignites webs, oil and wooden doors."
-mag_flame_wall,mage,Flame Wall,pyre,0,cast,resonance,2,20,1100,20,6,6,2,area,Raise a 6 m wall of fire for 6 s that blocks sight and burns anything crossing it for 20 damage.
-mag_frost_lance,mage,Frost Lance,frost,0,projectile,resonance,1,4,800,35,1,3,1,none,Ice lance for 24 damage and 40% slow for 3 s. Freezes water into walkable ice for 20 s.
-mag_chain_lightning,mage,Chain Lightning,storm,0,cast,resonance,2,12,900,25,8,0,3,brief,Lightning for 34 damage that jumps to 2 more targets within 8 m. Double damage on wet targets or anyone in mail or plate.
-mag_ward,mage,Ward,any,0,cast,resonance,1,16,700,15,5,8,1,faint,Shield an ally (absorbs 60 damage for 8 s) or project a 5 m dome at a point that blocks projectiles for 8 s.
-rog_unlit,rogue,Unlit,any,1,toggle,focus,0,3,300,0,0,0,0,none,In darkness while moving slowly you become almost invisible. Broken by attacking or by standing in light. Focus builds while Unlit.
-rog_snuff,rogue,Snuff,infiltrator,0,instant,focus,20,20,200,0,8,6,0,snuff,"Extinguish all light within 8 m for 6 s, including torches and lanterns carried by enemies."
-rog_ambush,rogue,Ambush,assassin,0,buff,focus,40,10,0,0,0,4,0,none,Your next attack within 4 s deals 150% bonus damage if made from Unlit or from behind.
-rog_smoke_vial,rogue,Smoke Vial,assassin,0,throw,focus,25,24,400,15,6,8,1,none,"Throw a vial that fills 6 m with smoke for 8 s, blocking all sight and lock-on."
-rog_caltrops,rogue,Caltrops,infiltrator,0,trap,focus,15,18,500,8,2,30,0,none,Scatter caltrops: anyone crossing is slowed 50% for 2 s and makes a loud metallic noise.
-rog_decoy,rogue,Decoy Whistle,infiltrator,0,throw,focus,10,15,300,20,0,3,3,none,Throw a whistle that imitates footsteps and a door creak at the landing point for 3 s. Lures monsters and fools players.
-rng_read_signs,ranger,Read the Signs,any,1,instant,stamina,10,25,500,30,30,10,0,none,"For 10 s you see footprints and blood trails left in the last 60 s within 30 m, coloured by age."
-rng_rope_arrow,ranger,Rope Arrow,any,0,shot,ammo,1,45,900,25,0,90,1,none,Fire a rope arrow into wood or stone overhead to create a private Rope Climb for 90 s. Counts as an extraction route if aimed at an extraction shaft.
-rng_flare_arrow,ranger,Flare Arrow,trapper,0,shot,ammo,1,12,700,40,15,20,2,area,Arrow that lights a 15 m area for 20 s and reveals stealthed enemies inside it.
-rng_snare,ranger,Snare Trap,trapper,0,trap,stamina,15,20,1500,2,1,120,0,none,Place a hidden snare: roots the first enemy for 2 s and silently alerts your team where it triggered.
-rng_pinning_shot,ranger,Pinning Shot,marksman,0,shot,stamina,20,12,600,45,0,3,1,none,Your next arrow slows the target by 50% for 3 s and interrupts casts.
-rng_steady_aim,ranger,Steady Aim,marksman,0,stance,stamina,6,4,0,0,0,0,0,none,"While drawing: zoom in, no sway and +20% damage. Drains 6 stamina/s."
+id,class,name,path,signature,slot,kind,cost_resource,cost,cooldown_s,cast_ms,range_m,radius_m,duration_s,noise,light,description
+war_hold_the_line,warrior,Hold the Line,any,1,ability,stance,stamina,8,6,300,0,4,0,1,none,Plant your feet: you take 20% less damage and allies within 4 m behind you take 30% less. Drains 8 stamina/s; cannot move faster than a walk.
+war_shield_charge,warrior,Shield Charge,bulwark,0,ability,dash,stamina,30,14,150,8,0,0,2,none,Charge up to 8 m with shield raised; the first enemy hit is staggered for 700 ms and knocked back.
+war_brace,warrior,Brace,bulwark,0,ability,interact,stamina,20,30,1200,1.5,0,20,1,none,Bar a door shut for 20 s. Enemies must break it (300 HP) or find another route.
+war_war_cry,warrior,War Cry,bulwark,0,ability,instant,stamina,25,35,400,0,10,6,3,none,Monsters within 10 m switch their attention to you for 6 s; allies in range regain 20 stamina.
+war_cleave,warrior,Cleave,reaver,0,ability,buff,stamina,20,18,0,0,0,8,1,none,For 8 s your heavy attacks hit every target in the swing arc and deal 25% more damage.
+war_bloodrush,warrior,Bloodrush,reaver,0,ability,buff,stamina,15,40,0,0,0,8,1,none,For 8 s each melee hit heals you for 3% of max health; each kill extends it by 2 s.
+war_standfast,warrior,Standfast,bulwark,0,ultimate,instant,charge,100,10,700,0,8,10,3,none,"You and allies within 8 m are shielded for 50 damage for 10 s, and monsters within 8 m turn on you for 5 s."
+war_groundbreaker,warrior,Groundbreaker,reaver,0,ultimate,instant,charge,100,10,800,0,6,0,4,none,"Strike the floor: enemies within 6 m take 30 damage, are thrown back 3 m and staggered for 1.2 s. Heard across the whole floor."
+mag_kindle,mage,Kindle,any,1,ability,cast,resonance,1,8,600,25,6,12,1,create_or_snuff,"Create a floating light at a point for 12 s, or snuff every light source in a 6 m radius. Lights you create burn webs and reveal stealthed enemies."
+mag_firebolt,mage,Firebolt,pyre,0,ability,projectile,resonance,1,2,700,35,1,4,2,brief,"Fire bolt for 30 damage that sets the target burning (4 dmg/s for 4 s). Ignites webs, oil and wooden doors."
+mag_flame_wall,mage,Flame Wall,pyre,0,ability,cast,resonance,2,20,1100,20,6,6,2,area,Raise a 6 m wall of fire for 6 s that blocks sight and burns anything crossing it for 20 damage.
+mag_frost_lance,mage,Frost Lance,frost,0,ability,projectile,resonance,1,4,800,35,1,3,1,none,Ice lance for 24 damage and 40% slow for 3 s. Freezes water into walkable ice for 20 s.
+mag_chain_lightning,mage,Chain Lightning,storm,0,ability,cast,resonance,2,12,900,25,8,0,3,brief,Lightning for 34 damage that jumps to 2 more targets within 8 m. Double damage on wet targets or anyone in mail or plate.
+mag_ward,mage,Ward,any,0,ability,cast,resonance,1,16,700,15,5,8,1,faint,Shield an ally (absorbs 60 damage for 8 s) or project a 5 m dome at a point that blocks projectiles for 8 s.
+mag_false_dawn,mage,False Dawn,any,0,ultimate,cast,charge,100,10,1000,25,20,15,2,area,"Hang a small sun at a point for 15 s. It lights 20 m, reveals anyone hiding and cannot be snuffed."
+mag_winters_hold,mage,Winter's Hold,frost,0,ultimate,cast,charge,100,10,1000,25,8,5,2,faint,"Freeze an 8 m circle: everyone in it is held for 1.5 s, then slowed 50% for 5 s. Water in it turns to ice for 30 s."
+rog_unlit,rogue,Unlit,any,1,ability,toggle,focus,0,3,300,0,0,0,0,none,In darkness while moving slowly you become almost invisible. Broken by attacking or by standing in light. Focus builds while Unlit.
+rog_snuff,rogue,Snuff,infiltrator,0,ability,instant,focus,20,20,200,0,8,6,0,snuff,"Extinguish all light within 8 m for 6 s, including torches and lanterns carried by enemies."
+rog_ambush,rogue,Ambush,assassin,0,ability,buff,focus,40,10,0,0,0,4,0,none,Your next attack within 4 s deals 150% bonus damage if made from Unlit or from behind.
+rog_smoke_vial,rogue,Smoke Vial,assassin,0,ability,throw,focus,25,24,400,15,6,8,1,none,"Throw a vial that fills 6 m with smoke for 8 s, blocking all sight and lock-on."
+rog_caltrops,rogue,Caltrops,infiltrator,0,ability,trap,focus,15,18,500,8,2,30,0,none,Scatter caltrops: anyone crossing is slowed 50% for 2 s and makes a loud metallic noise.
+rog_decoy,rogue,Decoy Whistle,infiltrator,0,ability,throw,focus,10,15,300,20,0,3,3,none,Throw a whistle that imitates footsteps and a door creak at the landing point for 3 s. Lures monsters and fools players.
+rog_nightfall,rogue,Nightfall,infiltrator,0,ultimate,instant,charge,100,10,500,0,20,10,0,snuff,"Every light within 20 m dies and stays out for 10 s. You move 15% faster while it lasts."
+rog_mirrorwalk,rogue,Mirrorwalk,assassin,0,ultimate,instant,charge,100,10,300,0,0,6,1,none,"Vanish from sight for 3 s, even in light, while three copies of you run off in different directions for 6 s. Attacking ends it."
+rng_read_signs,ranger,Read the Signs,any,1,ability,instant,stamina,10,25,500,30,30,10,0,none,"For 10 s you see footprints and blood trails left in the last 60 s within 30 m, coloured by age."
+rng_rope_arrow,ranger,Rope Arrow,any,0,ability,shot,ammo,1,45,900,25,0,90,1,none,Fire a rope arrow into wood or stone overhead to create a private Rope Climb for 90 s. Counts as an extraction route if aimed at an extraction shaft.
+rng_flare_arrow,ranger,Flare Arrow,trapper,0,ability,shot,ammo,1,12,700,40,15,20,2,area,Arrow that lights a 15 m area for 20 s and reveals stealthed enemies inside it.
+rng_snare,ranger,Snare Trap,trapper,0,ability,trap,stamina,15,20,1500,2,1,120,0,none,Place a hidden snare: roots the first enemy for 2 s and silently alerts your team where it triggered.
+rng_pinning_shot,ranger,Pinning Shot,marksman,0,ability,shot,stamina,20,12,600,45,0,3,1,none,Your next arrow slows the target by 50% for 3 s and interrupts casts.
+rng_steady_aim,ranger,Steady Aim,marksman,0,ability,stance,stamina,6,4,0,0,0,0,0,none,"While drawing: zoom in, no sway and +20% damage. Drains 6 stamina/s."
+rng_long_hunt,ranger,The Long Hunt,trapper,0,ultimate,instant,charge,100,10,800,0,35,10,1,none,"For 10 s your team sees every enemy within 35 m who moves faster than a walk, even through walls."
+rng_black_rain,ranger,Black Rain,marksman,0,ultimate,cast,charge,100,10,1000,40,6,5,2,none,"Arrows fall on a 6 m circle for 5 s: anyone inside takes 8 damage a second and is slowed 30%."
