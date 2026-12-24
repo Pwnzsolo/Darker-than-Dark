@@ -13,6 +13,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemModels = require(Shared.ItemModels)
 local Db = require(Shared.Data.Db)
+local Net = require(Shared.Net)
+local SwingTiming = require(script.Parent:WaitForChild("SwingTiming"))
 
 local ViewModel = {}
 
@@ -62,6 +64,9 @@ type State = {
 }
 
 local state: State? = nil
+local hitStopUntil = 0
+local frozenProgress = 0
+local shake = 0
 
 local function bare(p: BasePart)
 	p.Anchored = true
@@ -142,6 +147,39 @@ end
 
 function ViewModel.start()
 	local player = Players.LocalPlayer
+	-- impact feel: a short shake when you land a blow or take one, and a hit-stop on your swing
+	Net.get("CombatFeedback").OnClientEvent
+		:Connect(function(kind: string, _damage: number, target: Instance?, attacker: Instance?)
+			local me = player.Character
+			if not me then
+				return
+			end
+			local now = os.clock()
+			if
+				attacker == me
+				and (kind == "contact" or kind == "hit" or kind == "killed" or kind == "blocked")
+			then
+				if now > hitStopUntil + 0.2 then
+					hitStopUntil = now + 0.06
+				end
+				shake = math.max(shake, 0.25)
+			elseif target == me and (kind == "hit" or kind == "killed" or kind == "guard_broken") then
+				shake = 1
+			elseif target == me and (kind == "blocked" or kind == "parried") then
+				shake = math.max(shake, 0.4)
+			end
+		end)
+	-- camera shake runs in every view, after the camera has updated
+	RunService:BindToRenderStep("LewterShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		if shake > 0.01 then
+			local t = os.clock() * 40
+			local a = shake * 0.012
+			local cam = workspace.CurrentCamera :: Camera
+			cam.CFrame = cam.CFrame
+				* CFrame.Angles(math.noise(t, 1) * a, math.noise(t, 2) * a, math.noise(t, 3) * a)
+			shake = math.max(0, shake - dt * 5)
+		end
+	end)
 	local bobTime = 0
 	RunService:BindToRenderStep("LewterViewModel", Enum.RenderPriority.Camera.Value + 3, function(dt)
 		local character = player.Character
@@ -167,7 +205,24 @@ function ViewModel.start()
 		end
 		local s = state :: State
 		local key, phase = poseKey(character)
-		s.pose = s.pose:Lerp(POSE[key], math.min(1, dt * (SPEED[phase] or 9)))
+		local now = os.clock()
+		local _, _, progress = SwingTiming.progress(character)
+		if phase == "active" then
+			-- sweep along the arc from the wind-up; freeze briefly on contact (hit-stop)
+			local from = string.gsub(key, "^active", "windup")
+			if POSE[from] then
+				if now < hitStopUntil then
+					progress = frozenProgress
+				else
+					frozenProgress = progress
+				end
+				s.pose = POSE[from]:Lerp(POSE[key], SwingTiming.easeOut(progress))
+			else
+				s.pose = s.pose:Lerp(POSE[key], math.min(1, dt * (SPEED[phase] or 9)))
+			end
+		else
+			s.pose = s.pose:Lerp(POSE[key], math.min(1, dt * (SPEED[phase] or 9)))
+		end
 		-- walk bob, stronger when moving fast
 		local speed = (hum.MoveDirection.Magnitude > 0.1 and hum.FloorMaterial ~= Enum.Material.Air) and 1
 			or 0

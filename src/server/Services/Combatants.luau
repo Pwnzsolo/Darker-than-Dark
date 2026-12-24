@@ -197,7 +197,7 @@ local function judge(
 		held = held,
 	})
 	if result.kind ~= "ignored" then
-		table.insert(pendingFeedback, { result.kind, result.damage, target.model })
+		table.insert(pendingFeedback, { result.kind, result.damage, target.model, c.model })
 		Noise.emit(tRoot.Position, Db.ai.hit_noise_m, c.model)
 		if result.kind == "killed" then
 			kill(target, c)
@@ -291,7 +291,7 @@ local function swing(c: Combatant, now: number)
 					blockSince = if target.fighter.blocking then target.fighter.blockSince else nil,
 				})
 				-- contact sound and spark now; the result (damage, block, parry) when judged
-				table.insert(pendingFeedback, { "contact", 0, target.model })
+				table.insert(pendingFeedback, { "contact", 0, target.model, c.model })
 			end
 		else
 			judge(c, target, zone, c.swingDir, c.weaponDamage, now, nil)
@@ -344,7 +344,7 @@ function Combatants.post()
 	local feedbackNow = pendingFeedback
 	pendingFeedback = {}
 	for _, fb in feedbackNow do
-		feedback:FireAllClients(fb[1], fb[2], fb[3])
+		feedback:FireAllClients(fb[1], fb[2], fb[3], fb[4])
 	end
 	local kills = pendingKills
 	pendingKills = {}

@@ -10,6 +10,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemModels = require(Shared.ItemModels)
 local Db = require(Shared.Data.Db)
+local Net = require(Shared.Net)
+local SwingTiming = require(script.Parent:WaitForChild("SwingTiming"))
 
 local WeaponVisuals = {}
 
@@ -23,6 +25,7 @@ type Rig = {
 	waist: Joint?,
 	shoulder: Joint?,
 	lastPhase: string,
+	flinchAt: number?, -- when this character was last hit, for a short recoil
 }
 
 local rigs: { [Model]: Rig } = {}
@@ -30,11 +33,11 @@ local rigs: { [Model]: Rig } = {}
 -- A joint we pose: Motor6D or AnimationConstraint. The eased pose is computed each frame and written
 -- to the joint's Transform inside the simulation step, the only place it sticks on predicted
 -- (Server Authority) characters. Idle poses leave the joint to the normal animations.
-type Joint = { inst: any, current: CFrame, active: boolean }
+type Joint = { inst: any, current: CFrame, active: boolean, extra: CFrame }
 
 local function joint(inst: Instance?): Joint?
 	if inst and (inst:IsA("Motor6D") or inst:IsA("AnimationConstraint")) then
-		return { inst = inst, current = CFrame.new(), active = false }
+		return { inst = inst, current = CFrame.new(), active = false, extra = CFrame.identity }
 	end
 	return nil
 end
@@ -44,7 +47,7 @@ local function applyJoints()
 		for _, j in { rig.waist, rig.shoulder } do
 			if j and j.active then
 				pcall(function()
-					j.inst.Transform = j.current
+					j.inst.Transform = j.current * j.extra
 				end)
 			end
 		end
@@ -197,6 +200,12 @@ local function attach(character: Model)
 end
 
 function WeaponVisuals.start()
+	Net.get("CombatFeedback").OnClientEvent:Connect(function(kind: string, _damage: number, target: Instance?)
+		local rig = target and rigs[target :: any]
+		if rig and (kind == "hit" or kind == "killed" or kind == "guard_broken") then
+			rig.flinchAt = os.clock()
+		end
+	end)
 	local function watch(p: Player)
 		p.CharacterAdded:Connect(attach)
 		if p.Character then
@@ -219,20 +228,41 @@ function WeaponVisuals.start()
 	-- In first person Roblox hides the whole character, held weapon included; ViewModel.luau draws
 	-- the arm and weapon in front of the camera instead.
 	RunService:BindToRenderStep("LewterWeapon", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		local now = os.clock()
 		for m, rig in rigs do
 			local key, phase = poseKey(m)
 			local alpha = math.min(1, dt * (SPEED[phase] or 10))
-			if rig.grip then
-				rig.grip.C0 = rig.grip.C0:Lerp(GRIP[key], alpha)
+			local grip, body = GRIP[key], BODY[key] or BODY.idle
+			-- the strike sweeps along an arc from the wind-up to the follow-through over the active
+			-- window, instead of snapping to one pose
+			local _, _, progress = SwingTiming.progress(m)
+			if phase == "active" and not m:GetAttribute("Monster") then
+				local from = string.gsub(key, "^active", "windup")
+				if GRIP[from] then
+					local t = SwingTiming.easeOut(progress)
+					grip = GRIP[from]:Lerp(GRIP[key], t)
+					local b0 = BODY[from]
+					body = { b0[1]:Lerp(body[1], t), b0[2]:Lerp(body[2], t) }
+					alpha = 1
+				end
 			end
-			local body = BODY[key] or BODY.idle
+			if rig.grip then
+				rig.grip.C0 = rig.grip.C0:Lerp(grip, alpha)
+			end
+			-- recoil when hit: the torso snaps back and recovers over a quarter second
+			local flinch = rig.flinchAt and math.max(0, 1 - (now - rig.flinchAt) / 0.25) or 0
 			for i, j in { rig.waist, rig.shoulder } do
 				if j then
 					j.current = j.current:Lerp(body[i], alpha)
 					-- hand the joint back to animations once the pose has eased out to idle
 					local _, angle = j.current:ToAxisAngle()
-					j.active = not (key == "idle" and math.abs(angle) < 0.02)
+					j.active = flinch > 0 or not (key == "idle" and math.abs(angle) < 0.02)
 				end
+			end
+			if rig.waist then
+				rig.waist.extra = if flinch > 0
+					then A(rad(-18) * flinch, rad(8) * flinch, 0)
+					else CFrame.identity
 			end
 			if rig.trail then
 				rig.trail.Enabled = phase == "active"
