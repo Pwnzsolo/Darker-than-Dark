@@ -11,6 +11,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Db = require(Shared.Data.Db)
 
+local ItemIcon = require(script.Parent.ItemIcon)
+local InventoryUi = require(script.Parent.InventoryUi)
+
 local player = Players.LocalPlayer
 local Hud = {}
 
@@ -105,16 +108,25 @@ end
 
 local function row(list: Instance, it: any, onClick: (() -> ())?)
 	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(1, -8, 0, 30)
+	b.Size = UDim2.new(1, -8, 0, 48)
 	b.BackgroundColor3 = Color3.fromRGB(34, 30, 28)
 	b.BorderSizePixel = 0
 	b.Font = FONT
 	b.TextSize = 16
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	b.TextColor3 = rarityColor(it.rarity)
-	b.Text = "  " .. itemText(it)
+	b.Text = itemText(it)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 56)
+	pad.Parent = b
 	b.AutoButtonColor = onClick ~= nil
 	b.Parent = list
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(46, 46)
+	holder.Position = UDim2.fromOffset(1, 1)
+	holder.Parent = b
+	ItemIcon.create(holder, it)
 	if onClick then
 		b.Activated:Connect(onClick)
 	end
@@ -140,7 +152,7 @@ function Hud.start()
 	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
 	local hint = label(
 		gui,
-		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · E search · F lift · Tab bag · Q close",
+		"LMB attack (hold: heavy) · RMB block · Shift sprint · V view · E search · F lift · Tab inventory · Q close",
 		UDim2.new(0.6, 0, 0, 18),
 		UDim2.new(0.2, 0, 1, -24)
 	)
@@ -148,7 +160,7 @@ function Hud.start()
 	local crosshair = label(gui, "·", UDim2.fromOffset(20, 20), UDim2.new(0.5, -10, 0.5, -10))
 	crosshair.TextTransparency = 0.3
 
-	local lootFrame: Frame, lootList: ScrollingFrame, bagFrame: Frame, bagList: ScrollingFrame
+	local lootFrame: Frame, lootList: ScrollingFrame, bagFrame: Frame
 	local openBox: string? = nil
 	local openBoxPos: Vector3? = nil
 
@@ -184,8 +196,9 @@ function Hud.start()
 		bagFrame.Visible = false
 		setUi()
 	end
-	lootFrame, lootList = panel(gui, "", UDim2.new(0.5, 20, 0.5, -180), closeLoot)
-	bagFrame, bagList = panel(gui, "Your bag", UDim2.new(0.5, -340, 0.5, -180), closeBag)
+	lootFrame, lootList = panel(gui, "", UDim2.new(1, -350, 0.5, -180), closeLoot)
+	local inventory = InventoryUi.create(gui, closeBag)
+	bagFrame = inventory.frame
 
 	local noticeToken = 0
 	Net.get("Notice").OnClientEvent:Connect(function(text: string)
@@ -200,15 +213,7 @@ function Hud.start()
 	end)
 
 	Net.get("InventoryChanged").OnClientEvent:Connect(function(snap)
-		clear(bagList)
-		for slot, it in snap.equipped do
-			row(bagList, { templateId = it.templateId, rarity = it.rarity, quantity = it.quantity })
-			local last = bagList:GetChildren()[#bagList:GetChildren()] :: TextButton
-			last.Text = last.Text .. "   [" .. slot .. "]"
-		end
-		for _, it in snap.bag do
-			row(bagList, it)
-		end
+		inventory.render(snap)
 		weight.Text = string.format("Carrying %.1f kg · bag %dx%d", snap.weightKg, snap.bagW, snap.bagH)
 	end)
 

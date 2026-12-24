@@ -146,6 +146,20 @@ function LootService.rollContainer(tableId: string, tier: string): Inventory.Con
 	return { items = items }
 end
 
+-- Items dropped on the floor: a small sack anyone can pick through.
+function LootService.dropPile(position: Vector3, container: Inventory.Container)
+	local part = Instance.new("Part")
+	part.Name = "DroppedItems"
+	part.Size = Vector3.new(1.4, 1, 1.4)
+	part.Color = Color3.fromRGB(110, 80, 50)
+	part.Material = Enum.Material.Fabric
+	part.Anchored = true
+	part.CanCollide = false
+	part.CFrame = CFrame.new(position.X, position.Y - 2.5, position.Z)
+	part.Parent = workspace
+	register(part, "Dropped items", "Pick up", container)
+end
+
 -- A dead character leaves a body holding everything they carried.
 function LootService.dropBody(name: string, position: Vector3, container: Inventory.Container)
 	local part = Instance.new("Part")

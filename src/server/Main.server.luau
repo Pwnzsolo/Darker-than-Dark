@@ -12,6 +12,7 @@ local RaidPlayers = require(Services.RaidPlayers)
 local LootService = require(Services.LootService)
 local ExtractionService = require(Services.ExtractionService)
 local MonsterService = require(Services.MonsterService)
+local InventoryService = require(Services.InventoryService)
 
 if workspace:GetAttribute("BuildGreybox") ~= false and not workspace:FindFirstChild("Map") then
 	Greybox.build()
@@ -21,6 +22,7 @@ LootService.start()
 ExtractionService.start()
 RaidPlayers.start()
 MonsterService.start()
+InventoryService.start()
 
 local function simulate(dt: number)
 	local now = time()

@@ -68,10 +68,20 @@ local function snapshot(inv: Inventory.Inventory)
 			y = p.y,
 			w = p.w,
 			h = p.h,
+			rotated = p.rotated,
 		})
 	end
 	local s = Inventory.stats(inv)
-	return { equipped = equipped, bag = bag, bagW = inv.bag.w, bagH = inv.bag.h, weightKg = s.weightKg }
+	return {
+		equipped = equipped,
+		bag = bag,
+		bagW = inv.bag.w,
+		bagH = inv.bag.h,
+		weightKg = s.weightKg,
+		armor = s.armorPhys,
+		weaponDamage = s.weaponDamage,
+		speed = s.speed,
+	}
 end
 
 -- A carried torch is a real light everyone can see (and a beacon for everyone hunting you).
@@ -93,8 +103,8 @@ local function updateTorch(rp: RaidPlayer, character: Model)
 		local l = Instance.new("PointLight")
 		l.Name = "TorchLight"
 		l.Color = Color3.fromRGB(255, 170, 90)
-		l.Range = 26
-		l.Brightness = 1.6
+		l.Range = 30
+		l.Brightness = 2
 		l.Shadows = true
 		l.Parent = hand
 	elseif not hasTorch and light then
@@ -116,6 +126,7 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 		c.model:SetAttribute("BaseSpeed", s.speed / 100 * Config.StudsPerMetre)
 		c.model:SetAttribute("CarryKg", s.weightKg)
 		c.model:SetAttribute("ArmorNoise", s.noise)
+		c.model:SetAttribute("WeaponTemplate", if w then w.templateId else nil)
 		updateTorch(rp, c.model)
 	end
 	invChanged:FireClient(rp.player, snapshot(rp.inventory))

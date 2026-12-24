@@ -3,8 +3,10 @@
 local Camera = require(script.Parent:WaitForChild("Camera"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local WeaponVisuals = require(script.Parent:WaitForChild("WeaponVisuals"))
+local Flicker = require(script.Parent:WaitForChild("Flicker"))
 
 Hud.start()
 WeaponVisuals.start()
 Camera.start()
+Flicker.start()
 print("[Lewter] client started")

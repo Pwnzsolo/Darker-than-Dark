@@ -1,62 +1,162 @@
 --!strict
--- Greybox swing telegraphs for every character, driven by the server's CombatPhase attributes.
--- No animation assets yet (D-023), so a blade part is posed per phase: raised in wind-up (readable
--- from the front), swept during active, lowered in recovery, held across the body when blocking.
+-- Swing presentation for every character, driven by the server's combat attributes
+-- (CombatPhase, SwingDir, Blocking, WeaponTemplate). Cosmetic only: hits are decided on the server.
+-- Until real animations exist, the body is posed in code: the torso twists into the wind-up, the
+-- right arm raises, and the weapon sweeps through the strike with a trail.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local WeaponVisuals = {}
-local blades: { [Model]: { part: BasePart, weld: Weld } } = {}
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ItemModels = require(Shared.ItemModels)
+local Db = require(Shared.Data.Db)
 
-local POSES = {
-	idle = CFrame.new(0, -1, -1.6) * CFrame.Angles(math.rad(-80), 0, 0),
-	block = CFrame.new(-0.6, 0.2, -1.2)
-		* CFrame.Angles(0, 0, math.rad(90))
-		* CFrame.Angles(math.rad(-90), 0, 0),
-	windup_left = CFrame.new(1.2, 1.2, 0.4) * CFrame.Angles(math.rad(30), 0, math.rad(-60)),
-	windup_right = CFrame.new(-0.8, 1.2, 0.4) * CFrame.Angles(math.rad(30), 0, math.rad(60)),
-	windup_overhead = CFrame.new(0, 2.2, 0.6) * CFrame.Angles(math.rad(40), 0, 0),
-	active_left = CFrame.new(-1.6, 0, -2) * CFrame.Angles(math.rad(-90), math.rad(60), 0),
-	active_right = CFrame.new(1.6, 0, -2) * CFrame.Angles(math.rad(-90), math.rad(-60), 0),
-	active_overhead = CFrame.new(0, -0.5, -2.4) * CFrame.Angles(math.rad(-120), 0, 0),
-	recovery = CFrame.new(0.4, -1.2, -1.4) * CFrame.Angles(math.rad(-100), 0, 0),
-	stagger = CFrame.new(0.8, -1.4, 0.2) * CFrame.Angles(math.rad(-150), 0, 0),
+local WeaponVisuals = {}
+
+type Rig = {
+	character: Model,
+	hand: BasePart,
+	grip: Weld?,
+	weapon: Model?,
+	weaponId: string?,
+	trail: Trail?,
+	waist: Motor6D?,
+	waistC0: CFrame,
+	shoulder: Motor6D?,
+	shoulderC0: CFrame,
+	lastPhase: string,
 }
 
-local function attach(character: Model)
-	local arm = character:WaitForChild("RightHand", 5) or character:FindFirstChild("Right Arm")
-	if not arm or not arm:IsA("BasePart") then
-		return
-	end
-	local blade = Instance.new("Part")
-	blade.Name = "GreyboxBlade"
-	blade.Size = Vector3.new(0.25, 0.1, 3.6)
-	blade.Color = Color3.fromRGB(170, 170, 180)
-	blade.Material = Enum.Material.Metal
-	blade.CanCollide = false
-	blade.CanQuery = false
-	blade.Massless = true
-	local weld = Instance.new("Weld")
-	weld.Part0 = arm
-	weld.Part1 = blade
-	weld.C0 = POSES.idle
-	weld.Parent = blade
-	blade.Parent = character
-	blades[character] = { part = blade, weld = weld }
-	character.Destroying:Connect(function()
-		blades[character] = nil
-	end)
-end
+local rigs: { [Model]: Rig } = {}
+local A = CFrame.Angles
+local rad = math.rad
 
-local function poseFor(m: Model): CFrame
+-- Weapon pose relative to the hand (the weapon's +Y is its blade direction).
+local GRIP = {
+	idle = CFrame.new(0, -0.3, -0.2) * A(rad(-60), 0, 0),
+	block = CFrame.new(0, 0, -0.4) * A(rad(-10), 0, rad(80)),
+	windup_left = CFrame.new(0, 0, 0) * A(rad(20), 0, rad(-70)),
+	windup_right = CFrame.new(0, 0, 0) * A(rad(20), 0, rad(70)),
+	windup_overhead = CFrame.new(0, 0, 0) * A(rad(40), 0, 0),
+	active_left = CFrame.new(0, 0, -0.3) * A(rad(-90), rad(-70), 0),
+	active_right = CFrame.new(0, 0, -0.3) * A(rad(-90), rad(70), 0),
+	active_overhead = CFrame.new(0, 0, -0.3) * A(rad(-110), 0, 0),
+	recovery = CFrame.new(0, -0.2, -0.2) * A(rad(-80), 0, 0),
+	stagger = CFrame.new(0, -0.4, 0.2) * A(rad(-140), 0, 0),
+}
+
+-- Torso twist (waist) and arm raise (shoulder) per pose.
+local BODY = {
+	idle = { A(0, 0, 0), A(0, 0, 0) },
+	block = { A(0, rad(20), 0), A(rad(70), 0, rad(-30)) },
+	windup_left = { A(0, rad(-45), 0), A(rad(100), 0, rad(30)) },
+	windup_right = { A(0, rad(40), 0), A(rad(100), 0, rad(-40)) },
+	windup_overhead = { A(rad(-10), 0, 0), A(rad(170), 0, 0) },
+	active_left = { A(0, rad(40), 0), A(rad(80), 0, rad(-50)) },
+	active_right = { A(0, rad(-40), 0), A(rad(80), 0, rad(50)) },
+	active_overhead = { A(rad(20), 0, 0), A(rad(60), 0, 0) },
+	recovery = { A(0, 0, 0), A(rad(30), 0, 0) },
+	stagger = { A(rad(-15), rad(10), 0), A(rad(-20), 0, 0) },
+}
+
+-- How quickly each pose is reached (higher = snappier). Strikes snap, wind-ups ease in.
+local SPEED = { windup = 8, active = 30, recovery = 10, stagger = 20, idle = 10, block = 18 }
+
+local function poseKey(m: Model): (string, string)
 	local phase = m:GetAttribute("CombatPhase") or "idle"
 	local dir = m:GetAttribute("SwingDir") or "left"
 	if m:GetAttribute("Blocking") then
-		return POSES.block
+		return "block", "block"
 	elseif phase == "windup" or phase == "active" then
-		return POSES[phase .. "_" .. dir] or POSES.idle
+		local key = phase .. "_" .. dir
+		return if GRIP[key] then key else phase, phase
 	end
-	return POSES[phase] or POSES.idle
+	return if GRIP[phase] then phase else "idle", phase
+end
+
+local function equipWeapon(rig: Rig, templateId: string?)
+	if rig.weaponId == templateId and rig.weapon then
+		return
+	end
+	if rig.weapon then
+		rig.weapon:Destroy()
+	end
+	rig.weapon, rig.grip, rig.trail, rig.weaponId = nil, nil, nil, templateId
+	local t = templateId and Db.items.templates[templateId]
+	if not t then
+		return
+	end
+	local model = ItemModels.build(t)
+	local main = model.PrimaryPart :: BasePart
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+			if part ~= main then
+				local wc = Instance.new("WeldConstraint")
+				wc.Part0, wc.Part1 = main, part
+				wc.Parent = part
+			end
+		end
+	end
+	local grip = Instance.new("Weld")
+	grip.Part0, grip.Part1 = rig.hand, main
+	grip.C0 = GRIP.idle
+	grip.Parent = main
+	-- trail along the blade, shown only during strikes
+	local _, size = model:GetBoundingBox()
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, size.Y * 0.35, 0)
+	a0.Parent = main
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, size.Y * 0.95, 0)
+	a1.Parent = main
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Lifetime = 0.12
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 240, 220))
+	trail.Transparency = NumberSequence.new(0.3, 1)
+	trail.LightEmission = 0.4
+	trail.Enabled = false
+	trail.Parent = main
+	model.Name = "HeldWeapon"
+	model.Parent = rig.character
+	rig.weapon, rig.grip, rig.trail = model, grip, trail
+end
+
+local function attach(character: Model)
+	local hand = character:WaitForChild("RightHand", 5) or character:FindFirstChild("Right Arm")
+	if not hand or not hand:IsA("BasePart") then
+		return
+	end
+	local upper = character:FindFirstChild("UpperTorso")
+	local arm = character:FindFirstChild("RightUpperArm")
+	local waist = upper and upper:FindFirstChild("Waist") :: Motor6D?
+	local shoulder = arm and arm:FindFirstChild("RightShoulder") :: Motor6D?
+	local rig: Rig = {
+		character = character,
+		hand = hand,
+		grip = nil,
+		weapon = nil,
+		weaponId = nil,
+		trail = nil,
+		waist = waist,
+		waistC0 = if waist then waist.C0 else CFrame.new(),
+		shoulder = shoulder,
+		shoulderC0 = if shoulder then shoulder.C0 else CFrame.new(),
+		lastPhase = "idle",
+	}
+	rigs[character] = rig
+	local monster = character:GetAttribute("Monster")
+	equipWeapon(
+		rig,
+		character:GetAttribute("WeaponTemplate") or (if monster then nil else "wpn_arming_sword")
+	)
+	character:GetAttributeChangedSignal("WeaponTemplate"):Connect(function()
+		equipWeapon(rig, character:GetAttribute("WeaponTemplate"))
+	end)
+	character.Destroying:Connect(function()
+		rigs[character] = nil
+	end)
 end
 
 function WeaponVisuals.start()
@@ -80,14 +180,26 @@ function WeaponVisuals.start()
 		monster(inst)
 	end
 	RunService.RenderStepped:Connect(function(dt)
-		local alpha = math.min(1, dt * 18)
-		for m, b in blades do
-			b.weld.C0 = b.weld.C0:Lerp(poseFor(m), alpha)
+		for m, rig in rigs do
+			local key, phase = poseKey(m)
+			local alpha = math.min(1, dt * (SPEED[phase] or 10))
+			if rig.grip then
+				rig.grip.C0 = rig.grip.C0:Lerp(GRIP[key], alpha)
+			end
+			local body = BODY[key] or BODY.idle
+			if rig.waist then
+				rig.waist.C0 = rig.waist.C0:Lerp(rig.waistC0 * body[1], alpha)
+			end
+			if rig.shoulder then
+				rig.shoulder.C0 = rig.shoulder.C0:Lerp(rig.shoulderC0 * body[2], alpha)
+			end
+			if rig.trail then
+				rig.trail.Enabled = phase == "active"
+			end
 		end
 	end)
 end
 
--- Monsters can use the same telegraphs.
 WeaponVisuals.attach = attach
 
 return WeaponVisuals

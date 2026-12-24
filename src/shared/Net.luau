@@ -8,6 +8,7 @@ local NAMES = {
 	"LootTake", -- C->S (containerId, uid)
 	"LootClosed", -- S->C (containerId)
 	"InventoryChanged", -- S->C (snapshot)
+	"InventoryAction", -- C->S (action, uid | slot, ...) equip/unequip/drop/use/move
 	"Notice", -- S->C (text)
 	"CombatFeedback", -- S->C (kind, damage)
 }

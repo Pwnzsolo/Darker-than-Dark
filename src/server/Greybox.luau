@@ -13,8 +13,8 @@ local WALL_T = 2
 local DOOR = 9
 local GRID = 3
 
-local STONE = Color3.fromRGB(58, 56, 60)
-local FLOOR = Color3.fromRGB(42, 40, 44)
+local STONE = Color3.fromRGB(92, 86, 80)
+local FLOOR = Color3.fromRGB(70, 64, 58)
 
 local function part(
 	parent: Instance,
@@ -30,7 +30,7 @@ local function part(
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color or STONE
-	p.Material = material or Enum.Material.Slate
+	p.Material = material or Enum.Material.Brick
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
@@ -64,6 +64,35 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?)
 	end
 end
 
+-- Wall sconce: a bracket and a flickering flame on a wall face.
+local function sconce(parent: Instance, pos: Vector3, facing: Vector3)
+	local cf = CFrame.lookAt(pos, pos + facing)
+	part(
+		parent,
+		"Sconce",
+		Vector3.new(0.4, 1.2, 0.8),
+		cf * CFrame.new(0, 0, -0.3),
+		Color3.fromRGB(40, 36, 32),
+		Enum.Material.Metal
+	)
+	local flame = part(
+		parent,
+		"Flame",
+		Vector3.new(0.5, 0.8, 0.5),
+		cf * CFrame.new(0, 0.9, -0.6),
+		Color3.fromRGB(255, 140, 50),
+		Enum.Material.Neon
+	)
+	flame.CanCollide = false
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 150, 80)
+	light.Range = 18
+	light.Brightness = 1.4
+	light.Shadows = true
+	light.Parent = flame
+	CollectionService:AddTag(light, "Flicker")
+end
+
 local function brazier(parent: Instance, pos: Vector3)
 	local p = part(
 		parent,
@@ -84,10 +113,11 @@ local function brazier(parent: Instance, pos: Vector3)
 	fire.CanCollide = false
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 150, 80)
-	light.Range = 22
-	light.Brightness = 1.2
+	light.Range = 26
+	light.Brightness = 1.8
 	light.Shadows = true
 	light.Parent = fire
+	CollectionService:AddTag(light, "Flicker")
 	return p
 end
 
@@ -114,7 +144,14 @@ function Greybox.build(): Folder
 	local size = ROOM * GRID
 	local origin = Vector3.new(-size / 2, 0, -size / 2)
 
-	part(map, "Floor", Vector3.new(size + 4, 2, size + 4), CFrame.new(0, -1, 0), FLOOR)
+	part(
+		map,
+		"Floor",
+		Vector3.new(size + 4, 2, size + 4),
+		CFrame.new(0, -1, 0),
+		FLOOR,
+		Enum.Material.Cobblestone
+	)
 	local ceiling =
 		part(map, "Ceiling", Vector3.new(size + 4, 2, size + 4), CFrame.new(0, WALL_H + 1, 0), FLOOR)
 	ceiling.CastShadow = true
@@ -187,6 +224,9 @@ function Greybox.build(): Folder
 				brazier(map, centre + Vector3.new(9, 0, 9))
 				brazier(map, centre + Vector3.new(-9, 0, -9))
 			end
+			-- a sconce on two walls of every room so no room is pitch black
+			sconce(map, centre + Vector3.new(0, 7, -ROOM / 2 + WALL_T / 2 + 0.2), Vector3.new(0, 0, 1))
+			sconce(map, centre + Vector3.new(-ROOM / 2 + WALL_T / 2 + 0.2, 7, 6), Vector3.new(1, 0, 0))
 			chest(map, centre + Vector3.new(-ROOM / 2 + 4, 0, -ROOM / 2 + 4), key == "1,0" or key == "1,2")
 			if (i + j) % 2 == 1 then
 				chest(map, centre + Vector3.new(ROOM / 2 - 5, 0, -ROOM / 2 + 4), false)
@@ -194,17 +234,32 @@ function Greybox.build(): Folder
 		end
 	end
 
-	-- darkness: the light you carry matters
+	-- darkness that still reads: the light you carry matters, but shapes are visible
 	Lighting.ClockTime = 0
 	Lighting.Brightness = 0
-	Lighting.Ambient = Color3.fromRGB(6, 6, 8)
-	Lighting.OutdoorAmbient = Color3.fromRGB(4, 4, 6)
-	Lighting.EnvironmentDiffuseScale = 0
-	Lighting.EnvironmentSpecularScale = 0
-	Lighting.FogColor = Color3.fromRGB(4, 4, 6)
-	Lighting.FogStart = 10
-	Lighting.FogEnd = 110
+	Lighting.Ambient = Color3.fromRGB(24, 22, 28)
+	Lighting.OutdoorAmbient = Color3.fromRGB(14, 14, 18)
+	Lighting.EnvironmentDiffuseScale = 0.2
+	Lighting.EnvironmentSpecularScale = 0.3
 	Lighting.GlobalShadows = true
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.45
+	atmosphere.Offset = 0
+	atmosphere.Color = Color3.fromRGB(30, 26, 24)
+	atmosphere.Decay = Color3.fromRGB(10, 8, 8)
+	atmosphere.Glare = 0
+	atmosphere.Haze = 2
+	atmosphere.Parent = Lighting
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Contrast = 0.15
+	grade.Saturation = -0.15
+	grade.TintColor = Color3.fromRGB(255, 236, 214)
+	grade.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.6
+	bloom.Size = 30
+	bloom.Threshold = 1.6
+	bloom.Parent = Lighting
 	return map
 end
 

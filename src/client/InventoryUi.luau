@@ -1,0 +1,225 @@
+--!strict
+-- Inventory screen: equipment slots on the left, the bag grid on the right, item pictures, tooltips.
+--   Left-click a bag item: equip it (or use it, for bandages and draughts).
+--   Right-click a bag item: drop it on the floor.
+--   Click an equipped item: put it back in the bag.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared.Net)
+local Db = require(Shared.Data.Db)
+local Config = require(Shared.Config)
+local ItemIcon = require(script.Parent.ItemIcon)
+
+local InventoryUi = {}
+
+local CELL = 52
+local FONT = Enum.Font.Merriweather
+local INK = Color3.fromRGB(225, 215, 195)
+local DIM = Color3.fromRGB(140, 130, 115)
+local PANEL = Color3.fromRGB(16, 14, 13)
+local SLOT_BG = Color3.fromRGB(30, 27, 25)
+
+-- Equipment layout: slot name, label, column, row (in slot-sized steps).
+local LAYOUT = {
+	{ "head", "Head", 1, 0 },
+	{ "neck", "Neck", 2, 0 },
+	{ "chest", "Chest", 1, 1 },
+	{ "back", "Bag", 2, 1 },
+	{ "hands", "Hands", 0, 1 },
+	{ "legs", "Legs", 1, 2 },
+	{ "feet", "Feet", 1, 3 },
+	{ "primary", "Weapon", 0, 2 },
+	{ "offhand", "Off-hand", 2, 2 },
+	{ "secondary", "Second", 0, 3 },
+	{ "ring1", "Ring", 2, 3 },
+	{ "ring2", "Ring", 2, 4 },
+	{ "utility1", "Utility", 0, 4 },
+	{ "utility2", "Utility", 0, 5 },
+	{ "utility3", "Utility", 1, 5 },
+}
+local SLOT = 60
+
+local function text(parent: Instance, s: string, size: number, color: Color3?): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextSize = size
+	l.TextColor3 = color or INK
+	l.Text = s
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.Parent = parent
+	return l
+end
+
+local function describe(it: any): string
+	local t = Db.items.templates[it.templateId]
+	if not t then
+		return it.templateId
+	end
+	local bits = { ItemIcon.displayName(it) }
+	if t.damage > 0 then
+		table.insert(bits, string.format("Damage %d", t.damage))
+	end
+	if t.armor_phys > 0 then
+		table.insert(bits, string.format("Armour %d", t.armor_phys))
+	end
+	table.insert(bits, string.format("%.1f kg", t.weight_kg * (it.quantity or 1)))
+	if t.classes[1] ~= "any" then
+		table.insert(bits, "Classes: " .. table.concat(t.classes, ", "))
+	end
+	local hint = if t.family == "heal"
+		then "Click to use"
+		elseif t.slot == "loot" then "Valuable: extract with it"
+		else "Click to equip"
+	return table.concat(bits, "  ·  ") .. "\n" .. hint .. "  ·  Right-click to drop"
+end
+
+export type Ui = { frame: Frame, render: (any) -> () }
+
+function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
+	local frame = Instance.new("Frame")
+	frame.Name = "Inventory"
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * CELL + 150)
+	frame.BackgroundColor3 = PANEL
+	frame.BackgroundTransparency = 0.05
+	frame.BorderSizePixel = 0
+	frame.Visible = false
+	frame.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = frame
+	local border = Instance.new("UIStroke")
+	border.Color = Color3.fromRGB(70, 58, 44)
+	border.Thickness = 2
+	border.Parent = frame
+
+	local title = text(frame, "Inventory", 22)
+	title.Size = UDim2.new(1, -60, 0, 32)
+	title.Position = UDim2.fromOffset(16, 8)
+	local close = Instance.new("TextButton")
+	close.Size = UDim2.fromOffset(30, 30)
+	close.Position = UDim2.new(1, -40, 0, 10)
+	close.BackgroundColor3 = Color3.fromRGB(60, 30, 26)
+	close.BorderSizePixel = 0
+	close.Font = FONT
+	close.TextSize = 18
+	close.TextColor3 = INK
+	close.Text = "X"
+	close.Parent = frame
+	close.Activated:Connect(onClose)
+
+	local equipArea = Instance.new("Frame")
+	equipArea.BackgroundTransparency = 1
+	equipArea.Position = UDim2.fromOffset(16, 48)
+	equipArea.Size = UDim2.fromOffset(3 * SLOT + 12, 6 * SLOT)
+	equipArea.Parent = frame
+
+	local bagArea = Instance.new("Frame")
+	bagArea.BackgroundColor3 = Color3.fromRGB(22, 20, 18)
+	bagArea.BorderSizePixel = 0
+	bagArea.Position = UDim2.fromOffset(3 * SLOT + 48, 48)
+	bagArea.Parent = frame
+	local bagLabel = text(frame, "Bag", 14, DIM)
+	bagLabel.Position = UDim2.fromOffset(3 * SLOT + 48, 30)
+	bagLabel.Size = UDim2.fromOffset(200, 16)
+
+	local stats = text(frame, "", 14, DIM)
+	stats.Size = UDim2.new(1, -32, 0, 18)
+	stats.Position = UDim2.new(0, 16, 1, -84)
+	local tip = text(frame, "Hover over an item", 15)
+	tip.Size = UDim2.new(1, -32, 0, 44)
+	tip.Position = UDim2.new(0, 16, 1, -60)
+	tip.TextWrapped = true
+	tip.TextYAlignment = Enum.TextYAlignment.Top
+
+	local action = Net.get("InventoryAction")
+
+	local function hover(button: GuiButton, it: any?, emptyText: string?)
+		button.MouseEnter:Connect(function()
+			tip.Text = if it then describe(it) else (emptyText or "")
+		end)
+	end
+
+	local function clear(f: Instance)
+		for _, ch in f:GetChildren() do
+			if ch:IsA("GuiObject") then
+				ch:Destroy()
+			end
+		end
+	end
+
+	local function render(snap: any)
+		clear(equipArea)
+		for _, s in LAYOUT do
+			local name, label, col, row = s[1], s[2], s[3], s[4]
+			local b = Instance.new("TextButton")
+			b.Text = ""
+			b.AutoButtonColor = false
+			b.BackgroundColor3 = SLOT_BG
+			b.BorderSizePixel = 0
+			b.Size = UDim2.fromOffset(SLOT - 6, SLOT - 6)
+			b.Position = UDim2.fromOffset(col * (SLOT + 4), row * SLOT)
+			b.Parent = equipArea
+			local it = snap.equipped[name]
+			if it then
+				ItemIcon.create(b, it)
+				b.Activated:Connect(function()
+					action:FireServer("unequip", name)
+				end)
+			else
+				local l = text(b, label, 11, DIM)
+				l.Size = UDim2.fromScale(1, 1)
+				l.TextXAlignment = Enum.TextXAlignment.Center
+			end
+			hover(b, it, label .. " (empty)")
+		end
+
+		clear(bagArea)
+		bagArea.Size = UDim2.fromOffset(snap.bagW * CELL, snap.bagH * CELL)
+		for y = 0, snap.bagH - 1 do
+			for x = 0, snap.bagW - 1 do
+				local cell = Instance.new("Frame")
+				cell.BackgroundColor3 = SLOT_BG
+				cell.BorderSizePixel = 0
+				cell.Size = UDim2.fromOffset(CELL - 2, CELL - 2)
+				cell.Position = UDim2.fromOffset(x * CELL + 1, y * CELL + 1)
+				cell.ZIndex = 1
+				cell.Parent = bagArea
+			end
+		end
+		for _, it in snap.bag do
+			local b = Instance.new("TextButton")
+			b.Text = ""
+			b.AutoButtonColor = false
+			b.BackgroundTransparency = 1
+			b.ZIndex = 2
+			b.Size = UDim2.fromOffset(it.w * CELL, it.h * CELL)
+			b.Position = UDim2.fromOffset((it.x - 1) * CELL, (it.y - 1) * CELL)
+			b.Parent = bagArea
+			local icon = ItemIcon.create(b, it, it.rotated)
+			icon.ZIndex = 2
+			b.Activated:Connect(function()
+				action:FireServer("use", it.uid)
+			end)
+			b.MouseButton2Click:Connect(function()
+				action:FireServer("drop", it.uid)
+			end)
+			hover(b, it)
+		end
+		bagLabel.Text = string.format("Bag  %d × %d", snap.bagW, snap.bagH)
+		local walk = (snap.speed or 0) / 100 * Config.StudsPerMetre
+		stats.Text = string.format(
+			"Armour %d   ·   Weapon damage %d   ·   Carrying %.1f kg   ·   Speed %.1f",
+			snap.armor or 0,
+			snap.weaponDamage or 0,
+			snap.weightKg or 0,
+			walk
+		)
+	end
+
+	return { frame = frame, render = render }
+end
+
+return InventoryUi
