@@ -79,7 +79,7 @@ local SHADOW_KINDS = {
 }
 local SMALL_KINDS = { candle_cluster = true, candelabra = true, glow_crystal = true, glow_mushrooms = true }
 -- Big lights' range relative to the palette's, tuned so colour doesn't bleed far into the next room.
-local RANGE_CAP: { [string]: number } = { brazier_bowl = 0.6, chandelier = 0.85, hanging_lantern = 0.85 }
+local RANGE_CAP: { [string]: number } = { brazier_bowl = 0.67, chandelier = 0.95, hanging_lantern = 0.95 }
 local SMOKELESS = { ghostfire = true, witchlight = true, arcane = true, moonlight = true }
 
 local IRON = Color3.fromRGB(42, 40, 38)
