@@ -15,6 +15,8 @@ local ItemIcon = require(script.Parent.ItemIcon)
 local InventoryUi = require(script.Parent.InventoryUi)
 local Tooltip = require(script.Parent.Tooltip)
 local Hotbar = require(script.Parent.Hotbar)
+local Keys = require(script.Parent.Keys)
+local ControlsUi = require(script.Parent.ControlsUi)
 local Screen = require(script.Parent.Screen)
 local GuiService = game:GetService("GuiService")
 
@@ -171,6 +173,20 @@ function Hud.start()
 		UDim2.new(0.2, 0, 1, -24)
 	)
 	hint.TextTransparency = 0.5
+	Keys.watch(function()
+		local k = Keys.label
+		hint.Text = string.format(
+			"%s attack (hold: heavy) · %s block · %s sprint · %s dodge · %s view · %s search · %s lift/rope · %s inventory",
+			k("attack"),
+			k("block"),
+			k("sprint"),
+			k("dodge"),
+			k("camera"),
+			k("interact"),
+			k("extract"),
+			k("inventory")
+		)
+	end)
 	local crosshair = label(gui, "·", UDim2.fromOffset(20, 20), UDim2.new(0.5, -10, 0.5, -10))
 	crosshair.TextTransparency = 0.3
 	-- On touch the thumbstick owns the bottom left, so health and stamina go to the top middle.
@@ -186,7 +202,7 @@ function Hud.start()
 		notice.Position = if touch then UDim2.new(0.2, 0, 0, 60) else UDim2.fromScale(0.2, 0.12)
 	end)
 
-	local lootFrame: Frame, lootList: ScrollingFrame, bagFrame: Frame
+	local lootFrame: Frame, lootList: ScrollingFrame, bagFrame: Frame, controlsFrame: Frame
 	local openBox: string? = nil
 	local openBoxPos: Vector3? = nil
 
@@ -199,7 +215,7 @@ function Hud.start()
 	modal.Visible = false
 	modal.Parent = gui
 	local function setUi()
-		local open = lootFrame.Visible or bagFrame.Visible
+		local open = lootFrame.Visible or bagFrame.Visible or controlsFrame.Visible
 		player:SetAttribute("UiOpen", open)
 		modal.Visible = open
 		Tooltip.hide() -- a closed window sends no MouseLeave, so its tooltip would stay
@@ -226,11 +242,16 @@ function Hud.start()
 		bagFrame.Visible = false
 		setUi()
 	end
+	local function closeControls()
+		controlsFrame.Visible = false
+		setUi()
+	end
 	-- Tab (and the touch Bag button): open the bag, or close whatever is open
 	function Hud.toggleBag()
-		if bagFrame.Visible or lootFrame.Visible then
+		if bagFrame.Visible or lootFrame.Visible or controlsFrame.Visible then
 			closeLoot()
 			closeBag()
+			closeControls()
 		else
 			bagFrame.Visible = true
 			setUi()
@@ -242,7 +263,13 @@ function Hud.start()
 		-- leave the touch Bag button free
 		lootFrame.Position = UDim2.new(1, if Screen.touch() then -100 else -30, 0.5, 0)
 	end)
-	local inventory = InventoryUi.create(gui, closeBag)
+	local controls = ControlsUi.create(gui, closeControls)
+	controlsFrame = controls.frame
+	local inventory = InventoryUi.create(gui, closeBag, function()
+		bagFrame.Visible = false
+		controls.open()
+		setUi()
+	end)
 	bagFrame = inventory.frame
 	Screen.fit(bagFrame, 8)
 
@@ -367,7 +394,10 @@ function Hud.start()
 		if processed then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.Tab then
+		if Keys.capturing then
+			return
+		end
+		if Keys.actionFor(input) == "inventory" then
 			Hud.toggleBag()
 		end
 	end)
@@ -375,6 +405,7 @@ function Hud.start()
 	GuiService.MenuOpened:Connect(function()
 		closeLoot()
 		closeBag()
+		closeControls()
 		Tooltip.hide()
 	end)
 

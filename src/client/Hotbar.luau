@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Screen = require(script.Parent:WaitForChild("Screen"))
 
+local Keys = require(script.Parent.Keys)
 local Hotbar = {}
 
 local FONT = Enum.Font.Merriweather
@@ -18,9 +19,9 @@ local GAP = 6
 
 export type SlotInfo = { name: string, icon: string?, count: number?, cooldown: number? }
 
-local ABILITY_KEYS = { Enum.KeyCode.Q, Enum.KeyCode.E, Enum.KeyCode.R, Enum.KeyCode.Z, Enum.KeyCode.X }
-local BELT_KEYS =
-	{ Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five }
+-- Keybinds action ids for each slot; the keys themselves come from the Controls menu (Keys).
+local ABILITY_ACTIONS = { "ability1", "ability2", "ability3", "ability4", "ultimate" }
+local BELT_ACTIONS = { "belt1", "belt2", "belt3", "belt4", "belt5" }
 local ABILITY_LABELS = { "Q", "E", "R", "Z", "X" }
 
 type Slot = { frame: TextButton, key: TextLabel, name: TextLabel, count: TextLabel, info: SlotInfo? }
@@ -130,17 +131,30 @@ function Hotbar.start()
 		slots.belt[i] = slot
 	end
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or player:GetAttribute("UiOpen") then
+		if processed or player:GetAttribute("UiOpen") or Keys.capturing then
 			return
 		end
-		local a = table.find(ABILITY_KEYS, input.KeyCode)
+		local action = Keys.actionFor(input)
+		if action == nil then
+			return
+		end
+		local a = table.find(ABILITY_ACTIONS, action)
 		if a then
 			press("ability", a)
 			return
 		end
-		local b = table.find(BELT_KEYS, input.KeyCode)
+		local b = table.find(BELT_ACTIONS, action)
 		if b then
 			press("belt", b)
+		end
+	end)
+	-- slot corners show the current keys
+	Keys.watch(function()
+		for i, slot in slots.ability do
+			slot.key.Text = Keys.label(ABILITY_ACTIONS[i])
+		end
+		for i, slot in slots.belt do
+			slot.key.Text = Keys.label(BELT_ACTIONS[i])
 		end
 	end)
 	-- One row; on phones two short rows (belt above abilities) between the thumbstick and the buttons.

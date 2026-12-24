@@ -11,6 +11,7 @@ local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Controls = require(Shared.Controls)
 local Net = require(Shared.Net)
+local Keybinds = require(Shared.Core.Keybinds)
 local Combatants = require(script.Parent.Combatants)
 local Noise = require(script.Parent.Noise)
 local WornGear = require(script.Parent.WornGear)
@@ -448,6 +449,8 @@ function RaidPlayers.post()
 	end
 end
 
+local keySettings: { [Player]: { [string]: string } } = {}
+
 function RaidPlayers.start()
 	Players.CharacterAutoLoads = false
 	local function added(player: Player)
@@ -474,6 +477,32 @@ function RaidPlayers.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		byPlayer[player] = nil
+		keySettings[player] = nil
+	end)
+
+	-- Controls menu: the client sends its changed keys. Decode throws out anything odd, so what the
+	-- server applies is always a valid map. Kept for the session; Profile.settings saves it once the
+	-- game is published (D-023).
+	local remote = Net.get("Keybinds")
+	remote.OnServerEvent:Connect(function(player, sent)
+		if type(sent) ~= "table" then
+			return
+		end
+		local clean: { [string]: string } = {}
+		local n = 0
+		for k, v in sent do
+			n += 1
+			if n > 80 then
+				return
+			end
+			if type(k) == "string" and type(v) == "string" and #k <= 50 and #v <= 30 then
+				clean[k] = v
+			end
+		end
+		local map = Keybinds.decode(clean)
+		keySettings[player] = Keybinds.encode(map)
+		Controls.apply(player, map)
+		remote:FireClient(player, keySettings[player])
 	end)
 end
 

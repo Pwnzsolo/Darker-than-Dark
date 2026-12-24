@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
+local Keys = require(script.Parent.Keys)
 local CameraView = {}
 local firstPerson = false
 
@@ -51,7 +52,7 @@ function CameraView.start()
 		apply()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == Enum.KeyCode.V then
+		if not processed and not Keys.capturing and Keys.actionFor(input) == "camera" then
 			CameraView.toggle()
 		end
 	end)

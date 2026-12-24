@@ -11,6 +11,7 @@ local NAMES = {
 	"InventoryAction", -- C->S (action, uid | slot, ...) equip/unequip/drop/use/move
 	"Notice", -- S->C (text)
 	"CombatFeedback", -- S->C (kind, damage)
+	"Keybinds", -- C->S (changed keys, as Keybinds.encode gives them); S->C (the same, as the server took them)
 }
 
 local Net = {}

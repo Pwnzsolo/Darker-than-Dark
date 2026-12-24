@@ -91,7 +91,7 @@ InventoryUi.describe = describe
 
 export type Ui = { frame: Frame, render: (any) -> () }
 
-function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
+function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () -> ()): Ui
 	local frame = Instance.new("Frame")
 	frame.Name = "Inventory"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -125,6 +125,19 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	close.Parent = frame
 	close.Activated:Connect(function()
 		onClose()
+	end)
+	local controls = Instance.new("TextButton")
+	controls.Size = UDim2.fromOffset(100, 30)
+	controls.Position = UDim2.new(1, -148, 0, 10)
+	controls.BackgroundColor3 = SLOT_BG
+	controls.BorderSizePixel = 0
+	controls.Font = FONT
+	controls.TextSize = 15
+	controls.TextColor3 = INK
+	controls.Text = "Controls"
+	controls.Parent = frame
+	controls.Activated:Connect(function()
+		onControls()
 	end)
 
 	local equipArea = Instance.new("Frame")

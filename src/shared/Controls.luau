@@ -4,11 +4,49 @@
 local Controls = {}
 
 local ACTIONS = {
-	{ name = "Attack", keys = { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.ButtonR2 } },
-	{ name = "Block", keys = { Enum.KeyCode.MouseRightButton, Enum.KeyCode.ButtonL2 } },
-	{ name = "Sprint", keys = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 } },
-	{ name = "Dodge", keys = { Enum.KeyCode.C, Enum.KeyCode.ButtonB } },
+	{ name = "Attack", id = "attack", keys = { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.ButtonR2 } },
+	{ name = "Block", id = "block", keys = { Enum.KeyCode.MouseRightButton, Enum.KeyCode.ButtonL2 } },
+	{ name = "Sprint", id = "sprint", keys = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 } },
+	{ name = "Dodge", id = "dodge", keys = { Enum.KeyCode.C, Enum.KeyCode.ButtonB } },
 }
+
+-- Keybinds names keys after Enum.KeyCode, except the mouse buttons.
+local MOUSE: { [string]: Enum.KeyCode } = {
+	MouseButton1 = Enum.KeyCode.MouseLeftButton,
+	MouseButton2 = Enum.KeyCode.MouseRightButton,
+	MouseButton3 = Enum.KeyCode.MouseMiddleButton,
+}
+
+-- The KeyCode for a Keybinds key name, or nil for no key or a name Roblox doesn't know.
+function Controls.keyCode(name: string?): Enum.KeyCode?
+	if name == nil then
+		return nil
+	end
+	if MOUSE[name] then
+		return MOUSE[name]
+	end
+	local ok, code = pcall(function()
+		return (Enum.KeyCode :: any)[name]
+	end)
+	return if ok then code else nil
+end
+
+-- Put a player's keys (a Keybinds map) on the server-read actions: binding 1 is the PC key, binding 2
+-- the gamepad button. An action left without a key gets KeyCode Unknown, which nothing presses.
+function Controls.apply(player: Player, map: { [string]: { [string]: string } })
+	local ctx = Controls.build(player)
+	for _, a in ACTIONS do
+		local action = ctx:FindFirstChild(a.name)
+		if action then
+			for i, device in { "pc", "gamepad" } do
+				local b = action:FindFirstChild("Binding" .. i)
+				if b and b:IsA("InputBinding") then
+					b.KeyCode = Controls.keyCode(map[device][a.id]) or (Enum.KeyCode :: any).Unknown
+				end
+			end
+		end
+	end
+end
 
 function Controls.build(player: Player): InputContext
 	local existing = player:FindFirstChild("Controls")
