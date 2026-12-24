@@ -73,3 +73,7 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 ## D-034 · Ancestry instead of races (2026-12-24)
 **Decision:** players use their own Roblox avatars, so there are no races. A character's ancestry (up to three lineages with shares) gives small, free gameplay bonuses and appearance options. Bonuses are never sold. Every ancestry has free baseline looks; unique premium appearance options may be sold later, around publishing. No monetization is built now.
 **Status:** Accepted (Creative Director, 2026-12-24: "yes and there will be free appearance options baseline but later after the game is published or right before we can add some really awesome unique ones")
+
+## D-035 · Lead and assistant swap roles (2026-12-24)
+**Decision:** at Michael's request the AI on his PC (KnightShyft Studios agent) becomes the Lead: it drives Studio, owns `src/client`, `src/server`, the trackers and the assistant brief, and reviews and merges PRs. The cloud Claude becomes the assistant: Studio-free Core modules, data, tests and tools on `cl/*` branches through PRs. Handover in `docs/agents/LEAD_HANDOVER.md`; brief v1.8. Supersedes the roles in D-026. All other rules (D-018, D-022 to D-025, D-034) stand.
+**Status:** Accepted (Creative Director)

@@ -1,19 +1,25 @@
-# Partner agent brief (KnightShyft Studios account)
+# Assistant agent brief
 
-Version 1.7 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
+Version 1.8 · 2026-12-24
 
-You are a second Claude agent helping build **Lewter** (WIP title), an original multiplayer PvPvE
-extraction looter on **Roblox**. Michael (Creative Director) asked for you to take work that does
-**not need Roblox Studio**. Studio runs on a separate laptop, driven by the Lead. This file is your
-whole briefing: you can't see the Lead's conversation, so everything you need is here or in the repo.
+> **Roles changed in v1.8 (Michael, 2026-12-24).** The AI on Michael's PC (the KnightShyft Studios
+> agent that used to follow this brief) is now the **Lead**. It works from
+> `docs/agents/LEAD_HANDOVER.md`, drives Roblox Studio, owns this file and reviews and merges PRs.
+> The cloud Claude that wrote versions 1.0 to 1.7 is now the **assistant**, and "you" below means
+> the assistant. Sections 6.1 to 6.7 are history written by the old Lead; their task lists still
+> describe the work.
+
+You are the assistant on **Lewter** (WIP title), an original multiplayer PvPvE extraction looter on
+**Roblox**. Michael (Creative Director) wants you to take work that does **not need Roblox Studio**.
+The Lead drives Studio on Michael's machine. Everything you need is in this file or in the repo.
 
 ## 1. Hard rules
 
-1. **Do not open, install or launch Roblox Studio** on the machine you run on (Michael's request).
-2. **Never push to `main` directly.** Work on a branch named `ks/<topic>` and open a pull request to
-   `main`. The Lead reviews it and leaves a comment on the PR. **You merge it yourself once that
-   comment says "approved, please merge"**, in the order it gives. If the comment asks for changes,
-   push them to the same branch and wait for a new verdict. Keep PRs small: one task per PR.
+1. **Do not drive Roblox Studio** (only the Lead does), and stay away from Michael's laptop while he or
+   the Lead is using Studio.
+2. **Don't push code to `main` directly.** Work on a branch named `cl/<topic>` and open a pull
+   request to `main`, one per task. The Lead reviews and merges it. If the Lead asks for changes,
+   push them to the same branch. Small fixes to the docs you own may go straight to `main`.
 3. No spending, no sign-ups, no publishing, no uploads to Roblox, no API keys, no new paid tools.
    Free open-source dev tools from GitHub releases or package registries are fine.
 4. Original IP only. The game is *inspired by* Dark and Darker but must not copy its maps, names,
@@ -32,8 +38,8 @@ whole briefing: you can't see the Lead's conversation, so everything you need is
 | `src/shared/Data/Generated/**` | Generated | Only by running datacheck (below). Never edit by hand |
 | `tools/datacheck/**` | Shared | Add loaders and validation for your new CSVs |
 | `docs/specs/**`, `docs/balance/**` | Shared | Update specs your work implements |
-| `src/client/**`, `src/server/**`, `assets/**`, `default.project.json`, other `src/shared/*.luau` | **Lead only** | Read, don't edit. The Lead wires your Core modules into the game in Studio |
-| `docs/TASK_TRACKER.md`, `DECISION_LOG.md` | Lead | Propose changes in your PR description instead |
+| `src/client/**`, `src/server/**`, `assets/**`, `default.project.json`, other `src/shared/*.luau` | **Lead** | Read. Edit only when the Lead asks for it in a task, in a PR. The Lead wires Core modules into the game |
+| `docs/TASK_TRACKER.md`, `DECISION_LOG.md`, this brief, `LEAD_HANDOVER.md` | Lead | Propose changes in your PR description |
 
 **Core modules must be pure Luau**: no `game`, `workspace`, `Instance`, `Vector3`, `CFrame` or other
 Roblox types or services. Use plain tables (for example `{x = 1, y = 2, z = 3}`) so Lune can run
@@ -56,8 +62,10 @@ A task is done when its spec tests cover the behaviour described below and CI is
 
 ## 4. Your tasks, in priority order
 
-K-1 to K-23 are done and merged. **Your queue is now section 6.7: K-24 to K-29**, still in batch mode (section 6.6). Open one PR
-per task, and say in the PR what the Lead needs to wire up in game.
+K-1 to K-23 are done and merged. **Your queue is section 6.7: K-24 to K-29** (none started at the
+v1.8 handover), then whatever the Lead adds as section 6.8 onwards. Open one PR per task on a `cl/*`
+branch, and say in the PR what the Lead needs to wire up in game. Do K-25 (AbilityRunner) first: the
+Lead needs it for the abilities on Q E R Z X.
 
 ### K-1 · Procedural raid layout generator (`src/shared/Core/Layout.luau`)
 
@@ -109,7 +117,7 @@ non-blocking (`continue-on-error: true`) if there are many errors outside Core.
 
 ## 5. Handing work back
 
-- Open a PR from `ks/<topic>` to `main`, titled `K-<n>: <what>`.
+- Open a PR from `cl/<topic>` to `main`, titled `K-<n>: <what>`.
 - In the description, cover: what it does, how it's tested, any data you added or changed, and
   **"For the Lead to wire up:"**, meaning which server or client code should call it.
 - If you're blocked or a spec is ambiguous, make the most reasonable choice, write it down in
@@ -329,7 +337,7 @@ ancestry, keybinds, ultimate/ability picks, and belt/keyring contents in the sta
 Michael wants you to get through more at once. From now on:
 
 1. **Merge #9 now** (approved earlier) if it is still open.
-2. **Don't wait for a review between tasks.** Start each task on its own `ks/<topic>` branch from the
+2. **Don't wait for a review between tasks.** Start each task on its own `cl/<topic>` (was `ks/` before v1.8) branch from the
    latest `main`, open its PR as soon as CI is green, and go straight on to the next one. Keep going
    down the queue until it is empty or you are told to stop. The Lead reviews PRs as they come in.
 3. **Keep PRs independent** so they can merge in any order: one task per branch, branched from

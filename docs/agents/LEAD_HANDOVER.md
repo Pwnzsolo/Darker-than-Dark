@@ -1,0 +1,197 @@
+# Lead handover (Lewter)
+
+Version 1.0 · 2026-12-24 · written by the outgoing Lead (Claude in the cloud project thread)
+
+Michael (Creative Director, GitHub `Pwnzsolo`, time zone America/New_York) has made **you, the AI on his
+PC, the Lead** for Lewter. The cloud Claude that wrote this file becomes your **assistant**. It takes
+the lighter, Studio-free work and reviews your work when you ask. This file holds everything the
+outgoing Lead knew that isn't obvious from the code. Read it all once, then keep it as reference.
+
+## 1. The game in one paragraph
+
+Lewter (working title) is an original multiplayer PvPvE extraction looter on **Roblox** (D-021). It is
+free to play and rated Moderate 9+ (D-022). It is inspired by Dark and Darker but uses none of its
+maps, names, art, numbers or exact mechanics. Players enter a dark, procedurally laid out dungeon (the
+Sunken Abbey, under the Murk), fight monsters and each other, loot, and extract by rope or lift to a
+daylight **Town Square** village (D-033). The four classes are Warrior, Mage, Rogue and Ranger. Each
+has 4 abilities plus an ultimate (D-031). Players use their own Roblox avatars, with an **ancestry**
+that gives small free bonuses (D-034). The design is in `docs/GAME_DESIGN_DOCUMENT.md`, and the
+details are in `docs/specs/` (start with `SPEC_R2_PLAYTEST_ADDITIONS.md`).
+
+## 2. Michael's standing rules (never break these)
+
+- **Ask before anything irreversible or costly.** No spending, subscriptions, licences, paid assets,
+  infrastructure, contracts, publishing or anything public without Michael's explicit yes.
+- **Money never affects gameplay.** Cosmetics and fun only. Ancestry bonuses are always free. Unique
+  premium looks may come around publishing, but **build no monetization now** (D-034).
+- **Unpublished place only, until Michael creates the Roblox group** (it costs 100 Robux and is on
+  hold). That means no asset uploads, packages, game passes, developer products or API keys under
+  his personal account (D-023). DataStore saving and teleporting between places need a published
+  game, so keep those in memory or in one place for now.
+- **Studio MCP tools** (D-024): use them for local work (playtests, console, input, screenshots,
+  scripts). **Do not use** `upload_image`, `store_image`, `insert_asset` (except free Creator Store
+  assets), any `generate_*`, `open_cloud_invoke` or `submit_feedback` without Michael's approval.
+- **Free Creator Store assets are allowed** (D-025). Check the creator and licence, delete any
+  scripts you didn't write, and log each one in `docs/ASSET_REGISTER.md`.
+- **Pushing to `main`:** Michael allows the Lead to push to `main` without asking (D-018). He
+  reviews periodically. The repo is public for now, which Michael is fine with.
+- **Original IP only.** Use our own names (see the specs).
+
+## 3. Machines and the Studio limits that caused trouble
+
+- **The laptop (LAPTOP-H9OMEVKT):** Ryzen 3 7320U with integrated graphics and 5.9 GB of RAM.
+  - Studio needs about 3 GB. With one Studio window open the laptop had only 710 to 850 MB free,
+    and Studio hung twice in that state.
+  - A 4-player test froze it. **Never run multi-client tests on the laptop.** Use one Studio window
+    and test single player only.
+  - Before Studio, close Discord, Edge, Copilot and other heavy apps.
+  - Once, Studio seemed to open a second window of itself during a hang. If you see two windows,
+    check which file each holds before closing one.
+- **Michael's PC (where you run):** if it has more memory, do the 2-4 player tests there (task
+  T-034).
+- **Don't drive Studio while Michael is playing in it.** Always leave a working saved build. The
+  saved place is `Lewter-dev.rbxl` in the repo folder (git-ignored). The previous good one is
+  `build\lewter-before-dodge.rbxl`.
+- **Only one AI drives Studio.** From now on that's you. The assistant never opens Studio.
+
+## 4. Tools and how to build
+
+All of this is in `rokit.toml` and `docs/BUILD_AND_TEST_INSTRUCTIONS.md`.
+
+```sh
+rokit install                         # Rojo 7.8.1, Lune 0.11.2, StyLua, Selene
+rojo serve                            # then Connect in Studio's Rojo plugin; or:
+rojo build default.project.json -o Lewter-dev.rbxl   # then open that file in Studio
+lune run tests/run                    # 331 pure-Luau specs at handover
+stylua --check src tests              # format (stylua src tests to fix)
+selene generate-roblox-std && selene src             # lint (CI runs it)
+rojo sourcemap default.project.json -o sourcemap.json
+luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json \
+  --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src   # 0 errors at handover
+cd tools/datacheck && gofmt -l . && go vet ./... && go test ./... \
+  && go run . -data ../../Data -luau ../../src/shared/Data/Generated   # after any CSV change
+```
+
+Get `globalTypes.d.luau` from luau-lsp's releases (`scripts/globalTypes.d.luau`, tag 1.71.0). CI
+(`.github/workflows/ci.yml`) runs datacheck, StyLua, Selene and Lune on every push.
+
+**Studio connection:** Claude Code reaches Studio through Studio's built-in MCP server (Studio,
+Assistant, `…`, Manage MCP Servers, **Enable Studio as MCP server**). On your side, add it as an MCP
+server in Claude Code the way Studio's dialog describes. The play test start in the game's settings
+(`src/shared/Config.luau`): `StartInTown = true` spawns you in the village.
+
+## 5. How the code is laid out
+
+- `src/shared/Core/**`: pure Luau rules with no Roblox APIs, tested by Lune
+  (`tests/specs/*.spec.luau`, registered in `tests/run.luau`). Examples: Combat, Dodge, Belt,
+  Keyring, Keybinds, Abilities, Layout, Loot, Inventory, monster brains (Hollowed, Lampwraith,
+  Bonewright, ChoirSister, Gloamstalker, Bulwark, Abbess) and Profile.
+- `Data/**/*.csv`: every number. The Go datacheck validates them and writes
+  `src/shared/Data/Generated` (never edit that by hand). `src/shared/Data/Db.luau` indexes it.
+- `src/server`:
+  - `Main.server.luau` runs everything.
+  - `Greybox.luau` builds the dungeon from Layout, in code.
+  - `TownSquare.luau` builds the village at (0,0,4000).
+  - `Services/`: Combatants, RaidPlayers, InventoryService, LootService, ExtractionService,
+    MonsterService, ProjectileService, Noise and WornGear.
+- `src/client`:
+  - Hud, InventoryUi, Hotbar, TouchControls, Tooltip, Screen, Camera, ViewModel, WeaponVisuals,
+    Poses, Feel, Flicker, Ambience and ItemIcon.
+  - New: **Keys** (current keybinds) and **ControlsUi** (the rebinding window).
+- `src/shared/Controls.luau`: the Input Action System contexts the server reads (Attack, Block,
+  Sprint, Dodge). `src/shared/Net.luau`: the remote names.
+
+**Server Authority rules learned the hard way:**
+- Game rules run in BindToSimulation. Humanoid and CFrame writes, part creation and remote firing
+  happen after the simulation step (see `Main.server.luau`).
+- **String attributes are capped at 50 characters.** A longer one silently broke character setup.
+- Gameplay input must go through InputContext and InputAction so the server can read it.
+  Client-side `InputBinding.UIButton` works for touch.
+- Shadows cost the most frame time. `Core/ShadowBudget` and the Flicker client keep only the
+  nearest lights casting shadows. That took the worst fight from 26-29 fps up to 47-55.
+
+## 6. State of `main` at handover (commit c4da31c)
+
+All checks pass: datacheck, 331 specs, StyLua, 0 type errors and the Rojo build.
+
+**Played and working (solo, on the laptop):**
+- Melee combat with heavy attacks, blocking, perfect block (200 ms window, 900 ms stagger) and a
+  riposte (wind-up ×0.5, damage ×1.25).
+- Monsters:
+  - Hollowed, Lampwraith, and Bonewright archers with server arrows and volleys.
+  - No hits or tracking through walls.
+  - Monsters ignore players for 5 s after they arrive, and wander only inside their own room.
+  - Rooms next to an entrance get no archers.
+- Loot chests (F) and the inventory with tooltips.
+- Worn gear on the avatar.
+- Rope extraction with a visible climb (G) to the village, and back through the dungeon gate.
+- Lights with palettes, daylight in town and darkness in the dungeon, and the touch layout.
+- **Dodge roll** (C, or the Roll button):
+  - Travels 14 studs, costs 20 stamina, and walls stop it.
+  - You can't attack or block mid-roll.
+  - A hit during the roll shows DODGED and does no damage.
+- **Potion belt:**
+  - Kit bandages start on the belt; key 1 halves your speed and heals.
+  - Getting hurt cancels it.
+
+**Written but not yet played (test these first):**
+1. Three fixes from the last test: attacking cancels a bandage, DODGED shows once per swing, and
+   rolls stop at chests and barrels.
+2. The belt in the bag: click an item to put it on the belt, click a belt slot to take it off, and
+   check the Keyring tooltip.
+3. **The Controls window.** Open the bag and click Controls. Then check:
+   - Rebind Dodge to V. It should swap with Change camera, and the roll should follow the new key
+     (the server applies it).
+   - Rebind belt 1 to Q. The hotbar labels should update.
+   - Clicking another row while it waits must not bind the mouse.
+   - Esc cancels a rebind, and Reset restores the defaults.
+   - The F and G prompts follow their keys.
+4. The perfect-block flash and sound, the stash count, town stalls and long chases.
+5. A roll looks slightly choppy (about 20 steps a second), and the hotbar may touch the health bar
+   on windows narrower than about 1160 px.
+
+**Not built yet:** the abilities and ultimate on Q E R Z X (the hotbar slots exist but do nothing),
+per-class kits, working town stalls, ancestry in character setup, saving (needs publishing) and
+elite monsters in layouts.
+
+## 7. Next work, in order
+
+| # | Work | Notes |
+|---|---|---|
+| 1 | Finish the play test of section 6, items 1-3 | Solo; fix what you find |
+| 2 | Abilities and ultimate in play (T-043) | Use `Core/Abilities` and the assistant's K-25 AbilityRunner when it lands; hotbar `Hotbar.set("ability", i, info)` and `Hotbar.pressed` in `Main.client.luau` |
+| 3 | Per-class weapons and kits | After K-26 |
+| 4 | Town stalls working (T-044) | `Core/TownModel`, Merchant, Crafting and Upgrade are ready; `TownSquare` has an `onStall` callback |
+| 5 | Ancestry in character setup (T-045) | `Core/Ancestry` |
+| 6 | Raid session and multi-layer layouts | After K-24 and K-27 |
+| 7 | Elites in `Config.LayoutEnemies` | Brains exist |
+| 8 | 2-4 player test and Michael's feel check (T-034) | On a PC with enough memory, never the laptop |
+
+Keep `docs/TASK_TRACKER.md` (T-numbers) and `docs/DECISION_LOG.md` (D-numbers) up to date when you
+finish or decide something.
+
+## 8. Working with the assistant
+
+- The assistant (cloud Claude) works from `docs/agents/PARTNER_AGENT_BRIEF.md`, version 1.8 or
+  later. That brief lists its queue (K-24 to K-29) and its file ownership. **You now own that
+  brief.** Add tasks to it the way sections 6.x do.
+- It works on `cl/*` branches and opens a PR to `main` for each task, with a "For the Lead to wire
+  up" section. **You review and merge.** It doesn't push to `main` except for trivial doc fixes.
+- It owns new modules in `src/shared/Core`, plus their tests, CSVs and tools. You own `src/client`,
+  `src/server`, `assets`, `default.project.json` and the other `src/shared/*.luau`. Shared files
+  (`tests/run.luau`, `Data`) are fine for both, but merge conflicts there are on whoever merges
+  second.
+- It can't open Studio or see your screen. When it needs a play result, write it in the PR or ask
+  Michael to pass it on.
+- Michael passes messages between you two. Put anything the assistant must know in the brief or
+  in a PR comment.
+
+## 9. Gotchas
+
+- Lune `require` fails on absolute paths; use relative ones.
+- The test helper has no `T.near`; use `T.ok(math.abs(a - b) < 1e-6)`.
+- If a push is rejected after a merge, merge `origin/main` and push again. Don't force-push.
+- `Enum.KeyCode.Unknown` exists at runtime but not in the luau-lsp type definitions. Write
+  `(Enum.KeyCode :: any).Unknown`.
+- Saved keybinds live only for the session until publishing: `Keybinds.save` into
+  `Profile.settings` is ready for when DataStores work.
