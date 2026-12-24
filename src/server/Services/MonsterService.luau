@@ -111,10 +111,13 @@ local function spawnOne(row: any, at: Vector3)
 		onDeath = function()
 			monsters[model] = nil
 			local pos = root.Position
-			LootService.dropBody(row.name, pos, LootService.rollContainer(row.loot_table, row.source_tier))
-			task.delay(1.5, function()
-				model:Destroy()
-			end)
+			LootService.dropBody(
+				row.name,
+				pos,
+				LootService.rollContainer(row.loot_table, row.source_tier),
+				model
+			)
+			model:Destroy() -- the corpse copy replaces it
 		end,
 	}
 	m = { model = model, row = row, brain = Hollowed.new(toMetres(at), seed), combatant = c, lastAttack = 0 }

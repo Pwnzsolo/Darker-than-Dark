@@ -103,8 +103,8 @@ local function sconce(parent: Instance, pos: Vector3, facing: Vector3)
 	bracket.CastShadow = false
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 170, 110)
-	light.Range = 16
-	light.Brightness = 1.1
+	light.Range = 20
+	light.Brightness = 1.3
 	light.Shadows = true
 	light.Parent = flame
 	CollectionService:AddTag(light, "Flicker")
@@ -140,20 +140,162 @@ local function brazier(parent: Instance, pos: Vector3)
 	return p
 end
 
-local function chest(parent: Instance, pos: Vector3, large: boolean)
-	local size = if large then Vector3.new(5, 3, 3) else Vector3.new(3.5, 2.4, 2.4)
-	local c = part(
-		parent,
-		if large then "LargeChest" else "Chest",
-		size,
-		CFrame.new(pos + Vector3.new(0, size.Y / 2, 0)),
-		Color3.fromRGB(92, 64, 40),
-		Enum.Material.Wood
+-- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container.
+local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number?)
+	local w, h, d = if large then 4.6 else 3.4, if large then 2.4 else 1.9, if large then 2.8 else 2.2
+	local model = Instance.new("Model")
+	model.Name = if large then "LargeChest" else "Chest"
+	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
+	local wood = Color3.fromRGB(78, 52, 32)
+	local iron = Color3.fromRGB(46, 44, 42)
+	local body = part(
+		model,
+		"Body",
+		Vector3.new(w, h, d),
+		base * CFrame.new(0, h / 2, 0),
+		wood,
+		Enum.Material.WoodPlanks
 	)
-	c:SetAttribute("Title", if large then "Iron-bound chest" else "Chest")
-	c:SetAttribute("LootTable", if large then "lt_container_large" else "lt_container_small")
-	c:SetAttribute("SourceTier", if large then "container_large" else "container_small")
-	CollectionService:AddTag(c, "LootContainer")
+	local lid = part(
+		model,
+		"Lid",
+		Vector3.new(d, w, d),
+		base * CFrame.new(0, h, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		wood,
+		Enum.Material.WoodPlanks
+	)
+	lid.Shape = Enum.PartType.Cylinder
+	lid.Size = Vector3.new(w, d * 0.9, d)
+	lid.CFrame = base * CFrame.new(0, h, 0)
+	for _, x in { -w / 2 + 0.35, w / 2 - 0.35, if large then 0 else nil } do
+		if x then
+			part(
+				model,
+				"Band",
+				Vector3.new(0.22, h + 0.06, d + 0.08),
+				base * CFrame.new(x, h / 2, 0),
+				iron,
+				Enum.Material.Metal
+			)
+			local band = part(
+				model,
+				"LidBand",
+				Vector3.new(0.22, d * 0.92, d * 1.02),
+				base * CFrame.new(x, h, 0),
+				iron,
+				Enum.Material.Metal
+			)
+			band.Shape = Enum.PartType.Cylinder
+			band.CFrame = base * CFrame.new(x, h, 0)
+		end
+	end
+	part(
+		model,
+		"Lock",
+		Vector3.new(0.5, 0.6, 0.15),
+		base * CFrame.new(0, h - 0.2, -d / 2 - 0.06),
+		Color3.fromRGB(150, 120, 60),
+		Enum.Material.Metal
+	)
+	for _, p in model:GetChildren() do
+		(p :: BasePart).CanCollide = p == body
+	end
+	model.PrimaryPart = body
+	model:SetAttribute("Title", if large then "Iron-bound chest" else "Chest")
+	model:SetAttribute("LootTable", if large then "lt_container_large" else "lt_container_small")
+	model:SetAttribute("SourceTier", if large then "container_large" else "container_small")
+	model.Parent = parent
+	CollectionService:AddTag(model, "LootContainer")
+end
+
+-- Dungeon dressing ------------------------------------------------------------------------------
+
+local function pillar(parent: Instance, pos: Vector3)
+	part(parent, "PillarBase", Vector3.new(3.4, 1, 3.4), CFrame.new(pos + Vector3.new(0, 0.5, 0)), STONE)
+	local shaft = part(
+		parent,
+		"Pillar",
+		Vector3.new(WALL_H - 2, 2.4, 2.4),
+		CFrame.new(pos + Vector3.new(0, WALL_H / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		STONE,
+		Enum.Material.Slate
+	)
+	shaft.Shape = Enum.PartType.Cylinder
+	part(
+		parent,
+		"PillarCap",
+		Vector3.new(3.4, 1, 3.4),
+		CFrame.new(pos + Vector3.new(0, WALL_H - 0.5, 0)),
+		STONE
+	)
+end
+
+local rubbleSeed = 7
+local function rnd(): number
+	rubbleSeed = (rubbleSeed * 1103515245 + 12345) % 2147483648
+	return rubbleSeed / 2147483648
+end
+
+local function rubble(parent: Instance, pos: Vector3)
+	for _ = 1, 6 do
+		local sz = 0.4 + rnd() * 1.1
+		local offset = Vector3.new((rnd() - 0.5) * 3, sz / 2 - 0.1, (rnd() - 0.5) * 3)
+		local r = part(
+			parent,
+			"Rubble",
+			Vector3.new(sz, sz * 0.7, sz * 1.1),
+			CFrame.new(pos + offset) * CFrame.Angles(rnd() * 3, rnd() * 3, rnd() * 3),
+			STONE:Lerp(Color3.new(), rnd() * 0.3),
+			Enum.Material.Slate
+		)
+		r.CanCollide = false
+	end
+end
+
+local function barrel(parent: Instance, pos: Vector3)
+	local b = part(
+		parent,
+		"Barrel",
+		Vector3.new(3, 2.2, 2.2),
+		CFrame.new(pos + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(84, 58, 36),
+		Enum.Material.WoodPlanks
+	)
+	b.Shape = Enum.PartType.Cylinder
+	for _, y in { 0.5, 2.5 } do
+		local hoop = part(
+			parent,
+			"Hoop",
+			Vector3.new(0.18, 2.3, 2.3),
+			CFrame.new(pos + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color3.fromRGB(40, 38, 36),
+			Enum.Material.Metal
+		)
+		hoop.Shape = Enum.PartType.Cylinder
+		hoop.CanCollide = false
+	end
+end
+
+local function banner(parent: Instance, pos: Vector3, facing: Vector3)
+	local cf = CFrame.lookAt(pos, pos + facing)
+	local cloth = part(
+		parent,
+		"Banner",
+		Vector3.new(2.6, 5, 0.1),
+		cf * CFrame.new(0, 0, -0.1),
+		Color3.fromRGB(60, 22, 24),
+		Enum.Material.Fabric
+	)
+	cloth.CanCollide = false
+	part(
+		parent,
+		"BannerRod",
+		Vector3.new(3.2, 0.2, 0.2),
+		cf * CFrame.new(0, 2.6, -0.2),
+		Color3.fromRGB(40, 36, 32),
+		Enum.Material.Metal
+	).CanCollide =
+		false
 end
 
 function Greybox.build(): Folder
@@ -246,9 +388,24 @@ function Greybox.build(): Folder
 			-- a sconce on two walls of every room so no room is pitch black
 			sconce(map, centre + Vector3.new(0, 7, -ROOM / 2 + WALL_T / 2 + 0.2), Vector3.new(0, 0, 1))
 			sconce(map, centre + Vector3.new(-ROOM / 2 + WALL_T / 2 + 0.2, 7, 6), Vector3.new(1, 0, 0))
-			chest(map, centre + Vector3.new(-ROOM / 2 + 4, 0, -ROOM / 2 + 4), key == "1,0" or key == "1,2")
+			-- dressing: pillars in the corners, rubble, barrels, a banner
+			if not spawnRooms[key] and key ~= "1,1" then
+				for _, c in { Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1), Vector3.new(1, 0, -1) } do
+					pillar(map, centre + Vector3.new(c.X * (ROOM / 2 - 7), 0, c.Z * (ROOM / 2 - 7)))
+				end
+			end
+			rubble(map, centre + Vector3.new(ROOM / 2 - 6, 0, ROOM / 2 - 12))
+			barrel(map, centre + Vector3.new(-ROOM / 2 + 3, 0, ROOM / 2 - 4))
+			barrel(map, centre + Vector3.new(-ROOM / 2 + 3, 0, ROOM / 2 - 7.5))
+			banner(map, centre + Vector3.new(ROOM / 2 - WALL_T / 2 - 0.2, 7, -4), Vector3.new(-1, 0, 0))
+			chest(
+				map,
+				centre + Vector3.new(-ROOM / 2 + 4, 0, -ROOM / 2 + 4),
+				key == "1,0" or key == "1,2",
+				math.rad(45)
+			)
 			if (i + j) % 2 == 1 then
-				chest(map, centre + Vector3.new(ROOM / 2 - 5, 0, -ROOM / 2 + 4), false)
+				chest(map, centre + Vector3.new(ROOM / 2 - 5, 0, -ROOM / 2 + 4), false, math.rad(-30))
 			end
 		end
 	end
@@ -256,7 +413,7 @@ function Greybox.build(): Folder
 	-- darkness that still reads: the light you carry matters, but shapes are visible
 	Lighting.ClockTime = 0
 	Lighting.Brightness = 0
-	Lighting.Ambient = Color3.fromRGB(16, 18, 26)
+	Lighting.Ambient = Color3.fromRGB(22, 24, 32)
 	Lighting.OutdoorAmbient = Color3.fromRGB(14, 14, 18)
 	Lighting.EnvironmentDiffuseScale = 0.2
 	Lighting.EnvironmentSpecularScale = 0.3

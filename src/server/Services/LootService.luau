@@ -175,8 +175,65 @@ function LootService.dropPile(position: Vector3, container: Inventory.Container)
 	register(part, "Dropped items", "Pick up", container)
 end
 
--- A dead character leaves a body holding everything they carried.
-function LootService.dropBody(name: string, position: Vector3, container: Inventory.Container)
+-- A lifeless copy of a character, lying on its back: keeps the look, drops everything that acts.
+local function corpseOf(source: Model?, floorY: number, position: Vector3): Model?
+	if not source then
+		return nil
+	end
+	local wasArchivable = source.Archivable
+	source.Archivable = true
+	local ok, copy = pcall(function()
+		return source:Clone()
+	end)
+	source.Archivable = wasArchivable
+	if not ok or not copy then
+		return nil
+	end
+	for _, d in copy:GetDescendants() do
+		if
+			d:IsA("Script")
+			or d:IsA("LocalScript")
+			or d:IsA("ModuleScript")
+			or d:IsA("Sound")
+			or d:IsA("Humanoid")
+			or d:IsA("ProximityPrompt")
+			or d:IsA("Light")
+			or d:IsA("Trail")
+			or d:IsA("Highlight")
+		then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	local root = copy:FindFirstChild("HumanoidRootPart")
+	if root then
+		root:Destroy()
+	end
+	copy.Name = "Corpse"
+	for _, tag in { "Monster" } do
+		copy:SetAttribute(tag, nil)
+	end
+	local _, size = copy:GetBoundingBox()
+	local yaw = math.random() * math.pi * 2
+	copy:PivotTo(
+		CFrame.new(position.X, floorY + 0.6, position.Z)
+			* CFrame.Angles(0, yaw, 0)
+			* CFrame.Angles(math.rad(-90), 0, 0)
+			* CFrame.new(0, -size.Y * 0.05, 0)
+	)
+	copy.Parent = workspace
+	return copy
+end
+
+-- A dead character leaves a body holding everything they carried. With a source model the body
+-- looks like the character; otherwise a plain shroud.
+function LootService.dropBody(name: string, position: Vector3, container: Inventory.Container, source: Model?)
+	local floorY = floorAt(position)
+	local corpse = corpseOf(source, floorY, position)
 	local part = Instance.new("Part")
 	part.Name = "Body"
 	part.Size = Vector3.new(2, 0.6, 5)
@@ -184,8 +241,13 @@ function LootService.dropBody(name: string, position: Vector3, container: Invent
 	part.Material = Enum.Material.Fabric
 	part.Anchored = true
 	part.CanCollide = false
-	part.CFrame = CFrame.new(position.X, floorAt(position) + part.Size.Y / 2, position.Z)
-	part.Parent = workspace
+	part.CFrame = CFrame.new(position.X, floorY + part.Size.Y / 2, position.Z)
+	if corpse then
+		part.Transparency = 1 -- invisible holder for the loot prompt; the corpse is the visual
+		part.Parent = corpse
+	else
+		part.Parent = workspace
+	end
 	register(part, name, "Loot", container)
 end
 
@@ -198,7 +260,12 @@ function LootService.start()
 	RaidPlayers.onDeath = function(rp, character)
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local body = Inventory.toBody(rp.inventory)
-		LootService.dropBody(rp.player.DisplayName, if root then root.Position else Vector3.zero, body)
+		LootService.dropBody(
+			rp.player.DisplayName,
+			if root then root.Position else Vector3.zero,
+			body,
+			character
+		)
 		RaidPlayers.refresh(rp)
 	end
 

@@ -103,8 +103,8 @@ local function updateTorch(rp: RaidPlayer, character: Model)
 		local l = Instance.new("PointLight")
 		l.Name = "TorchLight"
 		l.Color = Color3.fromRGB(255, 170, 90)
-		l.Range = 30
-		l.Brightness = 2
+		l.Range = 28
+		l.Brightness = 1.4
 		l.Shadows = false -- a hand-held light would cast the carrier's own body over everything
 		l.Parent = hand
 	elseif not hasTorch and light then
