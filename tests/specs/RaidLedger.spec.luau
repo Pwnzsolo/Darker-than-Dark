@@ -113,13 +113,54 @@ return function(T)
 		T.ok(not L.escrow(a, "r6", {}), "already in a raid")
 	end)
 
-	-- Fuzz: many raids with random looting, deaths, cheating carries, crashes and crashes between
-	-- saves. Invariant: no uid ever exists in two profiles, and every uid is accounted for.
+	T.test("an item left behind in a running raid cannot be queued into another", function()
+		local a, b = profile(1, 2), profile(2, 0)
+		local left, kept = uids(a)[1], uids(a)[2]
+		local r1, r2 = L.newRaid("r7", BUDGET), L.newRaid("r8", BUDGET)
+		L.escrow(a, "r7", uids(a))
+		L.escrow(b, "r7", {})
+		L.join(r1, a)
+		L.join(r1, b)
+		local profiles = { [1] = a, [2] = b }
+		T.ok(L.extract(r1, profiles, 1, { kept }, {}))
+
+		local ok, err = L.escrow(a, "r8", { kept, left })
+		T.ok(not ok)
+		T.eq(err, "item_in_raid")
+		T.eq(a.items[kept].raid, nil, "a refused queue marks nothing")
+		T.eq(a.items[left].raid, "r7")
+		T.eq(a.activeRaid, nil)
+
+		T.ok(L.escrow(a, "r8", { kept }), "the rest of the gear can still go")
+		T.ok(L.join(r2, a))
+		T.eq(r2.owners[left], nil, "joining does not bring the left-behind item along")
+		T.eq(r2.owners[kept], 1)
+		T.ok(L.extract(r1, profiles, 2, { left }, {}), "and it can still be looted in the first raid")
+		T.eq(a.items[left], nil)
+		T.ok(b.items[left])
+	end)
+
+	T.test("a left-behind item can be queued again once its raid has crashed", function()
+		local a = profile(1, 1)
+		local raid = L.newRaid("r9", BUDGET)
+		L.escrow(a, "r9", uids(a))
+		L.join(raid, a)
+		L.extract(raid, { [1] = a }, 1, {}, {})
+		T.ok(not L.escrow(a, "r10", uids(a)))
+		L.recover(a, function()
+			return false
+		end)
+		T.ok(L.escrow(a, "r10", uids(a)))
+	end)
+
+	-- Fuzz: many raids with random looting, deaths, cheating carries, crashes, crashes between
+	-- saves, and extracted players queueing for a second raid while the first still runs. Invariant: no uid ever exists in two profiles, and every uid is accounted for.
 	T.test("fuzz 10,000 raids: no duplication, everything accounted for", function()
 		local rng = Rng.new(12345)
 		local totalCreated, totalDestroyed, totalQuarantined, crashLosses = 0, 0, 0, 0
 		local persisted: { [number]: L.Profile } = {} -- what's "saved" to DataStores
 		local nextUser = 0
+		local requeues, refused = 0, 0
 
 		local function deepcopy(p: L.Profile): L.Profile
 			local c: L.Profile = { userId = p.userId, items = {}, activeRaid = p.activeRaid }
@@ -152,6 +193,22 @@ return function(T)
 			local crash = rng:int(1, 20) == 1
 			local crashMidSave = rng:int(1, 30) == 1
 			local raidAlive = true
+			local second = L.newRaid(raidId .. "b", BUDGET)
+			local requeued: { [number]: boolean } = {}
+			-- A requeued player's saved profile has moved on, so the first raid only takes out what it
+			-- lost there (as Profile.applyRaidResult does).
+			local function save(userId: number)
+				if not requeued[userId] then
+					persisted[userId] = deepcopy(live[userId])
+					return
+				end
+				local items = persisted[userId].items
+				for u, it in table.clone(items) do
+					if it.raid == raidId and live[userId].items[u] == nil then
+						items[u] = nil
+					end
+				end
+			end
 			for userId, _ in live do
 				if rng:int(1, 3) ~= 1 and raidAlive then
 					local carried = {}
@@ -182,7 +239,23 @@ return function(T)
 								raidAlive = false
 								break
 							end
-							persisted[uidToSave] = deepcopy(live[uidToSave])
+							save(uidToSave)
+						end
+						-- Straight back in with everything, including what was left behind in this raid.
+						if raidAlive and rng:int(1, 3) == 1 then
+							local p = persisted[userId]
+							if not L.escrow(p, second.id, uids(p)) then
+								refused += 1
+								local free = {}
+								for _, u in uids(p) do
+									if p.items[u].raid == nil then
+										table.insert(free, u)
+									end
+								end
+								assert(L.escrow(p, second.id, free))
+							end
+							requeued[userId] = true
+							requeues += 1
 						end
 					end
 				end
@@ -197,10 +270,29 @@ return function(T)
 				end
 			else
 				totalDestroyed += L.close(raid, live)
-				for userId, p in live do
-					persisted[userId] = deepcopy(p)
+				for userId in live do
+					save(userId)
 				end
 			end
+
+			-- The second raid: some extract with whatever they can grab, the rest die.
+			local later: { [number]: L.Profile } = {}
+			for userId in requeued do
+				later[userId] = persisted[userId]
+				assert(L.join(second, later[userId]))
+			end
+			for userId in requeued do
+				if rng:int(1, 2) == 1 then
+					local carried = {}
+					for u in second.owners do
+						if rng:int(1, 2) == 1 then
+							table.insert(carried, u)
+						end
+					end
+					assert(L.extract(second, later, userId, carried, {}))
+				end
+			end
+			totalDestroyed += L.close(second, later)
 		end
 
 		-- Invariants over persisted state.
@@ -221,14 +313,17 @@ return function(T)
 		-- Items can only disappear by death (destroyed), quarantine, or a crash between saves.
 		crashLosses = totalCreated - totalDestroyed - totalQuarantined - total
 		assert(crashLosses >= 0, "more items exist than were created: duplication")
+		assert(refused > 1000, "the fuzz hardly tried to queue left-behind items")
 		print(
 			string.format(
-				"      fuzz: %d created, %d held, %d destroyed by death, %d quarantined, %d lost to crashes",
+				"      fuzz: %d created, %d held, %d destroyed by death, %d quarantined, %d lost to crashes, %d requeues (%d refused at first)",
 				totalCreated,
 				total,
 				totalDestroyed,
 				totalQuarantined,
-				crashLosses
+				crashLosses,
+				requeues,
+				refused
 			)
 		)
 	end)
