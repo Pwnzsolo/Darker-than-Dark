@@ -15,6 +15,7 @@ local Rng = require(Shared.Core.Rng)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local ItemModels = require(Shared.ItemModels)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 
 type Box = {
@@ -195,7 +196,6 @@ local function corpseOf(source: Model?, floorY: number, position: Vector3): Mode
 			or d:IsA("LocalScript")
 			or d:IsA("ModuleScript")
 			or d:IsA("Sound")
-			or d:IsA("Humanoid")
 			or d:IsA("ProximityPrompt")
 			or d:IsA("Light")
 			or d:IsA("Trail")
@@ -208,6 +208,14 @@ local function corpseOf(source: Model?, floorY: number, position: Vector3): Mode
 			d.CanQuery = false
 			d.CanTouch = false
 		end
+	end
+	-- Keep the Humanoid (Roblox only draws classic clothing on models that have one) but make it inert.
+	local hum = copy:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.EvaluateStateMachine = false
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		hum.BreakJointsOnDeath = false
 	end
 	local root = copy:FindFirstChild("HumanoidRootPart")
 	if root then
@@ -225,6 +233,28 @@ local function corpseOf(source: Model?, floorY: number, position: Vector3): Mode
 			* CFrame.Angles(math.rad(90), 0, 0)
 			* CFrame.new(0, -size.Y * 0.05, 0)
 	)
+	-- the weapon was a client-side visual; lay a copy of it beside the body's hand
+	local weaponId = source:GetAttribute("WeaponTemplate")
+	local t = weaponId and Db.items.templates[weaponId]
+	local hand = copy:FindFirstChild("RightHand") or copy:FindFirstChild("Right Arm")
+	if t and hand and hand:IsA("BasePart") then
+		local weapon = ItemModels.build(t)
+		weapon:PivotTo(hand.CFrame * CFrame.Angles(math.rad(-90), 0, 0))
+		weapon.Parent = copy
+	end
+	-- a dropped torch keeps guttering beside the body for a while
+	local leftHand = copy:FindFirstChild("LeftHand") or copy:FindFirstChild("Left Arm")
+	if source:GetAttribute("TorchLit") and leftHand and leftHand:IsA("BasePart") then
+		local ember = Instance.new("PointLight")
+		ember.Color = Color3.fromRGB(255, 140, 70)
+		ember.Range = 12
+		ember.Brightness = 0.8
+		ember.Parent = leftHand
+		CollectionService:AddTag(ember, "Flicker")
+		task.delay(90, function()
+			ember:Destroy()
+		end)
+	end
 	copy.Parent = workspace
 	return copy
 end
