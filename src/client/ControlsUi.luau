@@ -160,9 +160,21 @@ function ControlsUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 		status.Text = "All keys are back to the defaults."
 	end)
 
-	UserInputService.InputBegan:Connect(function(input)
+	UserInputService.InputBegan:Connect(function(input, processed)
 		local w = waiting
 		if w == nil or not frame.Visible then
+			return
+		end
+		-- a click on a button (another row, X, Reset) is the player using the window, not the new key
+		local t = input.UserInputType
+		if
+			processed
+			and (
+				t == Enum.UserInputType.MouseButton1
+				or t == Enum.UserInputType.MouseButton2
+				or t == Enum.UserInputType.Touch
+			)
+		then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.Backspace then
