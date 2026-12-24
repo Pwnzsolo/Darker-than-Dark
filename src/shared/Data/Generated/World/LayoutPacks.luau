@@ -1,5 +1,5 @@
 --!strict
--- GENERATED from Data/World/layout_monsters.csv by tools/datacheck. Do not edit by hand.
+-- GENERATED from Data/World/layout_packs.csv by tools/datacheck. Do not edit by hand.
 
 return table.freeze({
 	table.freeze({ enemy = "en_hollowed", weight = 70, pack_min = 2, pack_max = 4, min_cells = 1, notes = "Packs of 3-4 in the spec; 2 allowed while rooms are small" }),

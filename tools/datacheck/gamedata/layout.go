@@ -19,7 +19,7 @@ func LoadLayout(dir string) (*LayoutData, error) {
 	}{
 		{&l.Rules, "World/layout_rules.csv"},
 		{&l.Kinds, "World/layout_kinds.csv"},
-		{&l.Monsters, "World/layout_monsters.csv"},
+		{&l.Monsters, "World/layout_packs.csv"},
 		{&l.Palettes, "World/light_palettes.csv"},
 		{&l.Enemies, "Enemies/enemies.csv"},
 	} {
@@ -121,17 +121,17 @@ func (l *LayoutData) Validate() []string {
 	small := false
 	for _, r := range l.Monsters.Rows {
 		if !enemies[r["enemy"]] {
-			bad("layout_monsters: unknown enemy %q", r["enemy"])
+			bad("layout_packs: unknown enemy %q", r["enemy"])
 		}
 		if r.Int("pack_min") < 1 || r.Int("pack_min") > r.Int("pack_max") {
-			bad("layout_monsters: %s has a bad pack size", r["enemy"])
+			bad("layout_packs: %s has a bad pack size", r["enemy"])
 		}
 		if r.Int("weight") > 0 && r.Int("min_cells") <= 1 {
 			small = true
 		}
 	}
 	if !small {
-		bad("layout_monsters: no monster fits a single room")
+		bad("layout_packs: no monster fits a single room")
 	}
 	return errs
 }

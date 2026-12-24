@@ -74,7 +74,7 @@ type Link = { a: number, b: number, axis: "x" | "z", line: number, from: number,
 local MIN_GRID = 4
 local MAX_PLAYERS = 4
 
--- Build rules from the generated LayoutRules, LayoutKinds and LayoutMonsters tables.
+-- Build rules from the generated LayoutRules, LayoutKinds and LayoutPacks tables.
 function Layout.rules(ruleRows: { any }, kindRows: { any }, monsterRows: { any }): Rules
 	local r: Rules = { p = {}, kinds = {}, kindOrder = {}, monsters = monsterRows }
 	for _, row in ruleRows do

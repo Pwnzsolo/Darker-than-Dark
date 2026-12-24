@@ -1,7 +1,7 @@
 local Layout = require("../../src/shared/Core/Layout")
 local W = "../../src/shared/Data/Generated/World/"
 local rules =
-	Layout.rules(require(W .. "LayoutRules"), require(W .. "LayoutKinds"), require(W .. "LayoutMonsters"))
+	Layout.rules(require(W .. "LayoutRules"), require(W .. "LayoutKinds"), require(W .. "LayoutPacks"))
 
 local SEEDS = 1000
 local SIZES = { { 4, 4 }, { 5, 4 }, { 5, 5 }, { 6, 6 } }
