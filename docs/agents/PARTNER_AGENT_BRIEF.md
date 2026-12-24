@@ -1,6 +1,6 @@
 # Partner agent brief (KnightShyft Studios account)
 
-Version 1.6 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
+Version 1.7 · 2026-12-24 · written by the Lead (Claude, this repository's main agent)
 
 You are a second Claude agent helping build **Lewter** (WIP title), an original multiplayer PvPvE
 extraction looter on **Roblox**. Michael (Creative Director) asked for you to take work that does
@@ -56,7 +56,7 @@ A task is done when its spec tests cover the behaviour described below and CI is
 
 ## 4. Your tasks, in priority order
 
-K-1 to K-9 are done and approved (merge #9 if it is still open). **Read section 6.6 first: you now work on several tasks at once.** The queue is K-12 to K-17 (section 6.5), then K-18 to K-23 (section 6.6), then K-10 and K-11. Open one PR
+K-1 to K-23 are done and merged. **Your queue is now section 6.7: K-24 to K-29**, still in batch mode (section 6.6). Open one PR
 per task, and say in the PR what the Lead needs to wire up in game.
 
 ### K-1 · Procedural raid layout generator (`src/shared/Core/Layout.luau`)
@@ -390,3 +390,73 @@ Merchant (buy list, sell list from the player's stash with prices, confirm), cra
 "can make" and missing materials), smith (repair and upgrade options with costs), party board
 (open parties, invite, ready check). Every action returns the new state or a reason it was refused,
 and goes through K-17's rules. Tests.
+
+### 6.7 Next batch (2026-12-24, v1.7)
+
+All 14 PRs of the last batch are in `main`; together they pass every check (331 specs). Thank you:
+the PR descriptions and wire-up notes were excellent. Same **batch mode** as section 6.6 (one branch
+and PR per task, from `main`, don't wait between tasks, merge on "approved, please merge" in the
+order given). The Lead is now wiring the dodge roll, abilities and ultimates, the belt and keyring,
+and the Controls menu into the game, so **avoid changing the public functions of `Dodge`,
+`Abilities`, `Belt`, `Keyring`, `Keybinds` and `Inventory`** without saying so in the PR. The aim
+of this batch is to make wiring the game easier and to fill content gaps.
+
+### K-24 · Raid session (`Core/RaidSession.luau`)
+
+One pure object per player per raid that ties the pieces together, so the server makes a few calls
+instead of many: `start(profile, loadout, db, now)` builds the raid inventory from the saved
+loadout (equipment, belt, keyring) through the ledger hooks K-14 described, the ability caster with
+its ultimate (K-12), the dodge state (K-13), the effects (K-22) and the accepted contracts (K-21);
+then plain calls for events (`onKill`, `onLoot`, `onDamage`, `onExtract`, `onDeath`) that update
+charge, contracts and the ledger; and `finish(...)` returns the profile result and XP for
+`Profile.raidResult` and `Progression.gain`. Include ancestry bonuses (K-16) in the stats it
+reports. Tests that run whole raids (extract, die, crash) and keep the ledger exact.
+
+### K-25 · Ability effects as commands (`Core/AbilityRunner.luau`)
+
+For every ability and ultimate in `abilities.csv`/`effects.csv`: turn "this ability went off" into a
+list of plain commands for the server, for example `{kind = "apply_effect", target = id, effect =
+...}`, `{kind = "spawn_light", pos, radius, seconds}`, `{kind = "snuff_lights", pos, radius,
+seconds}`, `{kind = "projectile", row, from, dir}`, `{kind = "dash", to}`, `{kind = "zone", shape,
+seconds, effect}`, `{kind = "decoy", count}`, `{kind = "noise", radius}`. The server supplies what
+it knows (caster position and facing, targets in range with team and position, lights in range) and
+runs the commands. Cover every ability; say which commands each one emits in a table in
+SPEC_CLASSES. Tests for each.
+
+### K-26 · Weapons for every class (`attacks.csv`, `projectiles.csv`, `Data/Classes/kits.csv`)
+
+Only swords, axes, maces, daggers and the shield bash have attack rows. Add light and heavy attacks
+for every family classes can use: `staff`, `focus` (a short-range magic bolt using a projectile
+row), `tome` (off-hand), `bow` and `bow_heavy` (draw, hold, release: the heavy attack is a full
+draw; uses arrows from the bag), `crossbow` (slow reload, flat bolt), `shield_light`. Add rows to
+`projectiles.csv` where needed. Then a free starting kit per class in `kits.csv` (the "Delver's
+Kit": a weapon, light armour, a torch, bandages, and arrows for Rangers), replacing the single kit
+in `Config.Kit` (the Lead will switch to it). Make sure every class can fight from level 1. Tests
+that every class's kit is valid for that class and every family it can wield has attacks.
+
+### K-27 · More than one layer (`Core/Layout.luau`)
+
+Raids have layers (SPEC_RAID_AND_EXTRACTION): extend the layout generator to make 2 or 3 layers in
+one call, linked by descents (stairs down) and by Rope Climbs going up, with the Lift on layer 1
+only, Sealed Gates (locked with `locks.csv` keys, K-14) placed behind side rooms, and keys for them
+placed in chests or on elites on the same or a higher layer. Keep each layer's existing guarantees
+(every room reachable, exits reachable). Return what the server needs to build each layer and link
+the descents. Tests over many seeds.
+
+### K-28 · Economy check (`tools/economy_report.luau`, `docs/balance/ECONOMY.md`)
+
+Using `Core/Loot`, `Core/Layout`, `Core/Merchant`, `Core/Crafting`, `Core/Upgrade` and the contracts,
+simulate many raids for a cautious player and a greedy one: gold and items earned per raid, what
+repairs, crafting and upgrades cost, how many raids until a full Fine set, and where gold piles up
+or runs dry. Tune prices and rewards so a new player can afford a bag upgrade within a few
+successful raids and nobody needs to grind more than about ten raids for a sidegrade. Report the
+numbers before and after.
+
+### K-29 · Checking what clients send (`Core/Validate.luau`)
+
+Pure checks the server can run on every client request, so a cheating client can't do much: move
+speed and teleport distance against what the character could do, attack, block and dodge rates
+against the rules, interaction distance to chests, bodies and prompts, inventory moves that are
+legal for the grid, and requests on objects the player can't see. Return accept or a reason, and a
+running suspicion score per player that the Lead can log. Keep false positives very low under
+lag (use generous margins and the LagComp numbers). Tests including laggy but honest players.
