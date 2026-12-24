@@ -25,6 +25,8 @@ local ROOF_SLATE = Color3.fromRGB(76, 80, 88)
 local WOOD = Color3.fromRGB(116, 82, 52)
 local GRASS = Color3.fromRGB(92, 124, 62)
 local SHUTTER = Color3.fromRGB(70, 96, 70)
+local PANE = Color3.fromRGB(104, 124, 138)
+local FLOWERS = { Color3.fromRGB(196, 70, 84), Color3.fromRGB(226, 180, 70), Color3.fromRGB(150, 96, 176) }
 
 local town: Model? = nil
 local spawnAt = CFrame.new(ORIGIN + Vector3.new(0, 3, 20))
@@ -70,11 +72,12 @@ local function wedge(parent: Instance, size: Vector3, cf: CFrame, color: Color3,
 	return w
 end
 
-local function sign(parent: BasePart, text: string, height: number?)
+-- Sized in studs, so far signs look small and don't pile up over near ones. `tall` is the letter height.
+local function sign(parent: BasePart, text: string, height: number, tall: number, seenFrom: number)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(240, 44)
-	gui.StudsOffset = Vector3.new(0, height or (parent.Size.Y / 2 + 2.5), 0)
-	gui.MaxDistance = 80
+	gui.Size = UDim2.fromScale(#text * tall * 0.62, tall)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.MaxDistance = seenFrom
 	gui.Parent = parent
 	local l = Instance.new("TextLabel")
 	l.Size = UDim2.fromScale(1, 1)
@@ -85,6 +88,35 @@ local function sign(parent: BasePart, text: string, height: number?)
 	l.TextStrokeTransparency = 0.3
 	l.Text = text
 	l.Parent = gui
+end
+
+-- Painted letters on the front face of a board.
+local function painted(board: BasePart, text: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.Parent = board
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.fromScale(0.92, 0.8)
+	l.Position = UDim2.fromScale(0.04, 0.1)
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.Merriweather
+	l.TextScaled = true
+	l.TextColor3 = Color3.fromRGB(250, 226, 170)
+	l.Text = text
+	l.Parent = gui
+end
+
+-- Village lamps and fires burn low in daylight, so they don't turn everything around them orange.
+local function dayLight(kind: string, palette: string, cf: CFrame, parent: Instance)
+	local fixture = Lights.place(kind, palette, cf, parent, { noSound = true })
+	for _, d in fixture:GetDescendants() do
+		if d:IsA("Light") then
+			d.Brightness *= 0.25
+			d.Shadows = false
+		end
+	end
 end
 
 local function prompt(
@@ -146,16 +178,95 @@ local function house(
 				Enum.Material.Wood
 			)
 		end
+		for _, x in { -w / 2 - 0.05, w / 2 + 0.05 } do
+			part(
+				m,
+				"Band",
+				Vector3.new(0.5, 0.8, d + 0.4),
+				cf * CFrame.new(x, y, 0),
+				BEAM,
+				Enum.Material.Wood
+			)
+		end
+	end
+	-- a small window on each side wall, on the top floor
+	for _, x in { -1, 1 } do
+		local y = 2 + (floors - 0.5) * 11
+		part(
+			m,
+			"Window",
+			Vector3.new(0.3, 4, 3),
+			cf * CFrame.new(x * (w / 2 + 0.1), y, 0),
+			PANE,
+			Enum.Material.Glass
+		)
+		part(
+			m,
+			"Bar",
+			Vector3.new(0.2, 4, 0.25),
+			cf * CFrame.new(x * (w / 2 + 0.25), y, 0),
+			BEAM,
+			Enum.Material.Wood
+		)
+		part(
+			m,
+			"Sill",
+			Vector3.new(0.8, 0.4, 3.6),
+			cf * CFrame.new(x * (w / 2 + 0.3), y - 2.2, 0),
+			BEAM,
+			Enum.Material.Wood
+		)
 	end
 	for f = 1, floors do
 		local y = 2 + (f - 0.5) * 11
-		for _, x in { -w / 4, w / 4 } do
+		-- a little further out than the quarter line, so shutters clear the door
+		for _, x in { -w / 4 - 0.8, w / 4 + 0.8 } do
+			-- glazing bars
+			part(
+				m,
+				"Bar",
+				Vector3.new(0.25, 4, 0.2),
+				cf * CFrame.new(x, y, -d / 2 - 0.25),
+				BEAM,
+				Enum.Material.Wood
+			)
+			part(
+				m,
+				"Bar",
+				Vector3.new(3, 0.25, 0.2),
+				cf * CFrame.new(x, y, -d / 2 - 0.25),
+				BEAM,
+				Enum.Material.Wood
+			)
+			if f == 1 then
+				-- flower box
+				part(
+					m,
+					"FlowerBox",
+					Vector3.new(3.4, 0.9, 1.1),
+					cf * CFrame.new(x, y - 2.8, -d / 2 - 0.7),
+					WOOD,
+					Enum.Material.WoodPlanks
+				)
+				for i = -1, 1 do
+					part(
+						m,
+						"Flowers",
+						Vector3.one * 1.1,
+						cf * CFrame.new(x + i, y - 2.2, -d / 2 - 0.75),
+						FLOWERS[(i + 1 + math.floor(w)) % #FLOWERS + 1],
+						Enum.Material.LeafyGrass,
+						Enum.PartType.Ball
+					).CanCollide =
+						false
+				end
+			end
 			part(
 				m,
 				"Window",
 				Vector3.new(3, 4, 0.3),
 				cf * CFrame.new(x, y, -d / 2 - 0.1),
-				Color3.fromRGB(60, 70, 80),
+				PANE,
 				Enum.Material.Glass
 			)
 			part(
@@ -211,13 +322,13 @@ local function house(
 	end
 	for _, x in { -w / 2, w / 2 } do
 		for _, side in { -1, 1 } do
-			-- a wedge's slope rises towards -Z; turn it so both halves rise to the ridge
+			-- a wedge is tallest at its +Z end; turn the far half so both rise to the ridge
 			wedge(
 				m,
 				Vector3.new(0.6, rise, d / 2),
 				cf
 					* CFrame.new(x, top + rise / 2, side * d / 4)
-					* CFrame.Angles(0, if side < 0 then math.pi else 0, 0),
+					* CFrame.Angles(0, if side > 0 then math.pi else 0, 0),
 				wall,
 				Enum.Material.Plaster
 			)
@@ -226,8 +337,8 @@ local function house(
 	part(
 		m,
 		"Chimney",
-		Vector3.new(2.5, rise + 5, 2.5),
-		cf * CFrame.new(w / 2 - 3, top + (rise + 5) / 2, d / 4),
+		Vector3.new(2.5, rise + 2.5, 2.5),
+		cf * CFrame.new(w / 2 - 3, top + (rise + 2.5) / 2, d / 4),
 		STONE,
 		Enum.Material.Brick
 	)
@@ -276,13 +387,151 @@ local function lampPost(parent: Instance, at: Vector3)
 		BEAM,
 		Enum.Material.Wood
 	)
-	Lights.place(
-		"hanging_lantern",
-		"hearth",
-		CFrame.new(at + Vector3.new(0, 9, -2)),
+	dayLight("hanging_lantern", "hearth", CFrame.new(at + Vector3.new(0, 9.65, -2)), parent)
+end
+
+-- A bench with its middle at `cf` (on the ground).
+local function bench(parent: Instance, cf: CFrame)
+	part(
 		parent,
-		{ noSound = true }
+		"Bench",
+		Vector3.new(6, 0.4, 1.6),
+		cf * CFrame.new(0, 1.7, 0),
+		WOOD,
+		Enum.Material.WoodPlanks
 	)
+	for _, x in { -2.3, 2.3 } do
+		part(
+			parent,
+			"BenchLeg",
+			Vector3.new(0.5, 1.5, 1.4),
+			cf * CFrame.new(x, 0.75, 0),
+			BEAM,
+			Enum.Material.Wood
+		)
+	end
+end
+
+local function crate(parent: Instance, cf: CFrame, size: number)
+	part(parent, "Crate", Vector3.one * size, cf * CFrame.new(0, size / 2, 0), WOOD, Enum.Material.WoodPlanks)
+end
+
+-- A two-wheeled hay cart.
+local function cart(parent: Instance, cf: CFrame)
+	part(
+		parent,
+		"CartBed",
+		Vector3.new(4.4, 0.4, 7),
+		cf * CFrame.new(0, 2.4, 0),
+		WOOD,
+		Enum.Material.WoodPlanks
+	)
+	for _, x in { -2.2, 2.2 } do
+		part(
+			parent,
+			"CartSide",
+			Vector3.new(0.3, 1.4, 7),
+			cf * CFrame.new(x, 3.2, 0),
+			WOOD,
+			Enum.Material.WoodPlanks
+		)
+		part(
+			parent,
+			"Wheel",
+			Vector3.new(0.4, 4, 4),
+			cf * CFrame.new(x * 1.2, 2, 0),
+			BEAM,
+			Enum.Material.Wood,
+			Enum.PartType.Cylinder
+		)
+		part(
+			parent,
+			"Shaft",
+			Vector3.new(0.3, 0.3, 5.4),
+			cf * CFrame.new(x * 0.7, 1.3, -5.6) * CFrame.Angles(math.rad(-20), 0, 0),
+			BEAM,
+			Enum.Material.Wood
+		)
+	end
+	part(
+		parent,
+		"Hay",
+		Vector3.new(3.8, 1.8, 6.4),
+		cf * CFrame.new(0, 3.4, 0),
+		Color3.fromRGB(206, 176, 96),
+		Enum.Material.Grass
+	)
+end
+
+-- A stone well with a little tiled roof.
+local function well(parent: Instance, at: Vector3)
+	local cf = CFrame.new(at)
+	local stand = CFrame.Angles(0, 0, math.rad(90))
+	part(
+		parent,
+		"Well",
+		Vector3.new(3, 6, 6),
+		cf * CFrame.new(0, 1.5, 0) * stand,
+		STONE,
+		Enum.Material.Cobblestone,
+		Enum.PartType.Cylinder
+	)
+	part(
+		parent,
+		"WellShaft",
+		Vector3.new(0.1, 4.6, 4.6),
+		cf * CFrame.new(0, 3.05, 0) * stand,
+		Color3.fromRGB(24, 32, 38),
+		Enum.Material.Slate,
+		Enum.PartType.Cylinder
+	)
+	for _, x in { -2.6, 2.6 } do
+		part(parent, "WellPost", Vector3.new(0.5, 8, 0.5), cf * CFrame.new(x, 4, 0), BEAM, Enum.Material.Wood)
+	end
+	part(
+		parent,
+		"WellBeam",
+		Vector3.new(5.6, 0.5, 0.5),
+		cf * CFrame.new(0, 6.4, 0),
+		BEAM,
+		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	for _, side in { -1, 1 } do
+		part(
+			parent,
+			"WellRoof",
+			Vector3.new(7, 0.4, 3.6),
+			cf * CFrame.new(0, 8.6, side * 1.4) * CFrame.Angles(side * math.rad(35), 0, 0),
+			ROOF_BROWN,
+			Enum.Material.ClayRoofTiles
+		)
+	end
+end
+
+-- A post-and-rail fence running along Z.
+local function fence(parent: Instance, x: number, z0: number, z1: number)
+	local len = z1 - z0
+	for i = 0, math.floor(len / 8) do
+		part(
+			parent,
+			"FencePost",
+			Vector3.new(0.6, 4, 0.6),
+			CFrame.new(ORIGIN + Vector3.new(x, 2, z0 + i * 8)),
+			WOOD,
+			Enum.Material.Wood
+		)
+	end
+	for _, y in { 1.8, 3.2 } do
+		part(
+			parent,
+			"FenceRail",
+			Vector3.new(0.3, 0.4, len),
+			CFrame.new(ORIGIN + Vector3.new(x, y, (z0 + z1) / 2)),
+			WOOD,
+			Enum.Material.Wood
+		)
+	end
 end
 
 -- A market stall: counter, posts, a striped canopy, goods, a sign and a prompt.
@@ -297,7 +546,14 @@ local function stall(parent: Instance, id: string, title: string, at: Vector3, f
 		Enum.Material.WoodPlanks
 	)
 	for _, x in { -4.6, 4.6 } do
-		part(parent, "Post", Vector3.new(0.6, 9, 0.6), cf * CFrame.new(x, 4.5, 2.5), BEAM, Enum.Material.Wood)
+		part(
+			parent,
+			"Post",
+			Vector3.new(0.6, 8.6, 0.6),
+			cf * CFrame.new(x, 4.3, 2.5),
+			BEAM,
+			Enum.Material.Wood
+		)
 		part(
 			parent,
 			"Post",
@@ -324,9 +580,20 @@ local function stall(parent: Instance, id: string, title: string, at: Vector3, f
 			"Goods",
 			Vector3.new(1.6, 1.2, 1.4),
 			cf * CFrame.new(i * 3, 4.1, 0),
-			Color3.fromRGB(150 + i * 30, 120, 80),
+			WOOD,
 			Enum.Material.WoodPlanks
 		)
+		for _, x in { -0.4, 0.4 } do
+			part(
+				parent,
+				"Wares",
+				Vector3.one * 0.9,
+				cf * CFrame.new(i * 3 + x, 4.8, x * 0.5),
+				if i == 0 then cloth else FLOWERS[(i + 3) % #FLOWERS + 1],
+				Enum.Material.SmoothPlastic,
+				Enum.PartType.Ball
+			)
+		end
 	end
 	part(
 		parent,
@@ -337,7 +604,7 @@ local function stall(parent: Instance, id: string, title: string, at: Vector3, f
 		Enum.Material.Wood,
 		Enum.PartType.Cylinder
 	)
-	sign(counter, title, 8)
+	sign(counter, title, 9.4, 1.9, 90)
 	prompt(counter, title, "Village", Enum.KeyCode.F, function(player)
 		if TownSquare.onStall then
 			TownSquare.onStall(player, id)
@@ -351,14 +618,26 @@ local function dungeonGate(parent: Instance, at: Vector3, facing: Vector3)
 	local cf = CFrame.lookAt(at, at + facing)
 	local dark = Color3.fromRGB(10, 9, 9)
 	local old = Color3.fromRGB(110, 108, 100)
-	for i = 0, 5 do
+	part(
+		parent,
+		"Threshold",
+		Vector3.new(11, 0.5, 5),
+		cf * CFrame.new(0, 0.1, -1.5),
+		STONE,
+		Enum.Material.Slate
+	)
+	-- the rocky rise the abbey is buried in, so the arch leads into something
+	for _, r in
+		{ { 0, 2, 13, 24 }, { -13, 0, 13, 20 }, { 13, 0, 14, 21 }, { -23, -3, 16, 17 }, { 24, -3, 18, 18 } }
+	do
 		part(
 			parent,
-			"Stair",
-			Vector3.new(10, 1, 2.5),
-			cf * CFrame.new(0, -0.5 - i, 1.5 + i * 2.5),
-			STONE,
-			Enum.Material.Slate
+			"Mound",
+			Vector3.one * r[4],
+			cf * CFrame.new(r[1], r[2], r[3]),
+			Color3.fromRGB(98, 104, 78),
+			Enum.Material.Rock,
+			Enum.PartType.Ball
 		)
 	end
 	for _, x in { -7, 7 } do
@@ -390,13 +669,13 @@ local function dungeonGate(parent: Instance, at: Vector3, facing: Vector3)
 	local door = part(
 		parent,
 		"RaidGate",
-		Vector3.new(11, 13, 0.6),
-		cf * CFrame.new(0, 6.5, 0.8),
+		Vector3.new(11, 15, 0.6),
+		cf * CFrame.new(0, 7.5, 0.8),
 		dark,
 		Enum.Material.Slate
 	)
 	door.CanCollide = false
-	sign(arch, "The Sunken Abbey", 4)
+	sign(arch, "The Sunken Abbey", 3.4, 2.6, 160)
 	prompt(door, "Enter the dungeon", "Raid Gate", Enum.KeyCode.G, function(player)
 		if TownSquare.onEnterRaid then
 			TownSquare.onEnterRaid(player)
@@ -432,7 +711,7 @@ local function dungeonGate(parent: Instance, at: Vector3, facing: Vector3)
 		Enum.Material.WoodPlanks
 	)
 	-- excavators' tents
-	for i, x in { 14, 22 } do
+	for i, x in { 18, 28 } do
 		local tc = cf * CFrame.new(x, 0, -4 - i * 2)
 		local cloth = if i == 1 then Color3.fromRGB(196, 180, 140) else Color3.fromRGB(150, 120, 90)
 		for _, side in { -1, 1 } do
@@ -444,10 +723,29 @@ local function dungeonGate(parent: Instance, at: Vector3, facing: Vector3)
 				cloth,
 				Enum.Material.Fabric
 			)
+			-- closed at the back
+			wedge(
+				parent,
+				Vector3.new(0.2, 4.4, 3.7),
+				tc * CFrame.new(side * 1.85, 2.2, 2.4) * CFrame.Angles(0, -side * math.pi / 2, 0),
+				cloth,
+				Enum.Material.Fabric
+			)
 		end
+		part(
+			parent,
+			"TentPole",
+			Vector3.new(0.3, 4.8, 0.3),
+			tc * CFrame.new(0, 2.4, -2.6),
+			BEAM,
+			Enum.Material.Wood
+		)
 	end
-	for _, x in { -9.5, 9.5 } do
-		Lights.place("brazier_bowl", "ember", cf * CFrame.new(x, 0, -4), parent)
+	for i, c in { { 23, -3 }, { 24.6, -4.6 }, { -17.5, -3 } } do
+		crate(parent, cf * CFrame.new(c[1], 0, c[2]) * CFrame.Angles(0, i * 0.6, 0), 1.8 + (i % 2) * 0.5)
+	end
+	for _, x in { -11.5, 11.5 } do
+		dayLight("brazier_bowl", "ember", cf * CFrame.new(x, 0, -6), parent)
 	end
 end
 
@@ -474,14 +772,20 @@ function TownSquare.build(): Model
 		Color3.fromRGB(150, 140, 126),
 		Enum.Material.Cobblestone
 	)
+	-- always loaded: the hills are beyond the streaming radius
+	local hills = Instance.new("Model")
+	hills.Name = "Hills"
+	hills.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	hills.Parent = m
 	for i = 0, 11 do
 		local a = i / 12 * math.pi * 2
-		local s = 160 + (i % 3) * 40
+		local s = 200 + (i * 5 % 3) * 40
+		-- a ball part is always round, so sink a big one to leave a low dome
 		part(
-			m,
+			hills,
 			"Hill",
-			Vector3.new(s, s * 0.5, s),
-			CFrame.new(ORIGIN + Vector3.new(math.cos(a) * 300, -s * 0.12, math.sin(a) * 300)),
+			Vector3.one * s,
+			CFrame.new(ORIGIN + Vector3.new(math.cos(a) * 290, -s * 0.36, math.sin(a) * 290)),
 			Color3.fromRGB(84, 114, 60),
 			Enum.Material.Grass,
 			Enum.PartType.Ball
@@ -491,16 +795,16 @@ function TownSquare.build(): Model
 	part(
 		m,
 		"Road",
-		Vector3.new(14, 0.3, 120),
-		CFrame.new(ORIGIN + Vector3.new(0, -0.1, SQUARE / 2 + 58)),
+		Vector3.new(14, 0.3, 102),
+		CFrame.new(ORIGIN + Vector3.new(0, -0.1, SQUARE / 2 + 49)),
 		ROAD,
 		Enum.Material.Ground
 	)
 	part(
 		m,
 		"Road",
-		Vector3.new(14, 0.3, 140),
-		CFrame.new(ORIGIN + Vector3.new(0, -0.1, -SQUARE / 2 - 68)),
+		Vector3.new(14, 0.3, 14), -- up to the inn's step
+		CFrame.new(ORIGIN + Vector3.new(0, -0.1, -SQUARE / 2 - 6)),
 		ROAD,
 		Enum.Material.Ground
 	)
@@ -510,17 +814,28 @@ function TownSquare.build(): Model
 	part(
 		m,
 		"FountainBasin",
-		Vector3.new(2.4, 16, 16),
-		CFrame.new(ORIGIN + Vector3.new(0, 1.2, 0)) * UP,
+		Vector3.new(1.6, 16, 16),
+		CFrame.new(ORIGIN + Vector3.new(0, 0.8, 0)) * UP,
 		STONE,
 		Enum.Material.Limestone,
 		Enum.PartType.Cylinder
 	)
+	-- a rim around the water
+	for i = 0, 15 do
+		part(
+			m,
+			"FountainRim",
+			Vector3.new(3.4, 2.6, 1.2),
+			CFrame.new(ORIGIN) * CFrame.Angles(0, i / 16 * math.pi * 2, 0) * CFrame.new(0, 1.3, -7.8),
+			STONE,
+			Enum.Material.Limestone
+		)
+	end
 	local water = part(
 		m,
 		"Water",
-		Vector3.new(0.4, 14.5, 14.5),
-		CFrame.new(ORIGIN + Vector3.new(0, 2.2, 0)) * UP,
+		Vector3.new(0.4, 15, 15),
+		CFrame.new(ORIGIN + Vector3.new(0, 1.95, 0)) * UP,
 		Color3.fromRGB(70, 120, 140),
 		Enum.Material.Glass,
 		Enum.PartType.Cylinder
@@ -544,6 +859,21 @@ function TownSquare.build(): Model
 		Enum.Material.Limestone,
 		Enum.PartType.Cylinder
 	)
+
+	-- water spilling from the bowl into the basin
+	for i = 0, 3 do
+		local a = i / 4 * math.pi * 2 + math.pi / 4
+		local spill = part(
+			m,
+			"Spill",
+			Vector3.new(0.5, 6.8, 0.5),
+			CFrame.new(ORIGIN + Vector3.new(math.cos(a) * 3.2, 5.4, math.sin(a) * 3.2)),
+			Color3.fromRGB(190, 220, 230),
+			Enum.Material.Glass
+		)
+		spill.Transparency = 0.5
+		spill.CanCollide = false
+	end
 
 	-- houses around the square, fronts facing in; gaps for the two roads
 	local walls = { PLASTER, PLASTER_WARM, PLASTER_ROSE }
@@ -578,12 +908,23 @@ function TownSquare.build(): Model
 	local innSign = part(
 		m,
 		"InnSign",
-		Vector3.new(5, 3, 0.3),
-		CFrame.new(innAt + Vector3.new(9, 9, 10)),
-		WOOD,
+		Vector3.new(16, 2.6, 0.4),
+		CFrame.new(innAt + Vector3.new(0, 13, 9.5)) * CFrame.Angles(0, math.pi, 0), -- front to the square
+		Color3.fromRGB(78, 52, 34),
 		Enum.Material.WoodPlanks
 	)
-	sign(innSign, "The Lantern's Rest", 3)
+	painted(innSign, "The Lantern's Rest")
+	for _, x in { -3.4, 3.4 } do
+		dayLight("hanging_lantern", "hearth", CFrame.new(innAt + Vector3.new(x, 11.4, 10.4)), m)
+		part(
+			m,
+			"Bracket",
+			Vector3.new(0.3, 0.3, 1.8),
+			CFrame.new(innAt + Vector3.new(x, 11.5, 9.7)),
+			BEAM,
+			Enum.Material.Wood
+		)
+	end
 
 	-- market stalls around the fountain, facing it
 	local stalls = {
@@ -609,32 +950,44 @@ function TownSquare.build(): Model
 			{ -100, 60 },
 			{ 85, -95 },
 			{ -24, 110 },
-			{ 30, 130 },
+			{ 42, 118 },
+			{ -58, 92 },
+			{ 60, 100 },
+			{ -48, 150 },
+			{ 54, 158 },
+			{ -110, -10 },
+			{ 112, 10 },
 		}
 	do
 		tree(m, ORIGIN + Vector3.new(t[1], 0, t[2]), 1 + ((t[1] + t[2]) % 3) * 0.15)
 	end
 	for _, l in
-		{ { -14, -14 }, { 14, -14 }, { -14, 14 }, { 14, 14 }, { -9, 60 }, { 9, 60 }, { -9, 110 }, { 9, 110 } }
+		-- clear of the arrival spot and its view across the square
+		{ { -24, -6 }, { 24, -6 }, { -10, 42 }, { 26, 30 }, { -9, 66 }, { 9, 66 }, { -9, 110 }, { 9, 110 } }
 	do
 		lampPost(m, ORIGIN + Vector3.new(l[1], 0, l[2]))
 	end
-	for _, z in { 12, -12 } do
-		part(
+	for _, z in { 12.5, -12.5 } do
+		bench(m, CFrame.new(ORIGIN + Vector3.new(0, 0, z)))
+	end
+	well(m, ORIGIN + Vector3.new(38, 0, 38))
+	cart(m, CFrame.new(ORIGIN + Vector3.new(-40, 0, -8)) * CFrame.Angles(0, math.rad(20), 0))
+	for i, c in { { 38, -20 }, { 40, -21.5 }, { -44, 22 }, { -45.4, 24 }, { 12, -57 } } do
+		crate(
 			m,
-			"Bench",
-			Vector3.new(6, 0.5, 1.6),
-			CFrame.new(ORIGIN + Vector3.new(0, 1.6, z)),
-			WOOD,
-			Enum.Material.WoodPlanks
+			CFrame.new(ORIGIN + Vector3.new(c[1], 0, c[2])) * CFrame.Angles(0, i * 0.7, 0),
+			2 + (i % 2) * 0.6
 		)
+	end
+	for _, x in { -13, 13 } do
+		fence(m, x, 74, 130)
 	end
 
 	-- the dungeon entrance at the end of the south road, just outside the village
 	dungeonGate(m, ORIGIN + Vector3.new(0, 0, SQUARE / 2 + 100), -Vector3.zAxis)
 
 	-- arrive beside the fountain, looking across the square to the stalls; the gate road is behind you
-	spawnAt = CFrame.lookAt(ORIGIN + Vector3.new(10, 3, 18), ORIGIN + Vector3.new(0, 3, -20))
+	spawnAt = CFrame.lookAt(ORIGIN + Vector3.new(12, 3, 25), ORIGIN + Vector3.new(4, 3, -20))
 	m.Parent = workspace
 	town = m
 	return m

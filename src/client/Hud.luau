@@ -29,6 +29,7 @@ local function label(parent: Instance, text: string, size: UDim2, pos: UDim2): T
 	l.Font = FONT
 	l.TextColor3 = INK
 	l.TextScaled = true
+	l.TextStrokeTransparency = 0.5 -- readable over the daylit village too
 	l.Text = text
 	l.Size = size
 	l.Position = pos
