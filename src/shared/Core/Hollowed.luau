@@ -24,7 +24,7 @@ export type Brain = {
 	seed: number,
 }
 
-export type Intent = { moveTo: Vec?, attack: any?, state: string }
+export type Intent = { moveTo: Vec?, attack: any?, stop: boolean?, state: string }
 
 local function dist(a: Vec, b: Vec): number
 	local dx, dz = a.x - b.x, a.z - b.z
@@ -127,10 +127,20 @@ function Hollowed.step(
 	-- 4. Act.
 	if b.state == "chase" then
 		local goal = b.goal :: Vec
-		if dist(pos, goal) <= r.lunge_range_m then
-			return { attack = b.target, moveTo = goal, state = b.state }
+		local d = dist(pos, goal)
+		-- walk to a point keep_distance_m short of the target, so the 5 Hz think doesn't overshoot
+		local keep = r.keep_distance_m or 0
+		local stop = d <= keep
+		local short = goal
+		if not stop and keep > 0 and d > 1e-6 then
+			local k = (d - keep) / d
+			short = { x = pos.x + (goal.x - pos.x) * k, y = goal.y, z = pos.z + (goal.z - pos.z) * k }
 		end
-		return { moveTo = goal, state = b.state }
+		local moveTo = if stop then nil else short
+		if d <= r.lunge_range_m then
+			return { attack = b.target, moveTo = moveTo, stop = stop, state = b.state }
+		end
+		return { moveTo = moveTo, stop = stop, state = b.state }
 	elseif b.state == "investigate" then
 		local goal = b.goal :: Vec
 		if dist(pos, goal) < 1 then

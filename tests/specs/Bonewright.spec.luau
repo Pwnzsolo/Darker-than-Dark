@@ -41,6 +41,7 @@ return function(T)
 			local t = step / 10
 			local i = Bonewright.step(b, r, t, v(0, 0), {}, { player(15, 0) })
 			T.eq(i.moveTo, nil, "holds its ground")
+			T.eq(i.stop, true)
 			if i.attack then
 				T.eq(i.attack, "p1")
 				table.insert(shots, t)

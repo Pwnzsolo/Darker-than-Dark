@@ -64,8 +64,18 @@ type State = {
 }
 
 local state: State? = nil
-local hitStopUntil = 0
-local frozenProgress = 0
+-- Hit-stop: on contact the blade pauses part-way through its arc, then catches up so the sweep
+-- still ends with the active window. The server often reports a hit on the first frame of the
+-- strike, so the pause waits until the blade has swept into view.
+local HIT_STOP = 0.06 -- seconds
+local HIT_STOP_AT = 0.25 -- share of the active window swept before the pause can start
+local SHAKE = 0.03 -- radians at full strength; noise brings the peak to roughly one degree
+local hitAt = 0 -- when a blow landed that hasn't paused the blade yet (0 = none)
+local stopUntil = 0
+local sweep = 0 -- progress of the drawn sweep
+local lastProgress = 0 -- progress of the real active window last frame
+local wasActive = false
+local stopped = false -- one pause per swing
 local shake = 0
 
 local function bare(p: BasePart)
@@ -131,7 +141,7 @@ local function build(character: Model, templateId: string?): State
 			trail.Attachment0, trail.Attachment1 = a0, a1
 			trail.Lifetime = 0.1
 			trail.Color = ColorSequence.new(Color3.fromRGB(255, 240, 220))
-			trail.Transparency = NumberSequence.new(0.4, 1)
+			trail.Transparency = NumberSequence.new(0.75, 1)
 			trail.LightEmission = 0.4
 			trail.Enabled = false
 			trail.Parent = main
@@ -159,21 +169,19 @@ function ViewModel.start()
 				attacker == me
 				and (kind == "contact" or kind == "hit" or kind == "killed" or kind == "blocked")
 			then
-				if now > hitStopUntil + 0.2 then
-					hitStopUntil = now + 0.06
-				end
-				shake = math.max(shake, 0.25)
+				hitAt = now
+				shake = math.max(shake, 0.4)
 			elseif target == me and (kind == "hit" or kind == "killed" or kind == "guard_broken") then
 				shake = 1
 			elseif target == me and (kind == "blocked" or kind == "parried") then
-				shake = math.max(shake, 0.4)
+				shake = math.max(shake, 0.5)
 			end
 		end)
 	-- camera shake runs in every view, after the camera has updated
 	RunService:BindToRenderStep("LewterShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		if shake > 0.01 then
 			local t = os.clock() * 40
-			local a = shake * 0.012
+			local a = shake * SHAKE
 			local cam = workspace.CurrentCamera :: Camera
 			cam.CFrame = cam.CFrame
 				* CFrame.Angles(math.noise(t, 1) * a, math.noise(t, 2) * a, math.noise(t, 3) * a)
@@ -211,18 +219,28 @@ function ViewModel.start()
 			-- sweep along the arc from the wind-up; freeze briefly on contact (hit-stop)
 			local from = string.gsub(key, "^active", "windup")
 			if POSE[from] then
-				if now < hitStopUntil then
-					progress = frozenProgress
-				else
-					frozenProgress = progress
+				if not wasActive then
+					sweep, lastProgress, stopUntil, stopped = 0, 0, 0, false
 				end
-				s.pose = POSE[from]:Lerp(POSE[key], SwingTiming.easeOut(progress))
+				if now >= stopUntil then
+					if progress >= 1 or lastProgress >= 1 then
+						sweep = 1
+					else
+						sweep += (progress - lastProgress) * (1 - sweep) / (1 - lastProgress)
+					end
+					if not stopped and now - hitAt < 0.25 and sweep >= HIT_STOP_AT and sweep < 1 then
+						stopUntil, stopped, hitAt = now + HIT_STOP, true, 0
+					end
+				end
+				lastProgress = progress
+				s.pose = POSE[from]:Lerp(POSE[key], SwingTiming.easeOut(sweep))
 			else
 				s.pose = s.pose:Lerp(POSE[key], math.min(1, dt * (SPEED[phase] or 9)))
 			end
 		else
 			s.pose = s.pose:Lerp(POSE[key], math.min(1, dt * (SPEED[phase] or 9)))
 		end
+		wasActive = phase == "active"
 		-- walk bob, stronger when moving fast
 		local speed = (hum.MoveDirection.Magnitude > 0.1 and hum.FloorMaterial ~= Enum.Material.Air) and 1
 			or 0

@@ -30,7 +30,8 @@ export type Brain = {
 }
 
 export type Intent = {
-	moveTo: Vec?, -- nil: stand still
+	moveTo: Vec?,
+	stop: boolean, -- close enough: cancel the last move
 	attack: any?, -- player id
 	attackId: string?, -- attacks.csv id, set with `attack`
 	snuff: any?, -- id of a fixture, or of the player whose light goes out
@@ -75,6 +76,17 @@ local function brightest(
 	return id, at
 end
 
+-- Walk to a point keep_distance_m short of the goal, as the Hollowed do, so it doesn't overshoot.
+local function approach(intent: Intent, r: { [string]: number }, pos: Vec, goal: Vec)
+	local d = Hollowed.dist(pos, goal)
+	if d <= r.keep_distance_m then
+		intent.stop = true
+		return
+	end
+	local k = (d - r.keep_distance_m) / d
+	intent.moveTo = { x = pos.x + (goal.x - pos.x) * k, y = goal.y, z = pos.z + (goal.z - pos.z) * k }
+end
+
 -- `_noises` keeps the shape of the other brains: a Lampwraith is deaf.
 function Lampwraith.step(
 	b: Brain,
@@ -85,7 +97,8 @@ function Lampwraith.step(
 	players: { Target },
 	fixtures: { Fixture }?
 ): Intent
-	local intent: Intent = { moveTo = nil, attack = nil, attackId = nil, snuff = nil, state = "wander" }
+	local intent: Intent =
+		{ moveTo = nil, stop = false, attack = nil, attackId = nil, snuff = nil, state = "wander" }
 
 	-- 1. Just snuffed a light: attack whoever is nearest, lit or not, until it calms down.
 	if b.state == "hunt" then
@@ -99,7 +112,7 @@ function Lampwraith.step(
 		end
 		if nearest and now < b.huntUntil then
 			b.target = nearest.id
-			intent.moveTo = nearest.pos
+			approach(intent, r, pos, nearest.pos)
 			if nearestDist <= r.lunge_range_m then
 				intent.attack, intent.attackId = nearest.id, "lampwraith_touch"
 			end
@@ -119,14 +132,13 @@ function Lampwraith.step(
 		intent.moveTo = Wander.step(b.wander, r, now)
 		return intent
 	end
+	approach(intent, r, pos, at) -- also while snuffing, to stay with a carrier who walks away
 	if Hollowed.dist(pos, at) > r.lampwraith_snuff_range_m then
 		b.state, b.target = "drift", id
-		intent.moveTo = at
 	else
 		if b.state ~= "snuff" or b.target ~= id then
 			b.state, b.target, b.snuffSince = "snuff", id, now
 		end
-		intent.moveTo = at -- stay with a carrier who walks away
 		if now - b.snuffSince >= r.lampwraith_snuff_s then
 			intent.snuff = id
 			b.state, b.huntUntil = "hunt", now + r.lampwraith_anger_s

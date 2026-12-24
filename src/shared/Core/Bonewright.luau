@@ -36,7 +36,8 @@ export type Brain = {
 }
 
 export type Intent = {
-	moveTo: Vec?, -- nil: stand still
+	moveTo: Vec?,
+	stop: boolean, -- stand still: cancel the last move
 	attack: any?, -- target id
 	attackId: string?, -- attacks.csv id, set with `attack`
 	rattle: boolean, -- just spotted a player: make a noise of bonewright_rattle_m that calls Hollowed
@@ -122,7 +123,8 @@ function Bonewright.step(
 	noises: { Noise },
 	players: { Target }
 ): Intent
-	local intent: Intent = { moveTo = nil, attack = nil, attackId = nil, rattle = false, state = "wander" }
+	local intent: Intent =
+		{ moveTo = nil, stop = false, attack = nil, attackId = nil, rattle = false, state = "wander" }
 
 	-- 1. Senses. Sight beats sound; noises only matter while it isn't fighting.
 	local target = pickTarget(b, r, pos, players)
@@ -191,6 +193,7 @@ function Bonewright.step(
 	elseif b.goal and Hollowed.dist(pos, b.goal) > r.bonewright_min_range_m then
 		intent.moveTo = b.goal -- walk until it could see them, but no closer than it likes to fight
 	end
+	intent.stop = intent.moveTo == nil
 	intent.state = b.state
 	return intent
 end

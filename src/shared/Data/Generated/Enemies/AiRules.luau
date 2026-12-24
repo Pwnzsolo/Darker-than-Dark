@@ -15,6 +15,7 @@ return table.freeze({
 	table.freeze({ param = "hit_noise_m", value = 15, unit = "m", notes = "Noise radius of a weapon hitting flesh or a shield" }),
 	table.freeze({ param = "noise_memory_s", value = 1.5, unit = "s", notes = "How long a noise stays audible to monsters" }),
 	table.freeze({ param = "player_hearing_mult", value = 2, unit = "mult", notes = "Players hear footsteps this many times further than Hollowed do (client footstep cut-off)" }),
+	table.freeze({ param = "keep_distance_m", value = 1.1, unit = "m", notes = "Hollowed stop this close to their target instead of walking into it" }),
 	table.freeze({ param = "bonewright_sight_m", value = 25, unit = "m", notes = "Archers notice a player in line of sight this close" }),
 	table.freeze({ param = "bonewright_min_range_m", value = 10, unit = "m", notes = "Archers back off from anyone closer than this" }),
 	table.freeze({ param = "bonewright_max_range_m", value = 20, unit = "m", notes = "Archers walk closer when the target is further than this" }),
