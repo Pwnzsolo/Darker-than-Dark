@@ -10,6 +10,7 @@ local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local ItemIcon = require(script.Parent.ItemIcon)
 local Tooltip = require(script.Parent.Tooltip)
+local Screen = require(script.Parent.Screen)
 
 local InventoryUi = {}
 
@@ -88,7 +89,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	frame.Name = "Inventory"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * SLOT + 150)
+	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * SLOT + 104)
 	frame.BackgroundColor3 = PANEL
 	frame.BackgroundTransparency = 0.05
 	frame.BorderSizePixel = 0
@@ -136,10 +137,14 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 
 	local stats = text(frame, "", 14, DIM)
 	stats.Size = UDim2.new(1, -32, 0, 18)
-	stats.Position = UDim2.new(0, 16, 1, -84)
+	stats.Position = UDim2.new(0, 16, 1, -50)
 	local tip = text(frame, "Hover over an item for details · Tab or X to close", 14, DIM)
 	tip.Size = UDim2.new(1, -32, 0, 20)
-	tip.Position = UDim2.new(0, 16, 1, -50)
+	tip.Position = UDim2.new(0, 16, 1, -28)
+	local keysTip = tip.Text
+	Screen.watch(function()
+		tip.Text = if Screen.touch() then "Tap an item to equip, use or take it off" else keysTip
+	end)
 
 	local action = Net.get("InventoryAction")
 

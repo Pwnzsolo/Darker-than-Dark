@@ -2,7 +2,7 @@
 -- Worn armour shows on the character (playtest note: "gear has no physical appearance when worn").
 -- Each equipped armour piece becomes shells welded over the matching R15 body parts, in the shape of
 -- those parts, so any avatar works. Built on the server, so everyone sees the same gear.
--- Hats and bulky clothes are hidden under armour, hair under helmets and hoods; all of it comes back
+-- Hats and bulky clothes are hidden under armour, hair under anything worn on the head; all of it comes back
 -- when the piece is removed.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Db = require(ReplicatedStorage:WaitForChild("Shared").Data.Db)
@@ -86,7 +86,7 @@ local function headPiece(folder: Folder, head: BasePart, t: any, look: any)
 	local g = look.grow
 	if t.family == "plate" then
 		-- a closed round helm with a dark eye slit: a thin dark disc pushed slightly out of the front
-		local size = Vector3.new(s.X + g + 0.24, s.Y * 1.12, s.Z + g + 0.16)
+		local size = Vector3.new(s.X + g + 0.04, s.Y * 1.06, s.Z + g + 0.02)
 		shell(folder, head, "round", size, CFrame.new(0, 0.04, 0), look, "Helm")
 		local slit = shell(
 			folder,
@@ -212,7 +212,7 @@ function WornGear.apply(character: Model, equipped: { [string]: any })
 				local head = character:FindFirstChild("Head")
 				if head and head:IsA("BasePart") then
 					headPiece(folder, head, t, look)
-					helmet = t.id ~= "arm_leather_cap"
+					helmet = true -- hair pokes through caps as well as helms
 				end
 			else
 				for _, name in parts do
