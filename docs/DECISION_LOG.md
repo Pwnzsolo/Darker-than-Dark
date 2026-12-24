@@ -27,3 +27,8 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 | D-021 | 2026-12-24 | **Platform: Roblox (final), free to play.** Supersedes D-001 (Unreal), D-002/D-004 (Nakama, Edgegap), D-012/D-013 (UE specifics), D-019 (Nakama build) and the $10 price in D-010. The rule "money never affects gameplay" from D-010 stands. Migration plan: docs/ROBLOX_MIGRATION_PLAN.md | Accepted (Creative Director) | Laptop can run Studio now; no server costs; built-in multiplayer |
 | D-022 | 2026-12-24 | Roblox age rating target: Moderate (ages 9+): light non-gory blood, dread over gore | Accepted (Creative Director) | Keeps most of the audience |
 | D-023 | 2026-12-24 | Until the Roblox group exists: unpublished place only, no asset uploads, packages, monetization items or API keys under the personal account; group required before R2 | Accepted (routine) | Avoids ownership-transfer problems (assets, passes, keys) |
+
+## D-024 · Studio MCP server connected on the laptop (2026-12-24)
+**Decision:** Michael approved connecting Claude Code on his laptop to Roblox Studio's built-in MCP server (user scope; undo with `claude mcp remove Roblox_Studio -s user`).
+**Rules:** use it for local places only: playtests, console output, input simulation, screenshots, script reads and edits. The tools that reach Roblox's services (`upload_image`, `insert_asset`, `generate_*`, `open_cloud_invoke`, `submit_feedback`, `store_image`) are **not** used without Michael's approval, consistent with D-023 (no uploads before the group exists).
+**Status:** Accepted
