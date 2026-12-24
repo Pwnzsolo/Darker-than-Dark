@@ -1,0 +1,190 @@
+--!strict
+-- Arrows and bolts in flight (Core/Projectile). Each step every projectile flies its segment, the
+-- server raycasts it, and contact with a combatant is resolved with the same rules as melee (a guard
+-- blocks, never parries). Arrows are server parts, so every client sees the same flight.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Projectile = require(Shared.Core.Projectile)
+local Db = require(Shared.Data.Db)
+local Config = require(Shared.Config)
+local Combatants = require(script.Parent.Combatants)
+
+local ProjectileService = {}
+local S = Config.StudsPerMetre
+
+local rows = Projectile.rows(
+	(require :: any)(
+		Shared:WaitForChild("Data")
+			:WaitForChild("Generated")
+			:WaitForChild("Combat")
+			:WaitForChild("Projectiles")
+	)
+)
+
+type Flight = {
+	p: Projectile.Projectile,
+	shooter: Combatants.Combatant,
+	damage: number,
+	part: BasePart?, -- made in the first step, outside the simulation callback
+	skip: { Instance }, -- models the arrow passes through (the shooter, and its allies for monsters)
+}
+
+local flights: { Flight } = {}
+local folder: Folder? = nil
+local ray = RaycastParams.new()
+ray.FilterType = Enum.RaycastFilterType.Exclude
+
+local function toMetres(v: Vector3): Projectile.Vec
+	return { x = v.X / S, y = v.Y / S, z = v.Z / S }
+end
+
+local function toStuds(v: Projectile.Vec): Vector3
+	return Vector3.new(v.x * S, v.y * S, v.z * S)
+end
+
+local function arrowPart(): BasePart
+	if not folder then
+		local f = Instance.new("Folder")
+		f.Name = "Projectiles"
+		f.Parent = workspace
+		folder = f
+	end
+	local p = Instance.new("Part")
+	p.Name = "Arrow"
+	p.Size = Vector3.new(0.12, 0.12, 2.4)
+	p.Color = Color3.fromRGB(150, 130, 100)
+	p.Material = Enum.Material.Wood
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	local tip = Instance.new("Part")
+	tip.Name = "Tip"
+	tip.Size = Vector3.new(0.16, 0.16, 0.3)
+	tip.Color = Color3.fromRGB(60, 58, 56)
+	tip.Material = Enum.Material.Metal
+	tip.Anchored = true
+	tip.CanCollide = false
+	tip.CanQuery = false
+	tip.CanTouch = false
+	tip.Parent = p
+	p.Parent = folder
+	return p
+end
+
+local function place(part: BasePart, at: Vector3, dir: Vector3)
+	if dir.Magnitude < 1e-4 then
+		return
+	end
+	local cf = CFrame.lookAt(at, at + dir)
+	part.CFrame = cf
+	local tip = part:FindFirstChild("Tip")
+	if tip and tip:IsA("BasePart") then
+		tip.CFrame = cf * CFrame.new(0, 0, -part.Size.Z / 2)
+	end
+end
+
+-- Fire `rowId` from `from` (studs) along `dir` (any length). `skip` lists models it passes through.
+function ProjectileService.fire(
+	shooter: Combatants.Combatant,
+	rowId: string,
+	from: Vector3,
+	dir: Vector3,
+	damage: number,
+	skip: { Instance }?
+)
+	local row = rows[rowId]
+	if not row then
+		return
+	end
+	local p = Projectile.launch(row, toMetres(from), { x = dir.X, y = dir.Y, z = dir.Z })
+	local list = table.clone(skip or {})
+	table.insert(list, shooter.model)
+	table.insert(flights, { p = p, shooter = shooter, damage = damage, part = nil, skip = list })
+end
+
+-- Launch direction (studs) from `from` that lands on `to`, allowing for the drop; straight if out of reach.
+function ProjectileService.aim(rowId: string, from: Vector3, to: Vector3): Vector3
+	local row = rows[rowId]
+	local d = row and Projectile.aim(row, toMetres(from), toMetres(to))
+	if d then
+		return Vector3.new(d.x, d.y, d.z)
+	end
+	return to - from
+end
+
+local function finish(f: Flight, stuck: boolean)
+	Projectile.stop(f.p)
+	local part = f.part
+	if not part then
+		return
+	elseif stuck then
+		task.delay(8, function()
+			part:Destroy()
+		end)
+	else
+		part:Destroy()
+	end
+end
+
+-- One step of flight for every projectile. `now` in ms, `dt` in seconds. Runs after the simulation,
+-- because it makes and moves parts.
+function ProjectileService.step(now: number, dt: number)
+	local i = 1
+	while i <= #flights do
+		local f = flights[i]
+		if not f.part then
+			local part = arrowPart()
+			local v = f.p.vel
+			place(part, toStuds(f.p.pos), Vector3.new(v.x, v.y, v.z))
+			f.part = part
+		end
+		local part = f.part :: BasePart
+		local seg = Projectile.step(f.p, dt)
+		local done = seg == nil
+		if seg then
+			local a, b = toStuds(seg.from), toStuds(seg.to)
+			local filter = table.clone(f.skip) -- arrows never hit arrows
+			local f2 = folder
+			if f2 then
+				table.insert(filter, f2)
+			end
+			ray.FilterDescendantsInstances = filter
+			local hit = workspace:Raycast(a, b - a, ray)
+			if hit then
+				place(part, hit.Position - (b - a).Unit * 0.9, b - a)
+				local model = hit.Instance:FindFirstAncestorOfClass("Model")
+				local target = model and Combatants.get(model)
+				if target and not target.fighter.dead then
+					local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+					local look = if tRoot then tRoot.CFrame.LookVector else Vector3.zAxis
+					local result = Projectile.resolveHit(Db.combat, f.p, f.shooter.fighter, target.fighter, {
+						weaponDamage = f.damage,
+						zone = Combatants.zoneOf(hit.Instance),
+						inFront = Projectile.inFront(Db.combat, f.p, { x = look.X, y = look.Y, z = look.Z }),
+						now = now,
+					})
+					Combatants.report(f.shooter, target, result)
+					finish(f, false)
+				else
+					finish(f, true) -- stuck in a wall or the floor
+				end
+				done = true
+			else
+				place(part, b, b - a)
+			end
+		end
+		if done then
+			if not f.p.done then
+				finish(f, false)
+			end
+			table.remove(flights, i)
+		else
+			i += 1
+		end
+	end
+end
+
+return ProjectileService

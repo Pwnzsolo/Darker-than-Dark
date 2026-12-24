@@ -32,6 +32,9 @@ export type Combatant = {
 	onDeath: ((Combatant, Combatant?) -> ())?,
 	history: LagComp.History<CFrame>?, -- recent root positions, for rewinding
 	onHit: ((Combatant, Combatant, string) -> ())?, -- (self, target, result kind) after a landed blow
+	ranged: boolean?, -- attacks are projectiles (ProjectileService); no melee sweep in the active phase
+	onActive: ((Combatant, number) -> ())?, -- (self, now ms) once when an attack turns active
+	wasActive: boolean?,
 }
 
 local Combatants = {}
@@ -197,15 +200,24 @@ local function judge(
 		now = now,
 		held = held,
 	})
-	if result.kind ~= "ignored" then
-		table.insert(pendingFeedback, { result.kind, result.damage, target.model, c.model })
+	Combatants.report(c, target, result)
+end
+
+-- Feedback, noise, death and hooks for a resolved hit (melee here, projectiles in ProjectileService).
+function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitResult)
+	if result.kind == "ignored" then
+		return
+	end
+	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	table.insert(pendingFeedback, { result.kind, result.damage, target.model, c.model })
+	if tRoot then
 		Noise.emit(tRoot.Position, Db.ai.hit_noise_m, c.model)
-		if result.kind == "killed" then
-			kill(target, c)
-		end
-		if c.onHit then
-			c.onHit(c, target, result.kind)
-		end
+	end
+	if result.kind == "killed" then
+		kill(target, c)
+	end
+	if c.onHit then
+		c.onHit(c, target, result.kind)
 	end
 end
 
@@ -376,7 +388,12 @@ function Combatants.step(now: number)
 				LagComp.record(c.history :: LagComp.History<CFrame>, now, root.CFrame)
 			end
 			Combat.update(f, rules, now)
-			if f.phase == "active" then
+			local active = f.phase == "active"
+			if active and not c.wasActive and c.onActive then
+				c.onActive(c, now)
+			end
+			c.wasActive = active
+			if active and not c.ranged then
 				swing(c, now)
 			end
 			mirror(c)
@@ -397,6 +414,8 @@ function Combatants.environmentDamage(c: Combatant, amount: number)
 		kill(c, nil)
 	end
 end
+
+Combatants.zoneOf = zoneOf
 
 function Combatants.all(): { [Model]: Combatant }
 	return byModel

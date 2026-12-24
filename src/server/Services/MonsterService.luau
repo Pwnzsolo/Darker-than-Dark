@@ -11,22 +11,30 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = require(Shared.Core.Combat)
 local Hollowed = require(Shared.Core.Hollowed)
 local Lampwraith = require(Shared.Core.Lampwraith)
+local Bonewright = require(Shared.Core.Bonewright)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Combatants = require(script.Parent.Combatants)
 local Noise = require(script.Parent.Noise)
 local LootService = require(script.Parent.LootService)
 local RaidPlayers = require(script.Parent.RaidPlayers)
+local ProjectileService = require(script.Parent.ProjectileService)
 
 type Monster = {
 	model: Model,
 	row: any,
-	kind: string, -- "hollowed" | "lampwraith"
+	kind: string, -- "hollowed" | "lampwraith" | "bonewright"
 	brain: any,
 	combatant: Combatants.Combatant,
 	lastAttack: number,
 	restUntil: number?, -- Lampwraith: ignores fixtures until then, so the map doesn't go dark too fast
+	aimAt: Model?, -- Bonewright: who the shot being drawn is for
 }
+
+local KIND = { en_lampwraith = "lampwraith", en_bonewright = "bonewright" }
+local function kindOf(row: any): string
+	return (KIND :: { [string]: string })[row.id] or "hollowed"
+end
 
 local MonsterService = {}
 local monsters: { [Model]: Monster } = {}
@@ -74,6 +82,31 @@ local function buildModel(row: any): Model
 	end
 	model.Name = row.name
 	model:SetAttribute("Monster", row.id)
+	if row.id == "en_bonewright" then
+		-- bleached, bone-white bones and a plain wooden bow in the left hand
+		for _, d in model:GetDescendants() do
+			if d:IsA("SurfaceAppearance") then
+				d:Destroy()
+			elseif d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+				d.Color = Color3.fromRGB(226, 218, 196)
+			end
+		end
+		local hand = model:FindFirstChild("LeftHand") or model:FindFirstChild("Left Arm")
+		if hand and hand:IsA("BasePart") then
+			local bow = Instance.new("Part")
+			bow.Name = "Bow"
+			bow.Size = Vector3.new(0.2, 4.2, 0.3)
+			bow.Color = Color3.fromRGB(92, 64, 40)
+			bow.Material = Enum.Material.Wood
+			bow.CanCollide = false
+			bow.Massless = true
+			bow.CFrame = hand.CFrame * CFrame.new(0, -0.2, -0.3)
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = hand, bow
+			weld.Parent = bow
+			bow.Parent = model
+		end
+	end
 	if row.id == "en_lampwraith" then
 		-- a pale, half-seen spirit that hovers and gives off a faint cold glow
 		for _, d in model:GetDescendants() do
@@ -135,7 +168,7 @@ local function spawnOne(row: any, at: Vector3)
 	local c: Combatants.Combatant = {
 		model = model,
 		fighter = fighter,
-		weaponFamily = if row.id == "en_lampwraith" then "lampwraith" else "hollowed",
+		weaponFamily = kindOf(row),
 		weaponDamage = row.damage,
 		reachStuds = Db.ai.lunge_range_m * S + 2,
 		player = nil,
@@ -155,8 +188,39 @@ local function spawnOne(row: any, at: Vector3)
 			model:Destroy() -- the corpse copy replaces it
 		end,
 	}
-	local kind = if row.id == "en_lampwraith" then "lampwraith" else "hollowed"
-	if kind == "lampwraith" then
+	local kind = kindOf(row)
+	if kind == "bonewright" then
+		c.ranged = true
+		-- the arrow leaves when the draw turns active, aimed at the target as it stands then
+		c.onActive = function(self, _now)
+			local target = m and m.aimAt
+			local tRoot = target and target:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not tRoot then
+				return
+			end
+			local from = root.Position + Vector3.new(0, 1.5, 0) + root.CFrame.LookVector * 1.5
+			local skip: { Instance } = {}
+			for other in monsters do
+				table.insert(skip, other)
+			end
+			local volley = self.fighter.attack ~= nil and self.fighter.attack.id == "bonewright_volley"
+			local rowId = if volley then "volley_arrow" else "arrow"
+			local dir = ProjectileService.aim(rowId, from, tRoot.Position)
+			local n = if volley then Db.ai.bonewright_volley_arrows else 1
+			for i = 1, n do
+				local spread = (i - (n + 1) / 2) * math.rad(4)
+				ProjectileService.fire(
+					self,
+					rowId,
+					from,
+					CFrame.Angles(0, spread, 0):VectorToWorldSpace(dir),
+					row.damage,
+					skip
+				)
+			end
+			Noise.emit(root.Position, Db.ai.swing_noise_m, model)
+		end
+	elseif kind == "lampwraith" then
 		-- chilling touch: a landed blow slows the target briefly
 		c.onHit = function(_self, target, result)
 			if result == "hit" and target.player then
@@ -167,6 +231,7 @@ local function spawnOne(row: any, at: Vector3)
 	end
 	local brain: any = if kind == "lampwraith"
 		then Lampwraith.new(toMetres(at), seed)
+		elseif kind == "bonewright" then Bonewright.new(toMetres(at), seed, row)
 		else Hollowed.new(toMetres(at), seed)
 	m = {
 		model = model,
@@ -176,6 +241,7 @@ local function spawnOne(row: any, at: Vector3)
 		combatant = c,
 		lastAttack = 0,
 		restUntil = nil :: number?,
+		aimAt = nil :: Model?,
 	}
 	monsters[model] = m
 	Combatants.add(c)
@@ -330,6 +396,31 @@ function MonsterService.think(now: number)
 						snuffPlayer(inst)
 					end
 				end
+			elseif m.kind == "bonewright" then
+				-- it sees a player in line of sight who is close or carries a lit torch
+				local targets = {}
+				for _, t in players do
+					local character = t.id :: Model
+					local tRoot = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+					local visible = false
+					if tRoot then
+						local near = (tRoot.Position - root.Position).Magnitude
+							<= Db.ai.bonewright_retreat_m * S
+						if near or character:GetAttribute("TorchLit") == true then
+							sightRay.FilterDescendantsInstances = { model, character }
+							visible = workspace:Raycast(
+								root.Position,
+								tRoot.Position - root.Position,
+								sightRay
+							) == nil
+						end
+					end
+					table.insert(targets, { id = character, pos = t.pos, visible = visible })
+				end
+				intent = Bonewright.step(m.brain, Db.ai, now, pos, noises, targets)
+				if intent.rattle then
+					Noise.emit(root.Position, Db.ai.bonewright_rattle_m, model)
+				end
 			else
 				intent = Hollowed.step(m.brain, Db.ai, now, pos, noises, players)
 			end
@@ -340,11 +431,14 @@ function MonsterService.think(now: number)
 			end
 			local f = m.combatant.fighter
 			hum.WalkSpeed = (m.row.move_speed / 100 * S) * (if intent.state == "wander" then 0.5 else 1)
-			if intent.attack and f.phase == "idle" and now - m.lastAttack >= m.row.attack_interval_s then
+			-- the archer's brain spaces its own shots
+			local rested = m.kind == "bonewright" or now - m.lastAttack >= m.row.attack_interval_s
+			if intent.attack and f.phase == "idle" and rested then
 				turnTo(root, intent.attack :: Model)
 				local attackId = intent.attackId or "hollowed_swipe"
 				if Combatants.attackWith(m.combatant, attackId, "overhead", now * 1000) then
 					m.lastAttack = now
+					m.aimAt = intent.attack :: Model
 				end
 			end
 		end

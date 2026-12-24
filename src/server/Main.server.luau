@@ -13,6 +13,7 @@ local LootService = require(Services.LootService)
 local ExtractionService = require(Services.ExtractionService)
 local MonsterService = require(Services.MonsterService)
 local InventoryService = require(Services.InventoryService)
+local ProjectileService = require(Services.ProjectileService)
 
 if workspace:GetAttribute("BuildGreybox") ~= false and not workspace:FindFirstChild("Map") then
 	Greybox.build()
@@ -32,8 +33,11 @@ end
 
 local lastExtractionStep = 0
 local lastThink = 0
+local lastAfter = time()
 local function after()
 	local now = time()
+	ProjectileService.step(now * 1000, now - lastAfter)
+	lastAfter = now
 	Combatants.post()
 	RaidPlayers.post()
 	if now - lastExtractionStep >= 0.2 then
