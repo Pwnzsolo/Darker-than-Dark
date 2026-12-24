@@ -58,6 +58,9 @@ var LuauSources = map[string]string{
 	"Town/Stock.luau":            "Town/stock.csv",
 	"Town/Recipes.luau":          "Town/recipes.csv",
 	"Town/TownRules.luau":        "Town/town_rules.csv",
+	"Town/Contracts.luau":        "Town/contracts.csv",
+	"Town/Guilds.luau":           "Town/guilds.csv",
+	"Town/GuildRanks.luau":       "Town/guild_ranks.csv",
 }
 
 var goUnicodeEscape = regexp.MustCompile(`\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})`)
