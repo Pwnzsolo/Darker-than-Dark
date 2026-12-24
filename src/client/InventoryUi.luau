@@ -81,7 +81,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	frame.Name = "Inventory"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * CELL + 150)
+	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * SLOT + 150)
 	frame.BackgroundColor3 = PANEL
 	frame.BackgroundTransparency = 0.05
 	frame.BorderSizePixel = 0

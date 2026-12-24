@@ -124,7 +124,7 @@ local function row(list: Instance, it: any, onClick: (() -> ())?)
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.Size = UDim2.fromOffset(46, 46)
-	holder.Position = UDim2.fromOffset(1, 1)
+	holder.Position = UDim2.fromOffset(-55, 1) -- sits in the row's left padding
 	holder.Parent = b
 	ItemIcon.create(holder, it)
 	if onClick then
@@ -142,6 +142,7 @@ function Hud.start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LewterHud"
 	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.IgnoreGuiInset = true
 	gui.Parent = player:WaitForChild("PlayerGui")
 

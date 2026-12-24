@@ -91,6 +91,21 @@ local function inRange(player: Player, box: Box): boolean
 	return root ~= nil and (root.Position - box.anchor.Position).Magnitude <= Config.LootRange
 end
 
+-- Floor height under a point (ignoring characters and loose parts), for placing piles and bodies.
+local floorRay = RaycastParams.new()
+floorRay.FilterType = Enum.RaycastFilterType.Exclude
+local function floorAt(position: Vector3): number
+	local ignore = {}
+	for _, inst in workspace:GetChildren() do
+		if inst:IsA("Model") and inst:FindFirstChildOfClass("Humanoid") then
+			table.insert(ignore, inst)
+		end
+	end
+	floorRay.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(position + Vector3.new(0, 2, 0), Vector3.new(0, -20, 0), floorRay)
+	return if hit then hit.Position.Y else position.Y - 3
+end
+
 local function register(anchor: BasePart, title: string, prompt: string, container: Inventory.Container?): Box
 	local id = RaidPlayers.newUid()
 	local box: Box = {
@@ -155,7 +170,7 @@ function LootService.dropPile(position: Vector3, container: Inventory.Container)
 	part.Material = Enum.Material.Fabric
 	part.Anchored = true
 	part.CanCollide = false
-	part.CFrame = CFrame.new(position.X, position.Y - 2.5, position.Z)
+	part.CFrame = CFrame.new(position.X, floorAt(position) + part.Size.Y / 2, position.Z)
 	part.Parent = workspace
 	register(part, "Dropped items", "Pick up", container)
 end
@@ -169,7 +184,7 @@ function LootService.dropBody(name: string, position: Vector3, container: Invent
 	part.Material = Enum.Material.Fabric
 	part.Anchored = true
 	part.CanCollide = false
-	part.CFrame = CFrame.new(position.X, position.Y - 2.6, position.Z)
+	part.CFrame = CFrame.new(position.X, floorAt(position) + part.Size.Y / 2, position.Z)
 	part.Parent = workspace
 	register(part, name, "Loot", container)
 end
