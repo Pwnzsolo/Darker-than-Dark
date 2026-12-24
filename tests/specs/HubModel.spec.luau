@@ -1,3 +1,4 @@
+local serde = require("@lune/serde")
 local Abilities = require("../../src/shared/Core/Abilities")
 local Combat = require("../../src/shared/Core/Combat")
 local Hub = require("../../src/shared/Core/HubModel")
@@ -86,6 +87,7 @@ return function(T)
 			local mine = hub.loadouts[class.id]
 			T.eq(#mine.abilities, class.ability_slots)
 			T.eq(#mine.perks, class.perk_slots)
+			T.ok(mine.ultimate)
 		end
 		T.eq(#Hub.raidItems(hub), 0)
 	end)
@@ -149,7 +151,7 @@ return function(T)
 	T.test("each class keeps its own gear and picks", function()
 		local sword = item("wpn_arming_sword")
 		local hub = ok(Hub.equip(Hub.open(owning({ sword }), db), sword.uid, nil, db))
-		hub = ok(Hub.pick(hub, { "war_cleave" }, {}, db))
+		hub = ok(Hub.pick(hub, { "war_cleave" }, {}, "war_standfast", db))
 		hub = ok(Hub.pickClass(hub, "mage"))
 		T.eq(#Hub.raidItems(hub), 0)
 		hub = ok(Hub.pickClass(hub, "warrior"))
@@ -161,12 +163,12 @@ return function(T)
 	T.test("picks follow Progression.validLoadout and the class's level", function()
 		local p = Profile.new(1, profileDb)
 		local hub = Hub.open(p, db)
-		T.eq((select(2, Hub.pick(hub, { "war_war_cry" }, {}, db))), "locked war_war_cry")
-		T.eq((select(2, Hub.pick(hub, { "mag_ward" }, {}, db))), "mag_ward belongs to another class")
+		T.eq((select(2, Hub.pick(hub, { "war_bloodrush" }, {}, nil, db))), "locked war_bloodrush")
+		T.eq((select(2, Hub.pick(hub, { "mag_ward" }, {}, nil, db))), "mag_ward belongs to another class")
 		p.classes.warrior.level = 5
 		hub = Hub.withProfile(hub, p, db)
-		local mine = { "war_war_cry" }
-		hub = ok(Hub.pick(hub, mine, {}, db))
+		local mine = { "war_bloodrush" }
+		hub = ok(Hub.pick(hub, mine, {}, nil, db))
 		table.insert(mine, "war_brace")
 		T.eq(#hub.loadouts.warrior.abilities, 1, "the caller's list is not shared")
 	end)
@@ -201,6 +203,138 @@ return function(T)
 		hub = Hub.withProfile(hub, after, db)
 		T.eq(dump(hub.loadouts.warrior.equipped), dump({ ring1 = ring.uid }))
 		T.ok(Hub.canQueue(hub, db))
+	end)
+
+	-- What the server does between sessions: save, and load again later.
+	local function reload(hub: any): any
+		local saved = Hub.save(hub)
+		assert(Profile.validate(saved, profileDb))
+		local back = assert(Profile.migrate(serde.decode("json", serde.encode("json", saved))))
+		assert(Profile.validate(back, profileDb))
+		return Hub.open(back :: any, db)
+	end
+
+	T.test("a saved loadout comes back: class, gear, belt, keys and picks of every class", function()
+		local sword, bow, potion, key =
+			item("wpn_arming_sword"),
+			item("wpn_short_bow"),
+			item("use_healing_draught", 1, 2),
+			item("use_door_key")
+		local hub = Hub.open(owning({ sword, bow, potion, key }), db)
+		hub = ok(Hub.equip(hub, sword.uid, nil, db))
+		hub = ok(Hub.pick(hub, { "war_cleave" }, {}, nil, db))
+		hub = ok(Hub.pickClass(hub, "ranger"))
+		hub = ok(Hub.equip(hub, bow.uid, nil, db))
+		hub = ok(Hub.toBelt(hub, potion.uid, 4, "x", db))
+		hub = ok(Hub.takeKey(hub, key.uid, db))
+		T.eq(hub.profile.classId, nil, "nothing is saved until HubModel.save")
+		local back = reload(hub)
+		T.eq(back.classId, "ranger")
+		T.eq(dump(back.loadouts), dump(hub.loadouts))
+		T.eq(#back.loadouts.warrior.abilities, 1, "slots left empty stay empty")
+		T.eq(back.loadouts.warrior.ultimate, nil)
+	end)
+
+	T.test("after a raid the loadout is back, less what was lost", function()
+		local sword, cap, potion =
+			item("wpn_arming_sword"), item("arm_leather_cap"), item("use_bandage", 1, 3)
+		local hub = Hub.open(owning({ sword, cap, potion }), db)
+		hub = ok(Hub.equip(hub, sword.uid, nil, db))
+		hub = ok(Hub.equip(hub, cap.uid, nil, db))
+		hub = ok(Hub.toBelt(hub, potion.uid, 1, "x", db))
+		local saved: any = serde.decode("json", serde.encode("json", Hub.save(hub)))
+		assert(Ledger.escrow(saved, "r1", Hub.raidItems(hub)))
+		local home: any = assert(Profile.applyRaidResult(saved, {
+			raidId = "r1",
+			userId = 1,
+			ended = true,
+			kept = { { uid = sword.uid, quantity = 1 }, { uid = potion.uid, quantity = 1 } },
+			gained = {},
+			lost = { cap.uid },
+		}, profileDb))
+		local mine = Hub.open(home, db).loadouts.warrior
+		T.eq(dump(mine.equipped), dump({ primary = sword.uid }))
+		T.eq(dump(mine.belt), dump({ ["1"] = potion.uid }))
+	end)
+
+	T.test("opening leaves out saved gear and picks that can't be used", function()
+		local sword, staff, cap, stack, key =
+			item("wpn_arming_sword"),
+			item("wpn_ash_staff"),
+			item("arm_leather_cap"),
+			item("use_bandage", 1, 5),
+			item("use_door_key")
+		local p = leaveBehind(owning({ sword, staff, cap, stack, key }), { cap.uid })
+		p.classId = "bard" -- a class that is no longer there
+		p.classes.warrior.level = 1
+		p.loadouts = {
+			warrior = {
+				equipped = { primary = staff.uid, secondary = sword.uid, head = cap.uid, chest = "gone" },
+				belt = { ["1"] = stack.uid, ["2"] = sword.uid },
+				keys = { key.uid, key.uid, sword.uid, "gone" },
+				abilities = { "war_bloodrush", "war_cleave", "gone" },
+				perks = { "gone" },
+				ultimate = "gone",
+			},
+		}
+		assert(Profile.validate(p, profileDb))
+		local hub = Hub.open(p, db)
+		local mine, first = hub.loadouts.warrior, Hub.open(Profile.new(1, profileDb), db).loadouts.warrior
+		T.eq(hub.classId, classRows[1].id)
+		T.eq(dump(mine.equipped), "{}")
+		T.eq(dump(mine.belt), "{}", "more than the belt holds, and not a belt item")
+		T.eq(dump(mine.keys), dump({ key.uid }))
+		T.eq(#mine.abilities, 3, "as many as were picked")
+		T.eq(mine.abilities[1], "war_cleave", "the allowed one stays")
+		T.eq(#mine.perks, 1)
+		T.eq(mine.ultimate, first.ultimate)
+		T.ok(Hub.canQueue(hub, db))
+	end)
+
+	T.test("belt: splits big stacks, swaps places, and an item is only ever in one place", function()
+		local a, b, sword = item("use_bandage", 1, 5), item("use_healing_draught"), item("wpn_arming_sword")
+		local before = Hub.open(owning({ a, b, sword }), db)
+		local hub = ok(Hub.toBelt(before, a.uid, 1, "three", db))
+		T.eq(hub.profile.items.three.quantity, 3)
+		T.eq(hub.profile.items[a.uid].quantity, 2)
+		T.eq(before.profile.items[a.uid].quantity, 5, "the original is left alone")
+		T.eq(hub.loadouts.warrior.belt["1"], "three")
+		hub = ok(Hub.toBelt(hub, b.uid, 2, "x", db))
+		hub = ok(Hub.toBelt(hub, b.uid, 1, "x", db))
+		T.eq(dump(hub.loadouts.warrior.belt), dump({ ["1"] = b.uid, ["2"] = "three" }), "swapped")
+		local v = Hub.view(hub, db)
+		T.eq(v.belt[1].uid, b.uid)
+		T.eq(v.belt[2].slot, "belt2")
+		hub = ok(Hub.equip(hub, b.uid, "utility1", db))
+		T.eq(dump(hub.loadouts.warrior.belt), dump({ ["2"] = "three" }), "worn instead")
+		hub = ok(Hub.toBelt(hub, b.uid, 5, "x", db))
+		T.eq(hub.loadouts.warrior.equipped.utility1, nil)
+		hub = ok(Hub.offBelt(hub, 5))
+		T.eq((select(2, Hub.offBelt(hub, 5))), "empty_slot")
+		T.eq((select(2, Hub.toBelt(hub, sword.uid, 1, "x", db))), "not_a_belt_item")
+		T.eq((select(2, Hub.toBelt(hub, b.uid, 6, "x", db))), "unknown_slot")
+		T.eq((select(2, Hub.toBelt(hub, b.uid, 0 / 0, "x", db))), "unknown_slot")
+		T.eq((select(2, Hub.toBelt(hub, "nope", 1, "x", db))), "not_owned")
+	end)
+
+	T.test("keys: only the ones picked come along", function()
+		local keys = {}
+		for _ = 1, Profile.MAX_KEYS + 1 do
+			table.insert(keys, item("use_chest_key"))
+		end
+		local sword = item("wpn_arming_sword")
+		local hub = Hub.open(owning({ sword, table.unpack(keys) }), db)
+		T.eq(#Hub.raidItems(hub), 0)
+		for i = 1, Profile.MAX_KEYS do
+			hub = ok(Hub.takeKey(hub, keys[i].uid, db))
+		end
+		hub = ok(Hub.takeKey(hub, keys[1].uid, db)) -- again: nothing changes
+		T.eq(#Hub.raidItems(hub), Profile.MAX_KEYS)
+		T.eq((select(2, Hub.takeKey(hub, keys[Profile.MAX_KEYS + 1].uid, db))), "keyring_full")
+		T.eq((select(2, Hub.takeKey(hub, sword.uid, db))), "not_a_key")
+		T.eq(Hub.view(hub, db).keys[1].slot, "keys")
+		hub = ok(Hub.leaveKey(hub, keys[1].uid))
+		T.eq((select(2, Hub.leaveKey(hub, keys[1].uid))), "not_on_keyring")
 	end)
 
 	T.test("what the hub says is ready, the ledger accepts", function()
@@ -248,6 +382,9 @@ return function(T)
 		end
 		T.eq(#v.abilities, 6)
 		T.eq(#v.perks, 8)
+		T.eq(#v.ultimates, 2)
+		T.eq(v.ultimates[1].picked, true)
+		T.eq(v.ultimates[2].unlocked, false)
 		T.eq(v.perks[5].id, "war_unbreakable")
 		T.eq(v.perks[5].unlocked, true)
 		T.eq(v.perks[6].unlocked, false)
@@ -302,6 +439,13 @@ return function(T)
 			return out
 		end
 
+		local small = {} -- belt items and keys, which are rare among all the others
+		for _, t in templates do
+			if t.belt_stack > 0 or t.family == "key" then
+				table.insert(small, t)
+			end
+		end
+
 		local hub = Hub.open(Profile.new(1, profileDb), db)
 		local done: { [string]: number } = {}
 		local refused: { [string]: number } = {}
@@ -315,7 +459,22 @@ return function(T)
 		end
 		local function step(): (string, any, string?)
 			local roll = rng:int(1, 100)
-			if roll <= 30 then
+			if roll <= 12 then
+				nextUid += 1
+				return "belt", Hub.toBelt(hub, uid(), rng:int(0, 6), "u" .. nextUid, db)
+			elseif roll <= 15 then
+				return "off belt", Hub.offBelt(hub, rng:int(1, 5))
+			elseif roll <= 20 then
+				local key = uid()
+				for u, it in hub.profile.items do -- mostly a real key
+					if string.sub(it.templateId, -4) == "_key" and rng:int(1, 3) == 1 then
+						key = u
+					end
+				end
+				return "key", Hub.takeKey(hub, key, db)
+			elseif roll <= 22 then
+				return "leave key", Hub.leaveKey(hub, uid())
+			elseif roll <= 36 then
 				local x, y = rng:int(-1, 12), rng:int(-1, 18)
 				if rng:int(1, 10) == 1 then
 					x += 0.5
@@ -330,13 +489,16 @@ return function(T)
 				return "class", Hub.pickClass(hub, any(classes))
 			elseif roll <= 97 then
 				local c = hub.classId
-				return "pick", Hub.pick(hub, some(c, rules.abilities, 12), some(c, rules.perks, 12), db)
+				local ultimate = some(c, rules.abilities, 1)[1]
+				return "pick",
+					Hub.pick(hub, some(c, rules.abilities, 12), some(c, rules.perks, 12), ultimate, db)
 			end
 			-- Something happens outside the hub: loot, losses, items stuck in a raid or freed, a level.
 			local p = table.clone(hub.profile)
 			local loot = {}
 			for _ = 1, rng:int(0, 5) do
-				table.insert(loot, item(any(templates).id, rng:int(0, 5)))
+				local t = any(if rng:int(1, 3) == 1 then small else templates)
+				table.insert(loot, item(t.id, rng:int(0, 5), rng:int(1, t.stack_max)))
 			end
 			p = owning(loot, p)
 			for u, it in table.clone(p.items) do
@@ -374,7 +536,9 @@ return function(T)
 			assert(valid, why)
 			for classId, l in hub.loadouts do
 				local level = hub.profile.classes[classId].level
-				assert(Progression.validLoadout(classId, level, l.abilities, l.perks, progressionDb))
+				assert(
+					Progression.validLoadout(classId, level, l.abilities, l.perks, l.ultimate, progressionDb)
+				)
 				local seen = {}
 				for slot, u in l.equipped do
 					assert(not seen[u], "one item in two slots")
@@ -385,6 +549,24 @@ return function(T)
 					assert(Inventory.SLOTS[slot] == t.slot, "wrong slot")
 					assert(Inventory.canClassUse(profileDb.classes[classId], t), "wrong class")
 				end
+				for _, list in { l.belt, l.keys } :: { any } do
+					for _, u in list do
+						assert(not seen[u], "one item in two places")
+						seen[u] = true
+						local it = hub.profile.items[u]
+						assert(it and it.raid == nil, "took an item that is not here")
+						local t = profileDb.items.templates[it.templateId]
+						if list == l.keys then
+							assert(t.family == "key", "not a key")
+						else
+							assert(it.quantity <= t.belt_stack, "too much for the belt")
+						end
+					end
+				end
+			end
+			if n % 50 == 0 then
+				local back = reload(hub)
+				assert(back.classId == hub.classId and dump(back.loadouts) == dump(hub.loadouts))
 			end
 			if n % 10 == 0 then
 				local v = Hub.view(hub, db)
@@ -395,7 +577,7 @@ return function(T)
 				end
 			end
 		end
-		for _, name in { "move", "equip", "unequip", "class", "pick", "profile" } do
+		for _, name in { "move", "equip", "unequip", "class", "pick", "profile", "belt", "key" } do
 			assert((done[name] or 0) > 200, name .. " hardly ever worked")
 			assert(name == "profile" or (refused[name] or 0) > 200, name .. " was hardly ever refused")
 		end

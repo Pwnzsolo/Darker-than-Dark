@@ -1,0 +1,5 @@
+id,name,applies_to,key,single_use,notes
+lock_chest,Locked chest,chest,use_chest_key,1,The key breaks in the lock
+lock_door,Locked door,door,use_door_key,0,One key opens every such door in the raid
+lock_descent,Way to a lower level,descent,use_descent_key,1,
+lock_sealed_gate,Sealed Gate,gate,use_gate_key,1,Personal extraction (extractions.csv)
