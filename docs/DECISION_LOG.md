@@ -37,3 +37,11 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 **Decision:** Michael approved using **free** Roblox Creator Store models, animations and sounds for the prototype. No paid assets, nothing uploaded under the personal account (D-023 still applies).
 **Rules:** check each asset's creator and licence, scan models for scripts before use (strip any we didn't write), and log every asset in `docs/ASSET_REGISTER.md` with its asset id and creator. Replace with owned assets before launch where licences or quality require.
 **Status:** Accepted
+
+## D-026 · Partner agent merges its own approved PRs (2026-12-24)
+**Decision:** Michael set up a second Claude agent (KnightShyft Studios account) for Studio-free work, briefed in `docs/agents/PARTNER_AGENT_BRIEF.md`. It works on `ks/*` branches; the Lead reviews each PR and comments a verdict; the partner merges once the comment says "approved, please merge" (Michael's instruction). The Lead keeps sole ownership of `src/client`, `src/server`, `assets` and the Studio build.
+**Status:** Accepted
+
+## D-027 · Level 1 has a full perk loadout (2026-12-24)
+**Decision:** a new class starts with its signature, 2 abilities and **4 perks**, filling every perk slot, so it is never weaker than a levelled one. The remaining 7 unlocks fall one each on levels 3, 5, ..., 15, so everything is unlocked at the cap. Updates SPEC_CLASSES §6 (was "2 perks"). Keeps progression to sidegrades only.
+**Status:** Accepted (Lead, from the K-8 review)
