@@ -12,3 +12,19 @@ swing_noise_m,10,m,Noise radius of a weapon swing
 hit_noise_m,15,m,Noise radius of a weapon hitting flesh or a shield
 noise_memory_s,1.5,s,How long a noise stays audible to monsters
 player_hearing_mult,2,mult,Players hear footsteps this many times further than Hollowed do (client footstep cut-off)
+bonewright_sight_m,25,m,Archers notice a player in line of sight this close
+bonewright_min_range_m,10,m,Archers back off from anyone closer than this
+bonewright_max_range_m,20,m,Archers walk closer when the target is further than this
+bonewright_retreat_m,6,m,Archers stop shooting and run when someone gets this close
+bonewright_volley_every,3,shots,Every nth shot is a volley of 3 arrows at half damage
+bonewright_volley_arrows,3,arrows,Arrows in a volley
+bonewright_rattle_m,20,m,Noise radius of the bone rattle that calls Hollowed when an archer spots a player
+bonewright_stuck_s,1,s,An archer that has barely moved for this long while running is cornered
+bonewright_cornered_s,2.5,s,A cornered archer stands and shoots this long before trying to run another way
+lampwraith_light_range_m,25,m,Lampwraiths drift to the brightest light within this range
+lampwraith_snuff_range_m,2,m,Close enough to a light to snuff it
+lampwraith_snuff_s,1,s,Time next to a light before it goes out
+lampwraith_anger_s,5,s,After snuffing a light it attacks whoever is nearest for this long
+lampwraith_anger_range_m,6,m,How far it looks for someone to attack after snuffing
+lampwraith_slow_pct,30,pct,Chilling touch slows by this much
+lampwraith_slow_s,2,s,How long the chill lasts
