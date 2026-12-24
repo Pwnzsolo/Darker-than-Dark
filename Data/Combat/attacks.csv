@@ -17,3 +17,10 @@ hollowed_swipe,hollowed,heavy,500,200,700,0,0,1.00,0
 bonewright_shot,bonewright,heavy,900,100,500,0,0,1.00,0
 bonewright_volley,bonewright,heavy,1100,300,600,0,0,0.50,0
 lampwraith_touch,lampwraith,heavy,450,150,600,0,0,1.00,0
+choir_dirge,choir_sister,heavy,1500,200,700,0,0,0.00,0
+choir_spear,choir_sister,heavy,900,100,600,0,0,1.00,0
+gloam_pounce,gloamstalker,heavy,700,250,600,0,0,1.00,700
+gloam_rake,gloamstalker,heavy,450,150,450,0,0,0.60,0
+bulwark_slam,bulwark,heavy,700,200,900,0,0,0.70,600
+bulwark_cleave,bulwark,heavy,1000,250,1000,0,0,1.00,0
+bulwark_charge,bulwark,heavy,1000,900,1100,0,0,1.10,600

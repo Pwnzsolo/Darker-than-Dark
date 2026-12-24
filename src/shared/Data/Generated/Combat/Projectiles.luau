@@ -5,4 +5,5 @@ return table.freeze({
 	table.freeze({ id = "arrow", speed_mps = 45, gravity_mps2 = 9.8, max_range_m = 45, damage_mult = 1.00, stagger_ms = 0, notes = "Bow arrow; a bow's own reach_m can shorten the range" }),
 	table.freeze({ id = "volley_arrow", speed_mps = 38, gravity_mps2 = 9.8, max_range_m = 25, damage_mult = 0.50, stagger_ms = 0, notes = "One of a Bonewright volley (half damage each)" }),
 	table.freeze({ id = "bolt", speed_mps = 60, gravity_mps2 = 9.8, max_range_m = 30, damage_mult = 1.00, stagger_ms = 0, notes = "Crossbow bolt; flatter and faster than an arrow" }),
+	table.freeze({ id = "bone_spear", speed_mps = 24, gravity_mps2 = 4.9, max_range_m = 22, damage_mult = 1.00, stagger_ms = 0, notes = "A Choir Sister's spear; slow enough to sidestep" }),
 })

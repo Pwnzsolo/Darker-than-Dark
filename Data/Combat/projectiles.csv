@@ -2,3 +2,4 @@ id,speed_mps,gravity_mps2,max_range_m,damage_mult,stagger_ms,notes
 arrow,45,9.8,45,1.00,0,Bow arrow; a bow's own reach_m can shorten the range
 volley_arrow,38,9.8,25,0.50,0,One of a Bonewright volley (half damage each)
 bolt,60,9.8,30,1.00,0,Crossbow bolt; flatter and faster than an arrow
+bone_spear,24,4.9,22,1.00,0,A Choir Sister's spear; slow enough to sidestep
