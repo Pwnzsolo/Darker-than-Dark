@@ -31,7 +31,9 @@ local function limitMonsterShadows(cam: Vector3, limit: number)
 	end
 	local near: { { model: Model, d: number } } = {}
 	for _, m in workspace:GetChildren() do
-		if m:IsA("Model") and m:GetAttribute("Monster") then
+		local kind = m:GetAttribute("Monster")
+		-- Lampwraiths never cast shadows, so they must not use up a place
+		if m:IsA("Model") and kind and kind ~= "en_lampwraith" then
 			table.insert(near, { model = m, d = (m:GetPivot().Position - cam).Magnitude })
 		end
 	end
