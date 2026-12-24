@@ -137,7 +137,7 @@ local function equipWeapon(rig: Rig, templateId: string?)
 	trail.Attachment0, trail.Attachment1 = a0, a1
 	trail.Lifetime = 0.12
 	trail.Color = ColorSequence.new(Color3.fromRGB(255, 240, 220))
-	trail.Transparency = NumberSequence.new(0.3, 1)
+	trail.Transparency = NumberSequence.new(0.75, 1)
 	trail.LightEmission = 0.4
 	trail.Enabled = false
 	trail.Parent = main
