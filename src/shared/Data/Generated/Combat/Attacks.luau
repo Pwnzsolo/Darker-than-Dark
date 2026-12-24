@@ -20,6 +20,13 @@ return table.freeze({
 	table.freeze({ id = "bonewright_shot", family = "bonewright", kind = "heavy", windup_ms = 900, active_ms = 100, recovery_ms = 500, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
 	table.freeze({ id = "bonewright_volley", family = "bonewright", kind = "heavy", windup_ms = 1100, active_ms = 300, recovery_ms = 600, chain_window_ms = 0, stamina = 0, damage_mult = 0.50, stagger_ms = 0 }),
 	table.freeze({ id = "lampwraith_touch", family = "lampwraith", kind = "heavy", windup_ms = 450, active_ms = 150, recovery_ms = 600, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "choir_dirge", family = "choir_sister", kind = "heavy", windup_ms = 1500, active_ms = 200, recovery_ms = 700, chain_window_ms = 0, stamina = 0, damage_mult = 0.00, stagger_ms = 0 }),
+	table.freeze({ id = "choir_spear", family = "choir_sister", kind = "heavy", windup_ms = 900, active_ms = 100, recovery_ms = 600, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "gloam_pounce", family = "gloamstalker", kind = "heavy", windup_ms = 700, active_ms = 250, recovery_ms = 600, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 700 }),
+	table.freeze({ id = "gloam_rake", family = "gloamstalker", kind = "heavy", windup_ms = 450, active_ms = 150, recovery_ms = 450, chain_window_ms = 0, stamina = 0, damage_mult = 0.60, stagger_ms = 0 }),
+	table.freeze({ id = "bulwark_slam", family = "bulwark", kind = "heavy", windup_ms = 700, active_ms = 200, recovery_ms = 900, chain_window_ms = 0, stamina = 0, damage_mult = 0.70, stagger_ms = 600 }),
+	table.freeze({ id = "bulwark_cleave", family = "bulwark", kind = "heavy", windup_ms = 1000, active_ms = 250, recovery_ms = 1000, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "bulwark_charge", family = "bulwark", kind = "heavy", windup_ms = 1000, active_ms = 900, recovery_ms = 1100, chain_window_ms = 0, stamina = 0, damage_mult = 1.10, stagger_ms = 600 }),
 	table.freeze({ id = "abbess_sweep", family = "abbess", kind = "heavy", windup_ms = 700, active_ms = 250, recovery_ms = 900, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
 	table.freeze({ id = "abbess_slam", family = "abbess", kind = "heavy", windup_ms = 1200, active_ms = 200, recovery_ms = 1300, chain_window_ms = 0, stamina = 0, damage_mult = 1.60, stagger_ms = 400 }),
 })

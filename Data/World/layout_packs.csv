@@ -2,3 +2,6 @@ enemy,weight,pack_min,pack_max,min_cells,notes
 en_hollowed,70,2,4,1,Packs of 3-4 in the spec; 2 allowed while rooms are small
 en_lampwraith,20,1,1,1,Hunts carried light
 en_bonewright,25,1,2,2,Needs a hall: it holds 10-20 m and one cell is about 11 m
+en_choir_sister,6,1,1,2,Elite; only in larger halls
+en_gloamstalker,6,1,1,2,Elite; only in larger halls
+en_bulwark,5,1,1,2,Elite; only in larger halls
