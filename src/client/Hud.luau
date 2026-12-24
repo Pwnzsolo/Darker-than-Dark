@@ -250,6 +250,7 @@ function Hud.start()
 		h.FillColor = if kind == "parried"
 			then Color3.fromRGB(255, 255, 255)
 			elseif kind == "blocked" then Color3.fromRGB(120, 140, 255)
+			elseif kind == "contact" then Color3.fromRGB(255, 200, 150)
 			else Color3.fromRGB(255, 40, 40)
 		h.Parent = target
 		task.delay(0.15, function()

@@ -140,13 +140,22 @@ function Feel.start()
 		maybeMonster(inst)
 	end
 
+	local lastContact: { [Instance]: number } = {}
 	Net.get("CombatFeedback").OnClientEvent:Connect(function(kind: string, _damage: number, target: Instance?)
 		local root = target and target:FindFirstChild("HumanoidRootPart")
 		if not root then
 			return
 		end
-		if kind == "hit" or kind == "killed" then
+		if kind == "contact" then
+			-- the blade met a player; the result is judged a moment later (lag comp hold)
+			lastContact[target :: Instance] = os.clock()
 			play(Sounds.hit, root)
+		elseif kind == "hit" or kind == "killed" then
+			local t = lastContact[target :: Instance]
+			lastContact[target :: Instance] = nil
+			if not (t and os.clock() - t < 0.4) then
+				play(Sounds.hit, root)
+			end
 		elseif kind == "blocked" or kind == "guard_broken" then
 			play(Sounds.block, root)
 		elseif kind == "parried" then

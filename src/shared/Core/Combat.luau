@@ -255,7 +255,8 @@ function Combat.resolveHit(
 	Combat.update(defender, rules, now)
 	local a = hit.held or attacker.attack
 	if hit.held then
-		if attacker.dead or defender.dead then
+		-- the swing already connected, so it still counts if the attacker died during the hold
+		if defender.dead then
 			return { kind = "ignored", damage = 0 }
 		end
 	else

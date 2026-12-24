@@ -224,5 +224,11 @@ return function(T)
 		local t3 = swingAt(a3, "sword_light", 0)
 		local held3 = Combat.claimHit(rules, a3, d3, t3)
 		T.eq(hit(a3, d3, t3 + 400, { held = held3 }).kind, "hit")
+		-- trades: a held hit still lands if its attacker died meanwhile
+		local a4, d4 = warrior(), warrior()
+		local t4 = swingAt(a4, "sword_light", 0)
+		local held4 = Combat.claimHit(rules, a4, d4, t4)
+		a4.dead = true
+		T.eq(hit(a4, d4, t4 + 100, { held = held4 }).kind, "hit")
 	end)
 end

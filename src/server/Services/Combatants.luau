@@ -170,6 +170,7 @@ type HeldHit = {
 	damage: number,
 	attack: any,
 	due: number,
+	blockSince: number?, -- the defender's guard at contact, kept if they let go during the hold
 }
 local heldHits: { HeldHit } = {}
 
@@ -287,7 +288,10 @@ local function swing(c: Combatant, now: number)
 					damage = c.weaponDamage,
 					attack = held,
 					due = now + hold,
+					blockSince = if target.fighter.blocking then target.fighter.blockSince else nil,
 				})
+				-- contact sound and spark now; the result (damage, block, parry) when judged
+				table.insert(pendingFeedback, { "contact", 0, target.model })
 			end
 		else
 			judge(c, target, zone, c.swingDir, c.weaponDamage, now, nil)
@@ -303,7 +307,15 @@ local function judgeHeld(now: number)
 		if now >= h.due then
 			table.remove(heldHits, i)
 			if h.attacker.model.Parent and h.target.model.Parent then
+				local f = h.target.fighter
+				local restore = false
+				if h.blockSince and not f.blocking and not f.dead then
+					f.blocking, f.blockSince, restore = true, h.blockSince, true
+				end
 				judge(h.attacker, h.target, h.zone, h.direction, h.damage, now, h.attack)
+				if restore and f.blocking then
+					f.blocking = false
+				end
 			end
 		else
 			i += 1
