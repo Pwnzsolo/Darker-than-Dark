@@ -9,5 +9,6 @@ require("./specs/Combat.spec")(T)
 require("./specs/Inventory.spec")(T)
 require("./specs/Extraction.spec")(T)
 require("./specs/Hollowed.spec")(T)
+require("./specs/LagComp.spec")(T)
 
 process.exit(if T.run() == 0 then 0 else 1)

@@ -49,7 +49,10 @@
     "Workspace": {
       "$properties": {
         "AuthorityMode": "Server",
-        "StreamingEnabled": true
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 64,
+        "StreamingTargetRadius": 160,
+        "StreamOutBehavior": "Opportunistic"
       }
     },
     "Lighting": {

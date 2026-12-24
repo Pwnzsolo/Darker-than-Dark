@@ -2,11 +2,13 @@
 -- Every model that can fight (players now, monsters later) and the server-side combat step.
 -- Decisions happen only here, on the server. Clients see results through character attributes:
 --   Health, Stamina, CombatPhase ("idle"|"windup"|"active"|"recovery"|"stagger"), AttackKind, Blocking.
--- Lag compensation (rewinding targets) is not in this first pass; see SPEC_M1 §5 and TASK_TRACKER.
+-- Lag compensation (T-033): a player's swing is judged against targets put back to where that
+-- player saw them (Core/LagComp). Block presses get a small latency credit for the parry window.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = require(Shared.Core.Combat)
+local LagComp = require(Shared.Core.LagComp)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
@@ -27,6 +29,7 @@ export type Combatant = {
 	swingDir: string,
 	checkedWall: boolean,
 	onDeath: ((Combatant, Combatant?) -> ())?,
+	history: LagComp.History<CFrame>?, -- recent root positions, for rewinding
 }
 
 local Combatants = {}
@@ -37,8 +40,6 @@ local pendingKills: { { c: Combatant, by: Combatant? } } = {}
 local pendingFeedback: { { any } } = {}
 local feedback = Net.get("CombatFeedback")
 
-local overlap = OverlapParams.new()
-overlap.FilterType = Enum.RaycastFilterType.Exclude
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -119,7 +120,12 @@ function Combatants.setBlock(c: Combatant, want: boolean, now: number)
 		if f.phase == "windup" then
 			Combat.feint(f, rules, now)
 		else
-			Combat.startBlock(f, rules, now)
+			local ok = Combat.startBlock(f, rules, now)
+			-- the press left the player's machine a one-way trip ago; credit that to the parry window
+			if ok and c.player and f.blockSince == now then
+				f.blockSince = now
+					- LagComp.parryCreditMs(c.player:GetNetworkPing(), rules.p.parry_latency_credit_ms)
+			end
 		end
 	elseif not want and f.blocking then
 		Combat.stopBlock(f, rules, now)
@@ -152,6 +158,10 @@ local function inFront(defRoot: BasePart, attackerRoot: BasePart): boolean
 	return Vector3.new(look.X, 0, look.Z).Unit:Dot(flat.Unit) >= cosHalf
 end
 
+local function lerpCFrame(a: CFrame, b: CFrame, t: number): CFrame
+	return a:Lerp(b, t)
+end
+
 local function kill(c: Combatant, by: Combatant?)
 	table.insert(pendingKills, { c = c, by = by })
 end
@@ -177,19 +187,46 @@ local function swing(c: Combatant, now: number)
 			return
 		end
 	end
-	overlap.FilterDescendantsInstances = { c.model }
+	local rewind = 0
+	if c.player then
+		rewind = LagComp.rewindMs(c.player:GetNetworkPing(), rules.p.interp_delay_ms, rules.p.rewind_cap_ms)
+		c.model:SetAttribute("LastRewindMs", math.floor(rewind))
+	end
 	local box = root.CFrame * CFrame.new(0, 0.5, -c.reachStuds / 2)
-	local parts = workspace:GetPartBoundsInBox(box, Vector3.new(4.5, 6, c.reachStuds), overlap)
+	local half = Vector3.new(4.5, 6, c.reachStuds) / 2
 	local best: { [Combatant]: string } = {}
-	for _, part in parts do
-		local model = part:FindFirstAncestorOfClass("Model")
-		local target = model and byModel[model :: Model]
-		local sameMonsters = target and c.player == nil and target.player == nil
-		if target and target ~= c and not target.fighter.dead and not sameMonsters then
-			local z = zoneOf(part)
-			local cur = best[target]
-			if cur == nil or ZONE_RANK[z] > ZONE_RANK[cur] or (z == "head" and not horizontal) then
-				best[target] = z
+	for _, target in byModel do
+		local sameMonsters = c.player == nil and target.player == nil
+		local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if target ~= c and not target.fighter.dead and not sameMonsters and tRoot then
+			-- where the attacker saw this target: shift its body by (then * now^-1)
+			local shift = CFrame.identity
+			if rewind > 0 and target.history then
+				local past = LagComp.sample(target.history, now - rewind, lerpCFrame)
+				if past then
+					shift = past * tRoot.CFrame:Inverse()
+				end
+			end
+			for _, part in target.model:GetChildren() do
+				if part:IsA("BasePart") then
+					local p = box:PointToObjectSpace((shift * part.CFrame).Position)
+					local pad = part.Size.Magnitude / 4
+					if
+						math.abs(p.X) <= half.X + pad
+						and math.abs(p.Y) <= half.Y + pad
+						and math.abs(p.Z) <= half.Z + pad
+					then
+						local z = zoneOf(part)
+						local cur = best[target]
+						if
+							cur == nil
+							or ZONE_RANK[z] > ZONE_RANK[cur]
+							or (z == "head" and not horizontal)
+						then
+							best[target] = z
+						end
+					end
+				end
 			end
 		end
 	end
@@ -256,6 +293,11 @@ function Combatants.step(now: number)
 	for _, c in byModel do
 		local f = c.fighter
 		if not f.dead and c.model.Parent then
+			local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				c.history = c.history or LagComp.new(rules.p.rewind_cap_ms + 100)
+				LagComp.record(c.history :: LagComp.History<CFrame>, now, root.CFrame)
+			end
 			Combat.update(f, rules, now)
 			if f.phase == "active" then
 				swing(c, now)

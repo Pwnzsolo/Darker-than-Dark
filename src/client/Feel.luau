@@ -9,6 +9,9 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Sounds = require(Shared.Sounds)
+local Db = require(Shared.Data.Db)
+local Config = require(Shared.Config)
+local Hollowed = require(Shared.Core.Hollowed)
 
 local Feel = {}
 
@@ -182,7 +185,14 @@ function Feel.start()
 					a.nextStep = now + math.clamp(5 / speed, 0.28, 0.6)
 					local list = Sounds.footsteps
 					local noise = m:GetAttribute("ArmorNoise") or 0
-					play({ id = list[math.random(1, #list)], volume = 0.25 + noise * 0.04 }, root)
+					-- heard as far as the same noise rule the monsters use, times player hearing
+					local radius = Hollowed.footstepRadius(Db.ai, noise, speed > 20)
+						* (Db.ai.player_hearing_mult or 2)
+						* Config.StudsPerMetre
+					local cam = (workspace.CurrentCamera :: Camera).CFrame.Position
+					if (root.Position - cam).Magnitude <= radius then
+						play({ id = list[math.random(1, #list)], volume = 0.25 + noise * 0.04 }, root)
+					end
 				end
 			end
 		end
