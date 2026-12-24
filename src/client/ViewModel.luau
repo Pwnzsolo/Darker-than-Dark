@@ -22,7 +22,7 @@ local rad = math.rad
 -- Weapon scale in view (the view model sits about 2 studs from the eye).
 local SCALE = 0.55
 -- Where the forearm ends, below and right of the screen, in camera space.
-local ELBOW = Vector3.new(1.7, -2.3, -0.4)
+local ELBOW = Vector3.new(1.9, -2.5, -1.1)
 
 -- Grip pose in camera space: X right, Y up, -Z forward. The weapon's +Y is its blade direction.
 local POSE = {
@@ -32,10 +32,10 @@ local POSE = {
 	active_left = CFrame.new(-1.3, -0.95, -2.0) * A(rad(-70), 0, rad(70)),
 	windup_right = CFrame.new(-1.5, -0.25, -1.5) * A(rad(-20), 0, rad(60)),
 	active_right = CFrame.new(1.3, -0.95, -2.0) * A(rad(-70), 0, rad(-70)),
-	windup_overhead = CFrame.new(0.6, 0.55, -1.3) * A(rad(30), 0, rad(10)),
-	active_overhead = CFrame.new(0.3, -1.2, -2.2) * A(rad(-110), 0, 0),
+	windup_overhead = CFrame.new(0.95, 0.05, -2.3) * A(rad(14), 0, rad(12)),
+	active_overhead = CFrame.new(0.4, -0.8, -2) * A(rad(-72), 0, rad(12)),
 	recovery = CFrame.new(0.9, -1.3, -2.0) * A(rad(-60), 0, rad(20)),
-	stagger = CFrame.new(1.2, -1.6, -1.6) * A(rad(-10), 0, rad(30)),
+	stagger = CFrame.new(1.25, -1, -2.1) * A(rad(-25), 0, rad(-50)),
 }
 local SPEED = { windup = 9, active = 28, recovery = 9, stagger = 18, idle = 9, block = 16 }
 
@@ -88,7 +88,7 @@ local function build(character: Model, templateId: string?): State
 	end
 	local arm = Instance.new("Part")
 	arm.Name = "Forearm"
-	arm.Size = Vector3.new(0.42, 0.42, 1)
+	arm.Size = Vector3.new(0.36, 0.36, 1)
 	arm.Color = limbColor("RightLowerArm", Color3.fromRGB(60, 52, 46))
 	arm.Material = Enum.Material.Fabric
 	bare(arm)
@@ -183,7 +183,7 @@ function ViewModel.start()
 		local elbow = (cam * bob) * ELBOW
 		local mid = (grip.Position + elbow) / 2
 		local len = (grip.Position - elbow).Magnitude
-		s.arm.Size = Vector3.new(0.42, 0.42, len)
+		s.arm.Size = Vector3.new(0.36, 0.36, len)
 		s.arm.CFrame = CFrame.lookAt(mid, grip.Position)
 		if s.trail then
 			s.trail.Enabled = phase == "active"
