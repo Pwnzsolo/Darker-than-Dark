@@ -10,6 +10,7 @@ local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local ItemIcon = require(script.Parent.ItemIcon)
 local Tooltip = require(script.Parent.Tooltip)
+local Screen = require(script.Parent.Screen)
 
 local InventoryUi = {}
 
@@ -52,6 +53,11 @@ local function text(parent: Instance, s: string, size: number, color: Color3?): 
 	return l
 end
 
+local DROP_HINT = if game:GetService("UserInputService").TouchEnabled
+		and not game:GetService("UserInputService").MouseEnabled
+	then "Hold to drop"
+	else "Right-click to drop"
+
 -- `action` replaces the click hint where a click does something else (a chest: take it).
 local function describe(it: any, action: string?): string
 	local t = Db.items.templates[it.templateId]
@@ -77,7 +83,7 @@ local function describe(it: any, action: string?): string
 		.. "\n"
 		.. table.concat(bits, "  ·  ")
 		.. "\n"
-		.. (action or hint .. "  ·  Right-click to drop")
+		.. (action or hint .. "  ·  " .. DROP_HINT)
 end
 InventoryUi.describe = describe
 
@@ -88,7 +94,7 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	frame.Name = "Inventory"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * SLOT + 150)
+	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * SLOT + 104)
 	frame.BackgroundColor3 = PANEL
 	frame.BackgroundTransparency = 0.05
 	frame.BorderSizePixel = 0
@@ -136,10 +142,14 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 
 	local stats = text(frame, "", 14, DIM)
 	stats.Size = UDim2.new(1, -32, 0, 18)
-	stats.Position = UDim2.new(0, 16, 1, -84)
+	stats.Position = UDim2.new(0, 16, 1, -50)
 	local tip = text(frame, "Hover over an item for details · Tab or X to close", 14, DIM)
 	tip.Size = UDim2.new(1, -32, 0, 20)
-	tip.Position = UDim2.new(0, 16, 1, -50)
+	tip.Position = UDim2.new(0, 16, 1, -28)
+	local keysTip = tip.Text
+	Screen.watch(function()
+		tip.Text = if Screen.touch() then "Tap an item to equip, use or take it off" else keysTip
+	end)
 
 	local action = Net.get("InventoryAction")
 
@@ -208,7 +218,31 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 			b.Parent = bagArea
 			local icon = ItemIcon.create(b, it, it.rotated)
 			icon.ZIndex = 2
+			-- touch has no right-click: a long press drops the item instead
+			local pressId, dropped = 0, false
+			b.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.Touch then
+					pressId += 1
+					local mine = pressId
+					dropped = false
+					task.delay(0.6, function()
+						if pressId == mine and b.Parent then
+							dropped = true
+							action:FireServer("drop", it.uid)
+						end
+					end)
+				end
+			end)
+			b.InputEnded:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.Touch then
+					pressId += 1 -- released before the long press: cancel it
+				end
+			end)
 			b.Activated:Connect(function()
+				if dropped then
+					dropped = false
+					return
+				end
 				action:FireServer("use", it.uid)
 			end)
 			b.MouseButton2Click:Connect(function()

@@ -1,0 +1,7 @@
+id,name,stat,value,unit,description,bonus
+ashkin,Ashkin,burn_taken_pct,-24,pct,"Ember-folk whose blood never quite cools.","Burns hurt you less."
+fenwalker,Fenwalker,footstep_noise_pct,-16,pct,"Marsh folk who learned to walk where the ground listens.","Your footsteps are quieter."
+stoneblood,Stoneblood,stagger_taken_pct,-12,pct,"Old quarry lines, broad and slow to fall.","You recover from staggers sooner."
+veilborn,Veilborn,dark_vision,1.2,flat,"Born on the night the veil is thin.","You see slightly further in the dark."
+thornfolk,Thornfolk,bandage_speed_pct,20,pct,"Wild kin of the hedge and the briar.","You bandage faster."
+hearthkin,Hearthkin,carry_capacity_kg,4,flat,"Plain folk of lamp and plough, used to a full pack.","You carry a little more before slowing."

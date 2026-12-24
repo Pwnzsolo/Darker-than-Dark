@@ -1,6 +1,10 @@
 local serde = require("@lune/serde")
+local Ancestry = require("../../src/shared/Core/Ancestry")
+local Contracts = require("../../src/shared/Core/Contracts")
 local Inventory = require("../../src/shared/Core/Inventory")
+local Keybinds = require("../../src/shared/Core/Keybinds")
 local Ledger = require("../../src/shared/Core/RaidLedger")
+local Merchant = require("../../src/shared/Core/Merchant")
 local Profile = require("../../src/shared/Core/Profile")
 local Rng = require("../../src/shared/Core/Rng")
 local G = "../../src/shared/Data/Generated/"
@@ -85,6 +89,19 @@ return function(T)
 			"stash":{"a":{"x":1,"y":1,"rotated":false}},"overflow":["b"],
 			"classes":{"ranger":{"level":3,"xp":250}},"cosmetics":{"cos_lantern_brass":true},
 			"settings":{"music":0.5,"invert_y":false}}]],
+		[2] = [[{"version":2,"userId":7,"gold":120,
+			"items":{"a":{"uid":"a","templateId":"wpn_arming_sword","rarity":2,"quantity":1,
+				"affixes":{"afx_might":2},"wear":40},
+				"b":{"uid":"b","templateId":"use_bandage","rarity":1,"quantity":3},
+				"k":{"uid":"k","templateId":"use_chest_key","rarity":1,"quantity":1}},
+			"stash":{"a":{"x":1,"y":1,"rotated":false},"b":{"x":3,"y":1,"rotated":false}},
+			"overflow":["k"],"classes":{"warrior":{"level":3,"xp":250}},"classId":"warrior",
+			"loadouts":{"warrior":{"equipped":{"primary":"a"},"belt":{"2":"b"},"keys":["k"],
+				"abilities":["war_cleave"],"perks":[],"ultimate":"war_standfast"}},
+			"lineage":"ashkin:50,hearthkin:50","looks":["ash_eyes"],
+			"bought":{"period":12,"count":{"provisioner/1":2}},
+			"contracts":{"day":20446,"offers":["x"],"held":["y"],"rep":{"g":30}},
+			"cosmetics":{"cos_lantern_brass":true},"settings":{"music":0.5,"key_pc_dodge":"V"}}]],
 	}
 
 	T.test("profile: every past version migrates to a valid current profile", function()
@@ -99,6 +116,26 @@ return function(T)
 			T.eq((p :: any).gold, 120)
 			T.eq(dump(raw), before, "the saved table is not changed")
 		end
+	end)
+
+	T.test("profile: a version 1 save keeps everything and starts the new parts like a new player", function()
+		local raw = serde.decode("json", SAVED[1])
+		local p: any, fresh: any = Profile.migrate(raw), Profile.new(7, db)
+		for field, value in raw do
+			if field ~= "version" then
+				T.eq(dump(p[field]), dump(value), field)
+			end
+		end
+		for field, value in fresh do
+			if raw[field] == nil then
+				T.eq(dump(p[field]), dump(value), field)
+			end
+		end
+		T.eq(dump(fresh.bought), dump(Merchant.nothingBought()))
+		T.eq(dump(fresh.contracts), dump(Contracts.newState()))
+		local ancestry =
+			Ancestry.db(require(G .. "Classes/Ancestries"), require(G .. "Classes/AncestryLooks"))
+		T.eq(dump(Ancestry.decode(p.lineage, ancestry)), dump(Ancestry.default()))
 	end)
 
 	T.test("profile: migration steps run in order, and gaps, newer saves and junk are refused", function()
@@ -199,6 +236,71 @@ return function(T)
 		broken("a cosmetic that is really gear", function(p)
 			p.cosmetics.wpn_war_bow = true
 		end)
+		local function loadout(change: (any) -> ()): (any) -> ()
+			return function(p)
+				local l: any = { equipped = {}, belt = {}, keys = {}, abilities = {}, perks = {} }
+				p.loadouts.warrior = l
+				valid(p)
+				change(l)
+			end
+		end
+		broken("loadout of an unknown class", function(p)
+			p.loadouts.bard = { equipped = {}, belt = {}, keys = {}, abilities = {}, perks = {} }
+		end)
+		broken(
+			"unknown slot",
+			loadout(function(l)
+				l.equipped.tail = "u1"
+			end)
+		)
+		broken(
+			"item instead of its uid",
+			loadout(function(l)
+				l.equipped.primary = item()
+			end)
+		)
+		broken(
+			"sixth belt slot",
+			loadout(function(l)
+				l.belt["6"] = "u1"
+			end)
+		)
+		broken(
+			"belt as a list",
+			loadout(function(l)
+				l.belt[1] = "u1"
+			end)
+		)
+		broken(
+			"too many keys",
+			loadout(function(l)
+				l.keys = table.create(Profile.MAX_KEYS + 1, "u1")
+			end)
+		)
+		broken(
+			"too many abilities",
+			loadout(function(l)
+				l.abilities = table.create(20, "war_cleave")
+			end)
+		)
+		broken(
+			"perks with a gap",
+			loadout(function(l)
+				l.perks = { first = "war_thick_skin" }
+			end)
+		)
+		broken("bad lineage", function(p)
+			p.lineage = { "ashkin" }
+		end)
+		broken("negative purchases", function(p)
+			p.bought.count["provisioner/1"] = -1
+		end)
+		broken("too many contracts held", function(p)
+			p.contracts.held = { "a", "b", "c" }
+		end)
+		broken("negative reputation", function(p)
+			p.contracts.rep.guild = -1
+		end)
 		broken("nested settings", function(p)
 			p.settings.hud = { big = true }
 		end)
@@ -221,6 +323,41 @@ return function(T)
 		T.eq((select(2, Profile.move(moved, db, "nope", 1, 1, false))), "not_owned")
 		assert(Ledger.escrow(moved, "r1", { a.uid }))
 		T.eq((select(2, Profile.move(moved, db, a.uid, 1, 1, false))), "in_raid")
+	end)
+
+	T.test("profile: splitting a stack moves units, and needs room for the new stack", function()
+		local a = item("use_bandage", 5)
+		local p = owning(1, { a })
+		local split: any = Profile.split(p, db, a.uid, 3, "new")
+		valid(split)
+		T.eq(split.items[a.uid].quantity, 2)
+		T.eq(split.items.new.quantity, 3)
+		T.eq(p.items[a.uid].quantity, 5, "the original is untouched")
+		for _, n in { 0, -1, 5, 6, 1.5, 0 / 0 } do
+			T.eq((select(2, Profile.split(p, db, a.uid, n, "new"))), "bad_quantity")
+		end
+		T.eq((select(2, Profile.split(p, db, a.uid, 1, a.uid))), "duplicate_uid")
+		T.eq((select(2, Profile.split(p, db, "nope", 1, "new"))), "not_owned")
+		assert(Ledger.escrow(split, "r1", { a.uid }))
+		T.eq((select(2, Profile.split(split, db, a.uid, 1, "x"))), "in_raid")
+		local full = { a }
+		for _ = 2, db.p.stash_w * db.p.stash_h do
+			table.insert(full, item("jwl_iron_band"))
+		end
+		T.eq((select(2, Profile.split(owning(1, full), db, a.uid, 1, "new"))), "no_space")
+	end)
+
+	T.test("profile: bought units top up a stack on the belt only as far as the belt holds", function()
+		local a = item("use_bandage", 2)
+		local p = owning(1, { a })
+		p.loadouts.rogue = { equipped = {}, belt = { ["1"] = a.uid }, keys = {}, abilities = {}, perks = {} }
+		local give = { { templateId = "use_bandage", rarity = 1, quantity = 4 } }
+		local out: any = Profile.trade(p, db, { gold = 0, give = give }, function()
+			return "new"
+		end)
+		valid(out)
+		T.eq(out.items[a.uid].quantity, 3)
+		T.eq(out.items.new.quantity, 3)
 	end)
 
 	T.test("profile: loot that does not fit waits in the overflow until there is room", function()
@@ -490,8 +627,47 @@ return function(T)
 		for _, it in p.items do
 			it.raid = "00000000-0000-7000-8000-000000000000"
 		end
-		for i = 1, db.p.max_settings do
+		-- and everything else as full as validate allows.
+		p.settings = Keybinds.save({}, Keybinds.defaults())
+		local count2 = 0
+		for _ in p.settings do
+			count2 += 1
+		end
+		for i = count2 + 1, db.p.max_settings do
 			p.settings["setting_" .. i] = 0.123456
+		end
+		local function ids(n: number): { string }
+			local out = {}
+			for i = 1, n do
+				table.insert(out, string.format("%08x-0000-7000-8000-%012x", i, i))
+			end
+			return out
+		end
+		for classId, class in db.classes do
+			local l: any = {
+				equipped = {},
+				belt = {},
+				keys = ids(Profile.MAX_KEYS),
+				abilities = ids(class.ability_slots),
+				perks = ids(class.perk_slots),
+				ultimate = ids(1)[1],
+			}
+			for slot in Inventory.SLOTS do
+				l.equipped[slot] = ids(1)[1]
+			end
+			for slot = 1, 5 do
+				l.belt[tostring(slot)] = ids(1)[1]
+			end
+			p.loadouts[classId] = l
+		end
+		p.lineage = string.rep("x", 100)
+		p.looks = ids(16)
+		for _, id in ids(100) do
+			p.bought.count[id] = 999
+		end
+		p.contracts.offers, p.contracts.held = ids(Contracts.OFFERS), ids(Contracts.HOLD)
+		for _, id in ids(16) do
+			p.contracts.rep[id] = 1000000
 		end
 		for i = 1, 200 do
 			p.cosmetics["cos_some_cosmetic_item_" .. i] = true
