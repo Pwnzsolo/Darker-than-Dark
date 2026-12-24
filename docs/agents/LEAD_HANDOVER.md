@@ -190,6 +190,11 @@ finish or decide something.
 
 ## 9. Gotchas
 
+- The laptop's local `main` and its `Lewter-dev.rbxl` are from c15785a: pull and rebuild first.
+- Branch `gameplay/inventory-ui` (f4b13a3) is an old backup of inventory equip work. `main` has its
+  own versions; don't merge it without comparing.
+- The Controls-window click bug (a click on another row bound the mouse) is already fixed in 85626dc.
+
 - Lune `require` fails on absolute paths; use relative ones.
 - The test helper has no `T.near`; use `T.ok(math.abs(a - b) < 1e-6)`.
 - If a push is rejected after a merge, merge `origin/main` and push again. Don't force-push.
