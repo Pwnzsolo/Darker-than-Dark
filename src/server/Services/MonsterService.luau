@@ -76,7 +76,9 @@ local function buildModel(row: any): Model
 	if row.id == "en_lampwraith" then
 		-- a pale, half-seen spirit that hovers and gives off a faint cold glow
 		for _, d in model:GetDescendants() do
-			if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+			if d:IsA("SurfaceAppearance") then
+				d:Destroy() -- the skeleton's textures would hide the pale colour
+			elseif d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
 				d.Color = Color3.fromRGB(150, 185, 205)
 				d.Material = Enum.Material.Glass
 				d.Transparency = math.max(d.Transparency, 0.45)
@@ -106,6 +108,7 @@ local function buildModel(row: any): Model
 	-- they climbed pillars, barrels and players, and got stuck on top
 	hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
 	if row.id == "en_lampwraith" then
+		hum.AutomaticScalingEnabled = false -- scaling resets HipHeight when the model enters the world
 		hum.HipHeight += 1.2 -- hovers
 	end
 	return model
@@ -196,6 +199,10 @@ local function nearbyPlayers(): { Hollowed.Target }
 	end
 	return out
 end
+
+-- How bright a carried torch seems to a Lampwraith. Fixtures reach 3.25 (bloodfire wall light) and the torch's real
+-- 1.4 lost to all of them, so it never came for the carrier while anything else in sight was lit.
+local CARRIED_LIGHT_PULL = 4
 
 -- Lit fixtures (Shared/Lights) a Lampwraith can sense: within its light range and not behind a wall.
 local sightRay = RaycastParams.new()
@@ -293,10 +300,12 @@ function MonsterService.think(now: number)
 						visible = workspace:Raycast(root.Position, tRoot.Position - root.Position, sightRay)
 							== nil
 					end
-					table.insert(
-						targets,
-						{ id = character, pos = t.pos, light = if lit then 1.4 else nil, visible = visible }
-					)
+					table.insert(targets, {
+						id = character,
+						pos = t.pos,
+						light = if lit then CARRIED_LIGHT_PULL else nil,
+						visible = visible,
+					})
 				end
 				local fixtures = litFixtures(root.Position, Db.ai.lampwraith_light_range_m * S, { model })
 				intent = Lampwraith.step(m.brain, Db.ai, now, pos, noises, targets, fixtures)
