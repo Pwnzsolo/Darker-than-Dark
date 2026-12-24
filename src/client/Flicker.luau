@@ -4,12 +4,12 @@ local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
 local Flicker = {}
-local base: { [PointLight]: number } = {}
-local seeds: { [PointLight]: number } = {}
+local base: { [Light]: number } = {}
+local seeds: { [Light]: number } = {}
 local count = 0
 
 local function add(inst: Instance)
-	if inst:IsA("PointLight") then
+	if inst:IsA("Light") then
 		base[inst] = inst.Brightness
 		count += 1
 		seeds[inst] = count * 1.37
@@ -30,8 +30,7 @@ function Flicker.start()
 		end
 	end)
 	-- Shadow-casting lights are the main frame cost, and the first few cost the most: only the
-	-- nearest few big lights cast shadows. A light already casting keeps it until it drops out of
-	-- the nearest MAX + 1, so shadows don't flicker on and off at the boundary.
+	-- nearest few big lights cast shadows. Switches mostly happen out of view (measured on the laptop).
 	local MAX_SHADOW_LIGHTS = 2
 	local nextShadowCheck = 0
 	RunService.RenderStepped:Connect(function()
@@ -49,13 +48,8 @@ function Flicker.start()
 			table.sort(list, function(a, b)
 				return a.d < b.d
 			end)
-			local on = 0
 			for rank, e in list do
 				local want = rank <= MAX_SHADOW_LIGHTS
-					or (e.light.Shadows and rank <= MAX_SHADOW_LIGHTS + 1 and on < MAX_SHADOW_LIGHTS + 1)
-				if want then
-					on += 1
-				end
 				if e.light.Shadows ~= want then
 					e.light.Shadows = want
 				end

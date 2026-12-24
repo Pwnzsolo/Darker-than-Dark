@@ -348,7 +348,7 @@ function Greybox.build(): Folder
 					map
 				)
 			elseif theme == "witchlight" then
-				Lights.place("chandelier", theme, CFrame.new(ceiling), map, { range = 1.3 })
+				Lights.place("chandelier", theme, CFrame.new(ceiling), map)
 				Lights.place("glow_mushrooms", theme, CFrame.new(centre + Vector3.new(-12, 0, -8)), map)
 				Lights.place(
 					"glow_mushrooms",
@@ -361,14 +361,14 @@ function Greybox.build(): Folder
 					Lights.place("hanging_lantern", theme, CFrame.new(ceiling + c), map, { noSound = true })
 				end
 			elseif not spawnRooms[key] then
-				Lights.place("chandelier", theme, CFrame.new(ceiling), map, { range = 1.3 })
+				Lights.place("chandelier", theme, CFrame.new(ceiling), map)
 			else
 				Lights.place(
 					"hanging_lantern",
 					theme,
 					CFrame.new(ceiling + Vector3.new(-4, 0, -4)),
 					map,
-					{ noSound = true, range = 1.3 }
+					{ noSound = true }
 				)
 			end
 			-- small lights on the dressing

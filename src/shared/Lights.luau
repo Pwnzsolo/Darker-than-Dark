@@ -78,6 +78,8 @@ local SHADOW_KINDS = {
 	chandelier = true,
 }
 local SMALL_KINDS = { candle_cluster = true, candelabra = true, glow_crystal = true, glow_mushrooms = true }
+-- Big lights' range relative to the palette's, tuned so colour doesn't bleed far into the next room.
+local RANGE_CAP: { [string]: number } = { brazier_bowl = 0.6, chandelier = 0.85, hanging_lantern = 0.85 }
 local SMOKELESS = { ghostfire = true, witchlight = true, arcane = true, moonlight = true }
 
 local IRON = Color3.fromRGB(42, 40, 38)
@@ -501,6 +503,11 @@ local function tint(model: Model, kind: string, palette: Palette, burns: boolean
 			d:SetAttribute("CastsShadow", casts)
 			if SMALL_KINDS[kind] then
 				d.Range = palette.range * 0.6
+			elseif RANGE_CAP[kind] then
+				d.Range = math.min(palette.range * (RANGE_CAP[kind] :: number), 60)
+			end
+			if d:IsA("SpotLight") then
+				d.Brightness = palette.brightness * 1.3 -- spots lose the back half; keep rooms readable
 			end
 			d:SetAttribute("Flicker", if burns then palette.flicker else palette.flicker * 0.3)
 			CollectionService:AddTag(d, "Flicker")
@@ -529,6 +536,19 @@ function Lights.place(
 	end
 	local m = model :: Model
 	m.Name = kind
+	-- Wall lights only light their own room: a 180-degree spot from the flame's front face, so they
+	-- don't shine back through their own wall into the next room.
+	if m:GetAttribute("Mount") == "wall" then
+		local old = m:FindFirstChild("Light", true)
+		if old and old:IsA("PointLight") then
+			local spot = Instance.new("SpotLight")
+			spot.Name = "Light"
+			spot.Face = Enum.NormalId.Front
+			spot.Angle = 180
+			spot.Parent = old.Parent
+			old:Destroy()
+		end
+	end
 	m:SetAttribute("Palette", palette.id)
 	local burns = BURNS[kind] == true and palette.id ~= "moonlight"
 	tint(m, kind, palette, burns)
