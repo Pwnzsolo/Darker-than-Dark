@@ -94,17 +94,13 @@ export type Caster = {
 export type Swing = {
 	heavy: boolean,
 	shot: boolean,
-	fromUnlit: boolean,
 }
 
 -- What the attack connected with. Everything is optional.
 export type Hit = {
-	behind: boolean?,
 	head: boolean?,
-	healthFrac: number?, -- target's health before the hit, 0 to 1
 	slowed: boolean?,
 	staggered: boolean?,
-	killed: boolean?,
 }
 
 -- Setup ------------------------------------------------------------------------------------------
@@ -302,6 +298,16 @@ local function gain(c: Caster, amount: number)
 		f.stamina = math.min(f.maxStamina, f.stamina + amount)
 	else
 		c.power = math.min(c.maxPower, c.power + amount)
+	end
+end
+
+-- Give back some of what the class's abilities are paid with.
+Abilities.gain = gain
+
+-- Everything is ready sooner by this many seconds.
+function Abilities.hurry(c: Caster, seconds: number)
+	for id, at in c.readyAt do
+		c.readyAt[id] = at - seconds * 1000
 	end
 end
 
@@ -798,7 +804,6 @@ function Abilities.attackStarted(
 	local swing: Swing = {
 		heavy = (opts and opts.heavy) or false,
 		shot = (opts and opts.shot) or false,
-		fromUnlit = Abilities.hidden(c),
 	}
 	reveal(c, rules, now, out)
 	for _, ev in Abilities.unbrace(c, rules, now, "attacked") do

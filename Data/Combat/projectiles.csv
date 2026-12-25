@@ -10,6 +10,6 @@ mag_firebolt,26,1,35,1.00,0,Firebolt
 mag_frost_lance,34,0,35,1.00,0,Frost Lance
 rng_pinning_shot,48,6,40,1.00,0,Pinning Shot
 cle_binding_chain,28,0,20,1.00,0,Binding Chain
-war_hook,34,0,14,1.0,0,Hook Chain
+war_hook,34,0,20,1.0,0,Hook Chain
 rog_swap,40,0,18,1.0,0,Trade Places
 rng_fan,42,4,18,1.0,0,Split Shot

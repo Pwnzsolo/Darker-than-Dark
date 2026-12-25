@@ -32,6 +32,15 @@ local MOVES: { [string]: Move } = {
 	cle_kindred_ward = { pose = "cast", strike = 0.16, follow = 0.2 },
 	cle_binding_chain = { pose = "cast", strike = 0.14, follow = 0.2 },
 	cle_last_light = { pose = "raise", strike = 0.2, follow = 0.45 },
+	war_brace = { pose = "shove", strike = 0.15, follow = 0.25 },
+	war_hook = { pose = "cast", strike = 0.14, follow = 0.3 },
+	war_leap = { pose = "crush", strike = 0.45, follow = 0.25 },
+	mag_undertow = { pose = "raise", strike = 0.16, follow = 0.3 },
+	rog_caltrops = { pose = "cast", strike = 0.15, follow = 0.1 },
+	rog_decoy = { pose = "cast", strike = 0.15, follow = 0.1 },
+	rog_swap = { pose = "cast", strike = 0.12, follow = 0.15 },
+	cle_intercede = { pose = "shove", strike = 0.3, follow = 0.2 },
+	cle_light_wall = { pose = "raise", strike = 0.18, follow = 0.3 },
 	cle_great_bell = { pose = "crush", strike = 0.17, follow = 0.34 },
 }
 Moves.CONTACT = 0.45 -- share of the strike at which the weapon meets its target (Poses.strike)
