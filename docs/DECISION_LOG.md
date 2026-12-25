@@ -119,7 +119,7 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Escape ropes:** two on every floor, and every one leaves the raid. At least 3 rooms from the stairs, usually 4 or more. The Lift stays on floor 1. Replaces the part of D-040 where ropes on floors 2 and 3 led up one floor.
 - **Doors:** F opens and closes, holding G for 3 s locks or unlocks. Anyone can do either from either side. A closed door blocks sight, bodies and arrows. Monsters can't open, unlock or break doors, so a closed door keeps them out (Michael, 2026-12-25).
 - **Lamps:** look at one and press F to put it out, hold to light it again. Glowing crystals and mushrooms can't be put out.
-- **Parties** hold up to 4, replacing the 3 of D-008. Party members can't hurt each other. Names are hidden in the dungeon, except your own party's.
+- **Parties** hold up to 4, replacing the 3 of D-008. Hits on your own party do half damage (`friendly_fire` in `combat_rules.csv`, an older rule Michael has not decided on yet). Names are hidden in the dungeon, except your own party's.
 - **Queue:** from the raid gate or the party window. A party gets a ready check first. The raid starts when four parties wait, or 25 s after the first one.
 **Limit:** one raid at a time per server, with a new dungeon built once the last player is out. Matching players across servers needs reserved servers, which only work in a published game; the header of `Services/MatchService.luau` says where that goes.
 **Numbers:** `Data/World/layout_rules.csv`, `Data/Town/town_rules.csv`, `Data/Raid/extractions.csv`, `Data/Enemies/ai_rules.csv` and the Door and Light values in `Config`.
