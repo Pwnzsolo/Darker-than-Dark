@@ -71,6 +71,8 @@ creatures. What changes for you:
 - **Floor 2 models are in the repo:** `assets/models/monsters/en_goblin`, `en_ooze_cube`, `en_gnoll`, `en_troll`. Use
   those ids. The ooze cube has one part (`Head`) and no limbs. The floor goes live when K-30 lands, so push K-30
   floor 2 as its own PR before floor 3.
+- **Floor 3 models are in the repo too:** `en_imp`, `en_demon_brute`, `en_stone_golem`, `en_geode` (the crystal
+  creature: a walking geode whose mouth is full of crystals). Use those ids.
 - **Order: K-30 (section 6.8), K-27, K-26, K-24, K-29, K-28.**
 - **K-25 is on hold.** Michael will rework how abilities feel; don't start it until this file says so. If you
   already have a branch, push it as a draft and stop.
@@ -499,8 +501,8 @@ builds the models and wires the brains; you do rules, numbers and tests.
   ooze cube (slow; splits into two small cubes once when beaten), gnoll (hunts in pairs, one circles behind)
   and troll (elite: big, slow, heals when left alone for a few seconds).
 - **Floor 3:** imp (small, throws fire), demon brute (elite: charges in a straight line and is stunned by a
-  wall), stone golem (heavy front armour, weak from behind; the Bulwark brain may fit) and crystal
-  creature (a short burst of shards around it when hit hard).
+  wall), stone golem (heavy front armour, weak from behind; the Bulwark brain may fit) and geode (the
+  crystal creature: a short burst of shards around it when hit hard).
 - Reuse the brains in `Core` where they fit, and write a new pure one only where the behaviour needs it,
   with tests in the style of `Gloamstalker` and `Bulwark`.
 - Damage: gentler than before. A new Warrior standing still should last at least 12 s against any single

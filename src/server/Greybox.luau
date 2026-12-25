@@ -113,6 +113,22 @@ local KITS: { [string]: Kit } = {
 		groundTint = Color3.fromRGB(158, 156, 164),
 		groundSize = 12,
 	},
+	depths = {
+		foot = "c_base",
+		footWide = 10,
+		footEvery = 10,
+		top = "c_top",
+		topWide = 10,
+		topDrop = 2.6,
+		arch = "c_arch",
+		pillar = "c_pillar",
+		paper = Art.basalt,
+		paperTint = Color3.fromRGB(150, 146, 172),
+		paperSize = 12,
+		ground = Art.crust,
+		groundTint = Color3.fromRGB(168, 158, 184),
+		groundSize = 16,
+	},
 }
 local kit: Kit? = KITS[look.style]
 if kit and not (Props.has(kit.foot) and Props.has(kit.top)) then
@@ -152,6 +168,30 @@ end
 local function grate(parent: Instance, pos: Vector3, facing: Vector3)
 	local at = Vector3.new(pos.X, 0, pos.Z)
 	Props.place(parent, "d_grate", CFrame.lookAt(at, at + facing))
+end
+
+-- Things in the depths shine: crystals cold, lava warm.
+local function glow(parent: Instance, name: string, at: CFrame, centred: boolean): BasePart?
+	local p = Props.place(parent, name, at, { centred = centred, solid = centred })
+	if p then
+		local l = Instance.new("PointLight")
+		l.Name = "Light"
+		l.Color = if name == "c_blue"
+			then Color3.fromRGB(90, 210, 255)
+			elseif name == "c_violet" then Color3.fromRGB(196, 110, 255)
+			else Color3.fromRGB(255, 130, 50)
+		l.Brightness, l.Range, l.Shadows = 3, 18, false
+		local lamp = deco(parent, "Glow", Vector3.one * 0.2, at * CFrame.new(0, 2.5, -2.6), l.Color)
+		lamp.Transparency = 1
+		l.Parent = lamp
+	end
+	return p
+end
+
+-- Lava breaking through an outside wall.
+local function lavafall(parent: Instance, pos: Vector3, facing: Vector3)
+	local at = Vector3.new(pos.X, 0, pos.Z)
+	glow(parent, "c_fall", CFrame.lookAt(at, at + facing), false)
 end
 
 -- A wall segment from a to b (on the floor plane) with an optional centred doorway.
@@ -348,6 +388,9 @@ local function rubble(parent: Instance, pos: Vector3)
 	if look.style == "dungeon" and Props.place(parent, "d_rubble", turned, { centred = true }) then
 		return
 	end
+	if look.style == "depths" and glow(parent, "c_violet", turned, true) then
+		return
+	end
 	for _ = 1, 6 do
 		local sz = 0.4 + rnd() * 1.1
 		local offset = Vector3.new((rnd() - 0.5) * 3, sz / 2 - 0.1, (rnd() - 0.5) * 3)
@@ -399,6 +442,9 @@ local function banner(parent: Instance, pos: Vector3, facing: Vector3)
 		return
 	end
 	if look.style == "dungeon" and Props.place(parent, "d_banner", cf * CFrame.new(0, -1.4, 0)) then
+		return
+	end
+	if look.style == "depths" and glow(parent, "c_face", cf * CFrame.new(0, -pos.Y, 0), false) then
 		return
 	end
 	local cloth = part(
@@ -737,8 +783,11 @@ function Greybox.build(): Folder
 				Enum.Material.SmoothPlastic
 			)
 		end
-		if look.style == "mansion" or (look.style == "dungeon" and kit) then
-			local opening = if look.style == "mansion" then window else grate
+		if look.style == "mansion" or kit then
+			local opening = if look.style == "mansion"
+				then window
+				elseif look.style == "dungeon" then grate
+				else lavafall
 			for gx = room.x, room.x + room.w - 1 do
 				for gz = room.z, room.z + room.d - 1 do
 					local mx, mz = (gx + 0.5) * cell, (gz + 0.5) * cell
@@ -920,6 +969,8 @@ function Greybox.build(): Folder
 				else
 					clock(map, world(bx + sx * 0.8, bz - sz * 4), Vector3.new(-sx, 0, 0))
 				end
+			elseif look.style == "depths" and kit then
+				glow(map, if room.id % 2 == 0 then "c_blue" else "c_violet", CFrame.new(world(bx, bz)), true)
 			else
 				barrel(map, world(bx, bz))
 				if kit then
@@ -941,14 +992,24 @@ function Greybox.build(): Folder
 					barrel(map, world(bx, bz - sz * 3.5))
 				end
 			end
-			Lights.place("candle_cluster", theme, CFrame.new(world(bx, bz, 3)), map)
-			if look.style == "dungeon" and kit and not spawnRooms[room.id] then
-				-- goblins at home: a bubbling pot or a cage in another free corner
+			if not (look.style == "depths" and kit) then
+				Lights.place("candle_cluster", theme, CFrame.new(world(bx, bz, 3)), map)
+			end
+			if look.style ~= "mansion" and kit and not spawnRooms[room.id] then
+				-- somebody lives here: goblins cook and keep cages, demons keep a forge, bones and a lava well
 				local px, pz = freeCorner()
 				if px and pz then
 					local spot = world(cx + px * (room.w * half - 5), cz + pz * (room.d * half - 5))
-					local name = if room.id % 2 == 0 then "d_cauldron" else "d_cage"
-					Props.place(map, name, CFrame.lookAt(spot, centre), { centred = true, solid = true })
+					local at = CFrame.lookAt(spot, centre)
+					if look.style == "dungeon" then
+						local name = if room.id % 2 == 0 then "d_cauldron" else "d_cage"
+						Props.place(map, name, at, { centred = true, solid = true })
+					elseif room.id % 3 == 0 then
+						glow(map, "c_pool", at, true)
+					else
+						local name = if room.id % 3 == 1 then "c_skull" else "c_anvil"
+						Props.place(map, name, at, { centred = true, solid = true })
+					end
 				end
 			end
 			if room.kind == "combat" and room.w * room.d >= 2 then

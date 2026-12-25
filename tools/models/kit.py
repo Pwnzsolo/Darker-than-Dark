@@ -74,6 +74,28 @@ def box(c, h, r=0.03, R=None):
     return f, c - m, c + m
 
 
+def gem(a, b, r, tip=0.35, sides=6, turn=0.0, flat=1.0):
+    """Cut crystal from a to b: a prism with a pointed end that takes up `tip` of its length."""
+    a, b = V(*a), V(*b)
+    L = float(np.linalg.norm(b - a))
+    w = (b - a) / L
+    u = np.cross(w, V(0, 1, 0) if abs(w[1]) < 0.9 else V(1, 0, 0))
+    u = u / np.linalg.norm(u)
+    v = np.cross(w, u)
+    ang = [turn + 2 * math.pi * i / sides for i in range(sides)]
+    s = math.hypot(r, L * tip)
+    cs, sn = L * tip / s, r / s
+
+    def f(p):
+        q = p - a
+        t, x, y = q @ w, q @ u, (q @ v) / flat
+        side = np.max([x * math.cos(k) + y * math.sin(k) for k in ang], 0)
+        return np.maximum.reduce([side - r, side * cs + (t - L) * sn, -t])
+
+    m = r * 1.2
+    return f, np.minimum(a, b) - m, np.maximum(a, b) + m
+
+
 def ring(c, R0, r, R=None):
     c = V(*c)
 

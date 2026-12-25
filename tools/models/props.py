@@ -5,11 +5,12 @@ blender -b --factory-startup -P tools/models/props.py -- clock bookcase ...   (o
 import base64, json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from house import *
-import dungeon, pieces
+import depths, dungeon, pieces
 from kit import OUT
 
 T0 = time.time()
-PIECES = {**pieces.PIECES, **dungeon.PIECES}
+PIECES = {**pieces.PIECES, **dungeon.PIECES, **depths.PIECES}
+REACH = dict(c_arch=(0.14, 0.32), c_fall=(0.14, 0.32))  # rough stones: their faces are not flat, so look further for the sculpt
 
 
 def pick(objs, active):
@@ -110,7 +111,7 @@ def bake(name, size=1024):
         sc.world = bpy.data.worlds.new("w")
     sc.world.light_settings.distance = 1.2
     bk = sc.render.bake
-    bk.use_selected_to_active, bk.margin, bk.cage_extrusion, bk.max_ray_distance = True, 5, 0.04, 0.1
+    bk.use_selected_to_active, bk.margin, bk.cage_extrusion, bk.max_ray_distance = True, 5, *REACH.get(name, (0.04, 0.1))
     px = {}
     out = os.path.abspath(os.path.join(OUT, name))
     os.makedirs(out, exist_ok=True)
@@ -180,7 +181,7 @@ def patterns():
     out = os.path.abspath(os.path.join(OUT, "patterns"))
     os.makedirs(out, exist_ok=True)
     x, y = grid2(1024, 1024)
-    for name, a in (("wallpaper", damask()), ("parquet", parquet()), ("rug", rug()), *((k, f()) for k, f in dungeon.PATTERNS.items())):
+    for name, a in (("wallpaper", damask()), ("parquet", parquet()), ("rug", rug()), *((k, f()) for k, f in {**dungeon.PATTERNS, **depths.PATTERNS}.items())):
         im = image(name + "_out", a)
         im.filepath_raw, im.file_format = os.path.join(out, name + ".png"), "PNG"
         im.save()

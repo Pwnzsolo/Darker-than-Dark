@@ -44,5 +44,8 @@ Made by us in Blender from the scripts in `tools/models`; no outside art used. A
 | Goblin, ooze cube, gnoll, troll | Dungeon monsters | `assets/models/ids.json` |
 | Arch, pillar, footing stones, ceiling beams, barrel, crates, cauldron, cage, weapon rack, goblin flag, barred grate, rubble | Dungeon rooms (`tools/models/dungeon.py`) | `assets/models/ids.json` |
 | Masonry, flagstones | Dungeon walls and floors | `assets/models/ids.json` |
+| Imp, demon brute, stone golem, walking geode | Depths monsters | `assets/models/ids.json` |
+| Basalt footing, ceiling edge, arch and columns, blue and violet crystals, lava well, lava fall, carved demon face, giant skull, smith's anvil | Crystal depths rooms (`tools/models/depths.py`) | `assets/models/ids.json` |
+| Basalt, lava crust | Depths walls and floors | `assets/models/ids.json` |
 
 The first upload of 12 of these was inside out; those ids are in `assets/models/replaced_ids.json`. Nothing uses them, and only the account owner can delete them.
