@@ -238,6 +238,7 @@ local ACTIONS: { [string]: (Player, any) -> string? } = {
 local function start(groups: { Matchmaker.Group })
 	dungeon = "raid"
 	raids += 1
+	RaidPlayers.newRaid()
 	for corner, g in groups do
 		for _, id in g.members do
 			local player = Players:GetPlayerByUserId(id)
@@ -259,6 +260,7 @@ local function tick()
 		end
 	elseif dungeon == "raid" and not RaidPlayers.inRaid() then
 		dungeon = "building"
+		RaidPlayers.endRaid()
 		task.spawn(function()
 			local ok, why = pcall(function()
 				if MatchService.onNewDungeon then

@@ -22,7 +22,7 @@ One unpublished raid place, greybox rooms, Server Authority on.
 **Done when:** 4 clients in a Studio playtest can fight, loot, die, be looted and extract; speed/teleport cheats are rejected; melee feels fair at 150 ms simulated latency; Michael signs off on the feel.
 
 ## R2 · First Raid (~5–7 weeks)
-Lanternhold hub place, ProfileStore stash with `RaidLedger` escrow, parties, queue → reserved raid server → back, Abbey layers 1–2 greybox, Rising Murk, Rope Climb, 3 enemy types. **Requires the published experience under the group.**
+Lanternhold hub place, saved stash (D-046), parties, queue → reserved raid server → back, Abbey layers 1–2 greybox, Rising Murk, Rope Climb, 3 enemy types. **Requires the published experience under the group.**
 
 ## R3 · Four Paths (~6–8 weeks)
 Mage, Rogue, Ranger; full equipment and affixes; Sealed Gate; contracts.

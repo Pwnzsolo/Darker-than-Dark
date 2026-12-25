@@ -87,6 +87,24 @@ function Profile.db(items: Inventory.Db, ruleRows: { any }, classRows: { any }, 
 	return db
 end
 
+-- The string keys of a table, in order; anything under another kind of key is dropped from it.
+function Profile.keysOf(t: { [any]: any }): { string }
+	local out: { string } = {}
+	local odd = {}
+	for k in t do
+		if type(k) == "string" then
+			table.insert(out, k)
+		else
+			table.insert(odd, k)
+		end
+	end
+	for _, k in odd do
+		t[k] = nil
+	end
+	table.sort(out)
+	return out
+end
+
 local function deepCopy(v: any): any
 	if type(v) ~= "table" then
 		return v
@@ -717,6 +735,212 @@ function Profile.applyRaidResult(profile: Profile, result: RaidResult, db: Db): 
 	end
 	settle(p, db)
 	return p, nil
+end
+
+-- A raid whose server is gone gives back what went in and nothing else (D-007). `left` holds how many units of
+-- an item may still come back; an item it doesn't name comes back whole (Core/RaidClaims, Core/SaveRecord).
+-- This one is for a profile straight from the store, before Profile.repair: it only takes marks and items away.
+function Profile.unmark(raw: Profile, raidId: string, left: { [string]: number }): Profile
+	local p: any = deepCopy(raw)
+	for uid, item in p.items do
+		if type(item) == "table" and item.raid == raidId then
+			local units = math.min(item.quantity, left[uid] or item.quantity)
+			if units > 0 then
+				item.raid, item.quantity = nil, units
+			else
+				p.items[uid], p.stash[uid] = nil, nil
+			end
+		end
+	end
+	if p.activeRaid == raidId then
+		p.activeRaid = nil
+	end
+	return p
+end
+
+-- The same for a profile in use.
+function Profile.returnFromRaid(profile: Profile, db: Db, raidId: string, left: { [string]: number }): Profile
+	local p = Profile.unmark(profile, raidId, left)
+	settle(p, db)
+	return p
+end
+
+-- The raids a saved profile is still marked for.
+function Profile.raidsOf(profile: Profile): { string }
+	local found: { [string]: boolean } = {}
+	if profile.activeRaid then
+		found[profile.activeRaid] = true
+	end
+	for _, item: any in profile.items do
+		if type(item) == "table" and item.raid then
+			found[item.raid] = true
+		end
+	end
+	local out = {}
+	for id in found do
+		table.insert(out, id)
+	end
+	table.sort(out)
+	return out
+end
+
+-- Repair -----------------------------------------------------------------------------------------
+
+-- Something from a save that this version of the game can't use. It is kept beside the profile, and an item or a
+-- class comes back by itself once the game knows it again.
+export type Aside = { kind: string, id: string, value: any, why: string }
+
+-- Make a migrated profile fit the current data, so a removed item, a smaller stash or a lower limit never keeps a
+-- player out. Nothing is thrown away: what doesn't fit goes on the list. Returns nil only if even that fails.
+function Profile.repair(raw: Profile, db: Db, before: { Aside }?): (Profile?, { Aside }, string?)
+	local p: any = deepCopy(raw)
+	local fresh: any = Profile.new(if isInt(p.userId, -(2 ^ 53), 2 ^ 53) then p.userId else 0, db)
+	local aside: { Aside } = {}
+	local function put(kind: string, id: any, value: any, why: string)
+		table.insert(aside, { kind = kind, id = tostring(id), value = value, why = why })
+	end
+	for _, field in { "items", "stash", "overflow", "classes", "loadouts", "cosmetics", "settings" } do
+		if type(p[field]) ~= "table" then
+			if p[field] ~= nil then
+				put(field, field, p[field], "not a table")
+			end
+			p[field] = {}
+		end
+	end
+
+	-- what an earlier version of the game couldn't use
+	for _, a in before or {} :: { Aside } do
+		if a.kind == "item" and p.items[a.id] == nil and checkItem(a.id, a.value, db) == nil then
+			p.items[a.id] = deepCopy(a.value)
+		elseif a.kind == "class" and p.classes[a.id] == nil and db.classes[a.id] then
+			p.classes[a.id] = deepCopy(a.value)
+		else
+			table.insert(aside, a)
+		end
+	end
+
+	for _, uid in Profile.keysOf(p.items) do
+		local item = p.items[uid]
+		local t = if type(item) == "table" then db.items.templates[item.templateId] else nil
+		if t then
+			if type(item.wear) == "number" and item.wear > t.durability then
+				item.wear = if t.durability > 0 then t.durability else nil
+			end
+			-- a stack bigger than stacks are now becomes several
+			if isInt(item.quantity, t.stack_max + 1, 1e6) then
+				local rest, n = item.quantity - t.stack_max, 0
+				item.quantity = t.stack_max
+				while rest > 0 do
+					n += 1
+					local id = uid .. "~" .. n
+					if p.items[id] == nil then
+						local part = deepCopy(item)
+						part.uid, part.quantity = id, math.min(rest, t.stack_max)
+						p.items[id] = part
+						rest -= part.quantity
+					end
+				end
+			end
+		end
+		local why = checkItem(uid, item, db)
+		if why then
+			put("item", uid, item, why)
+			p.items[uid] = nil
+		end
+	end
+
+	-- places in the stash: whoever doesn't fit gets a new one, or waits in the overflow
+	local g = Inventory.grid.new(db.p.stash_w, db.p.stash_h)
+	for _, uid in Profile.keysOf(p.stash) do
+		local spot, item = p.stash[uid], p.items[uid]
+		local ok = item ~= nil
+			and type(spot) == "table"
+			and isInt(spot.x, 1, db.p.stash_w)
+			and isInt(spot.y, 1, db.p.stash_h)
+			and type(spot.rotated) == "boolean"
+		if
+			not ok
+			or not Inventory.grid.put(
+				g,
+				item,
+				db.items.templates[item.templateId],
+				spot.x,
+				spot.y,
+				spot.rotated
+			)
+		then
+			p.stash[uid] = nil
+		end
+	end
+	settle(p, db)
+
+	if not isInt(p.gold, 0, db.p.max_gold) then
+		put("gold", "gold", p.gold, "bad gold")
+		p.gold = if type(p.gold) == "number" and p.gold == p.gold
+			then math.floor(math.clamp(p.gold, 0, db.p.max_gold))
+			else 0
+	end
+	for id in fresh.classes do
+		p.classes[id] = p.classes[id] or fresh.classes[id] -- a class added after the last save
+	end
+	for _, id in Profile.keysOf(p.classes) do
+		local c = p.classes[id]
+		if db.classes[id] and type(c) == "table" and isInt(c.level, db.p.max_level + 1, 1e6) then
+			put("level", id, c, "above the highest level")
+			c = { level = db.p.max_level, xp = 0, learned = c.learned }
+			p.classes[id] = c
+		end
+		if
+			db.classes[id] == nil
+			or type(c) ~= "table"
+			or not isInt(c.level, 1, db.p.max_level)
+			or not isInt(c.xp, 0, 2 ^ 53)
+			or not isList(c.learned, MAX_PICKS)
+		then
+			put("class", id, c, "unknown class or bad progress")
+			p.classes[id] = fresh.classes[id]
+		end
+	end
+	for _, id in Profile.keysOf(p.loadouts) do
+		if db.classes[id] == nil or not isLoadout(p.loadouts[id], db.classes[id]) then
+			put("loadout", id, p.loadouts[id], "bad loadout")
+			p.loadouts[id] = nil
+		end
+	end
+	for _, id in Profile.keysOf(p.cosmetics) do
+		if string.sub(id, 1, 4) ~= "cos_" or p.cosmetics[id] ~= true then
+			put("cosmetic", id, p.cosmetics[id], "not a cosmetic")
+			p.cosmetics[id] = nil
+		end
+	end
+
+	-- the small parts: one that is wrong starts over
+	for _, part in
+		{
+			{ "classId" },
+			{ "lineage", "looks" },
+			{ "bought" },
+			{ "contracts" },
+			{ "settings" },
+		}
+	do
+		local try: any = table.clone(fresh)
+		for _, field in part do
+			try[field] = p[field]
+		end
+		local ok, why = Profile.validate(try, db)
+		if not ok then
+			for _, field in part do
+				put("field", field, p[field], why or "")
+				p[field] = fresh[field]
+			end
+		end
+	end
+	local ok, why = Profile.validate(p, db)
+	if not ok then
+		return nil, before or {}, why
+	end
+	return p, aside, nil
 end
 
 return Profile

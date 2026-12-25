@@ -200,7 +200,7 @@ function ExtractionService.step(now: number)
 		local events = Extraction.step(site.point, inside, now)
 		for _, ev in events do
 			if ev.kind == "extracted" then
-				for _, rp in ev.players or {} do
+				local function out(rp: RaidPlayers.RaidPlayer)
 					local items, gold = RaidPlayers.extract(rp)
 					local text = summary(items)
 					if gold > 0 then
@@ -211,6 +211,9 @@ function ExtractionService.step(now: number)
 					end
 					RaidPlayers.notify(rp.player, text)
 					print(string.format("[Lewter] %s extracted (%d items)", rp.player.Name, #items))
+				end
+				for _, rp in ev.players or {} do
+					task.spawn(out, rp) -- it may wait for a save, and the others on the lift needn't
 				end
 			elseif ev.kind == "arrived" then
 				sound(site.part, Sounds.liftChains, 150)

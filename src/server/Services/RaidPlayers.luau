@@ -19,13 +19,17 @@ local Abilities = require(Shared.Core.Abilities)
 local Effects = require(Shared.Core.Effects)
 local Noise = require(script.Parent.Noise)
 local ProjectileService = require(script.Parent.ProjectileService)
+local SaveService = require(script.Parent.SaveService)
 local Tracks = require(script.Parent.Tracks)
 local WornGear = require(script.Parent.WornGear)
 local Hollowed = require(Shared.Core.Hollowed)
 local Dodge = require(Shared.Core.Dodge)
 local Carry = require(Shared.Core.Carry)
 local HubModel = require(Shared.Core.HubModel)
+local Profile = require(Shared.Core.Profile)
 local Progression = require(Shared.Core.Progression)
+local RaidClaims = require(Shared.Core.RaidClaims)
+local Saves = require(Shared.Core.Saves)
 local Upgrade = require(Shared.Core.Upgrade)
 local TownSquare = require(script.Parent.Parent.TownSquare)
 
@@ -33,11 +37,15 @@ export type RaidPlayer = {
 	player: Player,
 	inventory: Inventory.Inventory,
 	combatant: Combatants.Combatant?,
-	state: "alive" | "dead" | "extracted" | "town",
+	state: "alive" | "dead" | "extracted" | "town" | "closed", -- closed: the server is closing
 	place: "town" | "raid", -- where the next character spawns
 	party: string?, -- who they are in the raid with: no harm between them (MatchService)
 	corner: number, -- which corner entrance their party uses, on every floor
-	hub: HubModel.Hub, -- stash, gold and what they wear (Core/HubModel); kept until they leave, saving needs publishing
+	hub: HubModel.Hub, -- stash, gold and what they wear (Core/HubModel); saved by SaveService
+	visit: Saves.Visit,
+	claims: RaidClaims.Claims?, -- the raid they are in, or were in last
+	entering: Inventory.Inventory?, -- what they take along, until their character stands in the raid
+	settling: boolean?, -- on the way out: what they keep is being settled
 	gearStamina: number, -- what worn affixes add to the fighter's stamina now
 	worn: boolean?, -- something just wore out: refresh after the simulation step
 	attackWasHeld: boolean,
@@ -282,6 +290,27 @@ local function learnFrom(rp: RaidPlayer, extracted: boolean)
 	end
 end
 
+-- Save this player now. Waits; true once it has arrived. Then what they brought into their raid is settled, if they are
+-- out of it.
+local function save(rp: RaidPlayer): boolean
+	local claims, out = rp.claims, rp.hub.profile.activeRaid == nil
+	local ok = SaveService.save(rp.visit, HubModel.save(rp.hub))
+	if ok and claims and out then
+		SaveService.settled(claims, rp.visit.userId)
+	end
+	return ok
+end
+
+-- The raid ended without them doing anything wrong: they get back what they brought, and nothing else (D-007).
+local function giveBack(rp: RaidPlayer)
+	local raidId = rp.hub.profile.activeRaid
+	if raidId then
+		local left = if rp.claims then rp.claims.left else {}
+		local profile = Profile.returnFromRaid(rp.hub.profile, Db.stalls.hub.profile, raidId, left)
+		rp.hub = HubModel.withProfile(rp.hub, profile, Db.stalls.hub)
+	end
+end
+
 -- The raid is over for this player: with what they carry, or with nothing. Returns the gold banked.
 local function settle(rp: RaidPlayer, inv: Inventory.Inventory?): number
 	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant)
@@ -291,6 +320,7 @@ local function settle(rp: RaidPlayer, inv: Inventory.Inventory?): number
 	else
 		warn("[Lewter] raid result refused for", rp.player.Name, why)
 	end
+	task.spawn(save, rp)
 	return gold
 end
 
@@ -345,6 +375,52 @@ function RaidPlayers.pickClass(rp: RaidPlayer, classId: string): string?
 	return nil
 end
 
+local claimsNow: RaidClaims.Claims? = nil
+
+-- A new raid begins (MatchService).
+function RaidPlayers.newRaid()
+	claimsNow = RaidClaims.new(RaidPlayers.newUid())
+end
+
+function RaidPlayers.endRaid()
+	if claimsNow then
+		SaveService.raidOver(claimsNow)
+		claimsNow = nil
+	end
+end
+
+-- Pack what they take into the raid. Their saved progress has to say so before they go: if the server then crashes
+-- while someone else walks out with their sword, the save must not bring it back. Waits; false if it can't be saved.
+local function pack(rp: RaidPlayer): boolean
+	local claims = claimsNow or RaidClaims.new(RaidPlayers.newUid())
+	claimsNow = claims
+	if rp.hub.profile.activeRaid ~= nil then
+		settle(rp, nil)
+	end
+	if Carry.needsKit(rp.hub) then
+		RaidPlayers.notify(
+			rp.player,
+			"You have no weapon, so you are lent a worn kit. Bring it back and it's yours."
+		)
+	end
+	local before, classId = rp.hub, rp.hub.classId
+	local kit = (Config.Kits :: any)[classId]
+	local hub, inv, why = Carry.enter(before, claims.raidId, kit, Db.stalls.hub, RaidPlayers.newUid)
+	if not (hub and inv) then
+		warn("[Lewter] can't take gear along for", rp.player.Name, why)
+		rp.entering = Inventory.new(Db.items, Db.classes[classId])
+		return true
+	end
+	rp.hub, rp.claims = hub, claims
+	if not save(rp) or rp.visit.state ~= "open" then
+		rp.hub = before
+		return false
+	end
+	RaidClaims.enter(claims, rp.visit.userId, hub.profile.items, inv)
+	rp.entering = inv
+	return true
+end
+
 -- Into the dungeon with what they wear, at the party's corner (MatchService).
 function RaidPlayers.enterRaid(player: Player, party: string, corner: number)
 	local rp = byPlayer[player]
@@ -356,7 +432,16 @@ function RaidPlayers.enterRaid(player: Player, party: string, corner: number)
 				player.RespawnLocation = sp
 			end
 		end
-		player:LoadCharacter()
+		if not pack(rp) then
+			rp.place, rp.party = "town", nil
+			player:SetAttribute("Party", nil)
+			RaidPlayers.notify(
+				player,
+				"Your progress can't be saved right now, so you stay here. Try again soon."
+			)
+		elseif player.Parent then
+			player:LoadCharacter()
+		end
 	end
 end
 
@@ -382,23 +467,11 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		RaidPlayers.onEnter(rp)
 	end
 	rp.player:SetAttribute("Place", "raid") -- monsters give a fresh arrival a moment (MonsterService)
-	if rp.hub.profile.activeRaid ~= nil then
-		settle(rp, nil)
+	if rp.entering == nil then
+		pack(rp) -- starting in the dungeon (Config.StartInTown)
 	end
-	if Carry.needsKit(rp.hub) then
-		RaidPlayers.notify(
-			rp.player,
-			"You have no weapon, so you are lent a worn kit. Bring it back and it's yours."
-		)
-	end
-	local kit = (Config.Kits :: any)[classId]
-	local hub, inv, why = Carry.enter(rp.hub, RaidPlayers.newUid(), kit, Db.stalls.hub, RaidPlayers.newUid)
-	if hub and inv then
-		rp.hub, rp.inventory = hub, inv
-	else
-		warn("[Lewter] can't take gear along for", rp.player.Name, why)
-		rp.inventory = Inventory.new(Db.items, class)
-	end
+	rp.inventory = rp.entering or Inventory.new(Db.items, class)
+	rp.entering = nil
 	rp.gearStamina = 0
 	rp.enteredAt, rp.kills = time(), {}
 	rp.state = "alive"
@@ -447,17 +520,23 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	c.fighter.health, c.fighter.stamina = c.fighter.maxHealth, c.fighter.maxStamina -- with what the gear adds
 end
 
--- End this character's raid without dying (extraction). Returns what came out and the gold among it.
+-- End this character's raid without dying (extraction). Returns what came out and the gold among it. May wait for
+-- SaveService.claim, but the character is out of the raid at once.
 function RaidPlayers.extract(rp: RaidPlayer): ({ Inventory.Item }, number)
-	local items = Inventory.allItems(rp.inventory)
-	rp.state = "extracted"
+	rp.state, rp.settling = "extracted", true
 	local c = rp.combatant
 	rp.combatant = nil
 	if c then
 		Combatants.remove(c.model)
 		c.model:Destroy()
 	end
+	local claims = rp.claims
+	if claims and SaveService.claim(claims, rp.visit.userId, rp.inventory) then
+		RaidPlayers.notify(rp.player, "Some things that belonged to others could not be saved and are gone.")
+	end
+	local items = Inventory.allItems(rp.inventory)
 	local gold = settle(rp, rp.inventory)
+	rp.settling = nil
 	sendToTown(rp, 1.5)
 	return items, gold
 end
@@ -666,15 +745,46 @@ function RaidPlayers.post()
 	end
 end
 
-local keySettings: { [Player]: { [string]: string } } = {}
+local loading: { [Player]: boolean } = {}
+local gone: { [Player]: boolean } = {} -- left while their progress was loading
+
+-- The player left, or the server closes. Leaving in the middle of a raid counts as dying there.
+local function left(player: Player)
+	local rp = byPlayer[player]
+	byPlayer[player] = nil
+	if rp == nil then
+		gone[player] = loading[player]
+		return
+	end
+	local saved = SaveService.close(rp.visit, function()
+		while rp.settling do
+			task.wait(0.05)
+		end
+		if rp.hub.profile.activeRaid ~= nil then
+			-- "town": the raid had not begun for them yet
+			if rp.state == "town" or rp.state == "closed" or SaveService.serverClosed() then
+				giveBack(rp)
+			else
+				settle(rp, nil)
+			end
+		end
+		return HubModel.save(rp.hub)
+	end)
+	if saved and rp.claims then
+		SaveService.settled(rp.claims, rp.visit.userId)
+	end
+end
 
 function RaidPlayers.start()
 	AbilityService.notify = RaidPlayers.notify
 	Combatants.onResolved = onResolved
 	Players.CharacterAutoLoads = false
 	-- Config.StartLevel lets a test in Studio begin with levels to spend.
-	local function newHub(player: Player): HubModel.Hub
-		local hub = Carry.new(player.UserId, Config.Class, Db.stalls.hub)
+	local function newHub(visit: Saves.Visit): HubModel.Hub
+		if not visit.new then
+			return HubModel.open(visit.profile, Db.stalls.hub)
+		end
+		local hub = Carry.new(visit.userId, Config.Class, Db.stalls.hub)
 		if DEBUG and Config.StartLevel > 1 then
 			local profile = table.clone(hub.profile)
 			profile.classes = {}
@@ -687,15 +797,25 @@ function RaidPlayers.start()
 	end
 	local function added(player: Player)
 		Controls.build(player)
+		loading[player] = true
+		local visit = SaveService.open(player)
+		loading[player] = nil
+		local away = gone[player] or player.Parent == nil
+		gone[player] = nil
+		if visit == nil then
+			return
+		end
+		local hub = newHub(visit)
 		local rp: RaidPlayer = {
 			player = player,
-			inventory = Inventory.new(Db.items, Db.classes[Config.Class]),
+			inventory = Inventory.new(Db.items, Db.classes[hub.classId]),
 			combatant = nil,
 			state = "alive",
 			place = if Config.StartInTown then "town" else "raid",
 			party = nil,
 			corner = 1,
-			hub = newHub(player),
+			hub = hub,
+			visit = visit,
 			gearStamina = 0,
 			attackWasHeld = false,
 			nextStep = 0,
@@ -703,6 +823,15 @@ function RaidPlayers.start()
 			kills = {},
 		}
 		byPlayer[player] = rp
+		if away then
+			left(player) -- or their save would stay locked to this server
+			return
+		end
+		local keys = Keybinds.decode(hub.profile.settings)
+		if next(Keybinds.encode(keys)) then
+			Controls.apply(player, keys)
+			Net.get("Keybinds"):FireClient(player, Keybinds.encode(keys))
+		end
 		player.CharacterAdded:Connect(function(character)
 			onCharacter(rp, character)
 		end)
@@ -712,14 +841,29 @@ function RaidPlayers.start()
 	for _, player in Players:GetPlayers() do
 		task.spawn(added, player)
 	end
-	Players.PlayerRemoving:Connect(function(player)
-		byPlayer[player] = nil
-		keySettings[player] = nil
+	Players.PlayerRemoving:Connect(left)
+	SaveService.start(function()
+		local out = {}
+		for _, rp in byPlayer do
+			table.insert(out, {
+				visit = rp.visit,
+				save = function()
+					return save(rp)
+				end,
+			})
+		end
+		return out
+	end, function(underPlayers)
+		for player, rp in table.clone(byPlayer) do
+			if underPlayers and rp.state == "alive" then
+				rp.state = "closed" -- nobody extracts or dies any more
+			end
+			task.spawn(left, player)
+		end
 	end)
 
 	-- Controls menu: the client sends its changed keys. Decode throws out anything odd, so what the
-	-- server applies is always a valid map. Kept for the session; Profile.settings saves it once the
-	-- game is published (D-023).
+	-- server applies is always a valid map. It is saved with the profile's settings.
 	local remote = Net.get("Keybinds")
 	remote.OnServerEvent:Connect(function(player, sent)
 		if type(sent) ~= "table" then
@@ -737,9 +881,15 @@ function RaidPlayers.start()
 			end
 		end
 		local map = Keybinds.decode(clean)
-		keySettings[player] = Keybinds.encode(map)
 		Controls.apply(player, map)
-		remote:FireClient(player, keySettings[player])
+		local rp = byPlayer[player]
+		if rp then
+			local profile = table.clone(rp.hub.profile)
+			profile.settings = Keybinds.save(profile.settings, map)
+			rp.hub = table.clone(rp.hub)
+			rp.hub.profile = profile
+		end
+		remote:FireClient(player, Keybinds.encode(map))
 	end)
 end
 
