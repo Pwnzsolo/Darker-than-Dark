@@ -104,7 +104,7 @@ function Effects.give(list: List, source: string, stat: string, value: number, s
 	)
 end
 
--- Bonuses that are simply always there: ancestry (Core/Ancestry.bonuses), gear, a perk.
+-- Bonuses that are simply always there: ancestry (Core/Ancestry.bonuses), gear, a talent.
 function Effects.always(list: List, source: string, bonuses: { [string]: number }, now: number)
 	for stat, value in bonuses do
 		Effects.give(list, source, stat, value, math.huge, now)

@@ -340,6 +340,14 @@ function TownSquare.build(): Model
 		board.Name = "Party Board"
 		trade(board, "party", "Party Board", 7.4)
 	end
+	do -- abilities and talents (client/BuildUi)
+		local at = ORIGIN + Vector3.new(18, 0, 36)
+		local cf = CFrame.lookAt(at, ORIGIN)
+		put(m, "t_board", cf)
+		local board = blocker(m, Vector3.new(8, 8, 1.2), cf * CFrame.new(0, 4, 0))
+		board.Name = "Training Board"
+		trade(board, "build", "Training Board", 7.4)
+	end
 
 	-- trees: round ones in the village, firs further out
 	for i, t in

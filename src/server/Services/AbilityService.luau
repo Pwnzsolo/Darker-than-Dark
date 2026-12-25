@@ -1168,7 +1168,7 @@ local function release(u: Unit, ev: Abilities.Event, now: number): Vector3?
 		table.insert(fx, { u.c.model, id, "trap", at, trapId })
 	end
 	if a.kind == "dash" then
-		local dir, metres = look, ev.range
+		local dir, metres: number = look, ev.range or 0
 		local over: Vector3? = if self.vault then enemyAhead(u, ev.range) else nil
 		if self.backward then
 			dir = -look
@@ -1188,7 +1188,7 @@ local function release(u: Unit, ev: Abilities.Event, now: number): Vector3?
 				dir, metres = flat(way) or look, math.clamp(way.Magnitude / S - STOP_SHORT_M, 0, most)
 			end
 		end
-		dash(u, id, dir, metres, now, {
+		dash(u, id, dir, metres :: number, now, {
 			onHit = when.hit,
 			pierce = self.pierce ~= nil,
 			msPerM = if self.blink then rules.p.blink_ms_per_m else DASH_MS_PER_M,

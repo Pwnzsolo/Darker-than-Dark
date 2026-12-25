@@ -63,7 +63,7 @@ function Ancestry.check(lineage: any, db: Db): string?
 	return if total ~= 100 then "bad_total" else nil
 end
 
--- The combined bonus table: stat -> value. The stat names are the ones perks and affixes use, so the
+-- The combined bonus table: stat -> value. The stat names are the ones talents and affixes use, so the
 -- caller adds them to those.
 function Ancestry.bonuses(lineage: Lineage, db: Db): { [string]: number }
 	local out = {}
