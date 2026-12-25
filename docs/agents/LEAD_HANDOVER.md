@@ -158,7 +158,7 @@ decides; `AbilityBar` (client) shows names, cooldowns, ultimate charge and the c
 - Using War Cry or Standfast ends the 5 s of peace after arriving.
 - Not played: help for allies, the reworked abilities against a second player or in first person, the touch buttons.
 
-**Choosing abilities and talents (D-045, T-058), built in the cloud on 2026-12-25, not yet run in Studio:**
+**Choosing abilities and talents (D-045, T-058), built in the cloud on 2026-12-25, checked solo in Studio (gaps in T-058):**
 raids give XP, every third level gives a new ability to choose, every level a talent point. Perks are gone.
 - `Core/Progression` and `Core/HubModel` (`learn`, `pick`, `setTalents`, `build`) hold the rules, `TownService` sends
   the "build" window (`client/BuildUi`), `RaidPlayers.credit` and `learnFrom` give XP.

@@ -169,4 +169,4 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **XP is earned in raids** for the first time: extracting, time alive and monsters, shared with party mates nearby. Nothing for killing players, so nobody farms beginners.
 - **The four newer classes** get the abilities they were missing, so all five have 8 and 2 ultimates.
 **How:** SPEC_CLASSES §6 and §7, `Core/Progression`, `Core/HubModel`, `client/BuildUi`, `client/SpellsMore`.
-**Status:** The rules are Michael's; the spacing, prices, choice of abilities and every talent are the Lead's proposal and open to change. Not yet seen in the game
+**Status:** The rules are Michael's; the spacing, prices, choice of abilities and every talent are the Lead's proposal and open to change. Checked solo in Studio; gaps in T-058

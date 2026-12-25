@@ -221,6 +221,20 @@ return function(T)
 		T.eq(dump(back.loadouts.warrior.talents), dump(swapped.loadouts.warrior.talents))
 	end)
 
+	T.test("what was learned and the talents come back from a raid unchanged", function()
+		local p = Profile.new(1, profileDb)
+		p.classes.warrior.level = 9
+		local hub = Hub.open(p, db)
+		for _, id in { "war_hook", "war_brace", "war_standfast" } do
+			hub = ok(Hub.learn(hub, id, db))
+		end
+		hub = ok(Hub.pick(hub, { "war_hook", "war_brace", "war_cleave", "war_crush" }, "war_standfast", db))
+		hub = ok(Hub.setTalents(hub, { "war_cleave_whirl", "war_crush_aftershock" }, 0, db))
+		local before = Hub.build(hub, db)
+		local after = Hub.build(Hub.open(owning({ item("val_gold_coins") }, Hub.save(hub)), db), db)
+		T.eq(dump(after), dump(before))
+	end)
+
 	T.test("nothing about a build can change during a raid", function()
 		local p = Profile.new(1, profileDb)
 		p.classes.warrior.level = 6
