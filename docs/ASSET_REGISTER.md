@@ -33,3 +33,11 @@ Full details, ids, creators and script checks: `assets/ASSETS.md`.
 | Skeletal Warrior | 116600304253914 | cube3D | Not in the game since D-037 (file kept) | Likely AI-generated; free |
 | R15 Sword Slash, Zombie idle/walk | 522635514, 616158929, 616168032 | Roblox | Animations | Roblox-owned |
 | Sounds (swings, hit, block, parry, footsteps, fire, lift) | see assets/ASSETS.md | Roblox, ProSoundEffects, YuvoNet, DistrokidOfficial, DailySoundsFX | SFX | Not yet listened to |
+
+## Original models (D-038) · 2026-12-24
+Made by us in Blender from the scripts in `tools/models`; no outside art used. Approved by Michael, cost 0.
+| Asset | Used for | Roblox ids |
+|---|---|---|
+| Werewolf, vampire, thrall, skeleton, skeleton archer, candle ghost | Mansion monsters | not uploaded yet (`assets/models/ids.json`) |
+| Fireplace, portrait, window, clock, bookcase, armchair, side table, chandelier, panelling, cornice, doorcase, pillar | Mansion rooms | not uploaded yet |
+| Wallpaper, parquet, rug | Mansion walls and floors | not uploaded yet |

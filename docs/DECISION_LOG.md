@@ -97,4 +97,6 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 
 **Decision:** monsters, furniture and patterns are sculpted in code with Blender (`tools/models`, run `blender -b --factory-startup -P tools/models/<name>.py`; pictures go to `build/models`). No Creator Store or Roblox catalog models in the game. Look test: `docs/screens/originals` (werewolf, vampire, drawing room). These are Blender renders, not the game yet.
 
-**Open:** getting them into Roblox means uploading meshes and textures, which D-023 puts off until the group exists. Michael decides. The blocky monsters stay as placeholders until then. Floors 2 and 3 wait for Michael's OK on this look.
+**Accepted by Michael the same day** ("You nailed the style Im looking for. Go ahead with your plan full steam."). The plan they answered: the rest of the mansion and its monsters in this style, then the other two floors, and uploading our own original models and textures to the Roblox account signed in to Studio on the Lead's PC, to be uploaded again to the group later. This amends D-023 for our own meshes and textures only; the place stays unpublished, and nothing else is uploaded.
+
+**Uploads:** Studio only lets the Lead upload from a published private place where Michael has granted `asset:read` and `asset:write` for the `build/models` folder. Ids go in `assets/models/ids.json`; `lune run tools/models/build.luau` turns them into rigs and props. Until then the game shows the old placeholder shapes.
