@@ -191,10 +191,7 @@ function AbilityService.attach(c: Combatants.Combatant, classId: string, loadout
 		warn("[Lewter] no abilities for", classId, problem)
 		return
 	end
-	local slots: { [number]: string } = {}
-	for i, id in loadout.abilities do
-		slots[i] = id
-	end
+	local slots: { [number]: string } = table.clone(loadout.abilities)
 	slots[5] = loadout.ultimate :: any
 	c.caster = caster
 	c.statuses = caster.statuses
