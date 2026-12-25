@@ -85,7 +85,10 @@ local function poseKey(m: Model): (string, string)
 		return "roll", "active"
 	elseif m:GetAttribute("Blocking") then
 		return "block", "block"
-	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") == "en_bonewright" then
+	elseif
+		(phase == "windup" or phase == "active")
+		and (m:GetAttribute("Monster") == "en_bonewright" or m:GetAttribute("Monster") == "en_goblin_archer")
+	then
 		return "draw", phase
 	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") then
 		return "idle", phase -- monsters use the slash animation (Feel.luau); don't fight it

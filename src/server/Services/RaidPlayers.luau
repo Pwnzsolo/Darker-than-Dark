@@ -182,6 +182,9 @@ local function giveKit(inv: Inventory.Inventory)
 end
 
 -- Back to the Town Square after a raid ends (extracted or dead).
+-- Set by FloorService: a player starts a raid.
+RaidPlayers.onEnter = nil :: ((RaidPlayer) -> ())?
+
 local function sendToTown(rp: RaidPlayer, delay: number)
 	rp.place = "town"
 	task.delay(delay, function()
@@ -253,6 +256,9 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	end
 	local class = Db.classes[Config.Class]
 	character:SetAttribute("ArrivedAt", time())
+	if RaidPlayers.onEnter then
+		RaidPlayers.onEnter(rp)
+	end
 	rp.player:SetAttribute("Place", "raid") -- monsters give a fresh arrival a moment (MonsterService)
 	rp.inventory = Inventory.new(Db.items, class)
 	giveKit(rp.inventory)

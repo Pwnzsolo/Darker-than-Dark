@@ -257,6 +257,44 @@ return function(T)
 		T.ok(archers > 0)
 	end)
 
+	T.test(
+		"layout: three linked floors: one stairwell down on all but the last, the Lift on the first only",
+		function()
+			for seed = 1, 400 do
+				for layer = 1, 3 do
+					local at = "seed " .. seed .. ", floor " .. layer
+					local l = make(seed * 3 + layer, 4, 4, 4, { stairs = layer < 3, noLift = layer > 1 })
+					local count: { [string]: number } = {}
+					for _, r in l.rooms do
+						count[r.kind] = (count[r.kind] or 0) + 1
+					end
+					T.eq(count.stairs or 0, if layer < 3 then 1 else 0, at)
+					T.eq(count.lift or 0, if layer == 1 then 1 else 0, at)
+					T.ok((count.rope or 0) >= 1, at .. ": a rope up")
+					local hops = Layout.hops(l, l.spawns[1])
+					for i, r in l.rooms do
+						T.ok(hops[i] < math.huge, at .. ": every room can be reached")
+						if r.kind == "stairs" then
+							for _, s in l.spawns do
+								T.ok(Layout.hops(l, s)[i] >= 1, at .. ": not an entrance")
+							end
+							-- the hole in the middle (10 by 16 studs, Greybox) stays clear
+							for _, m in r.packs do
+								T.ok(
+									math.abs(m.x) > 7 or math.abs(m.z) > 10,
+									at .. ": monsters over the hole"
+								)
+							end
+							for _, c in r.chests do
+								T.ok(math.abs(c.x) > 8 or math.abs(c.z) > 11, at .. ": chest over the hole")
+							end
+						end
+					end
+				end
+			end
+		end
+	)
+
 	T.test("layout: weights choose the room kinds", function()
 		for seed = 1, 50 do
 			local l = make(seed, 5, 5, 4, { weights = { combat = 0, loot = 1, shrine = 0, corridor = 0 } })

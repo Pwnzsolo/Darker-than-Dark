@@ -116,7 +116,7 @@ local function register(anchor: BasePart, title: string, prompt: string, contain
 		container = container,
 		tableId = nil,
 		tier = nil,
-		layer = Config.Layer,
+		layer = 1,
 		viewers = {},
 	}
 	boxes[id] = box
@@ -149,13 +149,13 @@ local function addChest(inst: Instance)
 	local box = register(anchor, (inst:GetAttribute("Title") :: string?) or "Chest", "Search", nil)
 	box.tableId = (inst:GetAttribute("LootTable") :: string?) or "lt_container_small"
 	box.tier = (inst:GetAttribute("SourceTier") :: string?) or "container_small"
-	box.layer = (inst:GetAttribute("Layer") :: any) or Config.Layer
+	box.layer = (inst:GetAttribute("Layer") :: any) or 1
 end
 
 -- Roll a loot table into a fresh container (monster drops).
-function LootService.rollContainer(tableId: string, tier: string): Inventory.Container
+function LootService.rollContainer(tableId: string, tier: string, layer: number?): Inventory.Container
 	local items = {}
-	for _, d in Loot.roll(Db.loot, rng, tableId, tier, Config.Layer) do
+	for _, d in Loot.roll(Db.loot, rng, tableId, tier, layer or 1) do
 		local it = { uid = RaidPlayers.newUid(), templateId = d.templateId }
 		it.rarity, it.quantity = d.rarity, d.quantity
 		table.insert(items, it :: any)
@@ -212,7 +212,9 @@ local function corpseOf(source: Model?, floorY: number, position: Vector3): Mode
 	end
 	-- Keep the Humanoid (Roblox only draws classic clothing on models that have one) but make it inert.
 	local hum = copy:FindFirstChildOfClass("Humanoid")
-	if hum then
+	if hum and source:GetAttribute("Monster") then
+		hum:Destroy() -- monsters wear no clothing
+	elseif hum then
 		hum.EvaluateStateMachine = false
 		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
@@ -279,6 +281,14 @@ local function corpseOf(source: Model?, floorY: number, position: Vector3): Mode
 		end)
 	end
 	copy.Parent = workspace
+	-- a Humanoid makes its torso solid again as it enters the world, and bodies must not block the way
+	task.delay(0.2, function()
+		for _, d in copy:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CanCollide = false
+			end
+		end
+	end)
 	return copy
 end
 

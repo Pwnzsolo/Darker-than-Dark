@@ -468,6 +468,8 @@ that every class's kit is valid for that class and every family it can wield has
 
 ### K-27 · (Lead) More than one layer (`Core/Layout.luau`)
 
+> **Status 2026-12-25:** floors, stairs and ropes are done by the Lead (D-040). Sealed Gates and keys are left, also with the Lead.
+
 Raids have layers (SPEC_RAID_AND_EXTRACTION): extend the layout generator to make 2 or 3 layers in
 one call, linked by descents (stairs down) and by Rope Climbs going up, with the Lift on layer 1
 only, Sealed Gates (locked with `locks.csv` keys, K-14) placed behind side rooms, and keys for them
@@ -496,6 +498,8 @@ lag (use generous margins and the LagComp numbers). Tests including laggy but ho
 ### 6.8 New direction (2026-12-24, v2.0)
 
 ### K-30 · (Lead) Monsters for floors 2 and 3 (`enemies.csv`, `attacks.csv`, `layout_packs.csv`, `Core/` brains)
+
+> **Status 2026-12-25:** done by the Lead (`Core/Creature`, `MonsterService`).
 
 Floor 1 is done and is the example: see `en_thrall`, `en_werewolf` and `en_vampire` in the three CSVs. The Lead
 builds the models and wires the brains; you do rules, numbers and tests.

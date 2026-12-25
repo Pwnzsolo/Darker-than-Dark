@@ -800,27 +800,27 @@
     "rough": "139171748609777"
   },
   "thrall": {
-    "color": "74074075681365",
+    "color": "100810735286085",
     "meshes": {
-      "Head": "86538393139142",
-      "LeftFoot": "99364111962546",
-      "LeftHand": "115698829954451",
-      "LeftLowerArm": "95666997644292",
-      "LeftLowerLeg": "107263816653433",
-      "LeftUpperArm": "110399032922200",
-      "LeftUpperLeg": "104057073674169",
-      "LowerTorso": "75542142861207",
-      "RightFoot": "125920351645593",
-      "RightHand": "122016533846396",
-      "RightLowerArm": "75809076225933",
-      "RightLowerLeg": "79554683566131",
-      "RightUpperArm": "120098116631419",
-      "RightUpperLeg": "125712305576230",
-      "UpperTorso": "138974360601292"
+      "Head": "72537230589779",
+      "LeftFoot": "72949983826174",
+      "LeftHand": "110279924729548",
+      "LeftLowerArm": "98688202778466",
+      "LeftLowerLeg": "75507543072537",
+      "LeftUpperArm": "124777572809838",
+      "LeftUpperLeg": "130189382589470",
+      "LowerTorso": "121874728878232",
+      "RightFoot": "76022247878935",
+      "RightHand": "140128537546097",
+      "RightLowerArm": "81749778650496",
+      "RightLowerLeg": "121814616401751",
+      "RightUpperArm": "81085417326211",
+      "RightUpperLeg": "95859491966357",
+      "UpperTorso": "98996327576806"
     },
-    "metal": "93868659967759",
-    "normal": "107909524731125",
-    "rough": "119855599075680"
+    "metal": "93727508026121",
+    "normal": "82764535639795",
+    "rough": "74925144720516"
   },
   "troll": {
     "color": "108443068952868",

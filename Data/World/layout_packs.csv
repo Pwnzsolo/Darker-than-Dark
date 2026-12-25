@@ -8,3 +8,12 @@ en_vampire,8,1,1,2,Mansion elite; only in larger halls
 en_choir_sister,6,1,1,2,Elite; only in larger halls
 en_gloamstalker,6,1,1,2,Elite; only in larger halls
 en_bulwark,5,1,1,2,Elite; only in larger halls
+en_goblin,60,3,4,1,Goblin Dungeon; quick groups
+en_goblin_archer,20,1,2,1,Goblin Dungeon; behind the others
+en_ooze_cube,25,1,2,1,Goblin Dungeon
+en_gnoll,28,2,2,1,Goblin Dungeon; always a pair
+en_troll,8,1,1,2,Goblin Dungeon elite; only in larger halls
+en_imp,45,2,3,1,Crystal Depths
+en_geode,45,1,2,1,Crystal Depths
+en_stone_golem,12,1,1,1,Crystal Depths elite
+en_demon_brute,10,1,1,2,Crystal Depths elite; needs room to charge

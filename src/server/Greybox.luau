@@ -22,8 +22,15 @@ local Greybox = {}
 
 local WALL_H = 14
 local WALL_T = 2
+-- No shooters in the rooms next to an entrance, so nobody is shot as they arrive: these stand in for them.
+local NEAR_ENTRANCE: { [string]: string } = {
+	en_bonewright = "en_hollowed",
+	en_goblin_archer = "en_goblin",
+	en_imp = "en_geode",
+}
 
-local look: Floors.Floor = Floors[Config.Layer]
+-- The floor being built: `use` switches these before each one.
+local look: Floors.Floor = Floors[1]
 local STONE = look.wall
 local FLOOR = look.floor
 
@@ -130,9 +137,15 @@ local KITS: { [string]: Kit } = {
 		groundSize = 16,
 	},
 }
-local kit: Kit? = KITS[look.style]
-if kit and not (Props.has(kit.foot) and Props.has(kit.top)) then
-	kit = nil
+local kit: Kit? = nil
+
+local function use(floor: Floors.Floor)
+	look = floor
+	STONE, FLOOR = floor.wall, floor.floor
+	kit = KITS[floor.style]
+	if kit and not (Props.has(kit.foot) and Props.has(kit.top)) then
+		kit = nil
+	end
 end
 
 -- Our mouldings and wall pattern on both faces of a wall; the footing only when the wall reaches the floor.
@@ -285,10 +298,11 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 end
 
 -- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container.
-local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number?)
+local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number?, layer: number?)
 	local w, h, d = if large then 4.6 else 3.4, if large then 2.4 else 1.9, if large then 2.8 else 2.2
 	local model = Instance.new("Model")
 	model.Name = if large then "LargeChest" else "Chest"
+	model:SetAttribute("Layer", layer) -- deeper floors hold better loot
 	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
 	local wood = if large then Color3.fromRGB(150, 74, 150) else Color3.fromRGB(176, 112, 62)
 	local iron = Color3.fromRGB(240, 190, 84)
@@ -633,11 +647,270 @@ end
 -- Builds the raid map from a Core/Layout description (K-1): a seeded arrangement of rooms, halls,
 -- doors, spawns, exits, monster packs and chests. Seed and size come from Config (LayoutSeed 0 = new
 -- map every server).
-function Greybox.build(): Folder
+-- A stairwell in the middle of a room: a hole in the floor, steps down into the next floor's light, a railing
+-- round it, and a sign. Whoever walks to the bottom is taken down (FloorService). Steps go down towards +z.
+local WELL = Vector3.new(10, 12, 16) -- the hole: width, depth, length
+
+local function stairwell(parent: Instance, centre: Vector3, layer: number)
+	local below = Floors[layer + 1]
+	local w, depth, long = WELL.X, WELL.Y, WELL.Z
+	local wood = (look.panel or Color3.fromRGB(104, 70, 46)):Lerp(Color3.new(0, 0, 0), 0.15)
+	-- old cellar stone below the floor, whatever the rooms above look like
+	local stone = Color3.fromRGB(116, 122, 138)
+	local function lay(p: BasePart, image: string, size: number, faces: { Enum.NormalId })
+		for _, face in faces do
+			local t = Instance.new("Texture")
+			t.Texture = image
+			t.Face = face
+			t.Color3 = Color3.fromRGB(176, 178, 190)
+			t.StudsPerTileU, t.StudsPerTileV = size, size
+			t.Parent = p
+		end
+	end
+	local N = Enum.NormalId
+	local function side(size: Vector3, at: Vector3, face: Enum.NormalId)
+		local p = part(parent, "WellWall", size, CFrame.new(centre + at), stone, Enum.Material.SmoothPlastic)
+		lay(p, Art.masonry, 7, { face })
+	end
+	side(Vector3.new(1, depth, long + 2), Vector3.new(-w / 2 - 0.5, -depth / 2 - 0.05, 0), N.Right)
+	side(Vector3.new(1, depth, long + 2), Vector3.new(w / 2 + 0.5, -depth / 2 - 0.05, 0), N.Left)
+	side(Vector3.new(w, depth, 1), Vector3.new(0, -depth / 2 - 0.05, -long / 2 - 0.5), N.Back)
+	side(Vector3.new(w, depth, 1), Vector3.new(0, -depth / 2 - 0.05, long / 2 + 0.5), N.Front)
+	local base = part(
+		parent,
+		"WellFloor",
+		Vector3.new(w + 2, 1, long + 2),
+		CFrame.new(centre + Vector3.new(0, -depth - 0.5, 0)),
+		stone,
+		Enum.Material.SmoothPlastic
+	)
+	lay(base, Art.flagstones, 10, { N.Top })
+	-- the steps are for looks; feet follow a smooth slope along their edges
+	local STEPS, run = 10, long - 4
+	for i = 1, STEPS - 1 do
+		local top = -depth * i / STEPS
+		local step = deco(
+			parent,
+			"Step",
+			Vector3.new(w, depth + top, run / STEPS + 0.1),
+			CFrame.new(centre + Vector3.new(0, (top - depth) / 2, -long / 2 + (i - 0.5) * run / STEPS)),
+			stone
+		)
+		lay(step, Art.masonry, 7, { N.Back })
+		lay(step, Art.flagstones, 10, { N.Top })
+		-- a worn, rounded lip that catches the light
+		local lip = deco(
+			parent,
+			"StepLip",
+			Vector3.new(w, 0.3, 0.3),
+			CFrame.new(centre + Vector3.new(0, top - 0.13, -long / 2 + i * run / STEPS + 0.05)),
+			stone:Lerp(Color3.new(1, 1, 1), 0.06)
+		)
+		lip.Shape = Enum.PartType.Cylinder
+	end
+	local from, to = Vector3.new(0, 0, -long / 2), Vector3.new(0, -depth, -long / 2 + run)
+	local slope = part(
+		parent,
+		"StairSlope",
+		Vector3.new(w, 1, (to - from).Magnitude),
+		CFrame.lookAt(centre + (from + to) / 2, centre + to) * CFrame.new(0, -0.5, 0)
+	)
+	slope.Transparency = 1
+	slope.CanQuery = false
+	-- the railing: a hand rail on turned posts, on the three sides nobody should fall in from
+	local function post(x: number, z: number, big: boolean)
+		local h, r = if big then 3.7 else 2.9, if big then 0.75 else 0.32
+		local p = part(
+			parent,
+			"RailPost",
+			Vector3.new(h, r, r),
+			CFrame.new(centre + Vector3.new(x, h / 2, z)) * CFrame.Angles(0, 0, math.pi / 2),
+			wood,
+			Enum.Material.Wood
+		)
+		p.Shape = Enum.PartType.Cylinder
+		if big then
+			local knob = part(
+				parent,
+				"RailKnob",
+				Vector3.one * 0.95,
+				CFrame.new(centre + Vector3.new(x, h + 0.3, z)),
+				look.trim,
+				Enum.Material.SmoothPlastic
+			)
+			knob.Shape = Enum.PartType.Ball
+		else
+			local ring = deco(
+				parent,
+				"RailRing",
+				Vector3.one * 0.55,
+				CFrame.new(centre + Vector3.new(x, h * 0.55, z)),
+				wood,
+				Enum.Material.Wood
+			)
+			ring.Shape = Enum.PartType.Ball
+		end
+	end
+	local function rail(size: Vector3, at: Vector3)
+		part(parent, "Rail", size, CFrame.new(centre + at), wood, Enum.Material.Wood)
+		part(
+			parent,
+			"RailFoot",
+			Vector3.new(size.X, 0.3, size.Z),
+			CFrame.new(centre + Vector3.new(at.X, 0.15, at.Z)),
+			wood,
+			Enum.Material.Wood
+		)
+	end
+	local z0, z1 = -long / 2, long / 2 + 0.5
+	for _, x in { -w / 2 - 0.5, w / 2 + 0.5 } do
+		rail(Vector3.new(0.6, 0.35, z1 - z0), Vector3.new(x, 3, (z0 + z1) / 2))
+		post(x, z0, true)
+		post(x, z1, true)
+		for i = 1, 8 do
+			post(x, z0 + i * (z1 - z0) / 9, false)
+		end
+	end
+	rail(Vector3.new(w + 1, 0.35, 0.6), Vector3.new(0, 3, z1))
+	for i = 1, 5 do
+		post(-w / 2 - 0.5 + i * (w + 1) / 6, z1, false)
+	end
+	-- at the bottom, the next floor's own archway, dark inside and lit in its colour
+	local wallAt = centre + Vector3.new(0, -depth, long / 2)
+	local under = KITS[below.style]
+	if under and Props.has(under.arch) then
+		Props.place(parent, under.arch, CFrame.lookAt(wallAt, wallAt - Vector3.zAxis), {
+			centred = true,
+			stretch = Vector3.new(0.9, 0.88, 1),
+		})
+	end
+	deco(
+		parent,
+		"Beyond",
+		Vector3.new(7, 7.4, 0.1),
+		CFrame.new(wallAt + Vector3.new(0, 3.7, -0.06)),
+		below.banner:Lerp(Color3.new(0, 0, 0), 0.88)
+	)
+	local lamp = deco(
+		parent,
+		"WellGlow",
+		Vector3.one * 0.2,
+		CFrame.new(wallAt + Vector3.new(0, 4, -2.5)),
+		below.banner
+	)
+	lamp.Transparency = 1
+	local l = Instance.new("PointLight")
+	l.Name = "Light"
+	l.Color, l.Range, l.Brightness, l.Shadows = below.banner, 18, 5, false
+	l.Parent = lamp
+	-- a wooden sign on the railing's far side, facing whoever comes to the steps
+	local board = part(
+		parent,
+		"StairSign",
+		Vector3.new(7.4, 1.5, 0.3),
+		CFrame.new(centre + Vector3.new(0, 4.4, z1)),
+		wood,
+		Enum.Material.Wood
+	)
+	for _, x in { -2.6, 2.6 } do
+		part(
+			parent,
+			"SignPost",
+			Vector3.new(0.35, 1.4, 0.35),
+			CFrame.new(centre + Vector3.new(x, 3.8, z1)),
+			wood,
+			Enum.Material.Wood
+		)
+	end
+	for _, face in { N.Front, N.Back } do
+		local g = Instance.new("SurfaceGui")
+		g.Face = face
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = 60
+		g.LightInfluence = 0.3
+		g.Parent = board
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(0.92, 0.8)
+		t.Position = UDim2.fromScale(0.04, 0.1)
+		t.BackgroundTransparency = 1
+		t.Font = Enum.Font.FredokaOne
+		t.TextScaled = true
+		t.TextColor3 = Color3.fromRGB(255, 232, 180)
+		t.Text = below.name
+		t.Parent = g
+	end
+	local zone = part(
+		parent,
+		"StairZone",
+		Vector3.new(w, 6, 5),
+		CFrame.new(centre + Vector3.new(0, -depth + 3, long / 2 - 2.5))
+	)
+	zone.Transparency = 1
+	zone.CanCollide, zone.CanQuery, zone.CanTouch = false, false, false
+	zone:SetAttribute("Layer", layer)
+	CollectionService:AddTag(zone, "StairsDown")
+	-- where a climber from below comes out: in front of the sign
+	local out = part(
+		parent,
+		"StairTop",
+		Vector3.new(1, 1, 1),
+		CFrame.new(centre + Vector3.new(0, 0.5, -long / 2 - 5))
+	)
+	out.Transparency = 1
+	out.CanCollide, out.CanQuery, out.CanTouch = false, false, false
+	out:SetAttribute("Layer", layer)
+	CollectionService:AddTag(out, "StairTop")
+end
+
+-- The ground slab, in up to four pieces round a stairwell's hole. The pattern is laid from each piece's corner,
+-- so pieces start on whole tiles to keep it running through.
+local function groundSlab(map: Instance, low: Vector3, size: Vector3, hole: Vector3?): ()
+	local tile = if kit then kit.groundSize else 4
+	local function piece(x0: number, z0: number, x1: number, z1: number)
+		if x1 - x0 < 0.1 or z1 - z0 < 0.1 then
+			return
+		end
+		local p = part(
+			map,
+			"Floor",
+			Vector3.new(x1 - x0, 2, z1 - z0),
+			CFrame.new(low + Vector3.new((x0 + x1) / 2, -1, (z0 + z1) / 2)),
+			FLOOR,
+			look.floorMaterial
+		)
+		if kit then
+			p.Material = Enum.Material.SmoothPlastic
+			local t = Instance.new("Texture")
+			t.Texture = kit.ground
+			t.Color3 = kit.groundTint
+			t.Face = Enum.NormalId.Top
+			t.StudsPerTileU, t.StudsPerTileV = kit.groundSize, kit.groundSize
+			-- whichever corner Roblox counts from, both ends' remainders are taken off
+			t.OffsetStudsU, t.OffsetStudsV = x0 % tile, z0 % tile
+			t.Parent = p
+		end
+	end
+	if not hole then
+		piece(0, 0, size.X, size.Z)
+		return
+	end
+	local h = hole - low
+	local x0, x1 = h.X - WELL.X / 2, h.X + WELL.X / 2
+	local z0, z1 = h.Z - WELL.Z / 2, h.Z + WELL.Z / 2
+	piece(0, 0, size.X, z0)
+	piece(0, z1, size.X, size.Z)
+	piece(0, z0, x0, z1)
+	piece(x1, z0, size.X, z1)
+end
+
+-- Floors lie side by side, far enough apart that one never streams in with another.
+local APART = 1600
+
+local function buildFloor(parent: Instance, layer: number, seed: number)
+	use(Floors[layer])
 	local map = Instance.new("Folder")
-	map.Name = "Map"
-	map.Parent = workspace
-	local seed = if Config.LayoutSeed ~= 0 then Config.LayoutSeed else math.floor(os.time() % 1e6)
+	map.Name = "Floor" .. layer
+	map.Parent = parent
 	-- only the monsters that live on this floor
 	local packs = {}
 	for _, row in gen("LayoutPacks") do
@@ -651,32 +924,30 @@ function Greybox.build(): Folder
 		height = Config.LayoutSize,
 		players = 4,
 		rules = rules,
+		noLift = layer > 1,
+		stairs = layer < #Floors,
 	})
-	map:SetAttribute("Seed", seed)
 	local cell = layout.cell
 	local W, H = layout.width * cell, layout.height * cell
-	local origin = Vector3.new(-W / 2, 0, -H / 2) -- layout (0, 0) in world space
+	local origin = Vector3.new((layer - 1) * APART - W / 2, 0, -H / 2) -- layout (0, 0) in world space
 	local function world(x: number, z: number, y: number?): Vector3
 		return origin + Vector3.new(x, y or 0, z)
 	end
 
-	local ground =
-		part(map, "Floor", Vector3.new(W + 4, 2, H + 4), CFrame.new(0, -1, 0), FLOOR, look.floorMaterial)
-	local furnished = look.style == "mansion" and kit ~= nil
-	if kit then
-		ground.Material = Enum.Material.SmoothPlastic
-		local boards = Instance.new("Texture")
-		boards.Texture = kit.ground
-		boards.Color3 = kit.groundTint
-		boards.Face = Enum.NormalId.Top
-		boards.StudsPerTileU, boards.StudsPerTileV = kit.groundSize, kit.groundSize
-		boards.Parent = ground
+	local well: Vector3? = nil
+	for _, room in layout.rooms do
+		if room.kind == "stairs" then
+			local x, z = Layout.centre(layout, room)
+			well = world(x, z)
+		end
 	end
+	groundSlab(map, origin - Vector3.new(2, 0, 2), Vector3.new(W + 4, 2, H + 4), well)
+	local furnished = look.style == "mansion" and kit ~= nil
 	local ceiling = part(
 		map,
 		"Ceiling",
 		Vector3.new(W + 4, 2, H + 4),
-		CFrame.new(0, WALL_H + 1, 0),
+		CFrame.new(world(W / 2, H / 2, WALL_H + 1)),
 		look.ceiling,
 		Enum.Material.SmoothPlastic
 	)
@@ -745,7 +1016,9 @@ function Greybox.build(): Folder
 		local theme = room.theme
 		local x0, z0 = room.x * cell, room.z * cell -- low corner, layout space
 
-		if furnished then
+		if room.kind == "stairs" then
+			stairwell(map, centre, layer) -- no rug over the hole
+		elseif furnished then
 			-- one woven rug to a room, longest side along the room
 			local w, d = room.w * cell - 16, room.d * cell - 16
 			local turned = d > w
@@ -807,7 +1080,14 @@ function Greybox.build(): Folder
 			end
 		end
 
-		if spawnRooms[room.id] then
+		if spawnRooms[room.id] and layer > 1 then
+			-- the stairs from above come out here
+			local a = part(map, "Arrival", Vector3.new(1, 1, 1), CFrame.new(centre + Vector3.new(0, 0.5, 0)))
+			a.Transparency = 1
+			a.CanCollide, a.CanQuery, a.CanTouch = false, false, false
+			a:SetAttribute("Layer", layer)
+			CollectionService:AddTag(a, "Arrival")
+		elseif spawnRooms[room.id] then
 			local sp = Instance.new("SpawnLocation")
 			sp.Anchored = true
 			sp.Size = Vector3.new(6, 1, 6)
@@ -850,6 +1130,7 @@ function Greybox.build(): Folder
 				Enum.Material.Slate
 			)
 			zone:SetAttribute("Kind", "rope_climb")
+			zone:SetAttribute("Layer", layer)
 			CollectionService:AddTag(zone, "Extraction")
 			Lights.place(
 				"hanging_lantern",
@@ -871,11 +1152,12 @@ function Greybox.build(): Folder
 			sp.CanCollide = false
 			sp.CanQuery = false
 			local enemy = pk.enemy
-			if enemy == "en_bonewright" and nextToSpawn[room.id] then
-				enemy = "en_hollowed"
+			if nextToSpawn[room.id] and NEAR_ENTRANCE[enemy] then
+				enemy = NEAR_ENTRANCE[enemy]
 			end
 			sp:SetAttribute("Enemy", enemy)
 			sp:SetAttribute("Count", pk.count)
+			sp:SetAttribute("Layer", layer)
 			-- the room's floor box: idle monsters wander only inside it (MonsterService)
 			sp:SetAttribute("RoomCentre", centre)
 			sp:SetAttribute("RoomHalf", Vector3.new(room.w * half - 3, 0, room.d * half - 3))
@@ -883,7 +1165,7 @@ function Greybox.build(): Folder
 		end
 		local usedCorners: { [string]: boolean } = {}
 		for _, ch in room.chests do
-			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large, ch.yaw)
+			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large, ch.yaw, layer)
 			-- chests half-way along a hall's wall leave the corners free
 			if math.abs(ch.x) > room.w * half - 8 and math.abs(ch.z) > room.d * half - 8 then
 				usedCorners[(if ch.x < 0 then "w" else "e") .. (if ch.z < 0 then "n" else "s")] = true
@@ -934,7 +1216,7 @@ function Greybox.build(): Folder
 					)
 				elseif theme == "arcane" then
 					Lights.place("glow_crystal", theme, CFrame.new(world(mx - 6, mz + 4)), map)
-				elseif room.kind ~= "rope" then
+				elseif room.kind ~= "rope" and room.kind ~= "stairs" then
 					local hanging = Lights.place("chandelier", theme, CFrame.new(ceilingAt), map)
 					if furnished then
 						dressChandelier(hanging, ceilingAt)
@@ -1030,6 +1312,19 @@ function Greybox.build(): Folder
 			l.Color = l.Color:Lerp(Color3.new(1, 1, 1), 0.4) -- cleaner colours on the walls
 		end
 	end
+end
+
+-- All three floors, and the first one's lighting. Each client changes it for the floor it is on (client/Ambience).
+function Greybox.build(): Folder
+	local map = Instance.new("Folder")
+	map.Name = "Map"
+	map.Parent = workspace
+	local seed = if Config.LayoutSeed ~= 0 then Config.LayoutSeed else math.floor(os.time() % 1e6)
+	map:SetAttribute("Seed", seed)
+	for layer = 1, #Floors do
+		buildFloor(map, layer, seed + (layer - 1) * 7919)
+	end
+	use(Floors[1])
 	-- night, but a friendly one: every shape reads without a torch, and lights add colour and warmth
 	Lighting.ClockTime = 0
 	Lighting.Brightness = 0

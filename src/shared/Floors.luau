@@ -66,7 +66,13 @@ local Floors: { Floor } = {
 		ambient = C(98, 116, 112),
 		haze = C(96, 132, 118),
 		light = 0.4,
-		enemies = {}, -- goblins, ooze cubes, gnolls and trolls (K-30)
+		enemies = {
+			en_goblin = true,
+			en_goblin_archer = true,
+			en_ooze_cube = true,
+			en_gnoll = true,
+			en_troll = true,
+		},
 	},
 	{
 		name = "The Crystal Depths",
@@ -84,7 +90,7 @@ local Floors: { Floor } = {
 		ambient = C(88, 74, 104),
 		haze = C(120, 74, 112),
 		light = 0.4,
-		enemies = {}, -- demons, earthen and crystal creatures (K-30)
+		enemies = { en_imp = true, en_geode = true, en_stone_golem = true, en_demon_brute = true },
 	},
 }
 

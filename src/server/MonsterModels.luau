@@ -298,7 +298,21 @@ local made: { [string]: Model } = {}
 
 -- A fresh copy of the model for this enemy id (a skeleton if it has none yet). The first call for a kind waits
 -- for Roblox to make its body.
+-- Monsters that borrow another's body: the archer is a goblin with a bow, the Little Ooze a small Ooze Cube.
+local SAME_BODY: { [string]: { as: string, scale: number } } = {
+	en_goblin_archer = { as = "en_goblin", scale = 1 },
+	en_ooze_small = { as = "en_ooze_cube", scale = 0.55 },
+}
+
 function MonsterModels.get(id: string): Model
+	local same = SAME_BODY[id]
+	if same then
+		local model = MonsterModels.get(same.as)
+		if same.scale ~= 1 then
+			model:ScaleTo(same.scale)
+		end
+		return model
+	end
 	-- our sculpted model (tools/models, D-038) when it has been uploaded
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local sculpted = assets and assets:FindFirstChild("Monsters")

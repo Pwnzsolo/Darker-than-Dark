@@ -103,6 +103,52 @@
     },
     "normal": "89538003379438"
   },
+  "thrall_2": {
+    "color": "105821550712702",
+    "meshes": {
+      "Head": "112154675650010",
+      "LeftFoot": "71906918010802",
+      "LeftHand": "127497486926717",
+      "LeftLowerArm": "72091151130011",
+      "LeftLowerLeg": "140732637116570",
+      "LeftUpperArm": "88127973131910",
+      "LeftUpperLeg": "129168536465481",
+      "LowerTorso": "84327604757684",
+      "RightFoot": "107558209736963",
+      "RightHand": "90296414945022",
+      "RightLowerArm": "73928712835832",
+      "RightLowerLeg": "85376194496891",
+      "RightUpperArm": "125155794785427",
+      "RightUpperLeg": "128514763688293",
+      "UpperTorso": "130472898933294"
+    },
+    "metal": "92569426545246",
+    "normal": "95122236047953",
+    "rough": "116528340697878"
+  },
+  "thrall_long_coat": {
+    "color": "74074075681365",
+    "meshes": {
+      "Head": "86538393139142",
+      "LeftFoot": "99364111962546",
+      "LeftHand": "115698829954451",
+      "LeftLowerArm": "95666997644292",
+      "LeftLowerLeg": "107263816653433",
+      "LeftUpperArm": "110399032922200",
+      "LeftUpperLeg": "104057073674169",
+      "LowerTorso": "75542142861207",
+      "RightFoot": "125920351645593",
+      "RightHand": "122016533846396",
+      "RightLowerArm": "75809076225933",
+      "RightLowerLeg": "79554683566131",
+      "RightUpperArm": "120098116631419",
+      "RightUpperLeg": "125712305576230",
+      "UpperTorso": "138974360601292"
+    },
+    "metal": "93868659967759",
+    "normal": "107909524731125",
+    "rough": "119855599075680"
+  },
   "vampire": {
     "meshes": {
       "Head": "88742570021336",

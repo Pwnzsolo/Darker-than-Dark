@@ -21,6 +21,7 @@ local SPECS = {
 	"Bonewright",
 	"Lampwraith",
 	"Elites",
+	"Creature",
 	"LootBalance",
 	"Effects",
 	"Abbess",

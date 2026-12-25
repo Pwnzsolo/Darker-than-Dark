@@ -36,6 +36,7 @@ export type Combatant = {
 	history: LagComp.History<CFrame>?, -- recent root positions, for rewinding
 	onHit: ((Combatant, Combatant, string) -> ())?, -- (self, target, result kind) after a landed blow
 	ranged: boolean?, -- attacks are projectiles (ProjectileService); no melee sweep in the active phase
+	takenFrom: ((Combatant, Vector3) -> number)?, -- (self, attacker position) damage multiplier: a golem's stone front
 	onActive: ((Combatant, number) -> ())?, -- (self, now ms) once when an attack turns active
 	dodge: any?, -- Core/Dodge state (players): hits pass through during a roll's safe part
 	wasActive: boolean?,
@@ -247,6 +248,9 @@ local function judge(
 	if target.caster then
 		damage *= Abilities.takenMult(target.caster, now)
 	end
+	if target.takenFrom then
+		damage *= target.takenFrom(target, root.Position)
+	end
 	local result = Combat.resolveHit(rules, c.fighter, target.fighter, {
 		weaponDamage = damage,
 		zone = zone,
@@ -301,6 +305,10 @@ end
 -- Damage from an ability around its caster: no swing and no guard, but armour and shields count.
 function Combatants.hurt(c: Combatant, target: Combatant, amount: number, now: number)
 	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1
+	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if target.takenFrom and root then
+		mult *= target.takenFrom(target, root.Position)
+	end
 	Combatants.report(c, target, Combat.hurt(rules, target.fighter, amount * mult, now))
 end
 

@@ -4,7 +4,10 @@
 -- back again when entering the dungeon. Local only: each player sees the lighting of where they are.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+
+local Floors = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Floors"))
 
 local Ambience = {}
 
@@ -59,6 +62,22 @@ local function capture(): Look
 	}
 end
 
+-- The dungeon's lighting in one floor's own colours.
+local function onFloor(base: Look, floor: number): Look
+	local info = Floors[floor]
+	if not info then
+		return base
+	end
+	local look = table.clone(base)
+	look.Ambient, look.OutdoorAmbient = info.ambient, info.ambient
+	if base.atmosphere then
+		local a = table.clone(base.atmosphere)
+		a.Color, a.Decay = info.haze, info.haze
+		look.atmosphere = a
+	end
+	return look
+end
+
 local function apply(look: Look, seconds: number)
 	local info = TweenInfo.new(seconds, Enum.EasingStyle.Sine)
 	-- the clock jumps (tweening it would sweep the sun through the sky)
@@ -89,6 +108,10 @@ function Ambience.start()
 	local current: string? = nil
 	local function update()
 		local place = player:GetAttribute("Place") :: string?
+		local floor = (player:GetAttribute("Floor") :: number?) or 1
+		if place == "raid" then
+			place = "raid" .. floor
+		end
 		if place == current then
 			return
 		end
@@ -97,7 +120,7 @@ function Ambience.start()
 		end
 		local first = current == nil
 		current = place
-		local look = if place == "town" then TOWN else dungeon :: Look
+		local look = if place == "town" then TOWN else onFloor(dungeon :: Look, floor)
 		if place ~= "town" then
 			-- Roblox needs 10 to 15 s to light the rooms after the jump from town (T-046); until then only the
 			-- ambient light shows, so it starts brighter and settles once the lamps have taken over
@@ -116,6 +139,7 @@ function Ambience.start()
 		apply(look, if first then 0 else 0.6)
 	end
 	player:GetAttributeChangedSignal("Place"):Connect(update)
+	player:GetAttributeChangedSignal("Floor"):Connect(update)
 	update()
 end
 

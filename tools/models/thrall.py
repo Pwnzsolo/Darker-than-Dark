@@ -102,10 +102,12 @@ m.add(ball((0.49, -0.34, 0.15), (0.19, 0.32, 0.14)), 0.08, None, True)
 m.add(limb((0.46, 0.09, 0.3), (0.46, 0.1, 0.52), 0.18, 0.17), 0.04, None, True)
 m.add(box((0.48, -0.16, 0.04), (0.17, 0.44, 0.04), 0.035), 0.01, "0e0b0c", True)
 m.mesh("Shoes", lambda p, c, n: c * (0.6 + 0.7 * noise(p, 7))[:, None], 0.35)
-k = Clay((-0.5, -1.1, 4.5), (0.5, 0, 5.3), 0.012, "14101a")
+_y = np.linspace(-1.2, 0, 400)
+TIE = _y[np.argmax(b.value(np.c_[0 * _y, _y, 0 * _y + 4.93]) < 0)] - 0.03  # against the throat, not in the air before it
+k = Clay((-0.5, -1.1, 4.5), (0.5, 0.3, 5.3), 0.012, "14101a")
 for s_ in (1, -1):
-    k.add(ball((0.13 * s_, -0.56, 4.93), (0.14, 0.05, 0.09), rot(0, 12 * s_)), 0.02)
-k.add(ball((0, -0.58, 4.93), 0.05), 0.02)
+    k.add(ball((0.13 * s_, TIE, 4.93), (0.14, 0.05, 0.09), rot(0, 12 * s_)), 0.02)
+k.add(ball((0, TIE - 0.02, 4.93), 0.05), 0.02)
 k.mesh("Tie", None, 0.6)
 u = Clay((-0.8, -1.0, 3.0), (0.8, 0.2, 4.6), 0.012, GOLD)
 for zz in (3.3, 3.6, 3.9):
@@ -114,4 +116,4 @@ for zz in (3.3, 3.6, 3.9):
     s_, n_ = b.snap((0.4, -0.7, zz + 0.1))
     u.add(ball(s_ + n_ * 0.13, 0.05), 0.001, None, True)
 u.mesh("Gold", None, 0.35, 1.0)
-RIG = B.rig(head=(0, -0.4, 5.75), tris=9500, face=-0.5, only=dict(Hair=("Head",), Eyes=("Head",), Tie=("UpperTorso",), Gloves=("Hand",), Shoes=("Foot",), Vest=("UpperTorso", "LowerTorso"), Coat=("UpperTorso", "LowerTorso", "UpperArm", "LowerArm"), Gold=("UpperTorso",)))
+RIG = B.rig(head=(0, -0.4, 5.75), tris=9500, face=-0.5, only=dict(Hair=("Head",), Eyes=("Head",), Tie=("Head",), Gloves=("Hand",), Shoes=("Foot",), Vest=("UpperTorso", "LowerTorso"), Coat=("UpperTorso", "LowerTorso", "UpperArm", "LowerArm"), Gold=("UpperTorso",)))

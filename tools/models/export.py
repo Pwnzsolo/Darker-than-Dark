@@ -69,6 +69,25 @@ def merge(layers, box=None, vox=VOX):
     return g
 
 
+def no_crumbs(p, quads):
+    """Drop the loose chips that a cut through torn cloth leaves in the air."""
+    lab = np.arange(len(p))
+    while True:
+        new = lab.copy()
+        np.minimum.at(new, quads.ravel(), np.repeat(lab[quads].min(1), 4))
+        new = new[new]
+        if (new == lab).all():
+            break
+        lab = new
+    face = lab[quads[:, 0]]
+    ids, count = np.unique(face, return_counts=True)
+    quads = quads[np.isin(face, ids[count > 0.03 * count.max()])]
+    used = np.unique(quads)
+    to = np.zeros(len(p), quads.dtype)
+    to[used] = np.arange(len(used))
+    return p[used], to[quads]
+
+
 def part(g, layers, rig, name, segs_all):
     """The piece of skin that bone owns, closed off just past the joint so bends show no gap."""
     segs = segs_all[name]
@@ -91,7 +110,12 @@ def part(g, layers, rig, name, segs_all):
         own = rig["only"].get(lname)
         if own:
             m = g.id[sl] == k
-            t[m] = -0.3 if base in own else 0.3
+            # split between the parts it may ride on, nearest first: a left shoe never lands on the right foot
+            rival = [seg(p, *s) for j, ss in segs_all.items() if j != name and j.replace("Left", "").replace("Right", "") in own for s in ss]
+            if base not in own:
+                t[m] = 0.3
+            else:
+                t[m] = np.clip((mine - np.min(rival, 0)) * 0.5, -0.3, 0.3)[m] if rival else -0.3
     c = Clay.__new__(Clay)
     c.lo, c.v, c.n = g.lo + a * g.v, g.v, b - a
     over = 0.13
@@ -100,6 +124,10 @@ def part(g, layers, rig, name, segs_all):
     grid.copyFromArray(c.d)
     pts, tris, quads = grid.convertToPolygons(isovalue=0.0, adaptivity=0.0)
     p = pts.astype(np.float32) * c.v + c.lo
+    if base in ("Foot", "Hand") and p[:, 0].min() < -0.12 and p[:, 0].max() > 0.12:
+        raise SystemExit(f"Error: {name} reaches across the middle: it carries a piece of the other side")
+    if base not in ("Head", "Hand"):
+        p, quads = no_crumbs(p, quads)
     return p, quads[:, ::-1], c
 
 

@@ -6,4 +6,6 @@ return table.freeze({
 	table.freeze({ id = "volley_arrow", speed_mps = 38, gravity_mps2 = 9.8, max_range_m = 25, damage_mult = 0.50, stagger_ms = 0, notes = "One of a Bonewright volley (half damage each)" }),
 	table.freeze({ id = "bolt", speed_mps = 60, gravity_mps2 = 9.8, max_range_m = 30, damage_mult = 1.00, stagger_ms = 0, notes = "Crossbow bolt; flatter and faster than an arrow" }),
 	table.freeze({ id = "bone_spear", speed_mps = 24, gravity_mps2 = 4.9, max_range_m = 22, damage_mult = 1.00, stagger_ms = 0, notes = "A Choir Sister's spear; slow enough to sidestep" }),
+	table.freeze({ id = "firebolt", speed_mps = 20, gravity_mps2 = 2.5, max_range_m = 24, damage_mult = 1.00, stagger_ms = 0, notes = "An imp's ball of fire; slow enough to sidestep" }),
+	table.freeze({ id = "crystal_shard", speed_mps = 22, gravity_mps2 = 4.9, max_range_m = 7, damage_mult = 0.60, stagger_ms = 0, notes = "One shard of a geode's burst; short range" }),
 })

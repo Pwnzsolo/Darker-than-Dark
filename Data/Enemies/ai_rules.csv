@@ -92,3 +92,20 @@ abbess_stun_s,3,s,Relighting a brazier stuns her this long
 abbess_surge_speed,1.3,mult,Her speed in phase 3
 abbess_murk_per_s,3,damage_per_s,Murk damage to everyone in the arena in phase 3
 abbess_bell_m,60,m,Noise radius of her bell; other teams hear it
+goblin_flee_health,0.35,share,Below this share of its health a goblin runs away once
+goblin_flee_s,3,s,How long a goblin runs before it comes back
+gnoll_flank_s,4,s,A circling gnoll attacks from the front anyway after this long
+gnoll_side_m,3.5,m,A circling gnoll passes its target at this distance
+troll_heal_after_s,4,s,A troll starts to heal this long after it was last hurt
+troll_heal_per_s,10,hp_per_s,How fast it heals
+demon_charge_min_m,4,m,A Demon Brute doesn't charge at anyone closer than this
+demon_charge_max_m,10,m,It charges at players this close
+demon_charge_every_s,8,s,Shortest time between two charges
+demon_charge_speed,3.2,mult,Its speed while charging
+demon_stun_s,2.5,s,A charge that ends at a wall stuns it this long
+golem_front_deg,140,deg,Width of the arc its stone front protects
+golem_front_mult,0.4,mult,Damage it takes from the front
+golem_back_mult,1.4,mult,Damage it takes from the sides and back
+geode_hard_hit,0.2,share,Losing this share of its health in one hit makes a geode burst
+geode_burst_every_s,6,s,Shortest time between two bursts
+geode_shards,10,shards,Shards in the ring

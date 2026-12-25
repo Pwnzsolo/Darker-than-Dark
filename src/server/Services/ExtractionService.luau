@@ -23,6 +23,8 @@ local function sound(parent: Instance, s: any, maxDistance: number)
 	end)
 end
 local RaidPlayers = require(script.Parent.RaidPlayers)
+local FloorService = require(script.Parent.FloorService)
+local Floors = require(Shared.Floors)
 
 type Site = { part: BasePart, point: Extraction.Point, prompt: ProximityPrompt, kind: string }
 
@@ -69,6 +71,10 @@ local function add(part: Instance)
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = PROMPT[kind] or "Use"
 	pp.ObjectText = if kind == "lift" then "Lift" else "Rope"
+	local layer = (part:GetAttribute("Layer") :: number?) or 1
+	if kind == "rope_climb" and layer > 1 then
+		pp.ObjectText = "Rope up to " .. Floors[layer - 1].name
+	end
 	pp.HoldDuration = 1
 	pp.KeyboardKeyCode = Enum.KeyCode.G -- F is for loot; bodies on the platform must not steal the prompt
 	pp.GamepadKeyCode = Enum.KeyCode.ButtonY
@@ -96,6 +102,8 @@ local function add(part: Instance)
 		local ok, why = Extraction.use(point, rp, carry, time())
 		if not ok then
 			RaidPlayers.notify(player, "Can't: " .. tostring(why))
+		elseif kind == "rope_climb" then
+			lastHp[rp] = nil -- hurt since the last climb is no reason to fall off this one
 		elseif kind == "lift" then
 			-- The lift is loud on purpose: everyone hears it coming.
 			sound(part, Sounds.liftBell, 400)
@@ -184,7 +192,12 @@ function ExtractionService.step(now: number)
 		local events = Extraction.step(site.point, inside, now)
 		for _, ev in events do
 			if ev.kind == "extracted" then
+				local layer = (site.part:GetAttribute("Layer") :: number?) or 1
 				for _, rp in ev.players or {} do
+					if layer > 1 then -- a rope on a lower floor only leads up one
+						FloorService.travel(rp, layer - 1, true)
+						continue
+					end
 					local items = RaidPlayers.extract(rp)
 					RaidPlayers.notify(rp.player, summary(items))
 					print(string.format("[Lewter] %s extracted (%d items)", rp.player.Name, #items))

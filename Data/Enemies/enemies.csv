@@ -9,3 +9,13 @@ en_choir_sister,Choir Sister,caster_support,elite,90,4,14,300,16,3.0,sound,avoid
 en_gloamstalker,Gloamstalker,stealth,elite,80,6,6,480,22,1.6,sound,avoids,light,lt_gloamstalker,monster_elite,40,Invisible in darkness; revealed and slowed in light
 en_bulwark,Ossuary Bulwark,defensive,elite,220,24,6,240,26,2.6,sight,neutral,flank|stagger,lt_bulwark,monster_elite,60,Frontal shield blocks all; must be flanked or staggered
 en_abbess,The Abbess Below,boss,boss,2400,18,18,320,40,2.2,all,controls,light_phases,lt_abbess,boss,500,Multi-phase; plunges arena into darkness; summons Hollowed
+en_goblin,Goblin,melee,basic,35,0,0,370,7,1.3,sound,neutral,head,lt_goblin,monster_basic,10,Goblin Dungeon; quick; comes in groups; runs when hurt
+en_goblin_archer,Goblin Archer,ranged,basic,30,0,0,340,10,2.4,sight,neutral,blunt,lt_goblin,monster_basic,14,Goblin Dungeon; keeps its distance and runs from anyone close
+en_ooze_cube,Ooze Cube,melee,basic,80,0,4,190,11,2.0,sound,neutral,fire,lt_ooze,monster_basic,16,Goblin Dungeon; slow; splits into two Little Oozes when beaten
+en_ooze_small,Little Ooze,melee,basic,25,0,0,260,5,1.5,sound,neutral,fire,lt_ooze_small,monster_basic,4,Half of an Ooze Cube
+en_gnoll,Gnoll,melee,basic,65,4,0,340,13,1.6,sound,neutral,head,lt_gnoll,monster_basic,18,Goblin Dungeon; hunts in pairs; one circles behind you
+en_troll,Troll,melee,elite,190,8,0,260,24,2.6,sound,neutral,fire,lt_troll,monster_elite,50,Goblin Dungeon; big and slow; heals when nobody hurts it for a few seconds
+en_imp,Imp,ranged,basic,38,0,6,360,11,2.4,sight,neutral,blunt,lt_imp,monster_basic,16,Crystal Depths; throws fire from a distance
+en_geode,Geode,melee,basic,85,14,0,230,12,2.0,sound,neutral,blunt,lt_geode,monster_basic,20,Crystal Depths; bursts into a ring of shards after a hard hit
+en_stone_golem,Stone Golem,melee,elite,210,6,6,220,26,2.8,sound,neutral,flank,lt_golem,monster_elite,60,Crystal Depths; hard as rock from the front and weak from behind
+en_demon_brute,Demon Brute,melee,elite,200,8,4,290,24,2.4,sound,neutral,flank|stagger,lt_demon,monster_elite,65,Crystal Depths; charges in a straight line; a wall stuns it

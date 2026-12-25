@@ -44,12 +44,45 @@ local function toStuds(v: Projectile.Vec): Vector3
 	return Vector3.new(v.x * S, v.y * S, v.z * S)
 end
 
-local function arrowPart(): BasePart
+-- Missiles that aren't arrows: a glowing ball of fire, a crystal shard.
+local LOOKS: { [string]: { size: Vector3, color: Color3, ball: boolean?, light: number? } } = {
+	firebolt = {
+		size = Vector3.new(1, 1, 1),
+		color = Color3.fromRGB(255, 138, 48),
+		ball = true,
+		light = 12,
+	},
+	crystal_shard = { size = Vector3.new(0.35, 0.35, 1.3), color = Color3.fromRGB(110, 226, 255) },
+}
+
+local function plainPart(look: any): BasePart
+	local p = Instance.new("Part")
+	p.Name = "Missile"
+	p.Shape = if look.ball then Enum.PartType.Ball else Enum.PartType.Block
+	p.Size = look.size
+	p.Color = look.color
+	p.Material = Enum.Material.Neon
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	if look.light then
+		local l = Instance.new("PointLight")
+		l.Color, l.Range, l.Brightness, l.Shadows = look.color, look.light, 1.5, false
+		l.Parent = p
+	end
+	return p
+end
+
+local function missilePart(rowId: string): BasePart
 	if not folder then
 		local f = Instance.new("Folder")
 		f.Name = "Projectiles"
 		f.Parent = workspace
 		folder = f
+	end
+	if LOOKS[rowId] then
+		local m = plainPart(LOOKS[rowId])
+		m.Parent = folder
+		return m
 	end
 	local p = Instance.new("Part")
 	p.Name = "Arrow"
@@ -121,7 +154,7 @@ local function finish(f: Flight, stuck: boolean)
 	local part = f.part
 	if not part then
 		return
-	elseif stuck then
+	elseif stuck and part.Name == "Arrow" then
 		task.delay(8, function()
 			part:Destroy()
 		end)
@@ -137,7 +170,7 @@ function ProjectileService.step(now: number, dt: number)
 	while i <= #flights do
 		local f = flights[i]
 		if not f.part then
-			local part = arrowPart()
+			local part = missilePart(f.p.row.id)
 			local v = f.p.vel
 			place(part, toStuds(f.p.pos), Vector3.new(v.x, v.y, v.z))
 			f.part = part
@@ -164,8 +197,9 @@ function ProjectileService.step(now: number, dt: number)
 				elseif target and not target.fighter.dead then
 					local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 					local look = if tRoot then tRoot.CFrame.LookVector else Vector3.zAxis
+					local mult = if target.takenFrom then target.takenFrom(target, a) else 1
 					local result = Projectile.resolveHit(Db.combat, f.p, f.shooter.fighter, target.fighter, {
-						weaponDamage = f.damage,
+						weaponDamage = f.damage * mult,
 						zone = Combatants.zoneOf(hit.Instance),
 						inFront = Projectile.inFront(Db.combat, f.p, { x = look.X, y = look.Y, z = look.Z }),
 						now = now,

@@ -28,3 +28,15 @@ bulwark_cleave,bulwark,heavy,1000,250,1000,0,0,1.00,0
 bulwark_charge,bulwark,heavy,1000,900,1100,0,0,1.10,600
 abbess_sweep,abbess,heavy,700,250,900,0,0,1.00,0
 abbess_slam,abbess,heavy,1200,200,1300,0,0,1.60,400
+goblin_stab,goblin,heavy,380,140,420,0,0,1.00,0
+goblin_shot,goblin_archer,heavy,850,100,500,0,0,1.00,0
+goblin_volley,goblin_archer,heavy,1050,300,600,0,0,0.50,0
+ooze_bump,ooze_cube,heavy,600,220,700,0,0,1.00,0
+gnoll_slash,gnoll,heavy,460,170,480,0,0,1.00,0
+troll_club,troll,heavy,950,220,1000,0,0,1.00,500
+imp_throw,imp,heavy,800,100,600,0,0,1.00,0
+geode_bite,geode,heavy,550,180,650,0,0,1.00,0
+geode_burst,geode,heavy,700,120,900,0,0,0.60,0
+golem_pound,stone_golem,heavy,1050,240,1300,0,0,1.00,600
+demon_fists,demon_brute,heavy,650,220,750,0,0,1.00,0
+demon_charge,demon_brute,heavy,800,900,700,0,0,1.10,600

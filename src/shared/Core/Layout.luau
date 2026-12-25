@@ -12,7 +12,7 @@ local Rng = require("./Rng")
 
 local Layout = {}
 
-export type Kind = "spawn" | "combat" | "loot" | "shrine" | "corridor" | "lift" | "rope"
+export type Kind = "spawn" | "combat" | "loot" | "shrine" | "corridor" | "lift" | "rope" | "stairs"
 
 export type Pack = { x: number, z: number, enemy: string, count: number }
 export type Chest = { x: number, z: number, yaw: number, large: boolean } -- yaw in radians, front faces the room
@@ -65,6 +65,8 @@ export type Params = {
 	height: number,
 	players: number, -- 1 to 4
 	rules: Rules,
+	noLift: boolean?, -- floors below the first have no Lift
+	stairs: boolean?, -- a stairwell down to the next floor, as far from the entrances as the map allows
 	weights: { [string]: number }?, -- overrides the weight column of layout_kinds.csv
 }
 
@@ -424,7 +426,12 @@ local function assignKinds(rng: Rng.Rng, layout: Layout, params: Params, toSpawn
 			table.insert(layout.exits, best)
 		end
 	end
-	placeExit("lift", true)
+	if params.stairs then
+		placeExit("stairs", true)
+	end
+	if not params.noLift then
+		placeExit("lift", true)
+	end
 	for _ = 1, math.max(1, math.round(layout.width * layout.height / 16 * p.ropes_per_16_cells)) do
 		placeExit("rope", false)
 	end
@@ -440,7 +447,13 @@ local function assignKinds(rng: Rng.Rng, layout: Layout, params: Params, toSpawn
 			for k, kind in rules.kindOrder do
 				local row = rules.kinds[kind]
 				local w = (params.weights and params.weights[kind]) or row.weight
-				if kind == "spawn" or kind == "lift" or kind == "rope" or r.w * r.d > row.max_cells then
+				if
+					kind == "spawn"
+					or kind == "lift"
+					or kind == "rope"
+					or kind == "stairs"
+					or r.w * r.d > row.max_cells
+				then
 					w = 0
 				elseif doorCount[i] == 1 then
 					if kind == "corridor" then

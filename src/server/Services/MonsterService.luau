@@ -11,6 +11,7 @@ local Combat = require(Shared.Core.Combat)
 local Hollowed = require(Shared.Core.Hollowed)
 local Lampwraith = require(Shared.Core.Lampwraith)
 local Bonewright = require(Shared.Core.Bonewright)
+local Creature = require(Shared.Core.Creature)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Combatants = require(script.Parent.Combatants)
@@ -25,7 +26,7 @@ local Effects = require(Shared.Core.Effects)
 type Monster = {
 	model: Model,
 	row: any,
-	kind: string, -- "hollowed" | "lampwraith" | "bonewright"
+	kind: string, -- "hollowed" | "lampwraith" | "bonewright" (every archer and thrower) | "creature" (Core/Creature)
 	brain: any,
 	combatant: Combatants.Combatant,
 	lastAttack: number,
@@ -35,15 +36,73 @@ type Monster = {
 	home: Vector3, -- where it spawned; idle wandering stays in sight of it (its own room)
 	roomCentre: Vector3?, -- its room's floor box, when the map says (Greybox); idle wandering stays inside
 	roomHalf: Vector3?,
+	chargeTo: Vector3?, -- Demon Brute: where the charge under way is heading
+	thoughtAt: number,
+	layer: number, -- the floor it lives on
 }
 
-local KIND = { en_lampwraith = "lampwraith", en_bonewright = "bonewright" }
+local KIND = {
+	en_lampwraith = "lampwraith",
+	en_bonewright = "bonewright",
+	en_goblin_archer = "bonewright",
+	en_imp = "bonewright",
+	en_goblin = "creature",
+	en_ooze_cube = "creature",
+	en_ooze_small = "creature",
+	en_gnoll = "creature",
+	en_troll = "creature",
+	en_demon_brute = "creature",
+	en_stone_golem = "creature",
+	en_geode = "creature",
+}
+-- Which of Core/Creature's habits each one has.
+local HABIT: { [string]: Creature.Kind } = {
+	en_goblin = "goblin",
+	en_gnoll = "gnoll",
+	en_troll = "troll",
+	en_demon_brute = "demon",
+	en_stone_golem = "golem",
+	en_geode = "geode",
+}
 local function kindOf(row: any): string
 	return (KIND :: { [string]: string })[row.id] or "hollowed"
 end
 
--- Attack rows (attacks.csv families) for monsters that share the walker's brain but not its swing.
-local FAMILY: { [string]: string } = { en_werewolf = "werewolf", en_vampire = "vampire" }
+-- Each monster's everyday attack (attacks.csv).
+local ATTACK: { [string]: string } = {
+	en_werewolf = "werewolf_claws",
+	en_vampire = "vampire_claws",
+	en_goblin = "goblin_stab",
+	en_ooze_cube = "ooze_bump",
+	en_ooze_small = "ooze_bump",
+	en_gnoll = "gnoll_slash",
+	en_troll = "troll_club",
+	en_demon_brute = "demon_fists",
+	en_stone_golem = "golem_pound",
+	en_geode = "geode_bite",
+}
+-- Shooters: the attack and the projectile (projectiles.csv) for one shot and for a volley.
+type Shots = { shot: string, volley: string, missile: string, volleyMissile: string }
+local ARCHER: Shots = {
+	shot = "bonewright_shot",
+	volley = "bonewright_volley",
+	missile = "arrow",
+	volleyMissile = "volley_arrow",
+}
+local SHOTS: { [string]: Shots } = {
+	en_goblin_archer = {
+		shot = "goblin_shot",
+		volley = "goblin_volley",
+		missile = "arrow",
+		volleyMissile = "volley_arrow",
+	},
+	en_imp = {
+		shot = "imp_throw",
+		volley = "imp_throw",
+		missile = "firebolt",
+		volleyMissile = "firebolt",
+	},
+}
 local DRAIN = 0.5 -- share of a landed hit's damage a vampire heals
 
 local MonsterService = {}
@@ -102,7 +161,7 @@ local function buildModel(row: any): Model
 	end
 	model.Name = row.name
 	model:SetAttribute("Monster", row.id)
-	if row.id == "en_bonewright" then
+	if row.id == "en_bonewright" or row.id == "en_goblin_archer" then
 		local hand = model:FindFirstChild("LeftHand") or model:FindFirstChild("Left Arm")
 		if hand and hand:IsA("BasePart") then
 			addBow(model, hand)
@@ -136,7 +195,15 @@ local function buildModel(row: any): Model
 	return model
 end
 
-local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: Vector3?)
+-- `second`: every other one of a pack (Core/Creature: the gnoll that circles).
+local function spawnOne(
+	row: any,
+	at: Vector3,
+	roomCentre: Vector3?,
+	roomHalf: Vector3?,
+	layer: number,
+	second: boolean?
+)
 	local model = buildModel(row)
 	model:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
 	model.Parent = workspace
@@ -151,12 +218,14 @@ local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: V
 	)
 	if table.find(string.split(row.weakness, "|"), "head") then
 		fighter.zoneMult = { head = 2 }
+	elseif row.id == "en_ooze_cube" or row.id == "en_ooze_small" then
+		fighter.zoneMult = { head = 1 } -- one lump of jelly: no head to aim for
 	end
 	local m: Monster
 	local c: Combatants.Combatant = {
 		model = model,
 		fighter = fighter,
-		weaponFamily = FAMILY[row.id] or kindOf(row),
+		weaponFamily = kindOf(row),
 		weaponDamage = row.damage,
 		reachStuds = Db.ai.lunge_range_m * S + 2,
 		player = nil,
@@ -170,10 +239,19 @@ local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: V
 			LootService.dropBody(
 				row.name,
 				pos,
-				LootService.rollContainer(row.loot_table, row.source_tier),
+				LootService.rollContainer(row.loot_table, row.source_tier, layer),
 				model
 			)
+			local room, half = roomCentre, roomHalf
 			model:Destroy() -- the corpse copy replaces it
+			if row.id == "en_ooze_cube" then
+				-- a moment later, or the swing that split it would beat both halves too
+				task.delay(0.5, function()
+					for _, x in { -2, 2 } do
+						spawnOne(Db.enemies.en_ooze_small, pos + Vector3.new(x, -2.5, 0), room, half, layer)
+					end
+				end)
+			end
 		end,
 	}
 	local kind = kindOf(row)
@@ -191,8 +269,11 @@ local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: V
 			for other in monsters do
 				table.insert(skip, other)
 			end
-			local volley = self.fighter.attack ~= nil and self.fighter.attack.id == "bonewright_volley"
-			local rowId = if volley then "volley_arrow" else "arrow"
+			local shots = SHOTS[row.id] or ARCHER
+			local volley = self.fighter.attack ~= nil
+				and self.fighter.attack.id == shots.volley
+				and shots.volley ~= shots.shot
+			local rowId = if volley then shots.volleyMissile else shots.missile
 			local dir = ProjectileService.aim(rowId, from, tRoot.Position)
 			local n = if volley then Db.ai.bonewright_volley_arrows else 1
 			for i = 1, n do
@@ -217,6 +298,33 @@ local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: V
 			end
 		end
 	end
+	if row.id == "en_stone_golem" then
+		c.takenFrom = function(_self, from)
+			local look = root.CFrame.LookVector
+			return Creature.stoneMult(
+				Db.ai,
+				{ x = look.X, y = 0, z = look.Z },
+				toMetres(root.Position),
+				toMetres(from)
+			)
+		end
+	elseif row.id == "en_geode" then
+		-- the burst throws shards all round instead of striking
+		c.onActive = function(self, _now)
+			if not (self.fighter.attack and self.fighter.attack.id == "geode_burst") then
+				return
+			end
+			local skip: { Instance } = {}
+			for other in monsters do
+				table.insert(skip, other)
+			end
+			for i = 1, Db.ai.geode_shards do
+				local a = i / Db.ai.geode_shards * 2 * math.pi
+				local dir = Vector3.new(math.cos(a), 0.05, math.sin(a))
+				ProjectileService.fire(self, "crystal_shard", root.Position + dir, dir, row.damage, skip)
+			end
+		end
+	end
 	if row.id == "en_vampire" then
 		c.onHit = function(self, _target, result)
 			if result == "hit" and not self.fighter.dead then
@@ -228,6 +336,7 @@ local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: V
 	local brain: any = if kind == "lampwraith"
 		then Lampwraith.new(toMetres(at), seed)
 		elseif kind == "bonewright" then Bonewright.new(toMetres(at), seed, row)
+		elseif kind == "creature" then Creature.new(HABIT[row.id] or "plain", toMetres(at), seed, second)
 		else Hollowed.new(toMetres(at), seed)
 	m = {
 		model = model,
@@ -242,13 +351,25 @@ local function spawnOne(row: any, at: Vector3, roomCentre: Vector3?, roomHalf: V
 		home = at,
 		roomCentre = roomCentre,
 		roomHalf = roomHalf,
+		chargeTo = nil :: Vector3?,
+		thoughtAt = time(),
+		layer = layer,
 	}
 	monsters[model] = m
 	Combatants.add(c)
 end
 
+-- A floor's monsters appear when its first visitor does; until then their spawn points wait here.
+local awake: { [number]: boolean } = { true }
+local asleep: { Instance } = {}
+
 local function addSpawn(inst: Instance)
 	if not inst:IsA("BasePart") then
+		return
+	end
+	local layer = (inst:GetAttribute("Layer") :: number?) or 1
+	if not awake[layer] then
+		table.insert(asleep, inst)
 		return
 	end
 	local row = Db.enemies[(inst:GetAttribute("Enemy") :: string?) or "en_hollowed"]
@@ -261,8 +382,22 @@ local function addSpawn(inst: Instance)
 			row,
 			inst.Position + offset,
 			inst:GetAttribute("RoomCentre") :: Vector3?,
-			inst:GetAttribute("RoomHalf") :: Vector3?
+			inst:GetAttribute("RoomHalf") :: Vector3?,
+			layer,
+			i % 2 == 0
 		)
+	end
+end
+
+function MonsterService.wake(layer: number)
+	if awake[layer] then
+		return
+	end
+	awake[layer] = true
+	local waiting = asleep
+	asleep = {}
+	for _, inst in waiting do
+		task.spawn(addSpawn, inst) -- those of floors still asleep go back to waiting
 	end
 end
 
@@ -273,7 +408,12 @@ local function nearbyPlayers(): { Hollowed.Target }
 		if c.player and not c.fighter.dead then
 			local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				table.insert(out, { id = c.model, pos = toMetres(root.Position) })
+				local look = root.CFrame.LookVector
+				table.insert(out, {
+					id = c.model,
+					pos = toMetres(root.Position),
+					facing = { x = look.X, y = 0, z = look.Z },
+				})
 			end
 		end
 	end
@@ -412,6 +552,31 @@ local function arriving(character: any): boolean
 	return at ~= nil and time() - at < Db.ai.arrival_grace_s
 end
 
+-- A Demon Brute's charge: it stands while it winds up, then runs in a straight line. A wall stuns it.
+local function charge(m: Monster, root: BasePart, hum: Humanoid, now: number): boolean
+	local to = m.chargeTo
+	local f = m.combatant.fighter
+	if not to then
+		return false
+	elseif f.phase == "windup" then
+		hum:MoveTo(root.Position)
+		return false
+	elseif f.phase ~= "active" then
+		m.chargeTo = nil
+		return false
+	end
+	local way = Vector3.new(to.X - root.Position.X, 0, to.Z - root.Position.Z)
+	if way.Magnitude > 1 and walled(root.Position, root.Position + way.Unit * 5) then
+		m.chargeTo = nil
+		Combat.stagger(f, Db.combat, Db.ai.demon_stun_s * 1000, now * 1000)
+		Noise.emit(root.Position, Db.ai.hit_noise_m, m.model)
+		hum:MoveTo(root.Position)
+		return false
+	end
+	hum:MoveTo(to)
+	return true
+end
+
 function MonsterService.think(now: number)
 	local allNoises = {}
 	for _, n in Noise.recentMetres() do
@@ -434,10 +599,16 @@ function MonsterService.think(now: number)
 		table.insert(ignore, arrows)
 	end
 	wallRay.FilterDescendantsInstances = ignore
+	local visited: { [number]: boolean } = {}
+	for _, c in Combatants.all() do
+		if c.player then
+			visited[(c.player:GetAttribute("Floor") :: number?) or 1] = true
+		end
+	end
 	for model, m in monsters do
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local hum = model:FindFirstChildOfClass("Humanoid")
-		if root and hum and not m.combatant.fighter.dead then
+		if visited[m.layer] and root and hum and not m.combatant.fighter.dead then
 			local pos = toMetres(root.Position)
 			local noises = heardBy(root, allNoises)
 			local players = seenBy(root, allPlayers)
@@ -536,9 +707,25 @@ function MonsterService.think(now: number)
 						model
 					)
 				end
+			elseif m.kind == "creature" then
+				local f = m.combatant.fighter
+				intent = Creature.step(
+					m.brain,
+					Db.ai,
+					now,
+					pos,
+					noises,
+					players :: any,
+					f.health / f.maxHealth,
+					f.phase ~= "idle"
+				)
+				if intent.heal > 0 then
+					f.health = math.min(f.maxHealth, f.health + intent.heal * (now - m.thoughtAt))
+				end
 			else
 				intent = Hollowed.step(m.brain, Db.ai, now, pos, noises, players)
 			end
+			m.thoughtAt = now
 			-- idle wandering never leaves the room it spawned in (no drifting into entrance rooms)
 			if intent.moveTo and intent.state == "wander" then
 				local to = toStuds(intent.moveTo)
@@ -561,20 +748,30 @@ function MonsterService.think(now: number)
 				hum:MoveTo(root.Position)
 			end
 			local f = m.combatant.fighter
-			if m.aimAt and f.phase == "windup" and not intent.moveTo then
+			local charging = charge(m, root, hum, now)
+			if m.aimAt and f.phase == "windup" and not intent.moveTo and not m.chargeTo then
 				turnTo(root, m.aimAt) -- a standing archer keeps facing its target while it draws
 			end
 			hum.WalkSpeed = (m.row.move_speed / 100 * S)
 				* (if intent.state == "wander" then 0.5 else 1)
 				* Effects.modifiers(m.combatant.statuses or {}, now * 1000).speed
+				* (if charging then Db.ai.demon_charge_speed else 1)
 			-- the archer's brain spaces its own shots
-			local rested = m.kind == "bonewright" or now - m.lastAttack >= m.row.attack_interval_s
+			local rested = m.kind == "bonewright"
+				or (intent.attackId ~= nil and m.kind == "creature")
+				or now - m.lastAttack >= m.row.attack_interval_s
 			if intent.attack and f.phase == "idle" and rested then
 				turnTo(root, intent.attack :: Model)
-				local attackId = intent.attackId or "hollowed_swipe"
+				local attackId = intent.attackId or ATTACK[m.row.id] or "hollowed_swipe"
+				local shots = SHOTS[m.row.id]
+				if shots then -- the archer's brain names its own two attacks
+					attackId = if attackId == ARCHER.volley then shots.volley else shots.shot
+				end
+				m.combatant.ranged = m.kind == "bonewright" or attackId == "geode_burst"
 				if Combatants.attackWith(m.combatant, attackId, "overhead", now * 1000) then
 					m.lastAttack = now
 					m.aimAt = intent.attack :: Model
+					m.chargeTo = if intent.chargeTo then toStuds(intent.chargeTo) else nil
 				end
 			end
 		end

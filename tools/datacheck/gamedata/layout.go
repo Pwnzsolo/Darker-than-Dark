@@ -40,7 +40,7 @@ var requiredLayoutRules = []string{
 	"packs_per_extra_cell", "chests_per_extra_cell", "wall_inset", "monster_offset",
 }
 
-var layoutKinds = []string{"spawn", "lift", "rope", "combat", "loot", "shrine", "corridor"}
+var layoutKinds = []string{"spawn", "lift", "rope", "stairs", "combat", "loot", "shrine", "corridor"}
 
 // Validate checks references and that generated rooms cannot break the generator's guarantees.
 func (l *LayoutData) Validate() []string {

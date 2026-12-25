@@ -139,6 +139,12 @@ for name, art in ids do
 			j.Parent = child
 		end
 	end
+	if not parts.LowerTorso then -- a body in one piece (the Ooze Cube) hangs straight from the root
+		local j = Instance.new("Motor6D")
+		j.Name, j.Part0, j.Part1 = "Root", root, parts.Head
+		j.C0 = CF.new(at.Head - at.HumanoidRootPart)
+		j.Parent = parts.Head
+	end
 	local hum = Instance.new("Humanoid")
 	hum.RigType = roblox.Enum.HumanoidRigType.R15
 	hum.AutomaticScalingEnabled = false
