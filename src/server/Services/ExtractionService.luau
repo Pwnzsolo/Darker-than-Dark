@@ -23,8 +23,6 @@ local function sound(parent: Instance, s: any, maxDistance: number)
 	end)
 end
 local RaidPlayers = require(script.Parent.RaidPlayers)
-local FloorService = require(script.Parent.FloorService)
-local Floors = require(Shared.Floors)
 
 type Site = { part: BasePart, point: Extraction.Point, prompt: ProximityPrompt, kind: string }
 
@@ -33,7 +31,15 @@ local sites: { Site } = {}
 local raidStart = 0
 local lastHp: { [any]: number } = {}
 
-local PROMPT = { lift = "Call the lift", rope_climb = "Climb" }
+local PROMPT = { lift = "Call the lift", rope_climb = "Climb out" }
+-- What Extraction.use says no with, for the player.
+local WHY: { [string]: string } = {
+	["too heavy"] = "You carry too much to climb. Drop something first.",
+	climbing = "Someone is on the rope.",
+	cooldown = "Not ready yet. Wait a moment.",
+	called = "The lift is on its way.",
+	boarding = "The lift is here. Stay on the platform.",
+}
 
 local function insideOf(part: BasePart): { RaidPlayers.RaidPlayer }
 	local out = {}
@@ -70,11 +76,7 @@ local function add(part: Instance)
 	local point = Extraction.new(row, raidStart + ((part:GetAttribute("OpensAt") :: number?) or 0))
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = PROMPT[kind] or "Use"
-	pp.ObjectText = if kind == "lift" then "Lift" else "Rope"
-	local layer = (part:GetAttribute("Layer") :: number?) or 1
-	if kind == "rope_climb" and layer > 1 then
-		pp.ObjectText = "Rope up to " .. Floors[layer - 1].name
-	end
+	pp.ObjectText = if kind == "lift" then "Lift" else "Escape rope"
 	pp.HoldDuration = 1
 	pp.KeyboardKeyCode = Enum.KeyCode.G -- F is for loot; bodies on the platform must not steal the prompt
 	pp.GamepadKeyCode = Enum.KeyCode.ButtonY
@@ -101,7 +103,7 @@ local function add(part: Instance)
 		local carry = if rp.combatant then (rp.combatant.model:GetAttribute("CarryKg") :: number?) or 0 else 0
 		local ok, why = Extraction.use(point, rp, carry, time())
 		if not ok then
-			RaidPlayers.notify(player, "Can't: " .. tostring(why))
+			RaidPlayers.notify(player, WHY[why or ""] or "Not yet.")
 		elseif kind == "rope_climb" then
 			lastHp[rp] = nil -- hurt since the last climb is no reason to fall off this one
 		elseif kind == "lift" then
@@ -113,6 +115,12 @@ local function add(part: Instance)
 		end
 	end)
 	table.insert(sites, site)
+	part.Destroying:Connect(function() -- a new dungeon is being built
+		local i = table.find(sites, site)
+		if i then
+			table.remove(sites, i)
+		end
+	end)
 end
 
 local function summary(items: { any }): string
@@ -192,12 +200,7 @@ function ExtractionService.step(now: number)
 		local events = Extraction.step(site.point, inside, now)
 		for _, ev in events do
 			if ev.kind == "extracted" then
-				local layer = (site.part:GetAttribute("Layer") :: number?) or 1
 				for _, rp in ev.players or {} do
-					if layer > 1 then -- a rope on a lower floor only leads up one
-						FloorService.travel(rp, layer - 1, true)
-						continue
-					end
 					local items = RaidPlayers.extract(rp)
 					RaidPlayers.notify(rp.player, summary(items))
 					print(string.format("[Lewter] %s extracted (%d items)", rp.player.Name, #items))

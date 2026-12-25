@@ -128,7 +128,10 @@ function TouchControls.start(toggles: { inventory: () -> (), view: () -> () })
 	-- A chest at your feet puts its prompt behind the hotbar, which would take the tap: lift prompts above it.
 	ProximityPromptService.PromptShown:Connect(function(prompt)
 		if Screen.touch() and Screen.small() then
-			prompt.UIOffset = Vector2.new(0, 90)
+			-- a door has two prompts, one above the other: keep their distance
+			local own = (prompt:GetAttribute("OwnOffset") :: number?) or prompt.UIOffset.Y
+			prompt:SetAttribute("OwnOffset", own)
+			prompt.UIOffset = Vector2.new(0, own + 90)
 		end
 	end)
 

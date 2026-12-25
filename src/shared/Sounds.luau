@@ -18,5 +18,7 @@ return table.freeze({
 	}),
 	fire = { id = "rbxassetid://121113514638190", volume = 0.25 },
 	liftChains = { id = "rbxassetid://9113755343", volume = 0.8 },
+	door = { id = "rbxassetid://9119634013", volume = 0.35 },
+	lock = { id = "rbxassetid://9113763639", volume = 0.5 },
 	liftBell = { id = "rbxassetid://87058958593472", volume = 1 },
 })

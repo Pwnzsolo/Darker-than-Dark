@@ -117,11 +117,14 @@ func (d *Data) validateTown() []string {
 	}
 	for _, k := range []string{
 		"restock_s", "repair_share", "refit_share", "add_affix_share", "improve_share", "improve_steps",
-		"party_max", "invite_s", "ready_check_s",
+		"party_max", "invite_s", "ready_check_s", "raid_parties", "queue_wait_s",
 	} {
 		if rules[k] <= 0 {
 			bad("town_rules: %s must be present and positive", k)
 		}
+	}
+	if rules["raid_parties"] > 4 {
+		bad("town_rules: raid_parties can't be above 4, a map has four corners")
 	}
 	for f, cut := range bestCut {
 		if rules["refit_share"] < cut {

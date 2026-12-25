@@ -576,6 +576,9 @@ function Lights.place(
 		end
 	end
 	m:PivotTo(cf)
+	if BURNS[kind] then
+		CollectionService:AddTag(m, "LightFixture") -- players can put it out and light it (LightService)
+	end
 	m.Parent = parent
 	return m
 end

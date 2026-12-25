@@ -111,3 +111,16 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 **How:** floors stand 1,600 studs apart, so only one streams in at a time. A floor's monsters appear when its first visitor arrives and rest while nobody is there. The player attribute `Floor` drives the light, the fade and the monsters.
 **Habits (Lead, open to change):** goblins run once when badly hurt; the second gnoll of a pair circles behind; ooze cubes split in two; trolls heal when left alone 4 s; imps throw fire; geodes burst into shards after a hard hit; stone golems take 40% from the front and 140% from elsewhere; demon brutes charge and are stunned by walls. Numbers are in `Data/Enemies` and `Data/Combat`.
 **Status:** Accepted (Creative Director asked for the floors on 2026-12-24 and for the stairs on 2026-12-25)
+
+## D-041 · Floors made for ambushes: corner starts, doors, lamps, escape ropes and a queue (2026-12-25)
+**Asked by Michael:** an escape rope on every floor, a good distance from the stairs down; doors in every doorway that open and close, with a few seconds to lock or unlock; lamps players can put out to set up ambushes; floors big enough that parties are safe from each other unless they cross paths; parties of up to 4, each starting in its own corner; and a queue for the dungeon like Dark and Darker's.
+**Decision:**
+- **Floors** are 8 by 8 cells (about 48 rooms). Up to four parties, one per corner. The stairs down bring a party to its own corner of the next floor. Stairs only go down.
+- **Escape ropes:** two on every floor, and every one leaves the raid. At least 3 rooms from the stairs, usually 4 or more. The Lift stays on floor 1. Replaces the part of D-040 where ropes on floors 2 and 3 led up one floor.
+- **Doors:** F opens and closes, holding G for 3 s locks or unlocks. Anyone can do either from either side. A closed door blocks sight, bodies and arrows. Monsters can't open, unlock or break doors, so a closed door keeps them out (Michael, 2026-12-25).
+- **Lamps:** look at one and press F to put it out, hold to light it again. Glowing crystals and mushrooms can't be put out.
+- **Parties** hold up to 4, replacing the 3 of D-008. Party members can't hurt each other. Names are hidden in the dungeon, except your own party's.
+- **Queue:** from the raid gate or the party window. A party gets a ready check first. The raid starts when four parties wait, or 25 s after the first one.
+**Limit:** one raid at a time per server, with a new dungeon built once the last player is out. Matching players across servers needs reserved servers, which only work in a published game; the header of `Services/MatchService.luau` says where that goes.
+**Numbers:** `Data/World/layout_rules.csv`, `Data/Town/town_rules.csv`, `Data/Raid/extractions.csv`, `Data/Enemies/ai_rules.csv` and the Door and Light values in `Config`.
+**Status:** Accepted (Creative Director asked for the features; the numbers and details are the Lead's and open to change)

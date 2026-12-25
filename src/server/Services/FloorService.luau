@@ -1,8 +1,9 @@
 --!strict
--- Moving between the raid's floors (K-27). Walk to the bottom of a stairwell (tag "StairsDown") to come out at one
--- of the next floor's entrances; a rope climbed on a lower floor leads back up to the top of those stairs
--- (ExtractionService). The player attribute Floor says where someone is; the client fades and relights by it
--- (client/Ambience). A floor's monsters wake when its first visitor arrives.
+-- Moving between the raid's floors (K-27). Walk to the bottom of a stairwell (tag "StairsDown") to come out at
+-- your party's own corner of the next floor, so parties that go down one after another don't land on each other. There
+-- is no way back up: ropes on every floor lead out of the raid (ExtractionService). The player attribute Floor says
+-- where someone is; the client fades and relights by it (client/Ambience). A floor's monsters wake when its first
+-- visitor arrives.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,19 +16,18 @@ local FloorService = {}
 local FADE_S = 0.35 -- the client's screen is dark by then
 local moving: { [RaidPlayers.RaidPlayer]: boolean } = {}
 
-local function spot(tag: string, layer: number): BasePart?
-	local found: { BasePart } = {}
-	for _, p in CollectionService:GetTagged(tag) do
-		if p:IsA("BasePart") and p:GetAttribute("Layer") == layer then
-			table.insert(found, p)
+local function arrival(layer: number, corner: number): BasePart?
+	for _, p in CollectionService:GetTagged("Arrival") do
+		if p:IsA("BasePart") and p:GetAttribute("Layer") == layer and p:GetAttribute("Corner") == corner then
+			return p
 		end
 	end
-	return if #found > 0 then found[math.random(#found)] else nil
+	return nil
 end
 
--- Take a living player to `layer`: down comes out at an entrance, up at the top of the stairs.
-function FloorService.travel(rp: RaidPlayers.RaidPlayer, layer: number, up: boolean?): boolean
-	local to = spot(if up then "StairTop" else "Arrival", layer)
+-- Take a living player down to `layer`.
+function FloorService.travel(rp: RaidPlayers.RaidPlayer, layer: number): boolean
+	local to = arrival(layer, rp.corner)
 	local c = rp.combatant
 	if not to or not c or moving[rp] then
 		return false
@@ -72,8 +72,9 @@ function FloorService.start()
 	RaidPlayers.onEnter = function(rp)
 		moving[rp] = nil
 		rp.player:SetAttribute("Floor", 1)
+		MonsterService.wake(1)
 		if Config.Layer > 1 then -- testing a lower floor
-			task.delay(1, FloorService.travel, rp, Config.Layer, false)
+			task.delay(1, FloorService.travel, rp, Config.Layer)
 		end
 	end
 end

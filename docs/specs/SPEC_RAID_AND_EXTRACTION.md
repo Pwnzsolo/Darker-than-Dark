@@ -31,7 +31,7 @@ min  0      6        10      14            18   20      22   24   26     28
 | Type | How | Trade-off | Counter-play |
 |---|---|---|---|
 | **Lift** | Call (30 s arrival, loud on every layer above), 10 s to board, carries 4 with full packs. 3 min cooldown after use. | Safest for heavy loot, but announces you | Third parties hear the chains and come to contest |
-| **Rope Climb** | 12 s climb, one player at a time, damage interrupts, cannot climb carrying > 30 kg. On layer 1 it leads out; on layers 2–3 it leads up one layer. Opens at 6 min. | Quiet and fast for light packs | Teams split up; the last climber is exposed. Weight forces "what do I leave behind?" |
+| **Rope Climb** | 12 s climb, one player at a time, damage interrupts, cannot climb carrying > 30 kg. Leads out of the raid from every layer (D-041). Opens at 6 min. | Quiet and fast for light packs | Teams split up; the last climber is exposed. Weight forces "what do I leave behind?" |
 | **Sealed Gate** | Consumes a Sealed Gate Key (rare loot, also worth 250 gold); silent; gate open 10 s for the team | Instant and safe | Keys are the decision: use it or sell it? |
 | **Last Light** | At 26:00 one of three beacons on layer 1 lights. Everyone within 8 m when the 20 s channel completes extracts. Channel pauses when nobody is inside. | The last way out, shared by everyone | Fight for the circle or wait for others to thin out |
 

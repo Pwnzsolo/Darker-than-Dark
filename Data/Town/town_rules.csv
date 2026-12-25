@@ -8,3 +8,5 @@ improve_steps,4,steps,Steps from the lowest to the highest roll of an affix
 party_max,4,players,Most players in a party
 invite_s,60,s,A party invite lasts this long
 ready_check_s,30,s,Everyone must answer a ready check within this time
+raid_parties,4,parties,Most parties in one raid: one for each corner of the map
+queue_wait_s,25,s,A raid starts with the parties it has once the first one has waited this long

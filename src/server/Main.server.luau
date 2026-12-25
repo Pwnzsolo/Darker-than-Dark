@@ -6,6 +6,7 @@
 local RunService = game:GetService("RunService")
 
 local Services = script.Parent:WaitForChild("Services")
+local Net = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net)
 local Greybox = require(script.Parent:WaitForChild("Greybox"))
 local TownSquare = require(script.Parent:WaitForChild("TownSquare"))
 local Combatants = require(Services.Combatants)
@@ -17,22 +18,47 @@ local MonsterService = require(Services.MonsterService)
 local FloorService = require(Services.FloorService)
 local InventoryService = require(Services.InventoryService)
 local ProjectileService = require(Services.ProjectileService)
+local DoorService = require(Services.DoorService)
+local LightService = require(Services.LightService)
+local MatchService = require(Services.MatchService)
 
+Greybox.light()
 if workspace:GetAttribute("BuildGreybox") ~= false and not workspace:FindFirstChild("Map") then
 	Greybox.build()
 end
 
 TownSquare.build()
-TownSquare.onEnterRaid = RaidPlayers.enterRaid
-TownSquare.onStall = RaidPlayers.stall
+TownSquare.onEnterRaid = MatchService.gate
+TownSquare.onStall = function(player, id)
+	if id == "party" then
+		MatchService.openBoard(player)
+	else
+		RaidPlayers.stall(player, id)
+	end
+end
+MatchService.onNewDungeon = function()
+	MonsterService.reset()
+	LootService.reset()
+	Greybox.build(true)
+end
 
 LootService.start()
+DoorService.start()
+LightService.start()
 ExtractionService.start()
 AbilityService.start()
 FloorService.start()
 RaidPlayers.start()
 MonsterService.start()
 InventoryService.start()
+MatchService.start()
+
+-- a tap on a touch screen, straight on a door or a lamp
+Net.get("Tapped").OnServerEvent:Connect(function(player, inst)
+	if typeof(inst) == "Instance" and not DoorService.tapped(player, inst) then
+		LightService.tapped(player, inst)
+	end
+end)
 
 local function simulate(dt: number)
 	local now = time()

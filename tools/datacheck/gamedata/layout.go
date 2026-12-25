@@ -36,7 +36,7 @@ func LoadLayout(dir string) (*LayoutData, error) {
 var requiredLayoutRules = []string{
 	"cell_studs", "door_width", "door_width_narrow", "door_width_wide", "narrow_door_chance", "door_jitter",
 	"extra_door_chance", "halls_2x2_per_16_cells", "halls_2x1_per_16_cells", "ropes_per_16_cells",
-	"spawn_hops_preferred", "spawn_hops_min", "exit_hops_from_spawn", "dead_end_loot_mult", "max_monsters", "near_spawn_packs",
+	"exit_hops_from_spawn", "exit_cells_from_stairs", "dead_end_loot_mult", "max_monsters", "near_spawn_packs",
 	"packs_per_extra_cell", "chests_per_extra_cell", "wall_inset", "monster_offset",
 }
 
@@ -63,10 +63,6 @@ func (l *LayoutData) Validate() []string {
 		}
 	}
 	if !missing {
-		// The four corner rooms are only guaranteed to be 2 apart.
-		if p["spawn_hops_min"] != 2 || p["spawn_hops_preferred"] < 2 {
-			bad("layout_rules: spawn_hops_min must be 2 and spawn_hops_preferred at least 2")
-		}
 		for _, k := range []string{"narrow_door_chance", "extra_door_chance"} {
 			if p[k] > 1 {
 				bad("layout_rules: %s is a chance, want 0 to 1", k)

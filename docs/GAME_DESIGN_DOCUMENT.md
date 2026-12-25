@@ -39,7 +39,7 @@ Lanternhold (hub)            Raid (20–30 min)                     Outcome
 ```
 
 ## 5. Raid structure
-- **Players:** up to 18 per raid (6 trios). Solo, duo, trio queues kept separate ⚑.
+- **Players:** up to 16 per raid: four parties of up to 4, each starting in its own corner (D-041).
 - **Layers:** each map has 3 vertical layers. Deeper = darker, richer, deadlier. Going down is easy (drops, collapsed floors, one-way slides). Coming up is the hard part.
 - **The Rising Murk:** at fixed intervals the deepest active layer is swallowed. Being in the Murk drains health and lures stronger monsters. This pushes survivors upward toward each other and toward the extractions. Late raid = tense convergence.
 - **Extraction types** (all present in each map, evaluated in playtests):

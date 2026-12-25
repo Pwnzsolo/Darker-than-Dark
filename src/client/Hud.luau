@@ -22,6 +22,10 @@ local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
 local Hud = {}
+-- Windows of other modules (PartyUi): while one shows, the pointer is free and the sword stays put. Whoever shows or
+-- hides one calls Hud.windowsChanged().
+Hud.windows = {} :: { GuiObject }
+Hud.windowsChanged = function() end
 
 local Style = require(script.Parent:WaitForChild("Style"))
 local FONT = Style.FONT
@@ -185,7 +189,7 @@ function Hud.start()
 	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
 	local hint = label(
 		gui,
-		"LMB attack (hold: heavy) · RMB block · Shift sprint · C dodge · V view · F search · G lift/rope · Tab inventory",
+		"LMB attack (hold: heavy) · RMB block · Shift sprint · C dodge · V view · F use · G rope/lift/lock · Tab inventory",
 		UDim2.new(0.6, 0, 0, 18),
 		UDim2.new(0.2, 0, 1, -24)
 	)
@@ -199,7 +203,7 @@ function Hud.start()
 	Keys.watch(function()
 		local k = Keys.label
 		hint.Text = string.format(
-			"%s attack (hold: heavy) · %s block · %s sprint · %s dodge · %s view · %s search · %s lift/rope · %s inventory",
+			"%s attack (hold: heavy) · %s block · %s sprint · %s dodge · %s view · %s use · %s rope/lift/lock · %s inventory",
 			k("attack"),
 			k("block"),
 			k("sprint"),
@@ -239,6 +243,9 @@ function Hud.start()
 	modal.Parent = gui
 	local function setUi()
 		local open = lootFrame.Visible or bagFrame.Visible or controlsFrame.Visible
+		for _, w in Hud.windows do
+			open = open or w.Visible
+		end
 		player:SetAttribute("UiOpen", open)
 		modal.Visible = open
 		Tooltip.hide() -- a closed window sends no MouseLeave, so its tooltip would stay
@@ -256,6 +263,15 @@ function Hud.start()
 			ctx.Enabled = not open
 		end
 	end
+	Hud.windowsChanged = setUi
+	local function closeOthers(): boolean
+		local any = false
+		for _, w in Hud.windows do
+			any = any or w.Visible
+			w.Visible = false
+		end
+		return any
+	end
 	local function closeLoot()
 		lootFrame.Visible = false
 		openBox, openBoxPos = nil, nil
@@ -271,7 +287,7 @@ function Hud.start()
 	end
 	-- Tab (and the touch Bag button): open the bag, or close whatever is open
 	function Hud.toggleBag()
-		if bagFrame.Visible or lootFrame.Visible or controlsFrame.Visible then
+		if closeOthers() or bagFrame.Visible or lootFrame.Visible or controlsFrame.Visible then
 			closeLoot()
 			closeBag()
 			closeControls()
@@ -426,6 +442,7 @@ function Hud.start()
 	end)
 	-- Roblox keeps Esc for its own menu; opening it closes our windows, so the screen is clear after.
 	GuiService.MenuOpened:Connect(function()
+		closeOthers()
 		closeLoot()
 		closeBag()
 		closeControls()

@@ -14,6 +14,9 @@ local NAMES = {
 	"Keybinds", -- C->S (changed keys, as Keybinds.encode gives them); S->C (the same, as the server took them)
 	"AbilityUse", -- C->S (slot 1-4, or 5 for the ultimate)
 	"AbilityFx", -- S->C (character, ability id, "release" | "stance_start" | "interrupted")
+	"Tapped", -- C->S (a doorway or a light fixture, touched on the screen)
+	"PartyAction", -- C->S (action, user id | party id | yes or no)
+	"PartyState", -- S->C (Core/TownModel.partyView with names, people in town and the queue; see MatchService)
 }
 
 local Net = {}

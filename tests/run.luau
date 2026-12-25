@@ -30,6 +30,8 @@ local SPECS = {
 	"Ancestry",
 	"Town",
 	"Party",
+	"Matchmaker",
+	"Door",
 	"TownModel",
 	"Contracts",
 	"LagComp",

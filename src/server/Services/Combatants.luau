@@ -43,6 +43,7 @@ export type Combatant = {
 	caster: Abilities.Caster?, -- class abilities (players; AbilityService)
 	statuses: Effects.List?, -- timed effects; a player's are its caster's
 	swing: Abilities.Swing?, -- what the current attack carries (Ambush, a stance), kept until it lands
+	resting: boolean?, -- a monster far from every player (MonsterService): skipped until someone comes near
 	dodgedBy: { attack: any, targets: { [Combatant]: boolean } }?, -- who already rolled through this attack
 }
 
@@ -517,7 +518,7 @@ function Combatants.step(now: number)
 	judgeHeld(now)
 	for _, c in byModel do
 		local f = c.fighter
-		if not f.dead and c.model.Parent then
+		if not f.dead and not (c.resting and f.phase == "idle") and c.model.Parent then
 			local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				c.history = c.history or (LagComp.new(rules.p.rewind_cap_ms + 100) :: LagComp.History<CFrame>)

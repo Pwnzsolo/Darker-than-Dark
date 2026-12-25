@@ -112,4 +112,6 @@ return table.freeze({
 	table.freeze({ param = "geode_hard_hit", value = 0.2, unit = "share", notes = "Losing this share of its health in one hit makes a geode burst" }),
 	table.freeze({ param = "geode_burst_every_s", value = 6, unit = "s", notes = "Shortest time between two bursts" }),
 	table.freeze({ param = "geode_shards", value = 10, unit = "shards", notes = "Shards in the ring" }),
+	table.freeze({ param = "door_noise_m", value = 8, unit = "m", notes = "How far a door opening or closing is heard" }),
+	table.freeze({ param = "rest_range_m", value = 60, unit = "m", notes = "Monsters further than this from every player rest: they neither think nor fight" }),
 })

@@ -6,9 +6,9 @@ Assumption: one team fully clears one layer (5000 simulated clears per layer). P
 
 | Layer | Avg value (gold) | Items | Weight (kg) | Worn | Common | Fine | Rare | Relic | Legendary |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 2601 | 57.4 | 43.4 | 4.29 | 6.76 | 2.89 | 1.04 | 0.29 | 0.03 |
-| 2 | 3853 | 58.9 | 45.8 | 2.16 | 5.74 | 4.74 | 2.64 | 0.98 | 0.17 |
-| 3 | 6534 | 62.4 | 49.4 | 1.44 | 4.88 | 5.40 | 4.35 | 2.34 | 0.60 |
+| 1 | 2614 | 57.4 | 43.3 | 4.82 | 7.48 | 3.12 | 1.13 | 0.31 | 0.02 |
+| 2 | 3941 | 59.0 | 45.7 | 2.39 | 6.45 | 5.18 | 2.78 | 1.05 | 0.19 |
+| 3 | 6602 | 62.4 | 49.5 | 1.62 | 5.45 | 5.89 | 4.66 | 2.45 | 0.60 |
 
 Rarity columns are gear pieces per full clear (consumables, valuables and currency excluded).
 
@@ -16,13 +16,26 @@ Rarity columns are gear pieces per full clear (consumables, valuables and curren
 
 | Source | Avg value |
 |---|---|
-| Hollowed | 21 |
-| Lampwraith | 22 |
-| Bonewright Archer | 22 |
+| Skeleton | 21 |
+| Candle Ghost | 22 |
+| Skeleton Archer | 22 |
+| Cursed Thrall | 21 |
+| Werewolf | 232 |
+| Vampire | 232 |
 | Choir Sister | 166 |
 | Gloamstalker | 232 |
 | Ossuary Bulwark | 310 |
 | The Abbess Below | 1913 |
-| Small container | 76 |
-| Large container | 354 |
+| Goblin | 20 |
+| Goblin Archer | 20 |
+| Ooze Cube | 24 |
+| Little Ooze | 4 |
+| Gnoll | 32 |
+| Troll | 199 |
+| Imp | 24 |
+| Geode | 38 |
+| Stone Golem | 230 |
+| Demon Brute | 284 |
+| Small container | 81 |
+| Large container | 367 |
 | Sealed cache | 1123 |

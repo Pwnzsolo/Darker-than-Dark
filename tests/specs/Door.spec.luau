@@ -1,0 +1,17 @@
+local Door = require("../../src/shared/Core/Door")
+
+return function(T)
+	T.test("door: opens and closes; a locked one stays shut until it is unlocked", function()
+		local d = Door.new()
+		T.eq(d.open, false, "doors start closed")
+		T.ok(Door.use(d))
+		T.eq(d.open, true)
+		T.eq(Door.turnLock(d), false, "an open door can't be locked")
+		T.ok(Door.use(d))
+		T.ok(Door.turnLock(d))
+		T.eq(Door.use(d), false, "locked")
+		T.eq(d.open, false)
+		T.ok(Door.turnLock(d))
+		T.ok(Door.use(d))
+	end)
+end

@@ -49,7 +49,7 @@ All owned by Roblox, so they load in any game. They were posed on a player and o
 | `rbxasset://sounds/unsheath.wav` | (built in) | Roblox | Drawing or equipping | 0.73 s |
 | `rbxasset://sounds/splat.wav` | (built in) | Roblox | Flesh hit | 0.50 s |
 | 9125681862 | Metal Pole Grabs Big Single Smacking Thunks | ProSoundEffects | Shield block | 1.47 s |
-| 9119634013 | Steel Lockers Open Close Full Length 5 | ProSoundEffects | Shield block, alternative | 1.89 s |
+| 9119634013 | Steel Lockers Open Close Full Length 5 | ProSoundEffects | Shield block, alternative; doors opening and closing | 1.89 s |
 | 9125819216 | Robot Impact Miscellaneous Metal Clangs | ProSoundEffects | Parry | 1.13 s |
 | 133325104274958 | Stone Footstep 1 | YuvoNet | Footsteps | 0.50 s |
 | 93803555891980 | Stone Footstep 2 | YuvoNet | Footsteps | 0.50 s |
@@ -59,7 +59,7 @@ All owned by Roblox, so they load in any game. They were posed on a player and o
 | 82615619091463 | Stone Footstep 6 | YuvoNet | Footsteps | 0.45 s |
 | 121113514638190 | Feuer Knistern (fire crackle) | DistrokidOfficial | Torch and braziers | 140 s |
 | 9113755343 | Chain-Link Fence Impacts Metal Rattle 5 | ProSoundEffects | Lift chains moving | 25.9 s |
-| 9113763639 | Chain Rattle Glassy Metal Rattle 4 | ProSoundEffects | Lift chains, short | 1.99 s |
+| 9113763639 | Chain Rattle Glassy Metal Rattle 4 | ProSoundEffects | Lift chains, short; door locks | 1.99 s |
 | 87058958593472 | Church Bell Toll | DailySoundsFX | Lift bell | 6.28 s |
 | 1835336539 | Death Toll Church Bell | APMOfficial | Lift bell, alternative | 6.14 s |
 

@@ -181,7 +181,7 @@ elite monsters in layouts.
 | 3 | Per-class weapons and kits | After K-26 |
 | 4 | Town stalls working (T-044) | `Core/TownModel`, Merchant, Crafting and Upgrade are ready; `TownSquare` has an `onStall` callback |
 | 5 | Ancestry in character setup (T-045) | `Core/Ancestry` |
-| 6 | Raid session and multi-layer layouts | After K-24 and K-27 |
+| 6 | Raid session (K-24); matching across servers once the game is published | Floors, parties and a one-server queue are done (D-041) |
 | 7 | Elites in `Config.LayoutEnemies` | Brains exist |
 | 8 | 2-4 player test and Michael's feel check (T-034) | On a PC with enough memory, never the laptop |
 

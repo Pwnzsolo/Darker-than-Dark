@@ -8,12 +8,11 @@ door_jitter,4,studs,Largest shift of a doorway from the middle of its cell edge;
 extra_door_chance,0.3,chance,Chance to open each wall that is not needed to reach every room; makes loops
 halls_2x2_per_16_cells,1,rooms,Large halls; the 4x4 map gets one
 halls_2x1_per_16_cells,1,rooms,Long halls
-ropes_per_16_cells,1,rooms,Rope Climb rooms; there is always at least one and always one Lift
-spawn_hops_preferred,3,rooms,Try to keep player spawns this many rooms apart
-spawn_hops_min,2,rooms,Never closer than this: spawn rooms never share a wall
-exit_hops_from_spawn,2,rooms,Keep exits this far from every spawn where the map allows it
+ropes_per_16_cells,0.5,rooms,Escape rope rooms; at least one a floor and two on the 8x8 floors
+exit_hops_from_spawn,2,rooms,Keep ropes this far from every entrance where the map allows it
+exit_cells_from_stairs,4.5,cells,Keep ropes and the Lift this far from the stairs down where the map allows it (4.5 cells is 180 studs)
 dead_end_loot_mult,3,mult,Rooms with one door are this much more likely to hold loot
-max_monsters,80,monsters,Most monsters on one map (SPEC_ENEMIES_ABBEY AI budget)
+max_monsters,130,monsters,Most monsters on one floor; those far from every player rest (MonsterService)
 near_spawn_packs,1,packs,Most monster packs in a room next to a player spawn
 packs_per_extra_cell,1,packs,Extra monster packs per cell beyond the first in halls that have monsters
 chests_per_extra_cell,0.5,chests,Extra chests per cell beyond the first in halls that have chests

@@ -109,3 +109,5 @@ golem_back_mult,1.4,mult,Damage it takes from the sides and back
 geode_hard_hit,0.2,share,Losing this share of its health in one hit makes a geode burst
 geode_burst_every_s,6,s,Shortest time between two bursts
 geode_shards,10,shards,Shards in the ring
+door_noise_m,8,m,How far a door opening or closing is heard
+rest_range_m,60,m,Monsters further than this from every player rest: they neither think nor fight

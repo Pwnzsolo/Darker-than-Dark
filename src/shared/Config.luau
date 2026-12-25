@@ -20,5 +20,9 @@ return table.freeze({
 	Layer = 1, -- which floor the raid map is (shared/Floors)
 	-- Raid map (Core/Layout): 0 = a new seed every server; set a number to replay one map.
 	LayoutSeed = 0,
-	LayoutSize = 4, -- cells per side (4 to 6)
+	LayoutSize = 8, -- cells per side; a cell is 40 studs, so 8 is 320 by 320 studs (minimum 4)
+	DoorLockS = 3, -- seconds to lock or unlock a door
+	DoorReach = 10, -- studs from a doorway to use its door
+	LightReach = 18, -- studs to a lamp or fire that a player can put out or light
+	LightRelightS = 1, -- lighting one takes this long; putting it out is quick
 })

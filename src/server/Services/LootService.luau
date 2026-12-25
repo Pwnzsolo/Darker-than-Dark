@@ -29,6 +29,7 @@ type Box = {
 	viewers: { [Player]: boolean },
 }
 
+local LEFT = "RaidLeftover" -- tag on what lies outside the map folder
 local LootService = {}
 local boxes: { [string]: Box } = {}
 local rng = Rng.new(math.floor(os.clock() * 1e6) % 2 ^ 31)
@@ -173,6 +174,7 @@ function LootService.dropPile(position: Vector3, container: Inventory.Container)
 	part.Anchored = true
 	part.CanCollide = false
 	part.CFrame = CFrame.new(position.X, floorAt(position) + part.Size.Y / 2, position.Z)
+	CollectionService:AddTag(part, LEFT)
 	part.Parent = workspace
 	register(part, "Dropped items", "Pick up", container)
 end
@@ -305,6 +307,7 @@ function LootService.dropBody(name: string, position: Vector3, container: Invent
 	part.Anchored = true
 	part.CanCollide = false
 	part.CFrame = CFrame.new(position.X, floorY + part.Size.Y / 2, position.Z)
+	CollectionService:AddTag(corpse or part, LEFT)
 	if corpse then
 		part.Transparency = 1 -- invisible holder for the loot prompt; the corpse is the visual
 		part.Parent = corpse
@@ -312,6 +315,13 @@ function LootService.dropBody(name: string, position: Vector3, container: Invent
 		part.Parent = workspace
 	end
 	register(part, name, "Loot", container)
+end
+
+-- Before a new dungeon is built: bodies and dropped things go (chests go with the map).
+function LootService.reset()
+	for _, inst in CollectionService:GetTagged(LEFT) do
+		inst:Destroy()
+	end
 end
 
 function LootService.start()

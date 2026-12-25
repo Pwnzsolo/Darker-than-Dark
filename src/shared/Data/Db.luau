@@ -26,6 +26,11 @@ for _, e in g("Enemies", "Enemies") do
 	enemies[e.id] = e
 end
 
+local townRules: { [string]: number } = {}
+for _, r in g("Town", "TownRules") do
+	townRules[r.param] = r.value
+end
+
 local consumables = {}
 for _, c in g("Items", "Consumables") do
 	consumables[c.item] = c
@@ -80,5 +85,6 @@ return table.freeze({
 	enemies = enemies,
 	ai = Hollowed.rules(g("Enemies", "AiRules")),
 	rarities = rarityByIndex,
+	town = townRules, -- town_rules.csv: parties and the queue
 	consumables = consumables, -- by item template id (consumables.csv)
 })

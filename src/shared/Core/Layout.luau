@@ -6,8 +6,9 @@
 -- Coordinates are studs on the floor plane. Layout space starts at the map's low corner (0, 0) and grows
 -- along +x and +z. Room contents are room-local: (0, 0) is the middle of that room's floor.
 --
--- Steps: halls and rooms fill the grid -> spawns on the outer ring -> doors (a spanning tree, so every
--- room is reachable, plus loops) -> exits away from spawns -> room kinds -> contents.
+-- Steps: halls and rooms fill the grid -> one party entrance in each corner -> doors (a spanning tree, so
+-- every room is reachable, plus loops) -> stairs far from the entrances, ropes far from the stairs -> room
+-- kinds -> contents.
 local Rng = require("./Rng")
 
 local Layout = {}
@@ -49,8 +50,8 @@ export type Layout = {
 	cell: number, -- studs per cell
 	rooms: { Room },
 	doors: { Door },
-	spawns: { number }, -- room ids, one per player
-	exits: { number }, -- room ids; the Lift is first
+	spawns: { number }, -- room ids of the corner entrances, one per party; the first two are diagonal
+	exits: { number }, -- room ids: the stairs, the Lift, then the ropes (those the map has)
 }
 
 export type Rules = {
@@ -63,7 +64,7 @@ export type Rules = {
 export type Params = {
 	width: number,
 	height: number,
-	players: number, -- 1 to 4
+	parties: number, -- 1 to 4, each starting in its own corner
 	rules: Rules,
 	noLift: boolean?, -- floors below the first have no Lift
 	stairs: boolean?, -- a stairwell down to the next floor, as far from the entrances as the map allows
@@ -74,7 +75,7 @@ export type Params = {
 type Link = { a: number, b: number, axis: "x" | "z", line: number, from: number, to: number }
 
 local MIN_GRID = 4
-local MAX_PLAYERS = 4
+local MAX_PARTIES = 4
 
 -- Build rules from the generated LayoutRules, LayoutKinds and LayoutPacks tables.
 function Layout.rules(ruleRows: { any }, kindRows: { any }, monsterRows: { any }): Rules
@@ -132,7 +133,7 @@ local function placeRooms(rng: Rng.Rng, width: number, height: number, p: { [str
 		for cz = z, z + d - 1 do
 			for cx = x, x + w - 1 do
 				local corner = (cx == 0 or cx == width - 1) and (cz == 0 or cz == height - 1)
-				-- corners stay single rooms, so four spawns that share no wall always exist
+				-- corners stay single rooms: the parties' entrances
 				if taken[cz * width + cx] or (corner and w * d > 1) then
 					return false
 				end
@@ -257,61 +258,47 @@ function Layout.centre(layout: Layout, room: Room): (number, number)
 	return (room.x + room.w / 2) * layout.cell, (room.z + room.d / 2) * layout.cell
 end
 
+-- How far apart two rooms are, in cells: the shorter of the walk through doors and the straight line, so rooms
+-- that only a wall keeps apart don't count as far. `hops` are the walks from room `from`.
+local function apart(layout: Layout, hops: { [number]: number }, from: number, to: number): number
+	local ax, az = Layout.centre(layout, layout.rooms[from])
+	local bx, bz = Layout.centre(layout, layout.rooms[to])
+	return math.min(hops[to], math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2) / layout.cell)
+end
+
+function Layout.apart(layout: Layout, from: number, to: number): number
+	return apart(layout, Layout.hops(layout, from), from, to)
+end
+
 -- Spawns -----------------------------------------------------------------------------------------
 
--- Single rooms on the outer ring, at least `spawn_hops_min` rooms apart. Distance is counted over shared
--- walls, not doors, so it holds whichever walls get doorways.
+-- The corner rooms. A random corner comes first and the one across the map from it second, so two parties always
+-- start as far apart as the map allows.
 local function pickSpawns(
 	rng: Rng.Rng,
 	rooms: { Room },
-	links: { Link },
 	width: number,
 	height: number,
-	players: number,
-	p: { [string]: number }
+	parties: number
 ): { number }
-	local ring: { number } = {}
-	for i, r in rooms do
-		local edge = r.x == 0 or r.z == 0 or r.x == width - 1 or r.z == height - 1
-		if r.w * r.d == 1 and edge then
-			table.insert(ring, i)
+	local function at(x: number, z: number): number
+		for i, r in rooms do
+			if r.x == x and r.z == z then
+				return i
+			end
 		end
+		error("no room in the corner")
 	end
-	shuffle(rng, ring)
-	local apart: { [number]: { [number]: number } } = {}
-	for _, i in ring do
-		apart[i] = hopsOver(#rooms, links :: any, i)
-	end
-
+	local round = { at(0, 0), at(width - 1, 0), at(width - 1, height - 1), at(0, height - 1) }
+	local first = rng:int(0, 3)
+	local side = if rng:next() < 0.5 then 1 else 3
 	local chosen: { number } = {}
-	local function search(first: number, gap: number): boolean
-		if #chosen == players then
-			return true
-		end
-		for k = first, #ring do
-			local fits = true
-			for _, c in chosen do
-				if apart[c][ring[k]] < gap then
-					fits = false
-					break
-				end
-			end
-			if fits then
-				table.insert(chosen, ring[k])
-				if search(k + 1, gap) then
-					return true
-				end
-				table.remove(chosen)
-			end
-		end
-		return false
-	end
-	for gap = p.spawn_hops_preferred, p.spawn_hops_min, -1 do
-		if search(1, gap) then
-			return chosen
+	for i, turn in { 0, 2, side, side + 2 } do
+		if i <= parties then
+			table.insert(chosen, round[(first + turn) % 4 + 1])
 		end
 	end
-	error("no room for the player spawns") -- the four corners always fit a gap of 2
+	return chosen
 end
 
 -- Doors ------------------------------------------------------------------------------------------
@@ -408,16 +395,16 @@ local function assignKinds(rng: Rng.Rng, layout: Layout, params: Params, toSpawn
 		table.insert(order, i)
 	end
 	shuffle(rng, order)
-	-- The Lift is loud and contested, so it takes the room furthest from every spawn.
-	local function placeExit(kind: Kind, furthest: boolean)
+	-- Each exit takes the free room that scores best.
+	local function placeExit(kind: Kind, score: (number) -> number): number?
 		local best: number? = nil
-		local bestHops = -1
+		local bestScore = -math.huge
 		for _, i in order do
 			local r = layout.rooms[i]
 			if kindOf[i] == nil and r.w * r.d <= rules.kinds[kind].max_cells then
-				local h = if furthest then toSpawn[i] else math.min(toSpawn[i], p.exit_hops_from_spawn)
-				if h > bestHops then
-					best, bestHops = i, h
+				local s = score(i)
+				if s > bestScore then
+					best, bestScore = i, s
 				end
 			end
 		end
@@ -425,15 +412,37 @@ local function assignKinds(rng: Rng.Rng, layout: Layout, params: Params, toSpawn
 			kindOf[best] = kind
 			table.insert(layout.exits, best)
 		end
+		return best
 	end
-	if params.stairs then
-		placeExit("stairs", true)
+	-- Everyone wants the stairs down, so they are as far from every entrance as the map allows.
+	local stairs = if params.stairs
+		then placeExit("stairs", function(i)
+			return toSpawn[i]
+		end)
+		else nil
+	local fromStairs = if stairs then Layout.hops(layout, stairs) else {}
+	local function clearOfStairs(i: number): number
+		return if stairs then math.min(apart(layout, fromStairs, stairs, i), p.exit_cells_from_stairs) else 0
 	end
+	-- The Lift is loud and contested: far from the entrances too, but not beside the stairs.
 	if not params.noLift then
-		placeExit("lift", true)
+		placeExit("lift", function(i)
+			return toSpawn[i] + clearOfStairs(i)
+		end)
 	end
+	-- Ropes: not beside an entrance, then far from the stairs, then away from each other.
+	local ropes: { { id: number, hops: { [number]: number } } } = {}
 	for _ = 1, math.max(1, math.round(layout.width * layout.height / 16 * p.ropes_per_16_cells)) do
-		placeExit("rope", false)
+		local id = placeExit("rope", function(i)
+			local others = p.exit_cells_from_stairs
+			for _, rope in ropes do
+				others = math.min(others, apart(layout, rope.hops, rope.id, i))
+			end
+			return math.min(toSpawn[i], p.exit_hops_from_spawn) * 100 + clearOfStairs(i) * 10 + others * 5
+		end)
+		if id then
+			table.insert(ropes, { id = id, hops = Layout.hops(layout, id) })
+		end
 	end
 
 	local doorCount: { [number]: number } = {}
@@ -567,9 +576,9 @@ end
 -- Generate ---------------------------------------------------------------------------------------
 
 function Layout.generate(seed: number, params: Params): Layout
-	local width, height, players = params.width, params.height, params.players
+	local width, height, parties = params.width, params.height, params.parties
 	assert(width >= MIN_GRID and height >= MIN_GRID, "the grid must be at least 4x4")
-	assert(players >= 1 and players <= MAX_PLAYERS, "1 to 4 players")
+	assert(parties >= 1 and parties <= MAX_PARTIES, "1 to 4 parties")
 	local rules = params.rules
 	local p = rules.p
 	local cell = p.cell_studs
@@ -577,7 +586,7 @@ function Layout.generate(seed: number, params: Params): Layout
 
 	local rooms = placeRooms(rng, width, height, p)
 	local links = findLinks(rooms, cell)
-	local spawns = pickSpawns(rng, rooms, links, width, height, players, p)
+	local spawns = pickSpawns(rng, rooms, width, height, parties)
 	local layout: Layout = {
 		seed = seed,
 		width = width,

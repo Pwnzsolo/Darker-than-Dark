@@ -468,7 +468,7 @@ that every class's kit is valid for that class and every family it can wield has
 
 ### K-27 · (Lead) More than one layer (`Core/Layout.luau`)
 
-> **Status 2026-12-25:** floors, stairs and ropes are done by the Lead (D-040). Sealed Gates and keys are left, also with the Lead.
+> **Status 2026-12-25:** floors, stairs and ropes are done by the Lead (D-040; since D-041 every rope leaves the raid). Sealed Gates and keys are left, also with the Lead.
 
 Raids have layers (SPEC_RAID_AND_EXTRACTION): extend the layout generator to make 2 or 3 layers in
 one call, linked by descents (stairs down) and by Rope Climbs going up, with the Lift on layer 1

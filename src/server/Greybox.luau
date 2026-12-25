@@ -207,6 +207,17 @@ local function lavafall(parent: Instance, pos: Vector3, facing: Vector3)
 	glow(parent, "c_fall", CFrame.lookAt(at, at + facing), false)
 end
 
+-- Where a doorway's door hangs: on the floor in the middle of it, X along the wall. DoorService builds the door.
+local function doorway(parent: Instance, at: CFrame, width: number)
+	local spot = part(parent, "Doorway", Vector3.new(1, 1, 1), at * CFrame.new(0, 0.5, 0))
+	spot.Transparency = 1
+	spot.CanCollide, spot.CanQuery, spot.CanTouch = false, false, false
+	spot:SetAttribute("Width", width)
+	spot:SetAttribute("Height", WALL_H - 4)
+	spot:SetAttribute("Style", look.style)
+	CollectionService:AddTag(spot, "Doorway")
+end
+
 -- A wall segment from a to b (on the floor plane) with an optional centred doorway.
 local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doorAt: number?)
 	local len = (b - a).Magnitude
@@ -261,6 +272,7 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 		)
 		-- door frame
 		local floorCf = CFrame.lookAt(a + dir * at, a + dir * at + dir) * CFrame.Angles(0, math.rad(90), 0)
+		doorway(parent, floorCf, door)
 		if
 			kit
 			and Props.place(parent, kit.arch, floorCf, {
@@ -618,7 +630,7 @@ local function dressChandelier(light: Model, ceiling: Vector3)
 	local hub = piece.Position.Y - piece.Size.Y / 2 + 0.5
 	local flames: { BasePart } = {}
 	for _, p in light:GetChildren() do
-		if p:IsA("BasePart") and p ~= piece then
+		if p:IsA("BasePart") and p ~= piece and p.Name ~= "Switch" then -- (LightService's)
 			if p.Name ~= "Flame" then
 				p:Destroy()
 			elseif p.Transparency < 1 then
@@ -849,17 +861,6 @@ local function stairwell(parent: Instance, centre: Vector3, layer: number)
 	zone.CanCollide, zone.CanQuery, zone.CanTouch = false, false, false
 	zone:SetAttribute("Layer", layer)
 	CollectionService:AddTag(zone, "StairsDown")
-	-- where a climber from below comes out: in front of the sign
-	local out = part(
-		parent,
-		"StairTop",
-		Vector3.new(1, 1, 1),
-		CFrame.new(centre + Vector3.new(0, 0.5, -long / 2 - 5))
-	)
-	out.Transparency = 1
-	out.CanCollide, out.CanQuery, out.CanTouch = false, false, false
-	out:SetAttribute("Layer", layer)
-	CollectionService:AddTag(out, "StairTop")
 end
 
 -- The ground slab, in up to four pieces round a stairwell's hole. The pattern is laid from each piece's corner,
@@ -906,7 +907,8 @@ end
 -- Floors lie side by side, far enough apart that one never streams in with another.
 local APART = 1600
 
-local function buildFloor(parent: Instance, layer: number, seed: number)
+-- `breathe` is called between pieces of work, so a map built while people play can spread over many frames.
+local function buildFloor(parent: Instance, layer: number, seed: number, breathe: () -> ())
 	use(Floors[layer])
 	local map = Instance.new("Folder")
 	map.Name = "Floor" .. layer
@@ -922,7 +924,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 	local layout = Layout.generate(seed, {
 		width = Config.LayoutSize,
 		height = Config.LayoutSize,
-		players = 4,
+		parties = 4,
 		rules = rules,
 		noLift = layer > 1,
 		stairs = layer < #Floors,
@@ -976,6 +978,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 	end
 	for gz = 0, layout.height do
 		for gx = 0, layout.width - 1 do
+			breathe()
 			local a, b = ownerAt(gx, gz - 1), ownerAt(gx, gz)
 			if a ~= b or a == nil then
 				local x0, x1, z = gx * cell, (gx + 1) * cell, gz * cell
@@ -986,6 +989,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 	end
 	for gx = 0, layout.width do
 		for gz = 0, layout.height - 1 do
+			breathe()
 			local a, b = ownerAt(gx - 1, gz), ownerAt(gx, gz)
 			if a ~= b or a == nil then
 				local z0, z1, x = gz * cell, (gz + 1) * cell, gx * cell
@@ -995,9 +999,10 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 		end
 	end
 
-	local spawnRooms: { [number]: boolean } = {}
-	for _, id in layout.spawns do
-		spawnRooms[id] = true
+	-- the corner entrances, by party: party 1 always arrives at corner 1, on every floor
+	local spawnRooms: { [number]: number } = {}
+	for corner, id in layout.spawns do
+		spawnRooms[id] = corner
 	end
 	-- rooms one door from an entrance: no archers there, so nobody is shot as they arrive
 	local nextToSpawn: { [number]: boolean } = {}
@@ -1011,6 +1016,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 	end
 	local half = cell / 2
 	for _, room in layout.rooms do
+		breathe()
 		local cx, cz = Layout.centre(layout, room)
 		local centre = world(cx, cz)
 		local theme = room.theme
@@ -1086,6 +1092,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 			a.Transparency = 1
 			a.CanCollide, a.CanQuery, a.CanTouch = false, false, false
 			a:SetAttribute("Layer", layer)
+			a:SetAttribute("Corner", spawnRooms[room.id])
 			CollectionService:AddTag(a, "Arrival")
 		elseif spawnRooms[room.id] then
 			local sp = Instance.new("SpawnLocation")
@@ -1096,6 +1103,8 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 			sp.Duration = 0
 			sp.Transparency = 1
 			sp.Color = FLOOR
+			sp:SetAttribute("Corner", spawnRooms[room.id])
+			CollectionService:AddTag(sp, "RaidEntrance")
 			sp.Parent = map
 		elseif room.kind == "lift" then
 			local lift = part(
@@ -1240,8 +1249,17 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 				sideTable(map, world(bx, bz))
 				if furnished then
 					local wallX = cx + sx * (room.w * half - WALL_T / 2)
-					clock(map, world(wallX, bz - sz * 3.4), Vector3.new(-sx, 0, 0))
-					local seat = world(bx - sx * 3.6, bz + sz * 0.6)
+					local wallZ = cz + sz * (room.d * half - WALL_T / 2)
+					-- a wall light hangs on the west wall near its south end: there the clock and the chair swap walls
+					local swap = sx < 0 and sz > 0
+					if swap then
+						clock(map, world(bx - sx * 3.4, wallZ), Vector3.new(0, 0, -sz))
+					else
+						clock(map, world(wallX, bz - sz * 3.4), Vector3.new(-sx, 0, 0))
+					end
+					local seat = if swap
+						then world(bx + sx * 0.6, bz - sz * 3.6)
+						else world(bx - sx * 3.6, bz + sz * 0.6)
 					Props.place(
 						map,
 						"armchair",
@@ -1256,20 +1274,19 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 			else
 				barrel(map, world(bx, bz))
 				if kit then
+					local wallX = cx + sx * (room.w * half - WALL_T / 2)
+					local wallZ = cz + sz * (room.d * half - WALL_T / 2)
+					local swap = sx < 0 and sz > 0 -- the wall light again
+					local crates = if swap then world(bx, bz - sz * 4.4) else world(bx - sx * 4.4, bz)
 					Props.place(
 						map,
 						"d_crates",
-						CFrame.lookAt(world(bx - sx * 4.4, bz), centre),
+						CFrame.lookAt(crates, centre),
 						{ centred = true, solid = true }
 					)
-					local wallX = cx + sx * (room.w * half - WALL_T / 2)
-					local rack = world(wallX, bz - sz * 5)
-					Props.place(
-						map,
-						"d_rack",
-						CFrame.lookAt(rack, rack + Vector3.new(-sx, 0, 0)),
-						{ solid = true }
-					)
+					local rack = if swap then world(bx - sx * 5, wallZ) else world(wallX, bz - sz * 5)
+					local out = if swap then Vector3.new(0, 0, -sz) else Vector3.new(-sx, 0, 0)
+					Props.place(map, "d_rack", CFrame.lookAt(rack, rack + out), { solid = true })
 				else
 					barrel(map, world(bx, bz - sz * 3.5))
 				end
@@ -1314,16 +1331,33 @@ local function buildFloor(parent: Instance, layer: number, seed: number)
 	end
 end
 
--- All three floors, and the first one's lighting. Each client changes it for the floor it is on (client/Ambience).
-function Greybox.build(): Folder
+-- All three floors, freshly laid out. With `gently` the work is spread over frames (the caller waits for it), so
+-- people in the village don't notice a new dungeon being made.
+function Greybox.build(gently: boolean?): Folder
+	local old = workspace:FindFirstChild("Map")
+	if old then
+		old:Destroy()
+	end
 	local map = Instance.new("Folder")
 	map.Name = "Map"
 	map.Parent = workspace
-	local seed = if Config.LayoutSeed ~= 0 then Config.LayoutSeed else math.floor(os.time() % 1e6)
+	local seed = if Config.LayoutSeed ~= 0 then Config.LayoutSeed else math.random(1, 1e6)
 	map:SetAttribute("Seed", seed)
-	for layer = 1, #Floors do
-		buildFloor(map, layer, seed + (layer - 1) * 7919)
+	local since = os.clock()
+	local function breathe()
+		if gently and os.clock() - since > 0.006 then
+			task.wait()
+			since = os.clock()
+		end
 	end
+	for layer = 1, #Floors do
+		buildFloor(map, layer, seed + (layer - 1) * 7919, breathe)
+	end
+	return map
+end
+
+-- The dungeon's light. Each client changes it for the floor it is on (client/Ambience).
+function Greybox.light()
 	use(Floors[1])
 	-- night, but a friendly one: every shape reads without a torch, and lights add colour and warmth
 	Lighting.ClockTime = 0
@@ -1351,7 +1385,6 @@ function Greybox.build(): Folder
 	bloom.Size = 30
 	bloom.Threshold = 1.6
 	bloom.Parent = Lighting
-	return map
 end
 
 return Greybox

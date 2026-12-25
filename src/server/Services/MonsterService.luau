@@ -20,6 +20,7 @@ local LootService = require(script.Parent.LootService)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 local ProjectileService = require(script.Parent.ProjectileService)
 local AbilityService = require(script.Parent.AbilityService)
+local LightService = require(script.Parent.LightService)
 local MonsterModels = require(script.Parent.Parent.MonsterModels)
 local Effects = require(Shared.Core.Effects)
 
@@ -109,6 +110,7 @@ local MonsterService = {}
 local monsters: { [Model]: Monster } = {}
 local S = Config.StudsPerMetre
 local seed = 1
+local raid = 0 -- counts the dungeons built, so nothing from the last one turns up in the next
 
 local function toMetres(p: Vector3): Hollowed.Vec
 	return { x = p.X / S, y = p.Y / S, z = p.Z / S }
@@ -246,8 +248,9 @@ local function spawnOne(
 			model:Destroy() -- the corpse copy replaces it
 			if row.id == "en_ooze_cube" then
 				-- a moment later, or the swing that split it would beat both halves too
+				local mine = raid
 				task.delay(0.5, function()
-					for _, x in { -2, 2 } do
+					for _, x in if mine == raid then { -2, 2 } else {} do
 						spawnOne(Db.enemies.en_ooze_small, pos + Vector3.new(x, -2.5, 0), room, half, layer)
 					end
 				end)
@@ -360,7 +363,7 @@ local function spawnOne(
 end
 
 -- A floor's monsters appear when its first visitor does; until then their spawn points wait here.
-local awake: { [number]: boolean } = { true }
+local awake: { [number]: boolean } = {}
 local asleep: { Instance } = {}
 
 local function addSpawn(inst: Instance)
@@ -396,9 +399,28 @@ function MonsterService.wake(layer: number)
 	awake[layer] = true
 	local waiting = asleep
 	asleep = {}
-	for _, inst in waiting do
-		task.spawn(addSpawn, inst) -- those of floors still asleep go back to waiting
+	local mine = raid
+	task.spawn(function()
+		for i, inst in waiting do
+			if mine ~= raid then
+				return
+			end
+			addSpawn(inst) -- those of floors still asleep go back to waiting
+			if i % 6 == 0 then
+				task.wait() -- a whole floor in one frame would be felt
+			end
+		end
+	end)
+end
+
+-- Before a new dungeon is built: every monster goes, and all floors sleep again.
+function MonsterService.reset()
+	raid += 1
+	awake, asleep = {}, {}
+	for model in table.clone(monsters) do
+		model:Destroy()
 	end
+	monsters = {}
 end
 
 -- Living player characters near a point (metres), for the brain's "sight_close" check.
@@ -455,21 +477,11 @@ local function litFixtures(from: Vector3, rangeStuds: number, exclude: { Instanc
 	return out
 end
 
--- Put out a fixture for the rest of the raid.
+-- Put out a fixture. Players can light it again.
 local function snuffFixture(light: Light)
-	light.Enabled = false
-	light:SetAttribute("CastsShadow", false)
 	local fixture = light:FindFirstAncestorOfClass("Model")
 	if fixture then
-		for _, d in fixture:GetDescendants() do
-			if d:IsA("BasePart") and d.Name == "Flame" then
-				d.Transparency = 1
-			elseif d:IsA("ParticleEmitter") then
-				d.Enabled = false
-			elseif d:IsA("Sound") then
-				d:Stop()
-			end
-		end
+		LightService.set(fixture, false)
 	end
 end
 
@@ -605,10 +617,26 @@ function MonsterService.think(now: number)
 			visited[(c.player:GetAttribute("Floor") :: number?) or 1] = true
 		end
 	end
+	-- floors are big: a monster far from every player rests, whatever it was doing
+	local people: { Vector3 } = {}
+	for _, t in nearbyPlayers() do
+		table.insert(people, toStuds(t.pos))
+	end
+	local reach = Db.ai.rest_range_m * S
+	local function attended(at: Vector3): boolean
+		for _, p in people do
+			if (p - at).Magnitude < reach then
+				return true
+			end
+		end
+		return false
+	end
 	for model, m in monsters do
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local hum = model:FindFirstChildOfClass("Humanoid")
-		if visited[m.layer] and root and hum and not m.combatant.fighter.dead then
+		local active = visited[m.layer] and root ~= nil and attended(root.Position)
+		m.combatant.resting = not active
+		if active and root and hum and not m.combatant.fighter.dead then
 			local pos = toMetres(root.Position)
 			local noises = heardBy(root, allNoises)
 			local players = seenBy(root, allPlayers)
@@ -743,7 +771,8 @@ function MonsterService.think(now: number)
 				end
 			end
 			if intent.moveTo then
-				hum:MoveTo(toStuds(intent.moveTo))
+				local to = toStuds(intent.moveTo)
+				hum:MoveTo(to)
 			elseif intent.stop then
 				hum:MoveTo(root.Position)
 			end

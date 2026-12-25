@@ -102,7 +102,8 @@ function Flicker.start()
 			for _, fill in CollectionService:GetTagged("RoomFill") do
 				local l = fill:FindFirstChild("Fill")
 				if fill:IsA("BasePart") and l and l:IsA("Light") then
-					local near = (fill.Position - cam).Magnitude < FILL_RANGE
+					-- "Out": somebody put out the lamp it belongs to (LightService)
+					local near = (fill.Position - cam).Magnitude < FILL_RANGE and not fill:GetAttribute("Out")
 					if l.Enabled ~= near then
 						l.Enabled = near
 					end

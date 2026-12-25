@@ -1,5 +1,6 @@
 --!strict
 -- Player lifecycle in the raid: starting kit, inventory, fighter, input, movement speed, death.
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +30,8 @@ export type RaidPlayer = {
 	combatant: Combatants.Combatant?,
 	state: "alive" | "dead" | "extracted" | "town",
 	place: "town" | "raid", -- where the next character spawns
+	party: string?, -- who they are in the raid with: no harm between them (MatchService)
+	corner: number, -- which corner entrance their party uses, on every floor
 	stash: { Inventory.Item }, -- what this player extracted this session (saving needs publishing)
 	attackWasHeld: boolean,
 	dodgeWasHeld: boolean?,
@@ -199,6 +202,8 @@ local function inTown(rp: RaidPlayer, character: Model)
 	rp.state = "town"
 	rp.combatant = nil
 	rp.player:SetAttribute("Place", "town") -- the client switches to daylight (client/Ambience)
+	rp.player:SetAttribute("Party", nil)
+	rp.party = nil
 	rp.inventory = Inventory.new(Db.items, Db.classes[Config.Class])
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if root then
@@ -207,20 +212,35 @@ local function inTown(rp: RaidPlayer, character: Model)
 	RaidPlayers.refresh(rp)
 end
 
--- The raid gate: the next character starts in the dungeon with a fresh kit.
-function RaidPlayers.enterRaid(player: Player)
+-- Into the dungeon with a fresh kit, at the party's corner (MatchService).
+function RaidPlayers.enterRaid(player: Player, party: string, corner: number)
 	local rp = byPlayer[player]
 	if rp and rp.state == "town" then
-		rp.place = "raid"
+		rp.place, rp.party, rp.corner = "raid", party, corner
+		player:SetAttribute("Party", party) -- teammates see each other's names (client/PartyUi)
+		for _, sp in CollectionService:GetTagged("RaidEntrance") do
+			if sp:IsA("SpawnLocation") and sp:GetAttribute("Corner") == corner then
+				player.RespawnLocation = sp
+			end
+		end
 		player:LoadCharacter()
 	end
+end
+
+-- Anyone still in the dungeon, or lying dead in it?
+function RaidPlayers.inRaid(): boolean
+	for player, rp in byPlayer do
+		if rp.place == "raid" or player:GetAttribute("Place") == "raid" then
+			return true
+		end
+	end
+	return false
 end
 
 local STALL_SOON = {
 	merchant = "The merchant opens soon: buying and selling loot.",
 	crafter = "The crafter opens soon: bags, potions and belt items.",
 	smith = "The smith opens soon: repairs and upgrades.",
-	party = "The party board opens soon: form a party of up to 4.",
 }
 
 -- A Town Square stall. Only the stash has anything yet, and only for this session.
@@ -275,7 +295,7 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	local now = time() * 1000
 	local c: Combatants.Combatant = {
 		model = character,
-		fighter = Combat.newFighter(class, { team = tostring(rp.player.UserId), now = now }),
+		fighter = Combat.newFighter(class, { team = rp.party or tostring(rp.player.UserId), now = now }),
 		weaponFamily = "sword",
 		weaponDamage = 0,
 		reachStuds = 6,
@@ -303,6 +323,8 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		-- Death is decided by Combat, never by Roblox's default health handling.
 		hum.BreakJointsOnDeath = false
 		hum.RequiresNeck = false
+		-- a name over the head would give an ambush away
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	end
 	Combatants.add(c)
 	RaidPlayers.refresh(rp)
@@ -479,6 +501,8 @@ function RaidPlayers.start()
 			combatant = nil,
 			state = "alive",
 			place = if Config.StartInTown then "town" else "raid",
+			party = nil,
+			corner = 1,
 			stash = {},
 			attackWasHeld = false,
 			nextStep = 0,

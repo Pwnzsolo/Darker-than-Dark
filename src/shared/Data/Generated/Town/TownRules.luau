@@ -11,4 +11,6 @@ return table.freeze({
 	table.freeze({ param = "party_max", value = 4, unit = "players", notes = "Most players in a party" }),
 	table.freeze({ param = "invite_s", value = 60, unit = "s", notes = "A party invite lasts this long" }),
 	table.freeze({ param = "ready_check_s", value = 30, unit = "s", notes = "Everyone must answer a ready check within this time" }),
+	table.freeze({ param = "raid_parties", value = 4, unit = "parties", notes = "Most parties in one raid: one for each corner of the map" }),
+	table.freeze({ param = "queue_wait_s", value = 25, unit = "s", notes = "A raid starts with the parties it has once the first one has waited this long" }),
 })

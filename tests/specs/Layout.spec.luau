@@ -4,18 +4,18 @@ local rules =
 	Layout.rules(require(W .. "LayoutRules"), require(W .. "LayoutKinds"), require(W .. "LayoutPacks"))
 
 local SEEDS = 1000
-local SIZES = { { 4, 4 }, { 5, 4 }, { 5, 5 }, { 6, 6 } }
+local SIZES = { { 4, 4 }, { 5, 4 }, { 5, 5 }, { 6, 6 }, { 8, 8 } }
 
-local function make(seed: number, w: number?, h: number?, players: number?, extra: any?)
-	local params: any = { width = w or 4, height = h or 4, players = players or 4, rules = rules }
+local function make(seed: number, w: number?, h: number?, parties: number?, extra: any?)
+	local params: any = { width = w or 4, height = h or 4, parties = parties or 4, rules = rules }
 	for k, v in extra or {} do
 		params[k] = v
 	end
 	return Layout.generate(seed, params)
 end
 
--- Seeds 1 to 1,000 cycling through the grid sizes and 1 to 4 players, plus 1,000 of the tightest case
--- (4x4 with four players). Built once and shared by the tests that only read them.
+-- Seeds 1 to 1,000 cycling through the grid sizes and 1 to 4 parties, plus 1,000 of the tightest case
+-- (4x4 with four parties). Built once and shared by the tests that only read them.
 local built: { any } = {}
 local function each(check: (any, string) -> ())
 	if #built == 0 then
@@ -26,7 +26,7 @@ local function each(check: (any, string) -> ())
 		end
 	end
 	for _, l in built do
-		check(l, string.format("seed %d, %dx%d, %d players", l.seed, l.width, l.height, #l.spawns))
+		check(l, string.format("seed %d, %dx%d, %d parties", l.seed, l.width, l.height, #l.spawns))
 	end
 end
 
@@ -92,7 +92,7 @@ return function(T)
 		end)
 	end)
 
-	T.test("layout: one spawn per player, at least 2 rooms apart, on the outer ring", function()
+	T.test("layout: every party starts alone in its own corner, two parties across the map", function()
 		each(function(l, at)
 			local kinds = 0
 			for _, r in l.rooms do
@@ -102,17 +102,57 @@ return function(T)
 			for i, s in l.spawns do
 				local a = l.rooms[s]
 				T.eq(a.w * a.d, 1, at)
-				T.ok(a.x == 0 or a.z == 0 or a.x == l.width - 1 or a.z == l.height - 1, at .. ": inner spawn")
-				local hops = Layout.hops(l, s)
+				T.ok(a.x == 0 or a.x == l.width - 1, at .. ": not in a corner")
+				T.ok(a.z == 0 or a.z == l.height - 1, at .. ": not in a corner")
 				for j = i + 1, #l.spawns do
-					T.ok(hops[l.spawns[j]] >= 2, at .. ": spawns too close")
+					T.ok(l.spawns[j] ~= s, at .. ": two parties in one corner")
 				end
 			end
+			if #l.spawns >= 2 then
+				local a, b = l.rooms[l.spawns[1]], l.rooms[l.spawns[2]]
+				T.ok(a.x ~= b.x and a.z ~= b.z, at .. ": the first two are not diagonal")
+			end
 		end)
-		for players = 1, 4 do
-			T.eq(#make(5, 4, 4, players).spawns, players)
+		for parties = 1, 4 do
+			T.eq(#make(5, 4, 4, parties).spawns, parties)
 		end
 	end)
+
+	T.test(
+		"layout: on the raid's 8x8 floors ropes are far from the stairs and entrances from each other",
+		function()
+			for seed = 1, 400 do
+				for layer = 1, 3 do
+					local at = "seed " .. seed .. ", floor " .. layer
+					local l = make(seed * 3 + layer, 8, 8, 4, { stairs = layer < 3, noLift = layer > 1 })
+					local stairs, ropes = nil, {}
+					for i, r in l.rooms do
+						if r.kind == "stairs" then
+							stairs = i
+						elseif r.kind == "rope" then
+							table.insert(ropes, i)
+						end
+					end
+					T.eq(#ropes, 2, at)
+					T.ok(Layout.apart(l, ropes[1], ropes[2]) >= 2, at .. ": ropes side by side")
+					for _, rope in ropes do
+						if stairs then
+							T.ok(Layout.apart(l, stairs, rope) >= 3, at .. ": a rope near the stairs")
+						end
+						for _, s in l.spawns do
+							T.ok(Layout.hops(l, s)[rope] >= 2, at .. ": a rope beside an entrance")
+						end
+					end
+					for i, s in l.spawns do
+						local hops = Layout.hops(l, s)
+						for j = i + 1, #l.spawns do
+							T.ok(hops[l.spawns[j]] >= 4, at .. ": parties start close together")
+						end
+					end
+				end
+			end
+		end
+	)
 
 	T.test("layout: the same seed gives the same layout, other seeds differ", function()
 		local seen, distinct = {}, 0
@@ -239,7 +279,7 @@ return function(T)
 			most = math.max(most, n)
 			T.ok(n <= rules.p.max_monsters, at .. ": " .. n .. " monsters")
 		end)
-		T.ok(most > rules.p.max_monsters * 0.8, "the 6x6 seeds come close to the budget, got " .. most)
+		T.ok(most > rules.p.max_monsters * 0.8, "the 8x8 seeds come close to the budget, got " .. most)
 	end)
 
 	T.test("layout: monsters that need space only appear in halls", function()
