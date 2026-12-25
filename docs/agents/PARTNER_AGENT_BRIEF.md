@@ -68,6 +68,9 @@ branch, and say in the PR what the Lead needs to wire up in game.
 **New direction (v2.0, D-037, read it in DECISION_LOG first):** the game now has a clean, bright fantasy look
 for a younger audience, and three floors: a cursed mansion, a goblin dungeon, and demons with crystal
 creatures. What changes for you:
+- **Floor 2 models are in the repo:** `assets/models/monsters/en_goblin`, `en_ooze_cube`, `en_gnoll`, `en_troll`. Use
+  those ids. The ooze cube has one part (`Head`) and no limbs. The floor goes live when K-30 lands, so push K-30
+  floor 2 as its own PR before floor 3.
 - **Order: K-30 (section 6.8), K-27, K-26, K-24, K-29, K-28.**
 - **K-25 is on hold.** Michael will rework how abilities feel; don't start it until this file says so. If you
   already have a branch, push it as a draft and stop.

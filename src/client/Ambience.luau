@@ -39,7 +39,7 @@ local TOWN: Look = {
 }
 
 local dungeon: Look? = nil
-local ARRIVAL_S = 8 -- how long a floor starts with extra ambient light
+local ARRIVAL_S = 14 -- how long a floor starts with extra ambient light
 
 local function capture(): Look
 	local a = Lighting:FindFirstChildOfClass("Atmosphere")
@@ -99,7 +99,7 @@ function Ambience.start()
 		current = place
 		local look = if place == "town" then TOWN else dungeon :: Look
 		if place ~= "town" then
-			-- Roblox needs about 10 s to light the rooms after the jump from town (T-046); until then only the
+			-- Roblox needs 10 to 15 s to light the rooms after the jump from town (T-046); until then only the
 			-- ambient light shows, so it starts brighter and settles once the lamps have taken over
 			local arrival = table.clone(look)
 			arrival.Ambient = look.Ambient:Lerp(Color3.new(1, 1, 1), 0.5)

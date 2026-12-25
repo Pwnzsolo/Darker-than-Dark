@@ -13,7 +13,7 @@ for _, name in process.args do
 	local e = ids[name] or {}
 	ids[name] = e
 	e.pending = e.pending or {}
-	local kinds = if name == "patterns" then { "parquet", "rug", "wallpaper" } else { "color", "normal", "rough", "metal" }
+	local kinds = if name == "patterns" then { "flagstones", "masonry", "parquet", "rug", "wallpaper" } else { "color", "normal", "rough", "metal" }
 	for _, k in kinds do
 		if e[k] or e.pending[k] then continue end
 		local path = `{ROOT}build/models/{name}/{k}.png`

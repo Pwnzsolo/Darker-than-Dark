@@ -62,33 +62,96 @@ local function deco(
 	return p
 end
 
--- Our crown moulding and wallpaper on both faces of a mansion wall, and panelling when it reaches the floor.
-local function dressWall(parent: Instance, w: BasePart, cf: CFrame, long: number, panelled: boolean)
+-- Our own furniture for each style of floor: the same jobs, different pieces. A style without a kit, or whose
+-- pieces are not uploaded yet, falls back to plain shapes.
+type Kit = {
+	foot: string, -- along the bottom of a wall, `footWide` studs a piece
+	footWide: number,
+	footEvery: number, -- about how wide each copy is stretched to
+	top: string, -- along the top of a wall
+	topWide: number,
+	topDrop: number, -- how far its underside hangs below the ceiling
+	arch: string,
+	pillar: string,
+	paper: string,
+	paperTint: Color3,
+	paperSize: number,
+	ground: string,
+	groundTint: Color3,
+	groundSize: number,
+}
+local KITS: { [string]: Kit } = {
+	mansion = {
+		foot = "panelling",
+		footWide = 5,
+		footEvery = 6.5,
+		top = "cornice",
+		topWide = 8,
+		topDrop = 1.6,
+		arch = "doorcase",
+		pillar = "pillar",
+		paper = Art.wallpaper,
+		paperTint = Color3.fromRGB(150, 150, 165), -- quieter than the furniture
+		paperSize = 2.75,
+		ground = Art.parquet,
+		groundTint = Color3.new(1, 1, 1),
+		groundSize = 8,
+	},
+	dungeon = {
+		foot = "d_base",
+		footWide = 10,
+		footEvery = 10,
+		top = "d_beam",
+		topWide = 10,
+		topDrop = 1.9,
+		arch = "d_arch",
+		pillar = "d_pillar",
+		paper = Art.masonry,
+		paperTint = Color3.fromRGB(142, 156, 172),
+		paperSize = 9,
+		ground = Art.flagstones,
+		groundTint = Color3.fromRGB(158, 156, 164),
+		groundSize = 12,
+	},
+}
+local kit: Kit? = KITS[look.style]
+if kit and not (Props.has(kit.foot) and Props.has(kit.top)) then
+	kit = nil
+end
+
+-- Our mouldings and wall pattern on both faces of a wall; the footing only when the wall reaches the floor.
+local function dressWall(parent: Instance, w: BasePart, cf: CFrame, long: number, footed: boolean, k: Kit)
 	local top = w.Size.Y / 2
 	for _, turn in { 0, 180 } do
 		local face = cf * CFrame.Angles(0, math.rad(turn), 0) * CFrame.new(0, 0, -WALL_T / 2)
-		local function row(name: string, unit: number, y: number)
+		local function row(name: string, unit: number, wide: number, y: number)
 			local n = math.max(1, math.round(long / unit))
 			for i = 1, n do
 				Props.place(parent, name, face * CFrame.new(-long / 2 + (i - 0.5) * long / n, y, 0), {
-					stretch = Vector3.new(long / n / (if name == "cornice" then 8 else 5), 1, 1),
+					stretch = Vector3.new(long / n / wide, 1, 1),
 					shadow = false,
 				})
 			end
 		end
-		if panelled then
-			row("panelling", 6.5, -top)
+		if footed then
+			row(k.foot, k.footEvery, k.footWide, -top)
 		end
-		row("cornice", 10, top - 1.6)
+		row(k.top, 10, k.topWide, top - k.topDrop)
 	end
 	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local paper = Instance.new("Texture")
-		paper.Texture = Art.wallpaper
+		paper.Texture = k.paper
 		paper.Face = side
-		paper.Color3 = Color3.fromRGB(150, 150, 165) -- quieter than the furniture
-		paper.StudsPerTileU, paper.StudsPerTileV = 2.75, 2.75
+		paper.Color3 = k.paperTint
+		paper.StudsPerTileU, paper.StudsPerTileV = k.paperSize, k.paperSize
 		paper.Parent = w
 	end
+end
+
+-- A barred hole low in the wall, with eyes behind it.
+local function grate(parent: Instance, pos: Vector3, facing: Vector3)
+	local at = Vector3.new(pos.X, 0, pos.Z)
+	Props.place(parent, "d_grate", CFrame.lookAt(at, at + facing))
 end
 
 -- A wall segment from a to b (on the floor plane) with an optional centred doorway.
@@ -103,8 +166,8 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 		local cf = CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.rad(90), 0)
 		local w = part(parent, "Wall", Vector3.new(to - from, WALL_H, WALL_T), cf)
 		local long = to - from
-		if look.style == "mansion" and Props.has("panelling") and Props.has("cornice") then
-			dressWall(parent, w, cf, long, true)
+		if kit then
+			dressWall(parent, w, cf, long, true, kit)
 			return
 		end
 		if look.panel then
@@ -146,13 +209,13 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 		-- door frame
 		local floorCf = CFrame.lookAt(a + dir * at, a + dir * at + dir) * CFrame.Angles(0, math.rad(90), 0)
 		if
-			look.style == "mansion"
-			and Props.place(parent, "doorcase", floorCf, {
+			kit
+			and Props.place(parent, kit.arch, floorCf, {
 				centred = true,
 				stretch = Vector3.new(door / 8, 1, 1),
 			})
 		then
-			dressWall(parent, lintel, lintel.CFrame, door, false)
+			dressWall(parent, lintel, lintel.CFrame, door, false, kit)
 			return
 		end
 		local frame = look.panel or look.trim
@@ -252,10 +315,7 @@ end
 -- Dungeon dressing ------------------------------------------------------------------------------
 
 local function pillar(parent: Instance, pos: Vector3)
-	if
-		look.style == "mansion"
-		and Props.place(parent, "pillar", CFrame.new(pos), { centred = true, solid = true })
-	then
+	if kit and Props.place(parent, kit.pillar, CFrame.new(pos), { centred = true, solid = true }) then
 		return
 	end
 	part(parent, "PillarBase", Vector3.new(3.4, 1, 3.4), CFrame.new(pos + Vector3.new(0, 0.5, 0)), look.trim)
@@ -284,6 +344,10 @@ local function rnd(): number
 end
 
 local function rubble(parent: Instance, pos: Vector3)
+	local turned = CFrame.new(pos) * CFrame.Angles(0, rnd() * 6, 0)
+	if look.style == "dungeon" and Props.place(parent, "d_rubble", turned, { centred = true }) then
+		return
+	end
 	for _ = 1, 6 do
 		local sz = 0.4 + rnd() * 1.1
 		local offset = Vector3.new((rnd() - 0.5) * 3, sz / 2 - 0.1, (rnd() - 0.5) * 3)
@@ -300,6 +364,12 @@ local function rubble(parent: Instance, pos: Vector3)
 end
 
 local function barrel(parent: Instance, pos: Vector3)
+	if
+		look.style == "dungeon"
+		and Props.place(parent, "d_barrel", CFrame.new(pos), { centred = true, solid = true })
+	then
+		return
+	end
 	local b = part(
 		parent,
 		"Barrel",
@@ -326,6 +396,9 @@ end
 local function banner(parent: Instance, pos: Vector3, facing: Vector3)
 	local cf = CFrame.lookAt(pos, pos + facing)
 	if look.style == "mansion" and Props.place(parent, "portrait", cf * CFrame.new(0, -1.6, 0)) then
+		return
+	end
+	if look.style == "dungeon" and Props.place(parent, "d_banner", cf * CFrame.new(0, -1.4, 0)) then
 		return
 	end
 	local cloth = part(
@@ -543,13 +616,14 @@ function Greybox.build(): Folder
 
 	local ground =
 		part(map, "Floor", Vector3.new(W + 4, 2, H + 4), CFrame.new(0, -1, 0), FLOOR, look.floorMaterial)
-	local furnished = look.style == "mansion" and Props.has("panelling")
-	if furnished then
+	local furnished = look.style == "mansion" and kit ~= nil
+	if kit then
 		ground.Material = Enum.Material.SmoothPlastic
 		local boards = Instance.new("Texture")
-		boards.Texture = Art.parquet
+		boards.Texture = kit.ground
+		boards.Color3 = kit.groundTint
 		boards.Face = Enum.NormalId.Top
-		boards.StudsPerTileU, boards.StudsPerTileV = 8, 8
+		boards.StudsPerTileU, boards.StudsPerTileV = kit.groundSize, kit.groundSize
 		boards.Parent = ground
 	end
 	local ceiling = part(
@@ -663,21 +737,22 @@ function Greybox.build(): Folder
 				Enum.Material.SmoothPlastic
 			)
 		end
-		if look.style == "mansion" then
+		if look.style == "mansion" or (look.style == "dungeon" and kit) then
+			local opening = if look.style == "mansion" then window else grate
 			for gx = room.x, room.x + room.w - 1 do
 				for gz = room.z, room.z + room.d - 1 do
 					local mx, mz = (gx + 0.5) * cell, (gz + 0.5) * cell
 					if gx == 0 then
-						window(map, world(WALL_T / 2, mz, 8), Vector3.new(1, 0, 0))
+						opening(map, world(WALL_T / 2, mz, 8), Vector3.new(1, 0, 0))
 					end
 					if gz == 0 then
-						window(map, world(mx, WALL_T / 2, 8), Vector3.new(0, 0, 1))
+						opening(map, world(mx, WALL_T / 2, 8), Vector3.new(0, 0, 1))
 					end
 					if gx == layout.width - 1 then
-						window(map, world(W - WALL_T / 2, mz, 8), Vector3.new(-1, 0, 0))
+						opening(map, world(W - WALL_T / 2, mz, 8), Vector3.new(-1, 0, 0))
 					end
 					if gz == layout.height - 1 then
-						window(map, world(mx, H - WALL_T / 2, 8), Vector3.new(0, 0, -1))
+						opening(map, world(mx, H - WALL_T / 2, 8), Vector3.new(0, 0, -1))
 					end
 				end
 			end
@@ -847,9 +922,35 @@ function Greybox.build(): Folder
 				end
 			else
 				barrel(map, world(bx, bz))
-				barrel(map, world(bx, bz - sz * 3.5))
+				if kit then
+					Props.place(
+						map,
+						"d_crates",
+						CFrame.lookAt(world(bx - sx * 4.4, bz), centre),
+						{ centred = true, solid = true }
+					)
+					local wallX = cx + sx * (room.w * half - WALL_T / 2)
+					local rack = world(wallX, bz - sz * 5)
+					Props.place(
+						map,
+						"d_rack",
+						CFrame.lookAt(rack, rack + Vector3.new(-sx, 0, 0)),
+						{ solid = true }
+					)
+				else
+					barrel(map, world(bx, bz - sz * 3.5))
+				end
 			end
 			Lights.place("candle_cluster", theme, CFrame.new(world(bx, bz, 3)), map)
+			if look.style == "dungeon" and kit and not spawnRooms[room.id] then
+				-- goblins at home: a bubbling pot or a cage in another free corner
+				local px, pz = freeCorner()
+				if px and pz then
+					local spot = world(cx + px * (room.w * half - 5), cz + pz * (room.d * half - 5))
+					local name = if room.id % 2 == 0 then "d_cauldron" else "d_cage"
+					Props.place(map, name, CFrame.lookAt(spot, centre), { centred = true, solid = true })
+				end
+			end
 			if room.kind == "combat" and room.w * room.d >= 2 then
 				pillar(map, world(cx + sx * (room.w * half - 7), cz + sz * (room.d * half - 7)))
 				-- across the hall from the pillar

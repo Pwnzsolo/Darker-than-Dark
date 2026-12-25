@@ -5,10 +5,11 @@ blender -b --factory-startup -P tools/models/props.py -- clock bookcase ...   (o
 import base64, json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from house import *
-import pieces
+import dungeon, pieces
 from kit import OUT
 
 T0 = time.time()
+PIECES = {**pieces.PIECES, **dungeon.PIECES}
 
 
 def pick(objs, active):
@@ -42,7 +43,7 @@ def reroute(slot):
 
 
 def bake(name, size=1024):
-    fn, budget = pieces.PIECES[name]
+    fn, budget = PIECES[name]
     sc = bpy.context.scene
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
@@ -51,6 +52,10 @@ def bake(name, size=1024):
     for o in [o for o in bpy.data.objects if o.type == "LIGHT"]:
         bpy.data.objects.remove(o)
     high = [o for o in bpy.data.objects if o.type == "MESH"]
+    for me in {o.data for o in high}:  # sculpted clay comes out facing inward, which would bake its shading black
+        me.calc_loop_triangles()
+        if len(me.polygons) > 500 and sum(me.vertices[t.vertices[0]].co.dot(t.normal) * t.area for t in me.loop_triangles) < 0:
+            me.flip_normals()
     low = []
     for o in high:
         q = o.copy()
@@ -175,7 +180,7 @@ def patterns():
     out = os.path.abspath(os.path.join(OUT, "patterns"))
     os.makedirs(out, exist_ok=True)
     x, y = grid2(1024, 1024)
-    for name, a in (("wallpaper", damask()), ("parquet", parquet()), ("rug", rug())):
+    for name, a in (("wallpaper", damask()), ("parquet", parquet()), ("rug", rug()), *((k, f()) for k, f in dungeon.PATTERNS.items())):
         im = image(name + "_out", a)
         im.filepath_raw, im.file_format = os.path.join(out, name + ".png"), "PNG"
         im.save()
@@ -185,7 +190,7 @@ def patterns():
 want = sys.argv[sys.argv.index("--") + 1 :]
 if "patterns" in want:
     patterns()
-want = list(pieces.PIECES) if "all" in want else [w for w in want if w in pieces.PIECES]
+want = list(PIECES) if "all" in want else [w for w in want if w in PIECES]
 done = []
 for w in want:
     try:

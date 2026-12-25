@@ -66,6 +66,6 @@ M0 tasks T-005, T-007, T-008, T-009 and T-012 were Unreal-specific and are close
 | T-046 | Dungeon is black for about 10 s after arriving | Lead | review: rooms are visible at once since D-037, lamps still take about 10 s | | You can see within a second or two of arriving, or a covered arrival lasts until you can |
 | T-047 | New look (D-037): menus and HUD | Lead | review | | Michael likes the menus |
 | T-048 | Floor 1, the cursed mansion: rooms, light, thralls, werewolves, vampires | Lead | original monsters and rooms are in the game (D-038), waiting for Michael to play it | | Michael likes the floor and its monsters |
-| T-049 | Floor 2, the goblin dungeon: look and models | Lead | in progress: goblin, gnoll, troll and ooze cube sculpted | K-27, K-30, T-048 | Playable floor |
+| T-049 | Floor 2, the goblin dungeon: look and models | Lead | look, props and four monster models done; waits for K-30 (monster rules) and K-27 (linked layers). See it with Config.Layer = 2 | K-27, K-30, T-048 | Playable floor |
 | T-050 | Floor 3, demons and crystal creatures: look and models | Lead | todo | K-27, K-30, T-049 | Playable floor |
 | T-051 | Rework the Warrior's abilities | Lead | blocked: Michael describes the feel first | T-048 | Michael likes how they feel |

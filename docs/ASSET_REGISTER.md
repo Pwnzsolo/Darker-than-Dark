@@ -41,5 +41,8 @@ Made by us in Blender from the scripts in `tools/models`; no outside art used. A
 | Werewolf, vampire, thrall, skeleton, skeleton archer, candle ghost | Mansion monsters | `assets/models/ids.json` |
 | Fireplace, portrait, window, clock, bookcase, armchair, side table, chandelier, panelling, cornice, doorcase, pillar | Mansion rooms | `assets/models/ids.json` |
 | Wallpaper, parquet, rug | Mansion walls and floors | `assets/models/ids.json` |
+| Goblin, ooze cube, gnoll, troll | Dungeon monsters | `assets/models/ids.json` |
+| Arch, pillar, footing stones, ceiling beams, barrel, crates, cauldron, cage, weapon rack, goblin flag, barred grate, rubble | Dungeon rooms (`tools/models/dungeon.py`) | `assets/models/ids.json` |
+| Masonry, flagstones | Dungeon walls and floors | `assets/models/ids.json` |
 
 The first upload of 12 of these was inside out; those ids are in `assets/models/replaced_ids.json`. Nothing uses them, and only the account owner can delete them.
