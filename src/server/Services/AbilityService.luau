@@ -1028,11 +1028,11 @@ local function release(u: Unit, ev: Abilities.Event, now: number): Vector3?
 	local a = rules.abilities[id]
 	local look = flat(root.CFrame.LookVector) or Vector3.zAxis
 	local aimed = ev.range > 0 and (a.kind == "cast" or a.kind == "throw")
-	-- cast on a teammate or oneself: what else it does happens around the caster, not where they look
-	local onSomeone = ev.mode == "ally" or ev.mode == "self"
+	-- cast on a teammate or oneself, or Ward's dome: it happens around the caster, not where they look
+	local aroundSelf = ev.mode == "ally" or ev.mode == "self" or ev.mode == "dome"
 	local at = if ev.mode == "burst" and u.burst
 		then u.burst.at
-		elseif aimed and not onSomeone then spot(u, root, ev.range)
+		elseif aimed and not aroundSelf then spot(u, root, ev.range)
 		else floorAt(root.Position)
 	-- sorted by when they happen
 	local when: { [string]: { Abilities.Effect } } =
