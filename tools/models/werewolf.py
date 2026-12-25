@@ -214,6 +214,21 @@ def iris(p, c, n):
 
 e.mesh("Eyes", iris, 0.12, 0, 0.35)
 
+# joints and the segments that own the skin around them; +x is the left side
+RIG = dict(
+    root=(0, 0.02, 2.95),
+    joints=dict(Waist=(0, 0.02, 3.2), Neck=(0, -0.35, 5.15), Shoulder=(1.1, 0.06, 4.7), Elbow=EL, Wrist=WR, Hip=HIP, Knee=KN, Ankle=HK),
+    own=dict(
+        LowerTorso=[((-0.25, 0.05, 2.8), (0.25, 0.05, 2.8), 0.5), ((0, 0.6, 2.8), (0, 1.3, 1.8), 0.3)],
+        UpperTorso=[((0, 0, 3.8), (0, 0.1, 4.75), 0.85)],
+        Head=[((0, -0.6, 5.55), (0, -1.6, 5.4), 0.5), ((0, -0.4, 5.9), (0, -0.5, 6.4), 0.4)],
+        UpperArm=[(SH, EL, 0.42)], LowerArm=[(EL, WR, 0.3)], Hand=[(WR, (1.6, -0.5, 1.5), 0.2)],
+        UpperLeg=[(HIP, KN, 0.48)], LowerLeg=[(KN, HK, 0.28)], Foot=[(HK, (0.7, -0.5, 0.15), 0.18)],
+    ),
+    only=dict(Waistcoat=("UpperTorso",), Neckerchief=("UpperTorso",), Belt=("LowerTorso",), Nose=("Head",), Eyes=("Head",)),
+    tris=11000,
+)
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(OUT, "werewolf.blend")), compress=True)

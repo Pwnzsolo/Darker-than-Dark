@@ -213,6 +213,17 @@ l.add(limb((0.07, -0.515, 6.1), (0.25, -0.46, 6.2), 0.02, 0.018), 0.01, sym=True
 l.add(limb((0.25, -0.46, 6.2), (0.38, -0.32, 6.2), 0.018, 0.004), 0.01, sym=True)
 l.mesh("Lashes", None, 0.6)
 
+RIG = dict(
+    root=(0, 0.02, 3.45),
+    joints=dict(Waist=(0, 0, 3.75), Neck=(0, 0, 5.2), Shoulder=SH, Elbow=EL, Wrist=WR, Hip=(0.3, 0.05, 3.2), Knee=(0.35, 0.1, 1.7), Ankle=(0.38, 0.15, 0.4)),
+    own=dict(
+        LowerTorso=[((0, 0.1, 3.1), (0, 0.45, 0.4), 1.1)], UpperTorso=[((0, 0, 4.1), (0, 0.05, 4.8), 0.55)],
+        Head=[((0, 0, 5.6), (0, 0.1, 6.5), 0.5)], UpperArm=[(SH, EL, 0.24)], LowerArm=[(EL, WR, 0.22)], Hand=[(WR, (1.24, -0.5, 2.4), 0.12)],
+    ),
+    only=dict(Hair=("Head",), Eyes=("Head",), Lips=("Head",), Lashes=("Head",), Underskirt=("LowerTorso",), Ruby=("UpperTorso",)),
+    tris=11000, face=-0.1,
+)
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(OUT, "vampire.blend")), compress=True)

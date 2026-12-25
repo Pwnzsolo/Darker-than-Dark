@@ -10,6 +10,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Floors = require(Shared:WaitForChild("Floors"))
 local Layout = require(Shared:WaitForChild("Core"):WaitForChild("Layout"))
+local Art = require(Shared:WaitForChild("Art"))
+local Props = require(script.Parent:WaitForChild("Props"))
 local function gen(name: string): any
 	return (require :: any)(
 		Shared:WaitForChild("Data"):WaitForChild("Generated"):WaitForChild("World"):WaitForChild(name)
@@ -70,8 +72,40 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 		end
 		local mid = a + dir * ((from + to) / 2) + Vector3.new(0, WALL_H / 2, 0)
 		local cf = CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.rad(90), 0)
-		part(parent, "Wall", Vector3.new(to - from, WALL_H, WALL_T), cf)
+		local w = part(parent, "Wall", Vector3.new(to - from, WALL_H, WALL_T), cf)
 		local long = to - from
+		if look.style == "mansion" and Props.has("panelling") and Props.has("cornice") then
+			-- our panelling and crown moulding on both faces, and wallpaper between them
+			for _, turn in { 0, 180 } do
+				local face = cf
+					* CFrame.Angles(0, math.rad(turn), 0)
+					* CFrame.new(0, -WALL_H / 2, -WALL_T / 2)
+				local n = math.max(1, math.round(long / 6.5))
+				for i = 1, n do
+					local x = -long / 2 + (i - 0.5) * long / n
+					Props.place(parent, "panelling", face * CFrame.new(x, 0, 0), {
+						stretch = Vector3.new(long / n / 5, 1, 1),
+						shadow = false,
+					})
+				end
+				n = math.max(1, math.round(long / 10))
+				for i = 1, n do
+					local x = -long / 2 + (i - 0.5) * long / n
+					Props.place(parent, "cornice", face * CFrame.new(x, WALL_H - 1.6, 0), {
+						stretch = Vector3.new(long / n / 8, 1, 1),
+						shadow = false,
+					})
+				end
+			end
+			for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+				local paper = Instance.new("Texture")
+				paper.Texture = Art.wallpaper
+				paper.Face = side
+				paper.StudsPerTileU, paper.StudsPerTileV = 2.75, 2.75
+				paper.Parent = w
+			end
+			return
+		end
 		if look.panel then
 			deco(
 				parent,
@@ -109,6 +143,16 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 			CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.rad(90), 0)
 		)
 		-- door frame
+		local floorCf = CFrame.lookAt(a + dir * at, a + dir * at + dir) * CFrame.Angles(0, math.rad(90), 0)
+		if
+			look.style == "mansion"
+			and Props.place(parent, "doorcase", floorCf, {
+				centred = true,
+				stretch = Vector3.new(door / 8, 1, 1),
+			})
+		then
+			return
+		end
 		local frame = look.panel or look.trim
 		local cf = CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.rad(90), 0)
 		deco(parent, "Cornice", Vector3.new(door, 0.7, WALL_T + 0.6), cf * CFrame.new(0, 1.65, 0), look.trim)
@@ -206,6 +250,12 @@ end
 -- Dungeon dressing ------------------------------------------------------------------------------
 
 local function pillar(parent: Instance, pos: Vector3)
+	if
+		look.style == "mansion"
+		and Props.place(parent, "pillar", CFrame.new(pos), { centred = true, solid = true })
+	then
+		return
+	end
 	part(parent, "PillarBase", Vector3.new(3.4, 1, 3.4), CFrame.new(pos + Vector3.new(0, 0.5, 0)), look.trim)
 	local shaft = part(
 		parent,
@@ -273,6 +323,9 @@ end
 
 local function banner(parent: Instance, pos: Vector3, facing: Vector3)
 	local cf = CFrame.lookAt(pos, pos + facing)
+	if look.style == "mansion" and Props.place(parent, "portrait", cf * CFrame.new(0, -1.6, 0)) then
+		return
+	end
 	local cloth = part(
 		parent,
 		"Banner",
@@ -307,6 +360,10 @@ local BOOKS = {
 -- A free-standing bookcase, books on both sides.
 local function bookcase(parent: Instance, pos: Vector3)
 	local base = CFrame.new(pos)
+	if Props.place(parent, "bookcase", base, { solid = true }) then
+		Props.place(parent, "bookcase", base * CFrame.Angles(0, math.pi, 0), { solid = true }) -- back to back
+		return
+	end
 	part(parent, "Bookcase", Vector3.new(6, 8, 1), base * CFrame.new(0, 4, 0), WOOD, Enum.Material.Wood)
 	for _, x in { -3, 3 } do
 		deco(parent, "Side", Vector3.new(0.4, 8.2, 2.2), base * CFrame.new(x, 4.1, 0), WOOD)
@@ -335,6 +392,9 @@ end
 
 -- A small table, 3 studs high like a barrel, so the candles on it sit right.
 local function sideTable(parent: Instance, pos: Vector3)
+	if Props.place(parent, "side_table", CFrame.new(pos), { centred = true, solid = true }) then
+		return
+	end
 	part(
 		parent,
 		"Table",
@@ -349,6 +409,9 @@ end
 
 local function clock(parent: Instance, pos: Vector3, facing: Vector3)
 	local base = CFrame.lookAt(pos, pos + facing)
+	if Props.place(parent, "clock", base, { solid = true }) then
+		return
+	end
 	part(parent, "Clock", Vector3.new(2.2, 8, 1.6), base * CFrame.new(0, 4, 0), WOOD, Enum.Material.Wood)
 	deco(parent, "ClockTop", Vector3.new(2.7, 0.6, 2), base * CFrame.new(0, 8.2, 0), look.trim)
 	deco(
@@ -387,6 +450,9 @@ end
 -- A tall moonlit window on an outside wall; `pos` is on the wall's face at mid height.
 local function window(parent: Instance, pos: Vector3, facing: Vector3)
 	local cf = CFrame.lookAt(pos, pos + facing)
+	if Props.place(parent, "window", cf * CFrame.new(0, -pos.Y, 0), { shadow = false }) then
+		return
+	end
 	deco(parent, "WindowFrame", Vector3.new(5, 7.4, 0.3), cf, look.trim)
 	for _, x in { -1.1, 1.1 } do
 		for _, y in { -1.65, 1.65 } do
@@ -404,6 +470,43 @@ local function window(parent: Instance, pos: Vector3, facing: Vector3)
 		deco(parent, "Curtain", Vector3.new(1.5, 8.4, 0.5), cf * CFrame.new(x, 0, -0.1), look.banner)
 	end
 	deco(parent, "CurtainRod", Vector3.new(8.4, 0.3, 0.7), cf * CFrame.new(0, 4.3, -0.1), look.trim)
+end
+
+-- Our carved chandelier around the working light: keeps the light and its flames, and drops the plain ring.
+local CANDLES, CANDLE_R, CANDLE_Y = 8, 2.35, 1.35 -- as sculpted (tools/models/pieces.py)
+local function dressChandelier(light: Model, ceiling: Vector3)
+	local piece = Props.place(light, "chandelier", CFrame.new(ceiling), { centred = true, shadow = false })
+	if not piece then
+		return
+	end
+	piece.CFrame -= Vector3.new(0, piece.Size.Y, 0) -- hangs from the ceiling
+	local hub = piece.Position.Y - piece.Size.Y / 2 + 0.5
+	local flames: { BasePart } = {}
+	for _, p in light:GetChildren() do
+		if p:IsA("BasePart") and p ~= piece then
+			if p.Name ~= "Flame" then
+				p:Destroy()
+			elseif p.Transparency < 1 then
+				table.insert(flames, p)
+			end
+		end
+	end
+	for i = 1, CANDLES do
+		local f = flames[i]
+		if not f and flames[1] then
+			f = flames[1]:Clone()
+			f.Parent = light
+		end
+		if f then
+			local a = i * 2 * math.pi / CANDLES
+			f.Size = Vector3.new(0.2, 0.42, 0.2)
+			f.CFrame = CFrame.new(
+				ceiling.X + math.sin(a) * CANDLE_R,
+				hub + CANDLE_Y,
+				ceiling.Z + math.cos(a) * CANDLE_R
+			)
+		end
+	end
 end
 
 -- Builds the raid map from a Core/Layout description (K-1): a seeded arrangement of rooms, halls,
@@ -436,7 +539,17 @@ function Greybox.build(): Folder
 		return origin + Vector3.new(x, y or 0, z)
 	end
 
-	part(map, "Floor", Vector3.new(W + 4, 2, H + 4), CFrame.new(0, -1, 0), FLOOR, look.floorMaterial)
+	local ground =
+		part(map, "Floor", Vector3.new(W + 4, 2, H + 4), CFrame.new(0, -1, 0), FLOOR, look.floorMaterial)
+	local furnished = look.style == "mansion" and Props.has("panelling")
+	if furnished then
+		ground.Material = Enum.Material.SmoothPlastic
+		local boards = Instance.new("Texture")
+		boards.Texture = Art.parquet
+		boards.Face = Enum.NormalId.Top
+		boards.StudsPerTileU, boards.StudsPerTileV = 8, 8
+		boards.Parent = ground
+	end
 	local ceiling = part(
 		map,
 		"Ceiling",
@@ -510,7 +623,26 @@ function Greybox.build(): Folder
 		local theme = room.theme
 		local x0, z0 = room.x * cell, room.z * cell -- low corner, layout space
 
-		if look.carpet then
+		if furnished then
+			-- one woven rug to a room, longest side along the room
+			local w, d = room.w * cell - 16, room.d * cell - 16
+			local turned = d > w
+			local long, short = math.max(w, d), math.min(w, d)
+			long, short = math.min(long, short * 1.5), math.min(short, long / 1.2)
+			local mat = deco(
+				map,
+				"Rug",
+				Vector3.new(long, 0.1, short),
+				CFrame.new(centre + Vector3.new(0, 0.05, 0))
+					* CFrame.Angles(0, if turned then math.pi / 2 else 0, 0),
+				Color3.fromRGB(110, 26, 38),
+				Enum.Material.Fabric
+			)
+			local weave = Instance.new("Decal")
+			weave.Texture = Art.rug
+			weave.Face = Enum.NormalId.Top
+			weave.Parent = mat
+		elseif look.carpet then
 			local w, d = room.w * cell - 14, room.d * cell - 14
 			deco(
 				map,
@@ -677,7 +809,10 @@ function Greybox.build(): Folder
 				elseif theme == "arcane" then
 					Lights.place("glow_crystal", theme, CFrame.new(world(mx - 6, mz + 4)), map)
 				elseif room.kind ~= "rope" then
-					Lights.place("chandelier", theme, CFrame.new(ceilingAt), map)
+					local hanging = Lights.place("chandelier", theme, CFrame.new(ceilingAt), map)
+					if furnished then
+						dressChandelier(hanging, ceilingAt)
+					end
 				end
 				if theme == "witchlight" then
 					Lights.place("glow_mushrooms", theme, CFrame.new(world(mx - 12, mz - 8)), map)
@@ -695,7 +830,19 @@ function Greybox.build(): Folder
 			local bz = cz + sz * (room.d * half - 3.5)
 			if look.style == "mansion" then
 				sideTable(map, world(bx, bz))
-				clock(map, world(bx + sx * 0.8, bz - sz * 4), Vector3.new(-sx, 0, 0))
+				if furnished then
+					local wallX = cx + sx * (room.w * half - WALL_T / 2)
+					clock(map, world(wallX, bz - sz * 3.4), Vector3.new(-sx, 0, 0))
+					local seat = world(bx - sx * 3.6, bz + sz * 0.6)
+					Props.place(
+						map,
+						"armchair",
+						CFrame.lookAt(seat, centre),
+						{ centred = true, solid = true }
+					)
+				else
+					clock(map, world(bx + sx * 0.8, bz - sz * 4), Vector3.new(-sx, 0, 0))
+				end
 			else
 				barrel(map, world(bx, bz))
 				barrel(map, world(bx, bz - sz * 3.5))

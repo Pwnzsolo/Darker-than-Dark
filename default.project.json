@@ -19,6 +19,12 @@
         },
         "Lights": {
           "$path": "assets/lights"
+        },
+        "Monsters": {
+          "$path": { "optional": "assets/models/monsters" }
+        },
+        "Props": {
+          "$path": { "optional": "assets/models/props" }
         }
       }
     },

@@ -2,6 +2,7 @@
 -- Code-built monster models in the clean cartoon style (D-037): a plain R15 body, recoloured, with a few
 -- simple parts for its silhouette. No uploaded assets. Each kind is built once and then cloned.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MonsterModels = {}
 
@@ -298,6 +299,13 @@ local made: { [string]: Model } = {}
 -- A fresh copy of the model for this enemy id (a skeleton if it has none yet). The first call for a kind waits
 -- for Roblox to make its body.
 function MonsterModels.get(id: string): Model
+	-- our sculpted model (tools/models, D-038) when it has been uploaded
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local sculpted = assets and assets:FindFirstChild("Monsters")
+	local found = sculpted and sculpted:FindFirstChild(id)
+	if found and found:IsA("Model") then
+		return found:Clone()
+	end
 	local build = BUILD[id] or BUILD.en_hollowed
 	local source = made[id]
 	if source == nil then

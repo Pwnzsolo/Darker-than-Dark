@@ -33,3 +33,4 @@ globalTypes.d.luau
 *.rbxl
 *.rbxlx
 /build/
+__pycache__/

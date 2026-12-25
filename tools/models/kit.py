@@ -115,6 +115,10 @@ def noise(p, s=1.0, off=0.0):
 
 
 # ---------------------------------------------------------------- clay
+LAYERS = []  # every finished layer, for export.py
+EXPORT = False
+
+
 class Clay:
     def __init__(self, lo, hi, voxel=0.03, colour="808080"):
         self.lo, self.v = V(*lo), voxel
@@ -206,6 +210,9 @@ class Clay:
         return o
 
     def mesh(self, name, paint=None, rough=0.8, metal=0.0, glow=0.0):
+        LAYERS.append((self, name, paint, rough, metal))
+        if EXPORT:
+            return None  # export.py merges the layers itself
         g = openvdb.FloatGrid(1.0)
         g.copyFromArray(self.d)
         pts, tris, quads = g.convertToPolygons(isovalue=0.0, adaptivity=0.0)
