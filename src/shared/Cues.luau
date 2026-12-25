@@ -39,12 +39,13 @@ add("rooted", 0.8, 110, { { "lock", 0.8, 0.8 } })
 add("backstab", 1.1, 110, { { "hit", 0.6, 1.1 } })
 add("wind_up", 0.7, 110, { { "equip", 1, 0.7 } })
 
--- Feet. Armour adds its own layer on top (client/Feel).
-add("step_stone", 0.25, 80, { { "footsteps", 1, 0.25 } })
-add("step_wood", 0.25, 80, { { "footsteps", 1, 0.25 } })
-add("step_carpet", 0.2, 80, { { "footsteps", 1, 0.25 } })
-add("step_grass", 0.22, 80, { { "footsteps", 1, 0.25 } })
-add("step_armour", 0.2, 80)
+-- Feet, kept quiet: the files are as loud as the hits (docs/sound/SOUND_LOG.md). Armour adds its own layer on top
+-- (client/Feel).
+add("step_stone", 0.14, 80, { { "footsteps", 1, 0.25 } })
+add("step_wood", 0.14, 80, { { "footsteps", 1, 0.25 } })
+add("step_carpet", 0.09, 80, { { "footsteps", 1, 0.25 } })
+add("step_grass", 0.11, 80, { { "footsteps", 1, 0.25 } })
+add("step_armour", 0.07, 80)
 
 -- Any ability without a sound of its own
 add("ability", 0.5, 90, { { "equip", 0.9, 0.5 } })

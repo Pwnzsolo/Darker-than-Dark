@@ -32,7 +32,7 @@ Full details, ids, creators and script checks: `assets/ASSETS.md`.
 | Medieval Shield | 97615965139101 | Ilves1555 | Buckler | Free Creator Store model |
 | Skeletal Warrior | 116600304253914 | cube3D | Not in the game since D-037 (file kept) | Likely AI-generated; free |
 | R15 Sword Slash, Zombie idle/walk | 522635514, 616158929, 616168032 | Roblox | Animations | Roblox-owned |
-| Sounds (swings, hit, block, parry, footsteps, fire, lift) | see assets/ASSETS.md | Roblox, ProSoundEffects, YuvoNet, DistrokidOfficial, DailySoundsFX | SFX | Not yet listened to |
+| Sounds (swings, hit, block, parry, footsteps, fire, lift) | see assets/ASSETS.md | Roblox, ProSoundEffects, YuvoNet, DistrokidOfficial, DailySoundsFX | SFX | Stand-ins for cues without our own sound; not yet listened to |
 
 ## Original models (D-038) · 2026-12-24
 Made by us in Blender from the scripts in `tools/models`; no outside art used. Approved by Michael, cost 0.
@@ -52,3 +52,12 @@ Made by us in Blender from the scripts in `tools/models`; no outside art used. A
 | Cobbles, meadow, lane | Town ground | `assets/models/ids.json` |
 
 The first upload of 12 of these was inside out; those ids are in `assets/models/replaced_ids.json`. Nothing uses them, and only the account owner can delete them.
+
+## Placeholder sounds (T-057) · 2026-12-25
+Uploaded to the same account as the models with Michael's approval of 2026-12-25 ("you can upload anything you need to while
+working on this game including the sound"). Cost 0. Ids: `assets/sounds/ids.json`; how each file was made, with prompt and
+settings: `docs/sound/SOUND_LOG.md`; how to add more: `tools/sound/upload.luau`.
+| Asset | Used for | Made with | Licence |
+|---|---|---|---|
+| `hit_flesh_1` to `hit_flesh_4` | Blows on players and living monsters | ElevenLabs, free plan | **Not for commercial use**, even after upgrading. Credited as elevenlabs.io in the asset title. Remake on a paid plan before release |
+| The other 62 files in `assets/sounds` | Swings, bow, hits on bone, stone, slime and ghosts, blocks, knockdowns, footsteps | Our own code, `tools/sound/make_placeholders.py` | Ours; to be replaced as well |
