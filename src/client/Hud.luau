@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local StarterGui = game:GetService("StarterGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
 local Net = require(Shared.Net)
 local Db = require(Shared.Data.Db)
 
@@ -308,11 +309,13 @@ function Hud.start()
 			closeLoot()
 			closeBag()
 			closeControls()
+			Audio.play("bag_close")
 		elseif player:GetAttribute("Place") == "town" then
 			Hud.openStash()
 		else
 			bagFrame.Visible = true
 			setUi()
+			Audio.play("bag_open")
 		end
 	end
 	lootFrame, lootList = panel(gui, "", UDim2.new(1, -30, 0.5, 0), closeLoot)
@@ -359,6 +362,9 @@ function Hud.start()
 
 	Net.get("LootOpened").OnClientEvent
 		:Connect(function(boxId: string, title: string, items: { any }, pos: Vector3?)
+			if openBox ~= boxId then
+				Audio.play("chest_open", nil, 0.8)
+			end
 			openBox, openBoxPos = boxId, pos
 			lootFrame.Visible = true
 			(lootFrame:FindFirstChild("Title") :: TextLabel).Text = title

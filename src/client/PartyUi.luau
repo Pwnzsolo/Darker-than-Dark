@@ -6,6 +6,7 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Audio = require(ReplicatedStorage:WaitForChild("Shared").Audio)
 local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Screen = require(script.Parent:WaitForChild("Screen"))
@@ -60,6 +61,7 @@ local function button(parent: Instance, s: string, color: Color3?, onClick: () -
 	b.Parent = parent
 	Style.round(b, 8)
 	b.Activated:Connect(function()
+		Audio.play("ui_click")
 		onClick()
 	end)
 	return b

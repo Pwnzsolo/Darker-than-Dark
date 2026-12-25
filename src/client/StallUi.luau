@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
 local Merchant = require(Shared.Core.Merchant)
 local TownModel = require(Shared.Core.TownModel)
 local Db = require(Shared.Data.Db)
@@ -59,6 +60,7 @@ local function button(parent: Instance, s: string, color: Color3?, onClick: (() 
 	Style.round(b, 8)
 	if onClick then
 		b.Activated:Connect(function()
+			Audio.play("ui_click")
 			onClick()
 		end)
 	end
@@ -116,6 +118,7 @@ function StallUi.start()
 	local function show(on: boolean)
 		if window.Visible ~= on then
 			window.Visible = on
+			Audio.play(if on then "bag_open" else "bag_close")
 			Hud.windowsChanged()
 		end
 	end
@@ -573,6 +576,9 @@ function StallUi.start()
 			openedAt = if s.stall ~= "stash" then where() else nil
 		elseif not window.Visible then
 			return
+		end
+		if not s.show and state and s.gold ~= state.gold then
+			Audio.play("coins") -- bought, sold or paid for something
 		end
 		state = s
 		draw()

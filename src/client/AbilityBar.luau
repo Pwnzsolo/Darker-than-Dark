@@ -11,7 +11,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
-local Sounds = require(Shared.Sounds)
+local Audio = require(Shared.Audio)
+local Cues = require(Shared.Cues)
 local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
 local Impact = require(script.Parent:WaitForChild("Impact"))
 local Moves = require(script.Parent:WaitForChild("Moves"))
@@ -54,19 +55,6 @@ local function castBar(gui: Instance): (Frame, Frame, TextLabel)
 	name.TextStrokeTransparency = 0.5
 	name.Parent = back
 	return back, fill, name
-end
-
-local function sound(s: any, at: Instance, speed: number)
-	local x = Instance.new("Sound")
-	x.SoundId = s.id
-	x.Volume = s.volume
-	x.PlaybackSpeed = speed
-	x.RollOffMaxDistance = 90
-	x.Parent = at
-	x:Play()
-	task.delay(5, function()
-		x:Destroy()
-	end)
 end
 
 -- A flat ring that spreads from the caster's feet to the ability's reach.
@@ -167,10 +155,13 @@ function AbilityBar.start()
 		end
 		if kind == "release" or kind == "stance_start" then
 			ring(root, math.max(a.radius_m, 1.5), COLORS[a.class] or Color3.new(1, 1, 1))
-			sound(
-				if a.slot == "ultimate" then Sounds.parry else Sounds.equip,
-				root,
-				if a.noise >= 2 then 0.6 else 0.9
+			Audio.play(
+				if Cues.cues[id]
+					then id
+					elseif a.slot == "ultimate" then "ability_ultimate"
+					elseif a.noise >= 2 then "ability_loud"
+					else "ability",
+				root
 			)
 		end
 	end)

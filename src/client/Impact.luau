@@ -11,7 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
-local Sounds = require(Shared.Sounds)
+local Audio = require(Shared.Audio)
 local Moves = require(script.Parent:WaitForChild("Moves"))
 local ViewModel = require(script.Parent:WaitForChild("ViewModel"))
 
@@ -19,20 +19,6 @@ local Impact = {}
 local S = Config.StudsPerMetre
 local player = Players.LocalPlayer
 local folder: Folder
-
-local function sound(s: any, at: Instance, speed: number, volume: number)
-	local x = Instance.new("Sound")
-	x.SoundId = s.id
-	x.Volume = volume
-	x.PlaybackSpeed = speed * (0.96 + math.random() * 0.08)
-	x.RollOffMinDistance = 8
-	x.RollOffMaxDistance = 110
-	x.Parent = at
-	x:Play()
-	task.delay(4, function()
-		x:Destroy()
-	end)
-end
 
 local function bare(p: BasePart)
 	p.Anchored = true
@@ -140,7 +126,7 @@ local function arc(root: BasePart, metres: number, degrees: number, color: Color
 end
 
 -- Client/Spells uses these too.
-Impact.sound, Impact.dust, Impact.rubble, Impact.floorAt = sound, dust, rubble, floorAt
+Impact.dust, Impact.rubble, Impact.floorAt = dust, rubble, floorAt
 
 local punch = 0 -- the view jumps in a little and eases back
 
@@ -165,8 +151,7 @@ local PLAY: { [string]: (Model, BasePart, Vector3) -> () } = {
 			if hit then hit.Position else front, if hit then hit.Instance.Color else Color3.new(0.5, 0.5, 0.5)
 		dust(at, color, 16, 16)
 		rubble(at, { m, folder }, 2.6, 7, 1.3)
-		sound(Sounds.block, root, 0.5, 1)
-		sound(Sounds.door, root, 0.6, 0.8)
+		Audio.play("war_crush_land", root)
 		quake(at, 1.4, 45)
 	end,
 	war_groundbreaker = function(m, root)
@@ -181,9 +166,7 @@ local PLAY: { [string]: (Model, BasePart, Vector3) -> () } = {
 		task.delay(0.14, function()
 			rubble(at, { m, folder }, 18, 16, 1.7)
 		end)
-		sound(Sounds.block, root, 0.35, 1.4)
-		sound(Sounds.door, root, 0.4, 1.4)
-		sound(Sounds.swingHeavy, root, 0.45, 1)
+		Audio.play("war_groundbreaker_land", root)
 		quake(at, 2.4, 90)
 	end,
 }
@@ -224,7 +207,7 @@ function Impact.ability(m: Model, root: BasePart, id: string, kind: string): boo
 				end
 			end)
 		end
-		sound(Sounds.equip, root, math.clamp(450 / a.cast_ms, 0.5, 1), 0.7)
+		Audio.play("wind_up", root, 1, math.clamp(450 / a.cast_ms, 0.5, 1))
 		return true
 	elseif kind == "interrupted" or kind == "loose" then
 		unglow(m)
@@ -236,7 +219,7 @@ function Impact.ability(m: Model, root: BasePart, id: string, kind: string): boo
 		if not (lands and play) then
 			return false
 		end
-		sound(Sounds.swingHeavy, root, if id == "war_cleave" then 0.8 else 0.65, 1)
+		Audio.play(id, root)
 		if id == "war_cleave" then
 			arc(root, a.radius_m, Db.abilities.p.war_cleave_arc_deg, Color3.fromRGB(255, 214, 140))
 		end
@@ -251,7 +234,7 @@ function Impact.ability(m: Model, root: BasePart, id: string, kind: string): boo
 		if hit then
 			dust(hit.Position, hit.Instance.Color, 8, 10)
 		end
-		sound(Sounds.block, root, 0.6, 0.8)
+		Audio.play(id, root)
 		quake(root.Position, 0.4, 25)
 		return true
 	end
@@ -281,31 +264,30 @@ local function onFeedback(kind: string, _damage: number, target: Instance?, atta
 			if hit then
 				dust(hit.Position, hit.Instance.Color, 8, 9)
 			end
-			sound(Sounds.block, root, 0.45, 0.6)
+			Audio.play("knocked_down", root)
 		end)
 		quake(root.Position, if mine then 1.8 else 0.5, 40)
 	elseif kind == "slammed" then
 		dust(root.Position, Color3.fromRGB(150, 140, 130), 12, 14)
-		sound(Sounds.block, root, 0.42, 1)
-		sound(Sounds.hit, root, 0.7, 0.8)
+		Audio.play("slammed", root)
 		quake(root.Position, if mine then 2 else 0.9, 45)
 	elseif kind == "shoved" then
-		sound(Sounds.block, root, 0.75, 0.9)
+		Audio.play("shoved", root)
 		local by = attacker and attacker:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if by then
 			dust(by.Position:Lerp(root.Position, 0.5), Color3.fromRGB(200, 190, 170), 5, 12)
 		end
 		quake(root.Position, if mine or attacker == player.Character then 0.8 else 0.3, 25)
 	elseif kind == "rooted" then
-		sound(Sounds.lock, root, 0.8, 0.8)
+		Audio.play("rooted", root)
 		quake(root.Position, if mine then 1 else 0.3, 25)
 	elseif kind == "backstab" then
-		sound(Sounds.hit, root, 0.6, 1.1)
+		Audio.play("backstab", root)
 		quake(root.Position, if mine or attacker == player.Character then 1.2 else 0.3, 25)
 	elseif kind == "staggered" then
 		quake(root.Position, if mine then 1 else 0.3, 25)
 	elseif kind == "guard_broken" then
-		sound(Sounds.block, root, 0.55, 1.1)
+		Audio.play("guard_break", root)
 		quake(root.Position, 1, 30)
 	end
 end

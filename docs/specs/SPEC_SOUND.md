@@ -1,0 +1,150 @@
+# Spec: Sound v0.1
+
+Version 0.1 · 2026-12-25 · Owner: Lead
+
+## How it works
+- Code plays a **cue** by name with `shared/Audio`; `shared/Cues` lists them with volume and reach.
+- A cue plays our own takes from `shared/SoundIds`. Until it has any, it plays its stand-ins (`shared/Sounds`), or nothing.
+- To add a sound: make it, listen, upload it, put its id in `SoundIds`, and record it in `assets/ASSETS.md`.
+- `client/Soundscape` runs background loops, echo for each floor, and the stings for arriving, dying and getting home.
+- `tests/specs/Cue.spec.luau` checks that the code, the cue list and this page agree.
+
+## Licence: free-plan sounds are placeholders
+ElevenLabs' help page says sounds made on the free plan can't be used commercially, even after upgrading later, and need
+credit ([source](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform), read
+2026-12-25). So until a paid plan is active, every sound made there is a placeholder: log it in `docs/ASSET_REGISTER.md`
+as "ElevenLabs, free plan" with its prompt and settings, put "elevenlabs.io" in the uploaded asset's title, and remake it
+before release.
+
+## The sound of Lewter
+Heavy, close and physical: wood, iron, stone, cloth. Bright storybook fantasy, not horror and no gore (R-15). Short
+attacks, little built-in echo (the game adds each floor's), no speech, no music under effects. Sound is information
+first: you should know what is coming, and from where, with your eyes shut.
+
+Add to every prompt: *"dry, close, game sound effect, no music, no voice"* (monsters: *"no words"*; loops: *"seamless loop"*).
+
+## 1. First batch: what is heard every few seconds
+
+| Cue | Takes | Seconds | Prompt |
+|---|---|---|---|
+| `swing_light` | 3 | 0.5 | quick sword swish through air |
+| `swing_heavy` | 3 | 0.8 | heavy two-handed sword swing, deep whoosh |
+| `bow_shot` | 3 | 0.7 | wooden bow string release, arrow leaving fast |
+| `hit_flesh` | 4 | 0.5 | blade striking a padded body, solid thud |
+| `hit_bone` | 3 | 0.5 | blade cracking dry bones, clatter |
+| `hit_stone` | 3 | 0.6 | sword chipping solid rock, sharp clack |
+| `hit_slime` | 3 | 0.5 | blade slapping into thick jelly, wet squelch |
+| `hit_ghost` | 2 | 0.6 | blade passing through a spirit, airy hiss with a faint chime |
+| `block` | 3 | 0.6 | sword stopped by a wooden shield with an iron rim |
+| `perfect_block` | 2 | 1.2 | ringing steel deflection, bright clang that sings out |
+| `guard_break` | 2 | 1.0 | wooden shield battered aside, crack and iron rattle |
+| `knocked_down` | 2 | 0.8 | armoured body falling onto a stone floor |
+| `slammed` | 2 | 1.0 | body thrown hard into a stone wall, crunching thud, falling grit |
+| `shoved` | 2 | 0.6 | shield shoved into armour, blunt metal bump |
+| `rooted` | 1 | 1.0 | iron chains snapping tight |
+| `backstab` | 2 | 0.7 | dagger driven in deep, sharp and heavy |
+| `wind_up` | 2 | 0.8 | weapon drawn back, leather creak and rising metal scrape |
+| `step_stone` | 6 | 0.4 | one leather boot step on stone |
+| `step_wood` | 6 | 0.4 | one leather boot step on old floorboards, slight creak |
+| `step_carpet` | 4 | 0.4 | one soft boot step on thick carpet |
+| `step_grass` | 4 | 0.4 | one boot step on grass |
+| `step_armour` | 4 | 0.4 | chainmail and plate jingle from one step |
+
+## 2. Monsters
+
+Four cues each: `voice_<name>_idle` (2 takes, 2 s), `_attack` (2, 0.8 s: the warning before a blow), `_hurt` (2, 0.5 s), `_death` (1, 1.5 s).
+
+| Voice | Who | Character |
+|---|---|---|
+| `skeleton` | Skeleton, Skeleton Archer | rattling bones, clacking jaw, hollow breath |
+| `ghost` | Candle Ghost | airy moan with a flickering candle flame |
+| `thrall` | Cursed Thrall | hoarse, tired human groan |
+| `werewolf` | Werewolf | deep wolf growl, snarl, short howl |
+| `vampire` | Vampire | cold hiss, cloak flutter, sharp inhale |
+| `goblin` | Goblin, Goblin Archer | small raspy cackle and yelp |
+| `ooze` | Ooze Cube, Little Ooze | thick bubbling, gloopy stretch and pop |
+| `gnoll` | Gnoll | hyena laugh and bark |
+| `troll` | Troll | huge slow grunt and bellow |
+| `imp` | Imp | tiny shrill chitter with crackling embers |
+| `golem` | Geode, Stone Golem | grinding boulders with a crystal ring |
+| `demon` | Demon Brute | massive bull-like roar, furnace breath |
+
+## 3. Abilities
+
+| Cue | Takes | Seconds | Prompt |
+|---|---|---|---|
+| `war_hold_the_line` | 1 | 1.0 | heavy shield planted into the ground |
+| `war_shield_charge` | 1 | 1.2 | armoured warrior bursting into a run behind a shield |
+| `war_cleave` | 2 | 0.9 | huge axe sweeping in a wide circle |
+| `war_crush` | 1 | 0.8 | great hammer swung overhead, falling whoosh |
+| `war_crush_land` | 2 | 1.4 | great hammer smashing a stone floor, slabs cracking |
+| `war_groundbreaker` | 1 | 0.9 | enormous weapon brought down, rushing air |
+| `war_groundbreaker_land` | 1 | 2.5 | the ground bursting open in waves, deep boom, falling stone |
+| `mag_firebolt` | 2 | 0.9 | fireball thrown, fast roaring ignition |
+| `mag_firebolt_hit` | 2 | 1.2 | fireball bursting on impact |
+| `mag_kindle` | 1 | 1.0 | small magical flame coming to life, warm whoomp |
+| `mag_kindle_burn` | 1 | 8, loop | steady floating magical flame |
+| `mag_kindle_burst` | 1 | 1.8 | magical flame exploding, wide fiery blast |
+| `mag_flame_wall` | 1 | 1.5 | line of fire erupting from the floor |
+| `mag_flame_wall_burn` | 1 | 10, loop | tall wall of roaring fire |
+| `mag_frost_lance` | 2 | 0.9 | spear of ice forming and launching, crystalline |
+| `mag_frost_lance_hit` | 2 | 1.0 | ice spear shattering |
+| `mag_winters_hold` | 1 | 1.2 | freezing wind drawn inwards |
+| `mag_winters_hold_land` | 1 | 2.5 | ice spikes bursting from the floor, deep freezing crack |
+| `rog_slip` | 2 | 0.7 | cloaked figure dashing, soft fast rush of cloth |
+| `rog_ambush` | 2 | 0.7 | two daggers striking out of nowhere |
+| `rog_smoke_vial` | 1 | 0.6 | small glass vial thrown |
+| `rog_smoke_vial_burst` | 1 | 1.8 | vial breaking, thick smoke billowing out |
+| `rog_nightfall` | 1 | 2.5 | all light sucked out of a room, deep reversed boom, silence |
+| `rng_read_signs` | 1 | 1.0 | hand brushing dirt, a quiet breath |
+| `rng_snare` | 1 | 1.0 | iron trap set, spring ratcheting, click |
+| `rng_snare_sprung` | 1 | 1.0 | iron jaw trap snapping shut |
+| `rng_break_away` | 1 | 0.7 | quick leap backwards, cloth and gravel |
+| `rng_pinning_shot` | 1 | 1.0 | war bow at full draw, powerful release |
+| `rng_pinning_shot_hit` | 1 | 0.8 | heavy arrow punching in and quivering |
+| `rng_black_rain` | 1 | 2.0 | volley of arrows loosed into the sky |
+| `rng_black_rain_arrow` | 4 | 0.4 | one arrow striking the ground |
+| `cle_hallow` | 1 | 1.0 | mace struck on the ground |
+| `cle_hallow_land` | 1 | 2.0 | holy light spreading, warm shimmering chime |
+| `cle_rebuke` | 1 | 1.2 | blast of light pushing outwards, deep and brassy |
+| `cle_lifeline` | 1 | 1.5 | healing light, soft rising bells |
+| `cle_judgement` | 1 | 1.5 | holy hammer gathering overhead, rising hum |
+| `cle_judgement_land` | 1 | 2.0 | giant hammer of light hitting stone, boom and bell |
+| `cle_last_light` | 1 | 3.0 | great protective light opening, long choir-like glow without voices |
+| `cle_great_bell` | 1 | 4.0 | gigantic church bell struck once beside you |
+| `ability` | 1 | 0.6 | short magical activation, neutral |
+| `ability_loud` | 1 | 0.8 | forceful activation, low thump |
+| `ability_ultimate` | 1 | 1.5 | great power released |
+| `missile_hit` | 1 | 0.7 | magical missile striking |
+
+## 4. Places
+
+| Cue | Takes | Seconds | Prompt |
+|---|---|---|---|
+| `amb_town` | 1 | 22, loop | quiet village afternoon, birds, light wind, distant smithy |
+| `amb_mansion` | 1 | 22, loop | old cursed mansion at night, wind in the walls, floorboards settling |
+| `amb_dungeon` | 1 | 22, loop | damp stone dungeon, water drips, far-off drums |
+| `amb_depths` | 1 | 22, loop | deep volcanic cavern, low rumble, faint crystal hum |
+| `door_open` | 2 | 1.0 | heavy wooden door creaking open, iron latch |
+| `door_close` | 2 | 0.9 | heavy wooden door shutting |
+| `door_lock` | 1 | 0.8 | iron bolt sliding into place |
+| `lift_bell` | 1 | 5 | large iron bell tolling twice |
+| `lift_arrive` | 1 | 6 | chain-driven platform clanking to a stop |
+| `lamp_out` | 1 | 0.5 | flame snuffed out |
+| `lamp_light` | 1 | 0.7 | torch catching fire |
+| `chest_open` | 2 | 0.9 | old wooden chest opening |
+
+## 5. Menus and news
+
+| Cue | Takes | Seconds | Prompt |
+|---|---|---|---|
+| `ui_click` | 1 | 0.5 | soft wooden tap |
+| `bag_open` | 1 | 0.6 | leather bag unbuckled |
+| `bag_close` | 1 | 0.5 | leather bag closed |
+| `coins` | 2 | 0.7 | handful of gold coins |
+| `floor_arrive` | 1 | 3.0 | low ominous orchestral hit, dark fantasy |
+| `you_died` | 1 | 3.0 | sad low bell and fading strings |
+| `back_in_town` | 1 | 3.0 | warm short horn phrase, safe at home |
+
+## Later
+Potions and bandages, ropes, stairs, the smith and crafter, footsteps for clawed and stone feet, a volume setting, music.

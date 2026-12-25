@@ -40,6 +40,7 @@ local SPECS = {
 	"LagComp",
 	"Projectile",
 	"ShadowBudget",
+	"Cue",
 }
 
 local share, shares = string.match(process.args[1] or "1/1", "^(%d+)/(%d+)$")

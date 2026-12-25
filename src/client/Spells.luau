@@ -10,7 +10,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
-local Sounds = require(Shared.Sounds)
+local Audio = require(Shared.Audio)
+local Cues = require(Shared.Cues)
 local Impact = require(script.Parent:WaitForChild("Impact"))
 local Style = require(script.Parent:WaitForChild("Style"))
 
@@ -174,7 +175,7 @@ local PLACE: { [string]: Look } = {
 		p.Shape = Enum.PartType.Ball
 		local l = light(p, Color3.fromRGB(255, 176, 96), 34, 2)
 		motes(p, { color = FIRE, rate = 26, size = 0.9, life = 0.7, speed = 4 })
-		Impact.sound(Sounds.fire, p, 1.3, 0.5)
+		Audio.play("mag_kindle_burn", p)
 		return function()
 			local t = os.clock()
 			p.CFrame = CFrame.new(at + Vector3.new(0, 5 + math.sin(t * 2) * 0.35, 0))
@@ -234,7 +235,7 @@ local PLACE: { [string]: Look } = {
 				)
 			end
 		end
-		Impact.sound(Sounds.fire, tongues[1].p, 0.8, 1.2)
+		Audio.play("mag_flame_wall_burn", tongues[1].p)
 		return function()
 			local t = os.clock() * 3
 			for _, x in tongues do
@@ -253,7 +254,7 @@ local PLACE: { [string]: Look } = {
 		spikes(parent, at, studs * 0.95, 34)
 		light(d, ICE, studs * 2, 1.4)
 		wave(at, ICE, studs * 1.1, 0.35)
-		Impact.sound(Sounds.parry, d, 0.55, 1)
+		Audio.play("mag_winters_hold_land", d)
 		Impact.quake(at, 1.2, 60)
 		return nil
 	end,
@@ -285,7 +286,7 @@ local PLACE: { [string]: Look } = {
 			spread = 180,
 		})
 		e.Transparency = NumberSequence.new(0.35, 1)
-		Impact.sound(Sounds.fire, haze, 1.6, 0.8)
+		Audio.play("rog_smoke_vial_burst", haze)
 		return function()
 			local t = os.clock()
 			for _, x in puffs do
@@ -328,7 +329,7 @@ local PLACE: { [string]: Look } = {
 			t:Play()
 			t.Completed:Once(function()
 				if math.random() < 0.25 then
-					Impact.sound(Sounds.hit, p, 1.7, 0.25)
+					Audio.play("rng_black_rain_arrow", p)
 				end
 				task.delay(0.8, function()
 					p:Destroy()
@@ -346,7 +347,7 @@ local PLACE: { [string]: Look } = {
 		e.EmissionDirection = Enum.NormalId.Right -- the disc lies on its side
 		shell(at, HOLY, studs * 0.9, 0.35)
 		wave(at, HOLY, studs * 1.2, 0.4)
-		Impact.sound(Sounds.liftBell, d, 1.2, 0.6)
+		Audio.play("cle_hallow_land", d)
 		Impact.quake(at, 0.9, 45)
 		return nil
 	end,
@@ -364,6 +365,8 @@ local function clearPlace(id: number)
 				TweenService:Create(d, TweenInfo.new(0.35), { Transparency = 1 }):Play()
 			elseif d:IsA("ParticleEmitter") or d:IsA("Light") then
 				d.Enabled = false
+			elseif d:IsA("Sound") then
+				Audio.fade(d, 0.6)
 			end
 		end
 		task.delay(0.9, function()
@@ -448,8 +451,7 @@ local function springTrap(key: number)
 		end
 	end
 	if any then
-		Impact.sound(Sounds.block, any, 1.4, 1.2)
-		Impact.sound(Sounds.lock, any, 0.7, 1)
+		Audio.play("rng_snare_sprung", any)
 		Impact.dust(any.Position, Color3.fromRGB(150, 140, 130), 10, 12)
 		Impact.quake(any.Position, 0.8, 30)
 	end
@@ -570,25 +572,24 @@ end
 -- The moment an ability goes off, where the caster stands.
 local RELEASE: { [string]: (Model, BasePart, Vector3) -> () } = {
 	mag_kindle = function(_, root)
-		Impact.sound(Sounds.fire, root, 1.5, 0.6)
+		Audio.play("mag_kindle", root)
 	end,
 	mag_firebolt = function(_, root)
-		Impact.sound(Sounds.fire, root, 1.8, 0.9)
-		Impact.sound(Sounds.swingHeavy, root, 0.7, 0.6)
+		Audio.play("mag_firebolt", root)
 		sparks(root.Position + root.CFrame.LookVector * 2.5, FIRE, 14, 14, 0.6)
 	end,
 	mag_flame_wall = function(_, root)
-		Impact.sound(Sounds.fire, root, 0.8, 1)
+		Audio.play("mag_flame_wall", root)
 	end,
 	mag_frost_lance = function(_, root)
-		Impact.sound(Sounds.parry, root, 1.5, 0.7)
+		Audio.play("mag_frost_lance", root)
 		sparks(root.Position + root.CFrame.LookVector * 2.5, ICE, 14, 14, 0.4)
 	end,
 	mag_winters_hold = function(_, root)
-		Impact.sound(Sounds.parry, root, 0.6, 0.8)
+		Audio.play("mag_winters_hold", root)
 	end,
 	rog_slip = function(m, root)
-		Impact.sound(Sounds.swingHeavy, root, 1.35, 0.9)
+		Audio.play("rog_slip", root)
 		-- shadows of themselves along the way
 		for i = 0, 5 do
 			task.delay(i * 0.05, function()
@@ -602,42 +603,41 @@ local RELEASE: { [string]: (Model, BasePart, Vector3) -> () } = {
 		end
 	end,
 	rog_ambush = function(_, root)
-		Impact.sound(Sounds.swingLight, root, 1.3, 0.9)
+		Audio.play("rog_ambush", root)
 	end,
 	rog_smoke_vial = function(_, root)
-		Impact.sound(Sounds.swingLight, root, 0.8, 0.5)
+		Audio.play("rog_smoke_vial", root)
 	end,
 	rog_nightfall = function(_, root)
-		Impact.sound(Sounds.door, root, 0.35, 1.4)
+		Audio.play("rog_nightfall", root)
 		local p = part(folder, Vector3.one * 3, root.CFrame, Color3.fromRGB(12, 8, 24), 0.15)
 		p.Material = Enum.Material.SmoothPlastic
 		p.Shape = Enum.PartType.Ball
 		fade(p, 0.6, { Size = Vector3.one * 40 * S * 0.6 })
 	end,
 	rng_read_signs = function(_, root)
-		Impact.sound(Sounds.equip, root, 0.7, 0.5)
+		Audio.play("rng_read_signs", root)
 	end,
 	rng_snare = function(_, root)
-		Impact.sound(Sounds.lock, root, 1, 0.5)
+		Audio.play("rng_snare", root)
 	end,
 	rng_break_away = function(_, root)
-		Impact.sound(Sounds.swingHeavy, root, 1, 0.8)
+		Audio.play("rng_break_away", root)
 		Impact.dust(root.Position - Vector3.new(0, 2.6, 0), Color3.fromRGB(150, 140, 130), 12, 14)
 		Impact.quake(root.Position, 0.5, 25)
 	end,
 	rng_pinning_shot = function(_, root)
-		Impact.sound(Sounds.swingLight, root, 0.6, 1)
+		Audio.play("rng_pinning_shot", root)
 		Impact.quake(root.Position, 0.35, 15)
 	end,
 	rng_black_rain = function(_, root)
-		Impact.sound(Sounds.swingHeavy, root, 0.6, 1)
+		Audio.play("rng_black_rain", root)
 	end,
 	cle_hallow = function(_, root)
-		Impact.sound(Sounds.block, root, 0.5, 0.7)
+		Audio.play("cle_hallow", root)
 	end,
 	cle_rebuke = function(_, root, look)
-		Impact.sound(Sounds.swingHeavy, root, 0.55, 1)
-		Impact.sound(Sounds.block, root, 0.5, 0.8)
+		Audio.play("cle_rebuke", root)
 		-- a curved front of light that runs outwards, with a fainter one behind it
 		local from = CFrame.lookAt(root.Position, root.Position + look)
 		for ring = 0, 1 do
@@ -666,21 +666,21 @@ local RELEASE: { [string]: (Model, BasePart, Vector3) -> () } = {
 		Impact.quake(root.Position + look * 6, 1, 40)
 	end,
 	cle_lifeline = function(_, root)
-		Impact.sound(Sounds.liftBell, root, 1.6, 0.5)
+		Audio.play("cle_lifeline", root)
 		sparks(root.Position, HOLY, 26, 10, 0.6)
 	end,
 	cle_judgement = function(_, root)
-		Impact.sound(Sounds.liftBell, root, 0.8, 0.6)
+		Audio.play("cle_judgement", root)
 	end,
 	cle_last_light = function(_, root)
-		Impact.sound(Sounds.liftBell, root, 0.6, 1)
+		Audio.play("cle_last_light", root)
 		shell(root.Position, HOLY, 10 * S, 0.7)
 		wave(root.Position - Vector3.new(0, 2.8, 0), HOLY, 10 * S, 0.7)
 		sparks(root.Position, HOLY, 60, 30, 0.9)
 		Impact.quake(root.Position, 1.2, 70)
 	end,
 	cle_great_bell = function(_, root)
-		Impact.sound(Sounds.liftBell, root, 0.45, 1.6)
+		Audio.play("cle_great_bell", root)
 		for i = 0, 2 do
 			task.delay(i * 0.1, function()
 				wave(root.Position - Vector3.new(0, 2.8, 0), HOLY, 8 * S, 0.5)
@@ -712,18 +712,15 @@ function Spells.event(m: Model?, id: string, kind: string, ...: any): boolean
 	elseif kind == "burst" then
 		local burst = BURST[id]
 		local p = part(folder, Vector3.one, CFrame.new(a), WHITE, 1)
-		task.delay(3, function()
+		task.delay(5, function()
 			p:Destroy()
 		end)
 		if id == "mag_kindle" or id == "mag_firebolt" then
-			Impact.sound(Sounds.door, p, 0.7, 1.2)
-			Impact.sound(Sounds.fire, p, 0.9, 1.2)
+			Audio.play(if id == "mag_kindle" then "mag_kindle_burst" else "mag_firebolt_hit", p)
 		elseif id == "cle_judgement" then
-			Impact.sound(Sounds.block, p, 0.35, 1.4)
-			Impact.sound(Sounds.door, p, 0.45, 1.3)
-			Impact.sound(Sounds.liftBell, p, 0.7, 0.7)
+			Audio.play("cle_judgement_land", p)
 		else
-			Impact.sound(Sounds.block, p, 1.2, 0.8)
+			Audio.play(if Cues.cues[id .. "_hit"] then id .. "_hit" else "missile_hit", p)
 		end
 		if burst then
 			burst(a)

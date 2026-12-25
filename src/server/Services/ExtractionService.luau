@@ -9,19 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Extraction = require(Shared.Core.Extraction)
 local Db = require(Shared.Data.Db)
-local Sounds = require(Shared.Sounds)
-
-local function sound(parent: Instance, s: any, maxDistance: number)
-	local snd = Instance.new("Sound")
-	snd.SoundId = s.id
-	snd.Volume = s.volume
-	snd.RollOffMaxDistance = maxDistance
-	snd.Parent = parent
-	snd:Play()
-	snd.Ended:Connect(function()
-		snd:Destroy()
-	end)
-end
+local Audio = require(Shared.Audio)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 
 type Site = { part: BasePart, point: Extraction.Point, prompt: ProximityPrompt, kind: string }
@@ -108,7 +96,7 @@ local function add(part: Instance)
 			lastHp[rp] = nil -- hurt since the last climb is no reason to fall off this one
 		elseif kind == "lift" then
 			-- The lift is loud on purpose: everyone hears it coming.
-			sound(part, Sounds.liftBell, 400)
+			Audio.play("lift_bell", part)
 			for other in RaidPlayers.all() do
 				RaidPlayers.notify(other, "Somewhere, a lift has been called…")
 			end
@@ -213,7 +201,7 @@ function ExtractionService.step(now: number)
 					print(string.format("[Lewter] %s extracted (%d items)", rp.player.Name, #items))
 				end
 			elseif ev.kind == "arrived" then
-				sound(site.part, Sounds.liftChains, 150)
+				Audio.play("lift_arrive", site.part)
 				for _, rp in inside do
 					RaidPlayers.notify(rp.player, "The lift is here. Stay on the platform.")
 				end

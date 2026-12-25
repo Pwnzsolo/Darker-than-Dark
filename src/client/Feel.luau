@@ -8,7 +8,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
-local Sounds = require(Shared.Sounds)
+local Audio = require(Shared.Audio)
+local Cues = require(Shared.Cues)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Hollowed = require(Shared.Core.Hollowed)
@@ -28,27 +29,38 @@ type Actor = {
 	lastPhase: string,
 	nextStep: number,
 	monster: boolean,
+	voice: string?, -- whose sounds it makes (shared/Cues)
+	nextIdle: number,
+	nextHurt: number,
 }
 
 local actors: { [Model]: Actor } = {}
 
-local function play(sound: any, at: Instance, speed: number?)
-	local s = Instance.new("Sound")
-	s.SoundId = sound.id
-	s.Volume = sound.volume or 0.6
-	s.PlaybackSpeed = speed or (0.95 + math.random() * 0.1)
-	s.RollOffMaxDistance = 80
-	s.RollOffMinDistance = 6
-	s.Parent = at
-	s:Play()
-	s.Ended:Connect(function()
-		s:Destroy()
-	end)
-	task.delay(8, function()
-		if s.Parent then
-			s:Destroy()
-		end
-	end)
+local IDLE_STUDS = 60 -- monsters further off than this don't mutter
+
+-- What somebody's feet are on, by the floor under them.
+local GROUND: { [Enum.Material]: string } = {
+	[Enum.Material.WoodPlanks] = "step_wood",
+	[Enum.Material.Wood] = "step_wood",
+	[Enum.Material.Fabric] = "step_carpet",
+	[Enum.Material.Carpet] = "step_carpet",
+	[Enum.Material.Grass] = "step_grass",
+	[Enum.Material.LeafyGrass] = "step_grass",
+	[Enum.Material.Ground] = "step_grass",
+}
+local ray = RaycastParams.new()
+ray.FilterType = Enum.RaycastFilterType.Exclude
+ray.RespectCanCollide = true
+
+local function ground(m: Model, root: BasePart): string
+	ray.FilterDescendantsInstances = { m }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -8, 0), ray)
+	return hit and GROUND[hit.Material] or "step_stone"
+end
+
+local function bodyOf(m: Instance): string
+	local row = Cues.monsters[(m:GetAttribute("Monster") :: string?) or ""]
+	return "hit_" .. (if row then row.body else "flesh")
 end
 
 local function track(a: Actor, name: string): AnimationTrack?
@@ -80,6 +92,7 @@ local function add(model: Model)
 		return
 	end
 	local animator = hum:WaitForChild("Animator", 5) :: Animator?
+	local row = Cues.monsters[(model:GetAttribute("Monster") :: string?) or ""]
 	local a: Actor = {
 		model = model,
 		animator = animator,
@@ -87,6 +100,9 @@ local function add(model: Model)
 		lastPhase = "idle",
 		nextStep = 0,
 		monster = model:GetAttribute("Monster") ~= nil,
+		voice = if row then "voice_" .. row.voice else nil,
+		nextIdle = os.clock() + math.random() * 10,
+		nextHurt = 0,
 	}
 	actors[model] = a
 	if a.monster then
@@ -105,6 +121,10 @@ local function onPhase(a: Actor, phase: string)
 	local m = a.model
 	local kind = m:GetAttribute("AttackKind")
 	local root = m:FindFirstChild("HumanoidRootPart")
+	if phase == "windup" and a.voice and root then
+		Audio.play(a.voice .. "_attack", root) -- the warning you can hear
+		a.nextIdle = os.clock() + 6 + math.random() * 8
+	end
 	-- Player characters are predicted under Server Authority, where tracks played outside the
 	-- simulation don't run, so players' swings are posed in code (WeaponVisuals) instead.
 	if
@@ -120,7 +140,14 @@ local function onPhase(a: Actor, phase: string)
 			slash:Play(0.05, 1, 0.5 / 0.45)
 		end
 	elseif phase == "active" and root then
-		play(if kind == "heavy" and not a.monster then Sounds.swingHeavy else Sounds.swingLight, root)
+		local weapon = (m:GetAttribute("WeaponTemplate") :: string?) or ""
+		local archer = m:GetAttribute("Monster") == "en_bonewright"
+			or m:GetAttribute("Monster") == "en_goblin_archer"
+		if archer or string.find(weapon, "bow", 1, true) then
+			Audio.play("bow_shot", root)
+		else
+			Audio.play(if kind == "heavy" and not a.monster then "swing_heavy" else "swing_light", root)
+		end
 	end
 end
 
@@ -151,22 +178,32 @@ function Feel.start()
 		if not root then
 			return
 		end
+		local a = actors[target :: Model]
+		if a and a.voice then
+			local now = os.clock()
+			if kind == "killed" then
+				Audio.at(a.voice .. "_death", (root :: BasePart).Position) -- the body may be gone before it ends
+				a.nextIdle = math.huge
+			elseif kind == "hit" and now >= a.nextHurt then
+				a.nextHurt = now + 0.6
+				Audio.play(a.voice .. "_hurt", root)
+			end
+		end
 		if kind == "contact" then
 			-- the blade met a player; the result is judged a moment later (lag comp hold)
 			lastContact[target :: Instance] = os.clock()
-			play(Sounds.hit, root)
+			Audio.play(bodyOf(target :: Instance), root)
 		elseif kind == "hit" or kind == "killed" then
 			local t = lastContact[target :: Instance]
 			lastContact[target :: Instance] = nil
 			if not (t and os.clock() - t < 0.4) then
-				play(Sounds.hit, root)
+				Audio.play(bodyOf(target :: Instance), root)
 			end
 		elseif kind == "blocked" or kind == "guard_broken" then
-			play(Sounds.block, root)
+			Audio.play("block", root)
 		elseif kind == "parried" then
 			-- a perfect block rings: the parry clang plus a low, slowed block for weight
-			play({ id = Sounds.parry.id, volume = 1 }, root, 1.1)
-			play({ id = Sounds.block.id, volume = 0.8 }, root, 0.7)
+			Audio.play("perfect_block", root)
 		end
 	end)
 
@@ -196,10 +233,16 @@ function Feel.start()
 						end
 					end
 				end
+				if a.voice and now >= a.nextIdle then
+					a.nextIdle = now + 7 + math.random() * 9
+					local cam = (workspace.CurrentCamera :: Camera).CFrame.Position
+					if phase == "idle" and (root.Position - cam).Magnitude < IDLE_STUDS then
+						Audio.play(a.voice .. "_idle", root)
+					end
+				end
 				-- footsteps: heavier armour is louder; faster is more frequent
 				if speed > 2 and now >= a.nextStep then
 					a.nextStep = now + math.clamp(5 / speed, 0.28, 0.6)
-					local list = Sounds.footsteps
 					local noise = (m:GetAttribute("ArmorNoise") :: number?) or 0
 					-- heard as far as the same noise rule the monsters use, times player hearing
 					local radius = Hollowed.footstepRadius(Db.ai, noise, speed > 20)
@@ -207,7 +250,10 @@ function Feel.start()
 						* Config.StudsPerMetre
 					local cam = (workspace.CurrentCamera :: Camera).CFrame.Position
 					if (root.Position - cam).Magnitude <= radius then
-						play({ id = list[math.random(1, #list)], volume = 0.25 + noise * 0.04 }, root)
+						Audio.play(ground(m, root), root, 1 + noise * 0.16)
+						if noise > 0 then
+							Audio.play("step_armour", root, math.min(noise * 0.3, 1.5))
+						end
 					end
 				end
 			end

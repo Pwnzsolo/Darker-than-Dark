@@ -11,7 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Door = require(Shared.Core.Door)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
-local Sounds = require(Shared.Sounds)
+local Audio = require(Shared.Audio)
 local Combatants = require(script.Parent.Combatants)
 local Noise = require(script.Parent.Noise)
 local RaidPlayers = require(script.Parent.RaidPlayers)
@@ -139,17 +139,6 @@ local function leaf(
 	return { slab = slab, hinge = hinge, side = side, wide = wide }
 end
 
-local function sound(site: Site, s: any, speed: number)
-	local snd = Instance.new("Sound")
-	snd.SoundId, snd.Volume, snd.PlaybackSpeed = s.id, s.volume, speed
-	snd.RollOffMaxDistance = 90
-	snd.Parent = site.spot
-	snd:Play()
-	task.delay(4, function()
-		snd:Destroy()
-	end)
-end
-
 local function label(site: Site)
 	local d = site.door
 	site.use.ActionText = if d.open then "Close" else "Open"
@@ -177,7 +166,7 @@ local function swing(site: Site, from: Vector3?)
 		local goal = l.hinge * CFrame.Angles(0, turn, 0) * CFrame.new(-l.side * l.wide / 2, 0, 0)
 		TweenService:Create(l.slab, TweenInfo.new(SWING_S, Enum.EasingStyle.Quad), { CFrame = goal }):Play()
 	end
-	sound(site, Sounds.door, if open then 1 else 0.85)
+	Audio.play(if open then "door_open" else "door_close", site.spot)
 	label(site)
 end
 
@@ -230,7 +219,7 @@ end
 
 local function turnLock(player: Player, site: Site)
 	if user(player, site) and time() >= site.busyUntil and Door.turnLock(site.door) then
-		sound(site, Sounds.lock, 1)
+		Audio.play("door_lock", site.spot)
 		label(site)
 	end
 end
