@@ -7,3 +7,4 @@ says a stage is finished. Files made before 1.1 keep their old names and are kep
 | Version | Date | Branch | What is in it | Known gaps |
 |---|---|---|---|---|
 | 1.1 | 2026-12-25 | `claude/sound-cues` (3531e21) | Three floors, all five classes, talents and choosing abilities, stalls, parties and the queue, the first 66 placeholder sounds. Was `lewter-everything.rbxl` | Fights not tested in this combined version; abilities never used with a second player |
+| 1.2 | 2026-12-25 | `claude/party-pvp` | Everything in 1.1, plus fairer fights between players (D-047), visible shields, health bars over teammates, loot clicks that no longer get lost, and progress saving (D-046), which only lasts while the server runs until the game is published | Tested with two players on one PC only (T-060); saving never tried on real DataStores; not tested on touch or with three or more players |

@@ -5,13 +5,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Inventory = require(Shared.Core.Inventory)
 local Belt = require(Shared.Core.Belt)
+local RateLimit = require(Shared.Core.RateLimit)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 local LootService = require(script.Parent.LootService)
 
 local InventoryService = {}
-local last: { [Player]: number } = {}
+local mayAct = RateLimit.new(12)
 
 -- A consumable in use: it takes use_ms (consumables.csv), you move at half speed, and taking damage
 -- or attacking spoils it. One at a time.
@@ -245,11 +246,9 @@ end
 
 function InventoryService.start()
 	Net.get("InventoryAction").OnServerEvent:Connect(function(player, action, a, b, c, d)
-		local t = os.clock()
-		if last[player] and t - last[player] < 0.08 then
+		if not mayAct(player, os.clock()) then
 			return
 		end
-		last[player] = t
 		local rp = RaidPlayers.get(player)
 		if not rp or rp.state ~= "alive" or typeof(action) ~= "string" then
 			return

@@ -15,6 +15,7 @@ local SPECS = {
 	"Zone",
 	"Abilities",
 	"Progression",
+	"RateLimit",
 	"HubModel",
 	"Inventory",
 	"Belt",

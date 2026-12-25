@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Party = require(Shared.Core.Party)
 local Matchmaker = require(Shared.Core.Matchmaker)
+local RateLimit = require(Shared.Core.RateLimit)
 local TownModel = require(Shared.Core.TownModel)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
@@ -277,14 +278,12 @@ local function tick()
 end
 
 function MatchService.start()
-	local last: { [Player]: number } = {}
+	local mayAct = RateLimit.new(10)
 	Net.get("PartyAction").OnServerEvent:Connect(function(player, action, arg)
 		local act = type(action) == "string" and ACTIONS[action]
-		local now = os.clock()
-		if not act or now - (last[player] or 0) < 0.1 or not inTown(player.UserId) then
+		if not act or not mayAct(player, os.clock()) or not inTown(player.UserId) then
 			return
 		end
-		last[player] = now
 		local why = act(player, arg)
 		if why then
 			RaidPlayers.notify(player, TownModel.explain(why))
@@ -295,7 +294,6 @@ function MatchService.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		Party.disconnect(parties, player.UserId)
-		last[player] = nil
 	end)
 	task.spawn(function()
 		while true do

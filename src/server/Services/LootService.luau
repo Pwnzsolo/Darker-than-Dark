@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Affixes = require(Shared.Core.Affixes)
 local Inventory = require(Shared.Core.Inventory)
 local Loot = require(Shared.Core.Loot)
+local RateLimit = require(Shared.Core.RateLimit)
 local Rng = require(Shared.Core.Rng)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
@@ -37,7 +38,7 @@ local rng = Rng.new(math.floor(os.clock() * 1e6) % 2 ^ 31)
 local opened = Net.get("LootOpened")
 local closed = Net.get("LootClosed")
 local take = Net.get("LootTake")
-local lastTake: { [Player]: number } = {}
+local mayTake = RateLimit.new(10)
 
 local function anchorOf(inst: Instance): BasePart?
 	if inst:IsA("BasePart") then
@@ -353,11 +354,9 @@ function LootService.start()
 		if typeof(boxId) ~= "string" or typeof(uid) ~= "string" then
 			return
 		end
-		local t = os.clock()
-		if lastTake[player] and t - lastTake[player] < 0.1 then
-			return -- rate limit: 10 takes per second
+		if not mayTake(player, os.clock()) then
+			return
 		end
-		lastTake[player] = t
 		local box = boxes[boxId]
 		local rp = RaidPlayers.get(player)
 		if not box or not rp or rp.state ~= "alive" or not box.container then

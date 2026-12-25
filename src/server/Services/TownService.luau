@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Carry = require(Shared.Core.Carry)
 local HubModel = require(Shared.Core.HubModel)
 local Rng = require(Shared.Core.Rng)
+local RateLimit = require(Shared.Core.RateLimit)
 local TownModel = require(Shared.Core.TownModel)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
@@ -260,13 +261,11 @@ local function explain(why: string): string
 end
 
 function TownService.start()
-	local last: { [Player]: number } = {}
+	local mayAct = RateLimit.new(12)
 	Net.get("TownAction").OnServerEvent:Connect(function(player, action, a, b, c, d, e)
-		local now = os.clock()
-		if type(action) ~= "string" or now - (last[player] or 0) < 0.08 then
+		if type(action) ~= "string" or not mayAct(player, os.clock()) then
 			return
 		end
-		last[player] = now
 		local rp = RaidPlayers.get(player)
 		if not rp or not inTown(rp) then
 			return
@@ -287,7 +286,6 @@ function TownService.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		open[player] = nil
-		last[player] = nil
 	end)
 end
 

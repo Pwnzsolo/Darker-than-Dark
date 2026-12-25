@@ -181,3 +181,15 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Later versions:** the save has a version (`Profile.VERSION`) with a step for each change. An item the game no longer knows is set aside in the save and returns if it comes back. An older server refuses a newer save.
 **Not used:** RaidLedger's mint budget. It guarded against raid servers we couldn't trust; here the server that rolls the loot is the one that saves it.
 **Status:** The Lead's proposal. Losing the gear for leaving, and turning players away when loading fails, are open to change. Not tried on real DataStores yet: SPEC_ITEM_LEDGER §8
+
+## D-047 · Fair fights between players, and numbered builds (2026-12-25)
+**Asked by Michael:** a party and PvP pass, and build names like 1.1 and 1.2.
+**Decision:**
+- **A wall can't hold a player in place.** Someone who was staggered, or got up, less than 2.5 s ago (`control_immunity_s`) still takes the 8 damage of being thrown into a wall, but isn't staggered by it. Four Cleaves against a wall held a player for 3.3 s before and 0.8 s now.
+- **A guard stops shoves too.** Shield Charge used to go through a raised guard because it does no damage. Skull Crusher still breaks a guard.
+- **The stronger shield stays.** A weaker one no longer replaces it.
+- **Shields can be seen:** a glow around the player, `+N` next to your own health, and health and shield bars under a teammate's name.
+- **No balance numbers changed.** With starting kits, a player who stands still lasts 4 to 12 s against any class and the longest single hold measured is 1.5 s (Ground Breaker, Great Bell), or 2 s rooted but free to fight (Snare).
+- **Quick loot clicks count.** The server took one thing per 0.1 s and dropped the rest without a word, which lost clicks when it was busy. The same went for the bag, the stalls and the party board. All four still allow 10 to 12 a second, but those may come at once (`Core/RateLimit`).
+- **Builds are numbered** (`docs/BUILDS.md`).
+**Status:** Tested with two players on one PC (T-060). The Lead's proposal, waiting for Michael to play it

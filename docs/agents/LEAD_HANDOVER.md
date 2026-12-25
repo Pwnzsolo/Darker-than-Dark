@@ -156,7 +156,7 @@ decides; `AbilityBar` (client) shows names, cooldowns, ultimate charge and the c
 - Pressing the same key during a cast cancels it for free. A hit breaks Standfast's cast, keeps the
   charge and starts a 10 s wait.
 - Using War Cry or Standfast ends the 5 s of peace after arriving.
-- Not played: help for allies, the reworked abilities against a second player or in first person, the touch buttons.
+- With and against a second player: T-060. Not played: in first person, the touch buttons.
 
 **Choosing abilities and talents (D-045, T-058), built in the cloud on 2026-12-25, checked solo in Studio (gaps in T-058):**
 raids give XP, every third level gives a new ability to choose, every level a talent point. Perks are gone.
@@ -172,7 +172,7 @@ class quickly set it and `StartInTown = false`.
 - `AbilityService` runs places (`Core/Zone`), traps, marks and missiles, and tells clients through `AbilityFx`
   (events listed in `shared/Net`). `client/Spells` draws them, `client/Aim` sends the crosshair point,
   `Services/Tracks` keeps footprints.
-- Not played: a second player, touch, how it sounds. Abilities chosen at higher levels came later (D-045, below).
+- With and against a second player: T-060. Not played: touch, how it sounds. Abilities chosen at higher levels came later (D-045, below).
 
 **Open problem, found 2026-12-24 (T-046):** after the gate takes you into the dungeon, everything but the
 flames is black for about 10 to 12 s, longer than the 5 s of peace. Seen on every entry timed in Studio on
