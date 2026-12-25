@@ -17,6 +17,10 @@ local MONSTERS = {
 	thrall = "en_thrall",
 	werewolf = "en_werewolf",
 	vampire = "en_vampire",
+	goblin = "en_goblin",
+	ooze = "en_ooze_cube",
+	gnoll = "en_gnoll",
+	troll = "en_troll",
 }
 -- R15 joints: motor name, the part it moves, the part it hangs from, and the joint it turns about
 local MOTORS = {
@@ -56,9 +60,15 @@ local function meshPart(name: string, spec: any, art: any)
 	p.CFrame = CF.new(v(spec.at))
 	p.CollisionFidelity = roblox.Enum.CollisionFidelity.Box
 	p.Color = roblox.Color3.fromRGB(255, 255, 255)
+	if spec.clear then
+		p.Transparency = spec.clear
+	end
 	local s = Instance.new("SurfaceAppearance")
 	s.ColorMap, s.NormalMap = url(art.color), url(art.normal)
-	s.RoughnessMap, s.MetalnessMap = url(art.rough), url(art.metal)
+	s.RoughnessMap = url(art.rough)
+	if art.metal ~= "none" then -- one flat colour: left out
+		s.MetalnessMap = url(art.metal)
+	end
 	s.Parent = p
 	return p
 end

@@ -62,6 +62,35 @@ local function deco(
 	return p
 end
 
+-- Our crown moulding and wallpaper on both faces of a mansion wall, and panelling when it reaches the floor.
+local function dressWall(parent: Instance, w: BasePart, cf: CFrame, long: number, panelled: boolean)
+	local top = w.Size.Y / 2
+	for _, turn in { 0, 180 } do
+		local face = cf * CFrame.Angles(0, math.rad(turn), 0) * CFrame.new(0, 0, -WALL_T / 2)
+		local function row(name: string, unit: number, y: number)
+			local n = math.max(1, math.round(long / unit))
+			for i = 1, n do
+				Props.place(parent, name, face * CFrame.new(-long / 2 + (i - 0.5) * long / n, y, 0), {
+					stretch = Vector3.new(long / n / (if name == "cornice" then 8 else 5), 1, 1),
+					shadow = false,
+				})
+			end
+		end
+		if panelled then
+			row("panelling", 6.5, -top)
+		end
+		row("cornice", 10, top - 1.6)
+	end
+	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local paper = Instance.new("Texture")
+		paper.Texture = Art.wallpaper
+		paper.Face = side
+		paper.Color3 = Color3.fromRGB(150, 150, 165) -- quieter than the furniture
+		paper.StudsPerTileU, paper.StudsPerTileV = 2.75, 2.75
+		paper.Parent = w
+	end
+end
+
 -- A wall segment from a to b (on the floor plane) with an optional centred doorway.
 local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doorAt: number?)
 	local len = (b - a).Magnitude
@@ -75,35 +104,7 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 		local w = part(parent, "Wall", Vector3.new(to - from, WALL_H, WALL_T), cf)
 		local long = to - from
 		if look.style == "mansion" and Props.has("panelling") and Props.has("cornice") then
-			-- our panelling and crown moulding on both faces, and wallpaper between them
-			for _, turn in { 0, 180 } do
-				local face = cf
-					* CFrame.Angles(0, math.rad(turn), 0)
-					* CFrame.new(0, -WALL_H / 2, -WALL_T / 2)
-				local n = math.max(1, math.round(long / 6.5))
-				for i = 1, n do
-					local x = -long / 2 + (i - 0.5) * long / n
-					Props.place(parent, "panelling", face * CFrame.new(x, 0, 0), {
-						stretch = Vector3.new(long / n / 5, 1, 1),
-						shadow = false,
-					})
-				end
-				n = math.max(1, math.round(long / 10))
-				for i = 1, n do
-					local x = -long / 2 + (i - 0.5) * long / n
-					Props.place(parent, "cornice", face * CFrame.new(x, WALL_H - 1.6, 0), {
-						stretch = Vector3.new(long / n / 8, 1, 1),
-						shadow = false,
-					})
-				end
-			end
-			for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
-				local paper = Instance.new("Texture")
-				paper.Texture = Art.wallpaper
-				paper.Face = side
-				paper.StudsPerTileU, paper.StudsPerTileV = 2.75, 2.75
-				paper.Parent = w
-			end
+			dressWall(parent, w, cf, long, true)
 			return
 		end
 		if look.panel then
@@ -136,7 +137,7 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 		seg(0, at - door / 2)
 		seg(at + door / 2, len)
 		local mid = a + dir * at + Vector3.new(0, WALL_H - 2, 0)
-		part(
+		local lintel = part(
 			parent,
 			"Lintel",
 			Vector3.new(door, 4, WALL_T),
@@ -151,6 +152,7 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 				stretch = Vector3.new(door / 8, 1, 1),
 			})
 		then
+			dressWall(parent, lintel, lintel.CFrame, door, false)
 			return
 		end
 		local frame = look.panel or look.trim

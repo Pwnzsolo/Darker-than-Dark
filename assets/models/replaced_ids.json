@@ -1,0 +1,146 @@
+{
+  "armchair": {
+    "meshes": {
+      "Prop": "73468104022389"
+    },
+    "normal": "85785463312151"
+  },
+  "bonewright": {
+    "meshes": {
+      "Head": "125333191942941",
+      "LeftFoot": "95151485949589",
+      "LeftHand": "132602687144386",
+      "LeftLowerArm": "132822097978577",
+      "LeftLowerLeg": "92408383668415",
+      "LeftUpperArm": "138958591074768",
+      "LeftUpperLeg": "138666998545924",
+      "LowerTorso": "112294522603816",
+      "RightFoot": "100103786892596",
+      "RightHand": "134774588375619",
+      "RightLowerArm": "123097066916484",
+      "RightLowerLeg": "94895841561309",
+      "RightUpperArm": "105387852939160",
+      "RightUpperLeg": "98789071687410",
+      "UpperTorso": "111685216538190"
+    },
+    "normal": "115623377911802"
+  },
+  "bookcase": {
+    "meshes": {
+      "Prop": "99314502690445"
+    },
+    "normal": "97054310811286"
+  },
+  "chandelier": {
+    "meshes": {
+      "Prop": "116807917728562"
+    },
+    "normal": "72337238436755"
+  },
+  "fireplace": {
+    "meshes": {
+      "Prop": "81784251652868"
+    },
+    "normal": "136801209536411"
+  },
+  "ghost": {
+    "meshes": {
+      "Head": "128245004755401",
+      "LeftHand": "110454263311422",
+      "LeftLowerArm": "124667241773332",
+      "LeftUpperArm": "77587454595008",
+      "LowerTorso": "99865290946763",
+      "RightHand": "77556074483441",
+      "RightLowerArm": "103969420022351",
+      "RightUpperArm": "104674535445594",
+      "UpperTorso": "90560210532302"
+    },
+    "normal": "95068693283663"
+  },
+  "hollowed": {
+    "meshes": {
+      "Head": "76136423888852",
+      "LeftFoot": "77960725099599",
+      "LeftHand": "114827162752205",
+      "LeftLowerArm": "87950549177809",
+      "LeftLowerLeg": "98985016007503",
+      "LeftUpperArm": "127703108773716",
+      "LeftUpperLeg": "124914828781105",
+      "LowerTorso": "107287390542425",
+      "RightFoot": "92927946753707",
+      "RightHand": "94524649343827",
+      "RightLowerArm": "98529899411620",
+      "RightLowerLeg": "94444644820370",
+      "RightUpperArm": "75166612663014",
+      "RightUpperLeg": "119150719761777",
+      "UpperTorso": "115796787365678"
+    },
+    "normal": "81941039692003"
+  },
+  "portrait": {
+    "meshes": {
+      "Prop": "76644500566519"
+    },
+    "normal": "124331925429190"
+  },
+  "thrall": {
+    "meshes": {
+      "Head": "123498486691716",
+      "LeftFoot": "137375794652909",
+      "LeftHand": "71605542334603",
+      "LeftLowerArm": "89560633046415",
+      "LeftLowerLeg": "107270503519967",
+      "LeftUpperArm": "95316671181692",
+      "LeftUpperLeg": "109415465587498",
+      "LowerTorso": "70839538974559",
+      "RightFoot": "131326505939743",
+      "RightHand": "129458941254616",
+      "RightLowerArm": "79958062777425",
+      "RightLowerLeg": "111850732845175",
+      "RightUpperArm": "86101343220275",
+      "RightUpperLeg": "138262503108208",
+      "UpperTorso": "80864722034558"
+    },
+    "normal": "89538003379438"
+  },
+  "vampire": {
+    "meshes": {
+      "Head": "88742570021336",
+      "LeftHand": "131695231391015",
+      "LeftLowerArm": "81222798662330",
+      "LeftUpperArm": "75256905654686",
+      "LowerTorso": "102828486574765",
+      "RightHand": "114925149028084",
+      "RightLowerArm": "123662820316280",
+      "RightUpperArm": "83736067956372",
+      "UpperTorso": "131890622538065"
+    },
+    "normal": "78737581575179"
+  },
+  "werewolf": {
+    "meshes": {
+      "Head": "72329568765349",
+      "LeftFoot": "95095662987399",
+      "LeftHand": "120338247517379",
+      "LeftLowerArm": "104101690868444",
+      "LeftLowerLeg": "134870787667768",
+      "LeftUpperArm": "97155316053455",
+      "LeftUpperLeg": "113260542944515",
+      "LowerTorso": "100872600963850",
+      "RightFoot": "118273580938607",
+      "RightHand": "93190880803103",
+      "RightLowerArm": "82101258959935",
+      "RightLowerLeg": "75062016132627",
+      "RightUpperArm": "114188885552768",
+      "RightUpperLeg": "111011527169711",
+      "UpperTorso": "120762109818807"
+    },
+    "normal": "77235921997883"
+  },
+  "window": {
+    "meshes": {
+      "Prop": "139201540853335"
+    },
+    "normal": "80578602004675"
+  }
+}

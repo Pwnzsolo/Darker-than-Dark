@@ -103,6 +103,13 @@ def part(g, layers, rig, name, segs_all):
     return p, quads[:, ::-1], c
 
 
+def whole(g):
+    grid = openvdb.FloatGrid(1.0)
+    grid.copyFromArray(g.d)
+    pts, tris, quads = grid.convertToPolygons(isovalue=0.0, adaptivity=0.0)
+    return pts.astype(np.float32) * g.v + g.lo, quads[:, ::-1], g
+
+
 def colours(g, layers, p):
     near = np.stack([tri_sample(c, p) for c, *_ in layers])  # exact, so painted edges stay crisp
     ids = near.argmin(0)
@@ -176,18 +183,22 @@ def run(name):
     say("merged", g.n)
     reset()
     sc = bpy.context.scene
-    B = bones(rig)
+    solo = rig.get("solo")  # parts made of whole layers instead of regions of the body
+    B = solo or bones(rig)
     highs, lows, weights = {}, {}, {}
     for b in B:
-        gg = g
-        if b == "Head":
+        gg, mine = g, layers
+        if solo:
+            mine = [q for q in layers if q[1] in solo[b]]
+            gg = merge(mine, None, 0.03 if b in rig["clear"] else 0.015)
+        elif b == "Head":
             top = np.max([np.maximum(q, r) for q, r, _ in B[b]], 0) + 1.4
             low = np.min([np.minimum(q, r) for q, r, _ in B[b]], 0) - 1.4
             gg = merge(layers, (low, top), 0.013)
-        p, f, c = part(gg, layers, rig, b, B)
+        p, f, c = whole(gg) if solo else part(gg, layers, rig, b, B)
         if len(p) < 50:
             continue
-        col, rm = colours(gg, layers, p)
+        col, rm = colours(gg, mine, p)
         highs[b] = h = mesh_object(b + "_high", p, f, {"Col": col, "RM": rm})
         apply(h)
         weights[b] = sum(q.area for q in h.data.polygons) * {"Head": 3.4}.get(b, 1.6 if "Hand" in b or "Foot" in b else 1.0)
@@ -283,6 +294,8 @@ def run(name):
         lo_, hi_ = co.min(0), co.max(0)
         mid = (lo_ + hi_) / 2
         info["parts"][b] = {"size": (hi_ - lo_).tolist(), "at": mid.tolist(), "tris": n // 3}
+        if b in rig.get("clear", {}):
+            info["parts"][b]["clear"] = rig["clear"][b]
         head = np.array([len(co), n], np.uint32).tobytes()
         blobs[b] = base64.b64encode(head + (co - mid).astype("<f4").tobytes() + vi.astype("<u4").tobytes() + no.astype("<f4").tobytes() + uv.astype("<f4").tobytes()).decode()
     json.dump(info, open(os.path.join(out, "rig.json"), "w"), indent=1)
@@ -303,6 +316,10 @@ def run(name):
             nt.links.new(t.outputs[0], nm.inputs["Color"]), nt.links.new(nm.outputs[0], bs.inputs["Normal"])
     for o in L:
         o.data.materials.clear(), o.data.materials.append(pm)
+    for b, see in rig.get("clear", {}).items():
+        q = pm.copy()
+        next(x for x in q.node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 1 - see
+        lows[b].data.materials.clear(), lows[b].data.materials.append(q)
     for h in highs.values():
         bpy.data.objects.remove(h)
     mid = float((g.lo[2] + g.n[2] * g.v) / 2)
