@@ -2,12 +2,14 @@
 -- Animations and sounds for every character, driven by the server's combat attributes. Cosmetic.
 --   Light attacks play Roblox's R15 sword slash; heavies, blocks and staggers are posed in code
 --   (WeaponVisuals). Hollowed use Roblox's zombie idle/walk. Footsteps, swings, hits, blocks, parries.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
+local Art = require(Shared.Art)
 local Audio = require(Shared.Audio)
 local Cues = require(Shared.Cues)
 local Db = require(Shared.Data.Db)
@@ -52,10 +54,29 @@ local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Exclude
 ray.RespectCanCollide = true
 
+-- Our floors are painted: plain parts with a pattern on top.
+local PAINTED: { [string]: string } = {
+	[Art.parquet] = "step_wood",
+	[Art.meadow] = "step_grass",
+	[Art.lane] = "step_grass",
+}
+
 local function ground(m: Model, root: BasePart): string
 	ray.FilterDescendantsInstances = { m }
 	local hit = workspace:Raycast(root.Position, Vector3.new(0, -8, 0), ray)
-	return hit and GROUND[hit.Material] or "step_stone"
+	if not hit then
+		return "step_stone"
+	end
+	for _, rug in CollectionService:GetTagged("Rug") do -- rays pass through rugs
+		if rug:IsA("BasePart") then
+			local p, half = rug.CFrame:PointToObjectSpace(hit.Position), rug.Size / 2
+			if math.abs(p.X) < half.X and math.abs(p.Z) < half.Z and math.abs(p.Y) < 1 then
+				return "step_carpet"
+			end
+		end
+	end
+	local paint = hit.Instance:FindFirstChildOfClass("Texture")
+	return paint and PAINTED[paint.Texture] or GROUND[hit.Material] or "step_stone"
 end
 
 local function bodyOf(m: Instance): string
@@ -105,6 +126,16 @@ local function add(model: Model)
 		nextHurt = 0,
 	}
 	actors[model] = a
+	if not a.monster then
+		-- Roblox plays a running sound of its own on every player; ours follow the floor and the armour
+		task.spawn(function()
+			local root = model:WaitForChild("HumanoidRootPart", 5)
+			local own = root and root:WaitForChild("Running", 5)
+			if own and own:IsA("Sound") then
+				own.Volume = 0
+			end
+		end)
+	end
 	if a.monster then
 		local idle = track(a, "zombieIdle")
 		if idle then

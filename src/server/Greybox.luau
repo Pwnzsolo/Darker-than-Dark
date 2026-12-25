@@ -1043,6 +1043,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			weave.Texture = Art.rug
 			weave.Face = Enum.NormalId.Top
 			weave.Parent = mat
+			CollectionService:AddTag(mat, "Rug") -- footsteps go soft on it (client/Feel)
 		elseif look.carpet then
 			local w, d = room.w * cell - 14, room.d * cell - 14
 			deco(
@@ -1053,7 +1054,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 				look.trim,
 				Enum.Material.SmoothPlastic
 			)
-			deco(
+			local carpet = deco(
 				map,
 				"Carpet",
 				Vector3.new(w - 1.6, 0.1, d - 1.6),
@@ -1061,6 +1062,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 				look.carpet,
 				Enum.Material.SmoothPlastic
 			)
+			CollectionService:AddTag(carpet, "Rug")
 		end
 		if look.style == "mansion" or kit then
 			local opening = if look.style == "mansion"
