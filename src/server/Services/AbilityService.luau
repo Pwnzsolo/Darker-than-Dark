@@ -56,6 +56,8 @@ AbilityService.snuffArea = nil :: ((Vector3, number, number, Model) -> ())?
 -- Returns why not.
 AbilityService.barDoor = nil :: ((Vector3, number, number?) -> string?)?
 
+local BAR_TRIES = 15 -- Bar the Door waits this many tenths of a second for the doorway to clear
+
 type Unit = {
 	c: Combatants.Combatant,
 	caster: Abilities.Caster,
@@ -1065,10 +1067,17 @@ local function release(u: Unit, ev: Abilities.Event, now: number): Vector3?
 			end
 		elseif e.stat == "bar_door" then
 			local bar, from, seconds = AbilityService.barDoor, root.Position, e.duration
-			table.insert(later, function()
-				if bar then
-					bar(from, ev.range * S, seconds)
+			-- Someone may have stepped into the doorway during the cast: it falls shut as soon as they are out of it.
+			local function try(tries: number)
+				local why = bar and bar(from, ev.range * S, seconds)
+				if why and tries > 1 then
+					task.delay(0.1, try, tries - 1)
+				elseif why and AbilityService.notify and u.c.player then
+					AbilityService.notify(u.c.player, why)
 				end
+			end
+			table.insert(later, function()
+				try(BAR_TRIES)
 			end)
 		elseif e.stat == "decoy" then
 			table.insert(decoys, { by = u, at = at, until_ = now + e.duration * 1000, next = now })

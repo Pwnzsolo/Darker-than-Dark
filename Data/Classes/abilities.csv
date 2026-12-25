@@ -1,11 +1,11 @@
 id,class,name,start,signature,slot,kind,cost_resource,cost,cooldown_s,cast_ms,range_m,radius_m,duration_s,noise,light,description
 war_hold_the_line,warrior,Hold the Line,1,1,ability,stance,stamina,10,8,200,0,1.2,0,1,none,"Plant your feet and become a wall: blows from the front stop dead and throw the attacker back, and nobody squeezes past you. Drains 10 stamina/s and every blow costs more. Swinging, rolling or a Skull Crusher ends it."
 war_shield_charge,warrior,Shield Charge,2,0,ability,dash,stamina,30,14,150,8,0,0,2,none,Charge up to 8 m with shield raised; the first enemy hit is staggered for 700 ms and thrown back 3 m. Into a wall hurts more.
-war_brace,warrior,Bar the Door,0,0,ability,interact,stamina,20,30,600,3.5,0,20,1,none,Slam the nearest door and bar it. Nobody opens it from either side for 20 s.
+war_brace,warrior,Bar the Door,0,0,ability,interact,stamina,20,30,450,3.5,0,20,1,none,Slam the nearest door and bar it. Nobody opens it from either side for 20 s.
 war_war_cry,warrior,War Cry,0,0,ability,instant,stamina,25,35,400,0,10,6,3,none,Monsters within 10 m switch their attention to you for 6 s; allies in range regain 20 stamina.
 war_cleave,warrior,Cleave,3,0,ability,strike,stamina,25,8,450,0,3.4,0,2,none,"One huge swing that hits everyone in front of you, throws them back 3 m and staggers them. Walls and other enemies stop them hard."
 war_crush,warrior,Skull Crusher,4,0,ability,strike,stamina,30,12,700,0,3.2,0,3,none,"A slow overhead blow that smashes through a raised guard and knocks whoever is under it flat for 1.2 s. Step aside, roll or block perfectly to beat it."
-war_standfast,warrior,Standfast,0,0,ultimate,instant,charge,100,10,700,0,8,10,3,none,"You and allies within 8 m are shielded for 50 damage for 10 s, and monsters within 8 m turn on you for 5 s."
+war_standfast,warrior,Standfast,0,0,ultimate,instant,charge,100,10,450,0,8,10,3,none,"You and allies within 8 m are shielded for 50 damage for 10 s, and monsters within 8 m turn on you for 5 s."
 war_groundbreaker,warrior,Ground Breaker,5,0,ultimate,strike,charge,100,10,800,0,6,0,4,none,"Strike the floor: enemies within 6 m take 30 damage, are thrown back 4 m and knocked flat for 1.5 s. Heard across the whole floor."
 mag_chain_lightning,mage,Chain Lightning,0,0,ability,cast,resonance,2,12,900,25,8,0,3,brief,Lightning for 28 damage that jumps to 2 more enemies within 8 m. It hits half again as hard on anyone in plate.
 mag_ward,mage,Ward,0,0,ability,cast,resonance,1,16,700,15,5,8,1,faint,"Wrap a teammate in a shield that soaks up 60 damage for 8 s. With no teammate in sight, raise a 5 m dome that enemy arrows and spells break on."
@@ -16,7 +16,7 @@ mag_flame_wall,mage,Flame Wall,3,0,ability,cast,resonance,2,18,800,14,3,6,2,area
 mag_frost_lance,mage,Frost Lance,4,0,ability,projectile,resonance,1,10,600,35,1,3,1,none,A lance of ice for 24 damage that freezes its target to the spot for 1 s and leaves them slow for 3 s.
 mag_winters_hold,mage,Winter's Hold,5,0,ultimate,cast,charge,100,10,1000,25,8,5,3,faint,"Freeze an 8 m circle: enemies in it are held fast for 1.5 s, then wade through frost for 5 s."
 rog_unlit,rogue,Unlit,1,1,ability,toggle,focus,0,3,300,0,0,0,0,none,In darkness while moving slowly you become almost invisible. Broken by attacking or by standing in light. Focus builds while Unlit.
-rog_caltrops,rogue,Caltrops,0,0,ability,throw,focus,15,18,500,8,2.5,30,0,none,Scatter spikes over 2.5 m of floor for 30 s. Enemies who cross them are slowed by half and make a racket.
+rog_caltrops,rogue,Caltrops,0,0,ability,throw,focus,15,18,450,8,2.5,30,0,none,Scatter spikes over 2.5 m of floor for 30 s. Enemies who cross them are slowed by half and make a racket.
 rog_decoy,rogue,Decoy Whistle,0,0,ability,throw,focus,10,15,300,20,0,3,3,none,"Throw a whistle that clatters where it lands for 3 s. Monsters go to look, and players hear steps that aren't there."
 rog_mirrorwalk,rogue,Mirrorwalk,0,0,ultimate,instant,charge,100,10,300,0,0,6,1,none,"Vanish from sight for 3 s, even in light, while three copies of you run off in different directions for 6 s. Attacking ends it."
 rog_slip,rogue,Slip Through,2,0,ability,dash,focus,25,9,100,6,0,0,1,none,"Dash 6 m straight through your enemies, cutting everyone you pass."
@@ -36,7 +36,7 @@ cle_rebuke,cleric,Rebuke,2,0,ability,strike,devotion,20,9,350,0,5,0,3,brief,A wa
 cle_lifeline,cleric,Lifeline,3,0,ability,cast,devotion,25,10,200,16,0,0,1,faint,"Throw a chain of light to a teammate: it drags them to you and heals them. With no teammate in sight it heals you, for less."
 cle_judgement,cleric,Judgement,4,0,ability,cast,devotion,35,12,400,18,2.5,0,3,brief,Call down a hammer of light. It lands 0.8 s later on the marked spot and knocks everyone under it flat.
 cle_kindred_ward,cleric,Kindred Ward,0,0,ability,cast,devotion,25,16,400,16,0,6,1,faint,"Wrap a teammate, or yourself, in light that soaks up 50 damage for 6 s."
-cle_binding_chain,cleric,Binding Chain,0,0,ability,projectile,devotion,25,14,500,20,0,1,2,brief,A flying chain that holds the first enemy it meets for 1.2 s.
+cle_binding_chain,cleric,Binding Chain,0,0,ability,projectile,devotion,25,14,450,20,0,1,2,brief,A flying chain that holds the first enemy it meets for 1.2 s.
 cle_last_light,cleric,Last Light,5,0,ultimate,instant,charge,100,10,450,0,10,5,3,area,"For 5 s neither you nor any teammate within 10 m can die, and all of you are healed for 40."
 cle_great_bell,cleric,Great Bell,0,0,ultimate,strike,charge,100,10,900,0,8,0,4,brief,Toll a bell of light: enemies within 8 m are thrown 3 m back and left reeling for 1.5 s. Heard across the whole floor.
 war_hook,warrior,Hook Chain,0,0,ability,projectile,stamina,25,14,450,14,0,0,2,none,Throw a hooked chain. The first enemy it meets is dragged to your feet.
