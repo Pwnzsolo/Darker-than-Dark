@@ -102,7 +102,7 @@ The Warrior sets the pattern for every class: **an ability must visibly do somet
 - **Teammates:** ability missiles pass through them and area spells don't hurt them. Weapon hits still do half damage.
 - **Fire** never breaks a cast. A roll gets through a Flame Wall unhurt.
 - **Smoke and Flame Wall** block monsters' sight as well.
-- **Hallowed Ground, Last Light, Binding Chain, Bar the Door, Standfast and Caltrops** cast in 450 ms, so only a stagger stops them: they are used where the blows land.
+- **Hallowed Ground, Last Light, Binding Chain, Ward, Bar the Door, Standfast and Caltrops** cast in 450 ms, so only a stagger stops them: they are used where the blows land.
 - **No starting ability holds a player over 2 s**, and the 2.5 s of safety after a hold counts here too.
 - Zones, traps and marks live in `Services/AbilityService`, shapes in `Core/Zone`, looks in `client/Spells`.
 
