@@ -6,8 +6,7 @@
 -- things are unmarked, anything else they carry is theirs now, and what they don't carry is gone. A thing that
 -- changed hands is one table in one inventory, so only the player who carries it out can keep it.
 --
--- This covers one server that keeps profiles in memory. Once they are saved (D-023), a raid that outlives a crash
--- also needs RaidLedger's owners, mint budget and save order; the profiles are already marked the way it wants.
+-- What happens to those marks when a save fails or the server crashes is up to Core/RaidClaims and Core/Saves (D-046).
 local Belt = require("./Belt")
 local HubModel = require("./HubModel")
 local Inventory = require("./Inventory")

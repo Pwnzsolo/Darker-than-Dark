@@ -1,5 +1,5 @@
 --!strict
--- Item ownership rules for raids, on top of session-locked player profiles (ProfileStore).
+-- Item ownership rules for raids, on top of session-locked player profiles.
 -- Port of the Go ledger's guarantees (docs/specs/SPEC_ITEM_LEDGER.md) to Roblox:
 --   * every item has a unique id (uid) and lives in exactly one profile;
 --   * queueing marks the loadout as in a raid; extraction moves carried items to the extractor;
@@ -8,7 +8,8 @@
 --   * when an item moves between two profiles, the giver's profile is saved before the receiver's,
 --     so a crash between the two saves can lose that item but can never duplicate it. The same goes for
 --     units moved from one player's stack to another's (merged).
--- Pure logic: no Roblox services. The server wraps it with ProfileStore loads and saves.
+-- Pure logic: no Roblox services. The game uses `escrow` and the types. Instead of saving the giver first it claims
+-- what changed hands (Core/RaidClaims, D-046), because the giver's save may be on another server by then.
 
 local RaidLedger = {}
 

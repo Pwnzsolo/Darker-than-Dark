@@ -170,3 +170,14 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **The four newer classes** get the abilities they were missing, so all five have 8 and 2 ultimates.
 **How:** SPEC_CLASSES §6 and §7, `Core/Progression`, `Core/HubModel`, `client/BuildUi`, `client/SpellsMore`.
 **Status:** The rules are Michael's; the spacing, prices, choice of abilities and every talent are the Lead's proposal and open to change. Checked solo in Studio; gaps in T-058
+
+## D-046 · Progress is saved, and an item has one owner whatever breaks (2026-12-25)
+**Decision:** levels, abilities, talents, gear, gold, stash and keys are saved once the game is published. Until then, and always in Studio, the same code saves into the server's memory, so it plays as before and is gone when the server closes.
+- **Our own code instead of ProfileStore** (replaces that choice in ROBLOX_MIGRATION_PLAN §3). We have to know that a save arrived before a raid goes on, and CI has to be able to break it on purpose. `Core/Saves` is small, runs on a stand-in and uses the same idea: one server at a time holds a player's save.
+- **Going into a raid waits for a save** that says what was taken along. If it can't be saved, the player stays in the village.
+- **Walking out with another player's item** first claims it in a record of that raid, unless the owner's own save shows the loss already. After a crash the owner takes things back through the same record, so only one of them can win. This answers the open question about the save order when the giver's save is held elsewhere: nobody ever writes to another player's save. When in doubt an item is lost, never doubled.
+- **Leaving in the middle of a raid counts as dying there.** If the server crashes or closes, everyone still inside gets back what they brought and nothing they found (D-007).
+- **No play without a loaded save:** if Roblox can't load someone's progress, they are asked to come back later, so nobody plays on an empty character by mistake.
+- **Later versions:** the save has a version (`Profile.VERSION`) with a step for each change. An item the game no longer knows is set aside in the save and returns if it comes back. An older server refuses a newer save.
+**Not used:** RaidLedger's mint budget. It guarded against raid servers we couldn't trust; here the server that rolls the loot is the one that saves it.
+**Status:** The Lead's proposal. Losing the gear for leaving, and turning players away when loading fails, are open to change. Not tried on real DataStores yet: SPEC_ITEM_LEDGER §8

@@ -186,8 +186,10 @@ the peace when it ends, or move town and dungeon closer together.
 2. A roll looks slightly choppy (about 20 steps a second), and the hotbar may touch the health bar
    on windows narrower than about 1160 px.
 
-**Not built yet:** ancestry in character setup, saving (needs publishing) and
-elite monsters in layouts.
+**Saving (D-046, T-059)** is built but has never met a real DataStore: `Services/SaveService`, rules in
+`Core/Saves`, checks after publishing in SPEC_ITEM_LEDGER §8. In Studio and unpublished it saves in memory only.
+
+**Not built yet:** ancestry in character setup and elite monsters in layouts.
 
 ## 7. Next work, in order
 
