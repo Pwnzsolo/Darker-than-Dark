@@ -87,6 +87,7 @@ type Move = {
 	ms: number,
 	hard: boolean, -- a wall hurts, and others in the way are knocked aside
 	pin: number?, -- seconds a wall at the end holds them for
+	steady: boolean?, -- they were safe from being held when it began, so a wall can't hold them either
 	pierce: boolean?, -- a dash that goes on through whoever it meets
 	hop: number?, -- how high a leap goes, in studs
 	land: { Abilities.Effect }?, -- what a dash does where it ends
@@ -266,7 +267,8 @@ local function throw(
 	metres: number,
 	hard: boolean,
 	now: number,
-	pin: number?
+	pin: number?,
+	steady: boolean?
 )
 	if metres <= 0 then
 		return
@@ -285,6 +287,7 @@ local function throw(
 		ms = THROW_MS + THROW_MS_PER_M * metres,
 		hard = hard,
 		pin = pin,
+		steady = steady,
 		bowled = {},
 	})
 end
@@ -392,14 +395,18 @@ local function affect(
 	elseif target.dodge and Dodge.invulnerable(target.dodge, rules.combat, now) then
 		Combatants.tell("dodged", target, from.c)
 		return
+	elseif centre == nil and (target.fighter.blocking or target.fighter.braced) then
+		guarded = Combatants.inFront(tRoot, root) -- a shove without a wound, like Shield Charge, meets a guard too
 	end
 	local weight = target.weight or 1
+	local steady = target.player ~= nil and now < target.fighter.steadyUntil
 	for _, e in list do
 		if e.stat == "knockback" then
 			local away = flat(tRoot.Position - (centre or root.Position))
 				or flat(root.CFrame.LookVector)
 				or Vector3.zAxis
-			throw(from, target, away, Impact.throw(e.value, weight, guarded, rules.p), not guarded, now, pin)
+			local metres = Impact.throw(e.value, weight, guarded, rules.p)
+			throw(from, target, away, metres, not guarded, now, pin, steady)
 		elseif e.stat == "pull" then
 			local to = (centre or root.Position) - tRoot.Position
 			local gap = Vector3.new(to.X, 0, to.Z).Magnitude / S - STOP_SHORT_M
@@ -691,7 +698,8 @@ local function stepPlaces(now: number)
 						p.burned[other] = now
 						local x, z = Zone.outward(p.shape, metresOf(root.Position))
 						local metres = Impact.throw(e.value, other.weight or 1, false, rules.p)
-						throw(p.by, other, Vector3.new(x, 0, z), metres, true, now)
+						local steady = other.player ~= nil and now < other.fighter.steadyUntil
+						throw(p.by, other, Vector3.new(x, 0, z), metres, true, now, nil, steady)
 					end
 				elseif e.stat == "physical_per_s" then
 					Effects.give(list, e.ability, "bleed_per_s", e.value, LINGER_S, now)
@@ -1592,6 +1600,9 @@ local function slam(m: Move, now: number)
 	end
 	Combatants.tell("slammed", m.c, by.c)
 	Combatants.hurt(by.c, m.c, rules.p.slam_damage, now)
+	if m.steady then
+		return -- it hurts, but nobody is held by one throw after another
+	end
 	local floor = Abilities.talent(by.caster, "slam_floor")
 	if floor > 0 then
 		hold(m.c, "knockdown", floor, now, true)
@@ -1715,6 +1726,8 @@ end
 -- Times are on workspace:GetServerTimeNow(), which clients share.
 local function mirror(u: Unit, now: number)
 	local model, clock = u.c.model, workspace:GetServerTimeNow()
+	local shield = if now < u.c.fighter.shieldUntil then math.ceil(u.c.fighter.shield) else 0
+	model:SetAttribute("Shield", if shield > 0 then shield else nil)
 	for i = 1, 5 do
 		local id = u.slots[i]
 		if id == nil then
@@ -1735,7 +1748,7 @@ local function mirror(u: Unit, now: number)
 			on = on or (s.ability == id and now < s.until_)
 		end
 		if id == "war_standfast" then
-			on = u.c.fighter.shield > 0 and now < u.c.fighter.shieldUntil
+			on = shield > 0
 		end
 		model:SetAttribute("AbilityOn" .. i, on)
 	end

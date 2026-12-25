@@ -828,6 +828,15 @@ end
 local function makeRoot(root: BasePart): Instance
 	return motes(root, { color = ICE, rate = 22, size = 0.7, life = 0.5, speed = 1.5, spread = 180 })
 end
+-- A glow over someone a Ward or Standfast shields, until it is used up. Walls hide it.
+local function makeShield(root: BasePart): Instance
+	local h = Instance.new("Highlight")
+	h.Adornee = root.Parent
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.FillColor, h.FillTransparency = ICE, 0.7
+	h.OutlineColor, h.OutlineTransparency = ICE, 0.1
+	return h
+end
 local function makeUndying(root: BasePart): Instance
 	local a = Instance.new("Attachment")
 	light(a, HOLY, 16, 2)
@@ -848,6 +857,7 @@ end
 local function cling(m: Model)
 	on(m, "BurnFx", m:GetAttribute("Burning") == true, makeBurn)
 	on(m, "RootFx", m:GetAttribute("Rooted") == true, makeRoot)
+	on(m, "ShieldFx", m:GetAttribute("Shield") ~= nil and not m:GetAttribute("Faded"), makeShield)
 	on(m, "UndyingFx", m:GetAttribute("Undying") == true, makeUndying)
 end
 

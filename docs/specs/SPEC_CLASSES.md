@@ -84,9 +84,9 @@ The Warrior sets the pattern for every class: **an ability must visibly do somet
 | X | Ground Breaker | Floors everyone within 6 m for 1.5 s | 800 ms wind-up |
 
 - **Strikes** (Cleave, Skull Crusher): ordinary hits don't break the wind-up, a stagger does.
-- **Walls:** a body thrown into a wall or closed door takes 8 damage and a longer stagger. A thrown body knocks others aside.
+- **Walls:** a body thrown into a wall or closed door takes 8 damage and a longer stagger. Someone still inside the 2.5 s of safety takes the damage but isn't staggered again. A thrown body knocks others aside.
 - **Size:** elites are thrown half as far and stagger instead of falling. Bosses don't move.
-- **Answers for players:** a roll dodges everything; a perfect block parries both strikes; a plain guard cuts the throw to 40% and stops the stagger, except against Skull Crusher. After an ability holds a player, others can't hold them for 2.5 s.
+- **Answers for players:** a roll dodges everything; a perfect block parries both strikes; a plain guard cuts the throw to 40% and stops the stagger (Shield Charge too), except against Skull Crusher. After an ability holds a player, others can't hold them for 2.5 s.
 
 ### Starting kits (D-044)
 
@@ -99,6 +99,7 @@ The Warrior sets the pattern for every class: **an ability must visibly do somet
 | X | **Winter's Hold** | **Nightfall** | **Black Rain** | **Last Light**: for 5 s nobody near you can die |
 
 - **From behind** (`backstab` rows in `effects.csv`): Ambush counts it from hiding as well.
+- **Shields** (Ward, Kindred Ward, Standfast) don't add up: the stronger one stays. Someone shielded glows, and what is left shows by their health and over a teammate's head, next to a health bar.
 - **Teammates:** ability missiles pass through them and area spells don't hurt them. Weapon hits still do half damage.
 - **Fire** never breaks a cast. A roll gets through a Flame Wall unhurt.
 - **Smoke and Flame Wall** block monsters' sight as well.

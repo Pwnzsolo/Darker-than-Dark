@@ -638,7 +638,11 @@ local function placeTrap(c: Caster, rules: Rules, ev: Event, now: number, out: {
 	})
 end
 
+-- Shields don't add up, and a weaker one never takes away what is left of a stronger one.
 local function grantShield(f: Fighter, e: Effect, now: number)
+	if now < f.shieldUntil and f.shield > e.value then
+		return
+	end
 	f.shield, f.shieldUntil = e.value, now + e.duration * 1000
 end
 

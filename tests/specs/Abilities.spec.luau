@@ -281,6 +281,22 @@ return function(T)
 		T.eq(effect(ev, "taunt").radius, 8)
 	end)
 
+	T.test("shields: a weaker one never replaces a stronger one that still holds", function()
+		local ally = caster("mage", {})
+		local function shield(value: number, now: number)
+			local e: any = { ability = "x", when = "cast", target = "ally", kind = "buff", stat = "absorb" }
+			e.value, e.duration, e.radius = value, 8, 0
+			Abilities.receive(ally, rules, e, now)
+			return ally.fighter.shield
+		end
+		T.eq(shield(60, 0), 60)
+		T.eq(shield(50, 1000), 60)
+		ally.fighter.shield = 10
+		T.eq(shield(50, 2000), 50, "mostly used up")
+		ally.fighter.shield = 60
+		T.eq(shield(50, 20000), 50, "run out")
+	end)
+
 	T.test("ultimates: Mirrorwalk hides in light and on the run until it ends or you attack", function()
 		local RUN = { dark = false, slow = false }
 		for _, attack in { false, true } do

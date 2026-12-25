@@ -494,7 +494,9 @@ function Hud.start()
 		end
 		local maxHp = if hum then hum.MaxHealth else 100
 		health.Size = UDim2.fromScale(math.clamp((hp or maxHp) / maxHp, 0, 1), 1)
+		local shield = c:GetAttribute("Shield") :: number? -- what a Ward still soaks up
 		healthText.Text = string.format("%d / %d", math.ceil(math.max(hp or maxHp, 0)), maxHp)
+			.. (if shield then `  +{shield}` else "")
 		local maxStamina = (c:GetAttribute("MaxStamina") :: number?) or 100
 		local left = (c:GetAttribute("Stamina") :: number?) or maxStamina
 		stamina.Size = UDim2.fromScale(math.clamp(left / maxStamina, 0, 1), 1)

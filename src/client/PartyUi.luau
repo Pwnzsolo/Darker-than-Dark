@@ -134,12 +134,22 @@ local function clear(list: Instance)
 	end
 end
 
--- Teammates' names over their heads, seen through walls. Nobody else has a name in the dungeon.
+-- Teammates' names and health over their heads, seen through walls, so a healer knows who needs help. Nobody else has
+-- a name in the dungeon.
 local function watchNames(gui: ScreenGui)
 	local tags: { [Player]: BillboardGui } = {}
+	local function strip(tag: BillboardGui, name: string, color: Color3): Frame
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		f.Parent = tag
+		Style.round(f, 3)
+		return f
+	end
 	task.spawn(function()
 		while true do
-			task.wait(0.5)
+			task.wait(0.15)
 			local party = player:GetAttribute("Party")
 			for _, p in Players:GetPlayers() do
 				local head = p.Character and p.Character:FindFirstChild("Head")
@@ -148,20 +158,33 @@ local function watchNames(gui: ScreenGui)
 				if mate and not tag then
 					local new = Instance.new("BillboardGui")
 					new.Name = "Teammate"
-					new.Size = UDim2.fromOffset(140, 22)
+					new.Size = UDim2.fromOffset(140, 30)
 					new.StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0)
 					new.AlwaysOnTop = true
 					new.Parent = gui
 					tag = new
 					local l = text(new, p.DisplayName, 16, Style.ACTIVE)
-					l.Size = UDim2.fromScale(1, 1)
+					l.Size = UDim2.new(1, 0, 0, 20)
 					l.TextXAlignment = Enum.TextXAlignment.Center
 					l.TextStrokeTransparency = 0.5
+					local back = strip(new, "Back", Style.WELL)
+					back.Position, back.Size = UDim2.new(0.5, -40, 0, 22), UDim2.fromOffset(80, 6)
+					local rest = strip(new, "Health", Style.HEALTH)
+					rest.Parent = back
+					local shield = strip(new, "Shield", Style.ACTIVE)
+					shield.Parent = back
 					tags[p] = new
 				end
 				if tag then
-					if mate then
+					local m, back = p.Character, tag:FindFirstChild("Back") :: any
+					if mate and m and back then
 						tag.Adornee = head :: BasePart
+						local hum = m:FindFirstChildOfClass("Humanoid")
+						local most = if hum then hum.MaxHealth else 100
+						local hp = (m:GetAttribute("Health") :: number?) or most
+						back.Health.Size = UDim2.fromScale(math.clamp(hp / most, 0, 1), 1)
+						local shield = (m:GetAttribute("Shield") :: number?) or 0
+						back.Shield.Size = UDim2.new(math.clamp(shield / most, 0, 1), 0, 0, 3)
 					end
 					tag.Enabled = mate
 				end
