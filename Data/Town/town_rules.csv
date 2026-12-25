@@ -2,7 +2,7 @@ param,value,unit,notes
 restock_s,1800,s,Merchants change their stock this often
 repair_share,0.25,mult,Repairing a fully worn item costs this share of its value
 refit_share,1,mult,Turning Worn gear into Common costs this share of the difference in value
-add_affix_share,0.6,mult,"Adding a missing affix costs this share of the item's value"
+add_affix_share,0.6,mult,Adding a missing affix costs this share of the item's value
 improve_share,0.3,mult,One step of improving an affix costs this share of the item's value
 improve_steps,4,steps,Steps from the lowest to the highest roll of an affix
 party_max,4,players,Most players in a party
@@ -11,3 +11,4 @@ ready_check_s,30,s,Everyone must answer a ready check within this time
 raid_parties,4,parties,Most parties in one raid: one for each corner of the map
 queue_wait_s,25,s,A raid starts with the parties it has once the first one has waited this long
 wear_per_hit,1,points,"Durability a weapon loses with every blow that lands, and armour or a shield with every blow it takes"
+talent_change_gold,3,gold,Taking back one talent point costs this much for every level of the class; spending a new point is free

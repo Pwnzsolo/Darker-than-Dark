@@ -263,7 +263,7 @@ leave two-handed weapons with an off-hand as they are for now (the Lead will fix
 Loadouts should persist between sessions. Add profile **version 2** with the last loadout per class
 (equipment by slot as stash item uids, and ability and perk picks), with a `migrate` step from v1 and
 its spec. `HubModel.open` restores a saved loadout, dropping items that no longer exist or are in a
-raid, and picks that the class's level no longer allows. Keep the 100 KB size budget test.
+raid, and picks that the class's level no longer allows. Keep the size budget test (110 KB since D-045).
 
 ### K-11 · Elite monster brains (`Core/ChoirSister.luau`, `Core/Gloamstalker.luau`, `Core/Bulwark.luau`)
 

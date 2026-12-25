@@ -118,7 +118,7 @@ func (d *Data) validateTown() []string {
 	for _, k := range []string{
 		"restock_s", "repair_share", "refit_share", "add_affix_share", "improve_share", "improve_steps",
 		"party_max", "invite_s", "ready_check_s", "raid_parties", "queue_wait_s",
-		"wear_per_hit",
+		"wear_per_hit", "talent_change_gold",
 	} {
 		if rules[k] <= 0 {
 			bad("town_rules: %s must be present and positive", k)

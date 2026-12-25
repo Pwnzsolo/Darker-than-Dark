@@ -25,6 +25,7 @@ local Hollowed = require(Shared.Core.Hollowed)
 local Dodge = require(Shared.Core.Dodge)
 local Carry = require(Shared.Core.Carry)
 local HubModel = require(Shared.Core.HubModel)
+local Progression = require(Shared.Core.Progression)
 local Upgrade = require(Shared.Core.Upgrade)
 local TownSquare = require(script.Parent.Parent.TownSquare)
 
@@ -44,9 +45,13 @@ export type RaidPlayer = {
 	roll: { path: Dodge.Path, start: number, root: BasePart }?, -- a dodge roll in progress (ms)
 	nextStep: number,
 	speed: number?,
+	enteredAt: number, -- when this raid began for them
+	kills: { [string]: number }, -- enemy id -> how many they or a teammate beside them killed
+	news: string?, -- what the raid was worth, told in town
 }
 
 local RaidPlayers = {}
+local progression = Db.stalls.hub.progression
 local DEBUG = game:GetService("RunService"):IsStudio()
 local byPlayer: { [Player]: RaidPlayer } = {}
 local invChanged = Net.get("InventoryChanged")
@@ -202,8 +207,7 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 	local s = Inventory.stats(rp.inventory)
 	local c = rp.combatant
 	if c then
-		local bonus = if c.caster then Abilities.perk(c.caster, "armor_phys_pct") else 0
-		c.fighter.armor = s.armorPhys * (1 + bonus / 100)
+		c.fighter.armor = s.armorPhys
 		c.fighter.plate = s.plate
 		local w = rp.inventory.equipped.primary
 		c.weaponFamily, c.weaponDamage, c.reachStuds =
@@ -234,11 +238,56 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 	invChanged:FireClient(rp.player, snapshot(rp.inventory))
 end
 
+-- A monster died: it counts for whoever killed it and for teammates close by. PvP gives nothing.
+function RaidPlayers.credit(by: Combatants.Combatant?, enemyId: string)
+	local player = by and by.player
+	local killer = player and byPlayer[player]
+	local root = by and by.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (killer and root) or not progression.enemyXp[enemyId] then
+		return
+	end
+	local reach = progression.p.share_range_m * Config.StudsPerMetre
+	for _, rp in byPlayer do
+		local mate = rp ~= killer and rp.party ~= nil and rp.party == killer.party and rp.state == "alive"
+		local mRoot = rp.combatant and rp.combatant.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if rp == killer or (mate and mRoot and (mRoot.Position - root.Position).Magnitude <= reach) then
+			rp.kills[enemyId] = (rp.kills[enemyId] or 0) + 1
+		end
+	end
+end
+
+-- What the raid taught the class they played (Core/Progression).
+local function learnFrom(rp: RaidPlayer, extracted: boolean)
+	local classId = rp.hub.classId
+	local raid = { extracted = extracted, seconds = time() - rp.enteredAt, kills = rp.kills }
+	rp.kills, rp.enteredAt = {}, time()
+	local xp = Progression.xpFor(raid, progression) or 0
+	local profile, levels, why = Progression.gain(rp.hub.profile, classId, raid, progression)
+	if not profile then
+		warn("[Lewter] no XP for", rp.player.Name, why)
+		return
+	end
+	rp.hub = HubModel.withProfile(rp.hub, profile, Db.stalls.hub)
+	local top = levels[#levels]
+	if top then
+		local choice = false
+		for _, l in levels do
+			choice = choice or l.choice
+		end
+		rp.news = `Your {Db.classes[classId].name} is now level {top.level}! `
+			.. (if choice then "Choose a new ability and a talent" else "Choose a talent")
+			.. " at the training board."
+	elseif xp > 0 then
+		rp.news = `Your {Db.classes[classId].name} gained {xp} experience.`
+	end
+end
+
 -- The raid is over for this player: with what they carry, or with nothing. Returns the gold banked.
 local function settle(rp: RaidPlayer, inv: Inventory.Inventory?): number
 	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant)
 	if hub then
 		rp.hub = hub
+		learnFrom(rp, inv ~= nil)
 	else
 		warn("[Lewter] raid result refused for", rp.player.Name, why)
 	end
@@ -276,8 +325,9 @@ local function inTown(rp: RaidPlayer, character: Model)
 	RaidPlayers.refresh(rp)
 	RaidPlayers.notify(
 		rp.player,
-		`You are a {Db.classes[rp.hub.classId].name}. Open your things to play another class.`
+		rp.news or `You are a {Db.classes[rp.hub.classId].name}. Open your things to play another class.`
 	)
+	rp.news = nil
 end
 
 -- Another class, in the village only. Each class keeps its own loadout.
@@ -350,6 +400,7 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		rp.inventory = Inventory.new(Db.items, class)
 	end
 	rp.gearStamina = 0
+	rp.enteredAt, rp.kills = time(), {}
 	rp.state = "alive"
 	local now = time() * 1000
 	local c: Combatants.Combatant = {
@@ -379,7 +430,7 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		end
 	end
 	c.dodge = Dodge.new("stamina") -- every class pays for a roll with stamina
-	AbilityService.attach(c, classId)
+	AbilityService.attach(c, classId, rp.hub.loadouts[classId])
 	rp.roll = nil
 	rp.combatant = c
 	character:WaitForChild("HumanoidRootPart", 10)
@@ -542,7 +593,7 @@ function RaidPlayers.step(now: number, dt: number)
 						sprint
 					)
 					if c.caster then
-						radius *= 1 + Abilities.perk(c.caster, "footstep_noise_pct") / 100
+						radius *= 1 + Abilities.talent(c.caster, "footstep_noise_pct") / 100
 						if Abilities.hidden(c.caster) then
 							radius *= HIDDEN_NOISE
 						end
@@ -621,6 +672,19 @@ function RaidPlayers.start()
 	AbilityService.notify = RaidPlayers.notify
 	Combatants.onResolved = onResolved
 	Players.CharacterAutoLoads = false
+	-- Config.StartLevel lets a test in Studio begin with levels to spend.
+	local function newHub(player: Player): HubModel.Hub
+		local hub = Carry.new(player.UserId, Config.Class, Db.stalls.hub)
+		if DEBUG and Config.StartLevel > 1 then
+			local profile = table.clone(hub.profile)
+			profile.classes = {}
+			for id in hub.profile.classes do
+				profile.classes[id] = { level = Config.StartLevel, xp = 0, learned = {} }
+			end
+			hub = HubModel.withProfile(hub, profile, Db.stalls.hub)
+		end
+		return hub
+	end
 	local function added(player: Player)
 		Controls.build(player)
 		local rp: RaidPlayer = {
@@ -631,10 +695,12 @@ function RaidPlayers.start()
 			place = if Config.StartInTown then "town" else "raid",
 			party = nil,
 			corner = 1,
-			hub = Carry.new(player.UserId, Config.Class, Db.stalls.hub),
+			hub = newHub(player),
 			gearStamina = 0,
 			attackWasHeld = false,
 			nextStep = 0,
+			enteredAt = time(),
+			kills = {},
 		}
 		byPlayer[player] = rp
 		player.CharacterAdded:Connect(function(character)

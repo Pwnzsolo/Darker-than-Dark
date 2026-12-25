@@ -2,15 +2,12 @@ package gamedata
 
 import "fmt"
 
-// Unlocks at level 1 besides the signature ability (SPEC_CLASSES section 6).
-const (
-	StartAbilities = 3
-	StartUltimates = 1
-	StartPerks     = 4
-)
+// StartAbilities is how many abilities a new class has, its signature among them (SPEC_CLASSES section 6). They sit
+// on Q E R Z in the order of the column "start"; the ultimate it starts with is number 5.
+const StartAbilities = 4
 
-// validateProgression checks the XP curve and that every class unlocks what SPEC_CLASSES section 6 says:
-// the signature, 3 more abilities, an ultimate and 4 perks at level 1, then one more thing every 2 levels until nothing is left.
+// validateProgression checks the XP curve and that every class starts with what fills
+// its slots, and has exactly one more ability or ultimate to choose for every choice the levels give.
 func (d *Data) validateProgression() []string {
 	var errs []string
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
@@ -42,7 +39,7 @@ func (d *Data) validateProgression() []string {
 	for _, r := range d.XpRules.Rows {
 		rules[r["param"]] = r.Int("value")
 	}
-	for _, k := range []string{"extraction_xp", "long_raid_death_xp", "long_raid_min_s"} {
+	for _, k := range []string{"extraction_xp", "long_raid_death_xp", "long_raid_min_s", "share_range_m"} {
 		if rules[k] <= 0 {
 			bad("xp_rules: %s must be a positive whole number", k)
 		}
@@ -51,64 +48,38 @@ func (d *Data) validateProgression() []string {
 		bad("xp_rules: dying must give less XP than extracting")
 	}
 
-	kind, owner := map[string]string{}, map[string]string{}
-	for _, a := range d.Abilities.Rows {
-		kind[a["id"]], owner[a["id"]] = "ability", a["class"]
-		if a["signature"] == "1" {
-			kind[a["id"]] = "signature"
-		} else if a["slot"] == "ultimate" {
-			kind[a["id"]] = "ultimate"
-		}
-	}
-	for _, p := range d.Perks.Rows {
-		kind[p["id"]], owner[p["id"]] = "perk", p["class"]
-	}
-	type step struct {
-		class string
-		level int
-	}
-	first := map[string]map[string]int{} // class -> kind -> count at level 1
-	later := map[step]int{}
-	seen := map[string]bool{}
-	for _, u := range d.Unlocks.Rows {
-		id, class, level := u["unlock"], u["class"], u.Int("level")
-		if kind[id] == "" || owner[id] != class {
-			bad("unlocks: %s has no ability or perk %q", class, id)
-			continue
-		}
-		if seen[id] {
-			bad("unlocks: %s is listed twice", id)
-		}
-		seen[id] = true
-		if level == 1 {
-			if first[class] == nil {
-				first[class] = map[string]int{}
-			}
-			first[class][kind[id]]++
-		} else {
-			later[step{class, level}]++
-			if level < 1 || level > maxLevel || level%2 == 0 {
-				bad("unlocks: %s cannot open at level %s", id, u["level"])
-			}
-		}
-	}
-	for id := range kind {
-		if !seen[id] {
-			bad("unlocks: %s never opens", id)
+	every := 0
+	for _, r := range d.ClassRules.Rows {
+		if r["param"] == "ability_every_levels" {
+			every = r.Int("value")
 		}
 	}
 	for _, c := range d.Classes.Rows {
-		f := first[c["id"]]
-		if f["signature"] != 1 || f["ability"] != StartAbilities || f["ultimate"] != StartUltimates || f["perk"] != StartPerks {
-			bad("unlocks: %s must start with its signature, %d more abilities, %d ultimate and %d perks", c["id"], StartAbilities, StartUltimates, StartPerks)
-		}
-		if c.Int("ability_slots") != StartAbilities+1 || c.Int("perk_slots") != StartPerks {
-			bad("unlocks: a new %s cannot fill every slot", c["id"])
-		}
-		for level := 3; level <= maxLevel; level += 2 {
-			if n := later[step{c["id"], level}]; n != 1 {
-				bad("unlocks: %s opens %d things at level %d, want 1", c["id"], n, level)
+		starts, rest := map[int]string{}, 0
+		for _, a := range d.Abilities.Rows {
+			if a["class"] != c["id"] {
+				continue
 			}
+			n := a.Int("start")
+			switch {
+			case n == 0:
+				rest++
+			case n < 0 || n > StartAbilities+1 || starts[n] != "":
+				bad("abilities: %s has a bad or repeated start %d", a["id"], n)
+			case (n == StartAbilities+1) != (a["slot"] == "ultimate"):
+				bad("abilities: %s can't start in place %d", a["id"], n)
+			}
+			if n != 0 {
+				starts[n] = a["id"]
+			} else if a["signature"] == "1" {
+				bad("abilities: %s is a signature, so the class must start with it", a["id"])
+			}
+		}
+		if len(starts) != StartAbilities+1 || c.Int("ability_slots") != StartAbilities {
+			bad("abilities: a new %s cannot fill every slot", c["id"])
+		}
+		if every > 0 && maxLevel/every != rest {
+			bad("abilities: a %s gets %d choices by level %d but has %d abilities to choose", c["id"], maxLevel/every, maxLevel, rest)
 		}
 	}
 	return errs

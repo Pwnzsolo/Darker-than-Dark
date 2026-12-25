@@ -74,16 +74,16 @@ type Data struct {
 	Contracts, Guilds, GuildRanks        *Table
 
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
-	Classes, Abilities, Perks, CombatRules, CarryRules, Bags, LightPalettes             *Table
-	Effects, ClassRules                                                                 *Table
+	Classes, Abilities, Talents, CombatRules, CarryRules, Bags, LightPalettes           *Table
+	Effects, TalentEffects, ClassRules                                                  *Table
 
 	TemplateByID map[string]Row
 	FamilyGroup  map[string][]string // group -> template families
 	Tables       map[string][]Row    // loot table id -> entries
 
-	ProfileRules              *Table
-	Consumables, Locks        *Table
-	XpCurve, XpRules, Unlocks *Table
+	ProfileRules       *Table
+	Consumables, Locks *Table
+	XpCurve, XpRules   *Table
 }
 
 // Load reads every CSV under dir (the repo's /Data folder).
@@ -117,14 +117,14 @@ func Load(dir string) (*Data, error) {
 		{&d.CombatRules, "Combat/combat_rules.csv"},
 		{&d.Classes, "Classes/classes.csv"},
 		{&d.Abilities, "Classes/abilities.csv"},
-		{&d.Perks, "Classes/perks.csv"},
+		{&d.Talents, "Classes/talents.csv"},
+		{&d.TalentEffects, "Classes/talent_effects.csv"},
 		{&d.Ancestries, "Classes/ancestries.csv"},
 		{&d.AncestryLooks, "Classes/ancestry_looks.csv"},
 		{&d.Effects, "Classes/effects.csv"},
 		{&d.ClassRules, "Classes/class_rules.csv"},
 		{&d.XpCurve, "Classes/xp_curve.csv"},
 		{&d.XpRules, "Classes/xp_rules.csv"},
-		{&d.Unlocks, "Classes/unlocks.csv"},
 		{&d.LightPalettes, "World/light_palettes.csv"},
 	}
 	for _, f := range files {
@@ -396,6 +396,7 @@ func (d *Data) Validate() []string {
 	}
 	errs = append(errs, d.validateClasses()...)
 	errs = append(errs, d.validateEffects()...)
+	errs = append(errs, d.validateTalents()...)
 	errs = append(errs, d.validateProgression()...)
 	sort.Strings(errs)
 	return errs

@@ -1,0 +1,131 @@
+id,class,ability,name,stat,value,description
+war_line_spikes,warrior,war_hold_the_line,Spiked Shield,,0,Whoever you throw back bleeds for 4 s.
+war_line_advance,warrior,war_hold_the_line,Moving Wall,,0,"You can run with the shield up, but it drains stamina much faster."
+war_charge_bulldozer,warrior,war_shield_charge,Bulldozer,,0,"The charge doesn't stop at the first enemy. Everyone on the way is knocked aside, not as far."
+war_charge_full_tilt,warrior,war_shield_charge,Full Tilt,,0,"Charge half again as far, with a longer wait."
+war_cleave_whirl,warrior,war_cleave,Whirlwind,,0,"Swing all the way round. Everyone is thrown, but only half as far."
+war_cleave_reap,warrior,war_cleave,Reaping Hook,,0,The swing drags enemies in to you and doesn't throw them away.
+war_crush_aftershock,warrior,war_crush,Aftershock,,0,A second later the floor bursts where you struck and throws everyone near. The first blow floors for less.
+war_crush_launch,warrior,war_crush,Launcher,,0,Swing upwards: send them flying 5 m and don't floor them.
+war_cry_dread,warrior,war_war_cry,Dread Shout,,0,The shout itself throws back enemies within 4 m.
+war_cry_rally,warrior,war_war_cry,Rally,,0,You and your team run a quarter faster for 4 s.
+war_bar_slam,warrior,war_brace,Slam Shut,,0,Enemies near you are thrown back as the door falls shut.
+war_bar_iron,warrior,war_brace,Iron Bar,,0,The bar holds twice as long. Longer wait.
+war_hook_barbed,warrior,war_hook,Barbed Hook,,0,The hook tears: whoever you drag in bleeds for 4 s.
+war_hook_long,warrior,war_hook,Long Chain,,0,"Reach 5 m further, with a longer wait."
+war_leap_crater,warrior,war_leap,Crater,,0,You leave broken ground for 4 s that slows enemies who cross it.
+war_leap_drop,warrior,war_leap,Dead Weight,,0,A shorter jump that knocks people flat instead of staggering them.
+war_quake_second,warrior,war_groundbreaker,Second Quake,,0,The floor bursts again a second later and throws everyone still near.
+war_quake_ruin,warrior,war_groundbreaker,Ruined Ground,,0,The floor stays broken for 5 s and slows enemies who cross it.
+war_standfast_burst,warrior,war_standfast,Give Ground,,0,Enemies within 5 m are thrown back as the shields go up.
+war_standfast_march,warrior,war_standfast,Forward,,0,You and your team run a quarter faster for 5 s.
+war_riposte,warrior,,Return to Sender,parry_shove,3,A perfect block throws the attacker 3 m back.
+war_heavy_hands,warrior,,Heavy Hands,heavy_shove,1.5,Your heavy attacks drive enemies 1.5 m back.
+war_wall_breaker,warrior,,Wall Breaker,slam_floor,0.9,Enemies you throw into a wall fall flat.
+war_last_stand,warrior,,Last Stand,low_shove,4,The first blow that leaves you under a quarter of your health throws back everyone near. Once a minute.
+war_blood_rush,warrior,,Blood Rush,kill_haste,25,After a kill you run a quarter faster for 4 s.
+war_light_feet,warrior,,Sure Feet,dodge_haste,25,Roll through a blow and you run a quarter faster for 3 s.
+mag_kindle_lantern,mage,mag_kindle,Lantern Soul,,0,The flame lasts twice as long and lights a wider circle.
+mag_kindle_backdraft,mage,mag_kindle,Backdraft,,0,The burst drags enemies into the flame and doesn't throw them away.
+mag_firebolt_burst,mage,mag_firebolt,Bursting Bolt,,0,The bolt explodes and throws back everyone near its target. Longer wait.
+mag_firebolt_pool,mage,mag_firebolt,Burning Ground,,0,Fire stays on the floor where it hits for 4 s. The bolt no longer throws its target back.
+mag_wall_searing,mage,mag_flame_wall,Searing Wall,,0,Whoever touches the wall is thrown back out of it. It stands for less time.
+mag_wall_long,mage,mag_flame_wall,Long Wall,,0,"The wall is 10 m wide, with a longer wait."
+mag_lance_shatter,mage,mag_frost_lance,Shatter,,0,The lance breaks apart: everyone within 3 m of the target staggers and is slowed.
+mag_lance_glacier,mage,mag_frost_lance,Glacier,,0,Ice spreads over the floor where it hits and slows enemies for 4 s. The target is held for less.
+mag_hold_deep,mage,mag_winters_hold,Deep Freeze,,0,A smaller circle whose frost lies twice as long.
+mag_hold_shatter,mage,mag_winters_hold,Icebreaker,,0,A second later the ice bursts and throws everyone in it.
+mag_chain_web,mage,mag_chain_lightning,Storm Web,,0,"The lightning jumps to 4 more enemies, but hits each one softer."
+mag_chain_clap,mage,mag_chain_lightning,Thunderclap,,0,Everyone it strikes is thrown back. Longer wait.
+mag_ward_repel,mage,mag_ward,Repelling Dome,,0,Enemies inside the dome as it rises are thrown out of it.
+mag_ward_quick,mage,mag_ward,Quick Ward,,0,"Shield and dome last half as long, and the wait is much shorter."
+mag_blink_frost,mage,mag_blink,Cold Snap,,0,Enemies within 3.5 m of where you left are slowed by half for 2 s.
+mag_blink_far,mage,mag_blink,Long Step,,0,"Go half again as far, with a longer wait."
+mag_undertow_riptide,mage,mag_undertow,Riptide,,0,It pulls a second time a second later.
+mag_undertow_mire,mage,mag_undertow,Heavy Air,,0,The air stays thick for 3 s and slows enemies in it.
+mag_dawn_flash,mage,mag_false_dawn,High Noon,,0,Enemies within 6 m stagger as the sun lights up.
+mag_dawn_long,mage,mag_false_dawn,Midsummer,,0,The sun hangs twice as long over a smaller circle.
+mag_deep_reserves,mage,,Deep Reserves,max_resonance,1,You hold one more charge of Resonance.
+mag_wildfire,mage,,Wildfire,fire_spread,3.5,An enemy who dies burning sets fire to those within 3.5 m.
+mag_cold_sparks,mage,,Cold Sparks,spark_slow,25,Your staff's sparks slow for 1.5 s.
+mag_quick_wits,mage,,Quick Wits,dodge_resource,1,Roll through a blow and you get a charge of Resonance back.
+mag_blast_ward,mage,,Blast Ward,low_shove,4,The first blow that leaves you under a quarter of your health throws back everyone near. Once a minute.
+mag_soul_harvest,mage,,Soul Harvest,kill_cooldown,4,A kill takes 4 s off all your waits.
+rog_unlit_step,rogue,rog_unlit,Shadowstep,,0,You move faster while Unlit and stay hidden.
+rog_unlit_vanish,rogue,rog_unlit,Vanish,unlit_after_kill,1,A kill in darkness puts you straight back into Unlit.
+rog_slip_blood,rogue,rog_slip,Open Veins,,0,Everyone you cut bleeds for 4 s. The cut itself is lighter.
+rog_slip_long,rogue,rog_slip,Long Slip,,0,"Dash 9 m, but you no longer stagger those you pass."
+rog_ambush_hamstring,rogue,rog_ambush,Hamstring,,0,"Whoever you stab is slowed for 3 s, from the front as well."
+rog_ambush_ghost,rogue,rog_ambush,Ghost Strike,,0,You vanish for 1.5 s after the stab. Longer wait.
+rog_smoke_poison,rogue,rog_smoke_vial,Choking Smoke,,0,The smoke poisons enemies who stay in it.
+rog_smoke_vanish,rogue,rog_smoke_vial,Vanishing Powder,,0,You vanish for 2 s as you throw it. The smoke clears sooner.
+rog_caltrops_poison,rogue,rog_caltrops,Poisoned Spikes,,0,The spikes poison as well as slow.
+rog_caltrops_wide,rogue,rog_caltrops,Wide Scatter,,0,They cover a much wider patch for half as long.
+rog_decoy_bang,rogue,rog_decoy,Firecracker,,0,It goes off after a second: enemies within 3 m stagger.
+rog_decoy_long,rogue,rog_decoy,Long Clatter,,0,It clatters for 7 s.
+rog_swap_dizzy,rogue,rog_swap,Dizzying Swap,,0,The enemy you change with is left reeling. Longer wait.
+rog_swap_run,rogue,rog_swap,Clean Getaway,,0,You run a third faster for 3 s after the throw.
+rog_vault_kick,rogue,rog_vault,Kick Off,,0,Enemies where you land stagger.
+rog_vault_shadow,rogue,rog_vault,Shadow Landing,,0,You are unseen for 1 s as you go over.
+rog_night_long,rogue,rog_nightfall,Longest Night,,0,The lights stay out for 18 s.
+rog_night_dread,rogue,rog_nightfall,Dread,,0,Enemies within 6 m stagger as the dark falls.
+rog_mirror_shatter,rogue,rog_mirrorwalk,Shattered Mirror,,0,A second later the spot you left bursts and staggers enemies within 4 m.
+rog_mirror_swift,rogue,rog_mirrorwalk,Quicksilver,,0,You run a quarter faster while you are unseen.
+rog_soft_soles,rogue,,Soft Soles,footstep_noise_pct,-40,Monsters hear your steps from much closer only.
+rog_venom,rogue,,Venom,poison_on_hit,3,Your weapon poisons for 4 s.
+rog_smoke_step,rogue,,Smoke Step,dodge_unseen,1,Roll through a blow and you are unseen for 1 s.
+rog_opportunist,rogue,,Opportunist,focus_on_hit,8,Hits on staggered or slowed enemies give more Focus.
+rog_thrill,rogue,,Thrill,kill_haste,25,After a kill you run a quarter faster for 4 s.
+rog_encore,rogue,,Encore,kill_cooldown,4,A kill takes 4 s off all your waits.
+rng_signs_memory,ranger,rng_read_signs,Long Memory,,0,"You see prints up to 2 minutes old, for longer."
+rng_signs_stride,ranger,rng_read_signs,Hunter's Stride,,0,You run a fifth faster for 5 s.
+rng_snare_two,ranger,rng_snare,Trap Expert,max_traps,1,You can have two snares out at once.
+rng_snare_spring,ranger,rng_snare,Spring Trap,,0,The trap doesn't hold: it throws whoever steps in it 4 m and floors them.
+rng_pin_skewer,ranger,rng_pinning_shot,Bowl Over,,0,Enemies near the one you hit are thrown aside too.
+rng_pin_heavy,ranger,rng_pinning_shot,Heavy Draw,,0,"The arrow carries its target 5 m, but no longer slows."
+rng_break_smoke,ranger,rng_break_away,Smoke Screen,,0,You leave a cloud of smoke behind for 3 s.
+rng_break_far,ranger,rng_break_away,Far Leap,,0,"Leap 8 m back, with a longer wait."
+rng_rope_kick,ranger,rng_rope_arrow,Swinging Kick,,0,You arrive feet first and throw back enemies where you land.
+rng_rope_long,ranger,rng_rope_arrow,Long Rope,,0,The line reaches 25 m.
+rng_flare_burn,ranger,rng_flare_arrow,Burning Flare,,0,Enemies within 3 m of the flare catch fire.
+rng_flare_flash,ranger,rng_flare_arrow,Flash Powder,,0,It lands with a flash: enemies within 4 m stagger.
+rng_fan_wide,ranger,rng_fan,Wide Fan,,0,"Seven arrows, each a little softer."
+rng_fan_cripple,ranger,rng_fan,Low Aim,,0,The arrows slow for 2 s and don't drive enemies back.
+rng_powder_smoke,ranger,rng_powder,Smoking Fuse,,0,It smokes for 4 s from the moment it lands.
+rng_powder_nails,ranger,rng_powder,Nails,,0,Everyone it catches bleeds for 4 s. It throws less far.
+rng_rain_pin,ranger,rng_black_rain,Pinning Rain,,0,The first volley pins enemies to the spot for 1 s and doesn't stagger them.
+rng_rain_storm,ranger,rng_black_rain,Storm Front,,0,The rain covers 7 m and passes sooner.
+rng_hunt_pack,ranger,rng_long_hunt,Pack Hunt,,0,Your team also runs a sixth faster while it lasts.
+rng_hunt_still,ranger,rng_long_hunt,Nowhere to Hide,,0,"You see those who stand still as well, for half as long."
+rng_quick_draw,ranger,,Quick Draw,draw_speed_pct,15,You draw your bow faster.
+rng_heavy_arrows,ranger,,Heavy Arrows,shot_shove,1.2,Fully drawn arrows drive enemies back.
+rng_dead_eye,ranger,,Dead Eye,head_stagger,0.4,An arrow to the head staggers.
+rng_light_step,ranger,,Light Step,footstep_noise_pct,-40,Monsters hear your steps from much closer only.
+rng_slipstream,ranger,,Slipstream,dodge_haste,25,Roll through a blow and you run a quarter faster for 3 s.
+rng_thrill,ranger,,Thrill of the Hunt,kill_cooldown,4,A kill takes 4 s off all your waits.
+cle_hallow_wide,cleric,cle_hallow,Wide Circle,,0,The ring is much wider and heals a little less.
+cle_hallow_burn,cleric,cle_hallow,Judged Ground,,0,The ring burns enemies and no longer heals.
+cle_rebuke_round,cleric,cle_rebuke,Shockwave,,0,"It goes out in every direction, but throws less far."
+cle_rebuke_call,cleric,cle_rebuke,Summons,,0,It drags everyone in front of you to your feet.
+cle_lifeline_shared,cleric,cle_lifeline,Shared Light,heal_echo_pct,50,Healing a teammate heals you for half as much.
+cle_lifeline_shield,cleric,cle_lifeline,Safe Hands,,0,The teammate you pull in is shielded from 30 damage for 4 s.
+cle_judgement_twin,cleric,cle_judgement,Second Verdict,,0,A second blow lands a moment later and throws back whoever is near.
+cle_judgement_mark,cleric,cle_judgement,Marked Ground,,0,The spot glows for 4 s. It slows enemies and shows anyone hiding.
+cle_ward_burst,cleric,cle_kindred_ward,Bursting Ward,,0,Enemies within 4 m of you are thrown back.
+cle_ward_long,cleric,cle_kindred_ward,Lasting Ward,,0,"The shield holds for 12 s, but soaks up less."
+cle_chain_gang,cleric,cle_binding_chain,Chain Gang,,0,"Enemies near the one you catch are held too, for less time."
+cle_chain_reel,cleric,cle_binding_chain,Reel In,,0,The chain drags them to you and doesn't hold them.
+cle_intercede_heal,cleric,cle_intercede,Shelter,,0,The teammate you reach is shielded from 25 damage for 4 s.
+cle_intercede_floor,cleric,cle_intercede,Breakthrough,,0,Enemies where you arrive are knocked flat. They aren't thrown as far.
+cle_wall_mire,cleric,cle_light_wall,Heavy Light,,0,Enemies who walk through the wall are slowed by half for a moment.
+cle_wall_long,cleric,cle_light_wall,Long Wall,,0,"The wall is 10 m wide, with a longer wait."
+cle_light_burst,cleric,cle_last_light,Radiance,,0,Enemies within 6 m are thrown back.
+cle_light_vigil,cleric,cle_last_light,Long Vigil,,0,It lasts 7 s but heals half as much.
+cle_bell_second,cleric,cle_great_bell,Second Toll,,0,The bell tolls again a second later and throws enemies back once more.
+cle_bell_deep,cleric,cle_great_bell,Deep Toll,,0,A shorter reach that knocks everyone flat.
+cle_zeal,cleric,,Zeal,resource_on_hit,4,Blows that land give more Devotion.
+cle_weighty_mace,cleric,,Weighty Mace,heavy_shove,1.5,Your heavy attacks drive enemies 1.5 m back.
+cle_answered,cleric,,Answered,parry_shove,3,A perfect block throws the attacker 3 m back.
+cle_mercy,cleric,,Mercy,kill_heal,15,A kill heals you and teammates within 8 m for 15.
+cle_undaunted,cleric,,Undaunted,low_shove,4,The first blow that leaves you under a quarter of your health throws back everyone near. Once a minute.
+cle_steadfast,cleric,,Steadfast,dodge_resource,15,Roll through a blow and you gain 15 Devotion.

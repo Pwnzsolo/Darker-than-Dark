@@ -2,25 +2,17 @@ package gamedata
 
 import "fmt"
 
-// Class rules: every class gets the same attribute budget, exactly 6 abilities (one signature)
-// and 8 perks, and must be able to build a full starter kit from the item templates.
+// Class rules: every class gets the same attribute budget, exactly 8 abilities (one signature)
+// and 2 ultimates, and must be able to build a full starter kit from the item templates.
 const (
 	AttributeBudget   = 75
-	AbilitiesPerClass = 6
+	AbilitiesPerClass = 8
 	UltimatesPerClass = 2
-	PerksPerClass     = 8
 	UltimateCost      = 100 // a full charge, in percent
 )
 
 var attributes = []string{"might", "agility", "will", "vigor", "wits"}
 var validResources = set("stamina", "resonance", "focus", "devotion", "ammo")
-var validPaths = map[string]map[string]bool{
-	"warrior": set("any", "bulwark", "reaver"),
-	"mage":    set("any", "pyre", "frost", "storm"),
-	"rogue":   set("any", "assassin", "infiltrator"),
-	"ranger":  set("any", "marksman", "trapper"),
-	"cleric":  set("any", "mercy", "wrath"),
-}
 
 // CanEquip reports whether a class can equip a template (explicit class list AND class's allowed families).
 func (d *Data) CanEquip(class Row, t Row) bool {
@@ -137,9 +129,6 @@ func (d *Data) validateClasses() []string {
 			count[cid]++
 		}
 		sig[cid] += a.Int("signature")
-		if !validPaths[cid][a["path"]] {
-			bad("abilities: %s has invalid path %q for %s", a["id"], a["path"], cid)
-		}
 		if a["slot"] != "ultimate" && a["cost_resource"] != classes[cid]["resource"] && a["cost_resource"] != "ammo" && a["cost_resource"] != "stamina" {
 			bad("abilities: %s costs %s but %s uses %s", a["id"], a["cost_resource"], cid, classes[cid]["resource"])
 		}
@@ -148,18 +137,6 @@ func (d *Data) validateClasses() []string {
 		}
 		if a["description"] == "" {
 			bad("abilities: %s needs a description", a["id"])
-		}
-	}
-	pcount := map[string]int{}
-	for _, p := range d.Perks.Rows {
-		cid := p["class"]
-		if _, ok := classes[cid]; !ok {
-			bad("perks: %s has unknown class %q", p["id"], cid)
-			continue
-		}
-		pcount[cid]++
-		if !validPaths[cid][p["path"]] {
-			bad("perks: %s has invalid path %q", p["id"], p["path"])
 		}
 	}
 	for cid := range classes {
@@ -171,9 +148,6 @@ func (d *Data) validateClasses() []string {
 		}
 		if sig[cid] != 1 {
 			bad("abilities: %s has %d signature abilities, want 1", cid, sig[cid])
-		}
-		if pcount[cid] != PerksPerClass {
-			bad("perks: %s has %d perks, want %d", cid, pcount[cid], PerksPerClass)
 		}
 	}
 	return errs

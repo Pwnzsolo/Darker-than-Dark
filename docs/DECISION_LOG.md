@@ -159,3 +159,14 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Ordinary arrows** are unlimited for now.
 **Not built:** the level 5 to 13 abilities of these classes are in the data only (levels aren't earned in play yet).
 **Status:** The Lead's proposal, waiting for Michael to play it; every number is open to change
+
+## D-045 · Choose your own abilities and talents (2026-12-25)
+**Asked by Michael:** each class unlocks new abilities as it levels and players mix and match their build in a window in town; a talent point every level, so not every level needs an ability (maybe a new ability every 2 or 3 levels); changing talents costs gold from the stash; abilities swap at will, only in town; no management in the dungeon.
+**Decision:**
+- **A new ability every 3 levels**, chosen by the player from 5 (4 abilities and an ultimate), free and for good. At level 15 a class knows all 10. The spacing is one number in `class_rules.csv`.
+- **One talent point a level.** 130 talents: 2 for each ability, one active at a time, and 6 passives per class. They replace perks completely.
+- **New points are free; taking one back costs 3 gold x level.** The window shows the price and the server refuses any other.
+- **XP is earned in raids** for the first time: extracting, time alive and monsters, shared with party mates nearby. Nothing for killing players, so nobody farms beginners.
+- **The four newer classes** get the abilities they were missing, so all five have 8 and 2 ultimates.
+**How:** SPEC_CLASSES §6 and §7, `Core/Progression`, `Core/HubModel`, `client/BuildUi`, `client/SpellsMore`.
+**Status:** The rules are Michael's; the spacing, prices, choice of abilities and every talent are the Lead's proposal and open to change. Checked solo in Studio; gaps in T-058

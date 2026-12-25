@@ -1,6 +1,6 @@
-id,name,role,resource,resource_max,resource_regen,resource_per_hit,stamina_max,stamina_regen,might,agility,will,vigor,wits,base_health,move_speed,armor_families,weapon_families,ability_slots,perk_slots
-warrior,Warrior,Frontline / space control,stamina,100,25,0,100,25,20,12,8,22,13,130,300,cloth|leather|mail|plate,sword|sword_2h|axe|mace|mace_2h|shield|shield_light,4,4
-mage,Mage,Battlefield control / utility,resonance,6,0.12,0.34,100,25,6,12,25,12,20,90,300,cloth,staff|focus|tome|dagger,4,4
-rogue,Rogue,Infiltration / burst,focus,100,2,12,100,25,12,25,8,12,18,95,320,cloth|leather,dagger|sword|crossbow|shield_light,4,4
-ranger,Ranger,Information / ranged pressure,stamina,100,25,0,100,25,14,20,9,14,18,105,310,cloth|leather|mail,bow|bow_heavy|crossbow|dagger,4,4
-cleric,Cleric,Front-line healer / holding ground,devotion,100,2,12,100,25,16,10,20,18,11,115,300,cloth|leather|mail,mace|mace_2h|shield|shield_light|tome,4,4
+id,name,role,resource,resource_max,resource_regen,resource_per_hit,stamina_max,stamina_regen,might,agility,will,vigor,wits,base_health,move_speed,armor_families,weapon_families,ability_slots
+warrior,Warrior,Frontline / space control,stamina,100,25,0,100,25,20,12,8,22,13,130,300,cloth|leather|mail|plate,sword|sword_2h|axe|mace|mace_2h|shield|shield_light,4
+mage,Mage,Battlefield control / utility,resonance,6,0.12,0.34,100,25,6,12,25,12,20,90,300,cloth,staff|focus|tome|dagger,4
+rogue,Rogue,Infiltration / burst,focus,100,2,12,100,25,12,25,8,12,18,95,320,cloth|leather,dagger|sword|crossbow|shield_light,4
+ranger,Ranger,Information / ranged pressure,stamina,100,25,0,100,25,14,20,9,14,18,105,310,cloth|leather|mail,bow|bow_heavy|crossbow|dagger,4
+cleric,Cleric,Front-line healer / holding ground,devotion,100,2,12,100,25,16,10,20,18,11,115,300,cloth|leather|mail,mace|mace_2h|shield|shield_light|tome,4

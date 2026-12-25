@@ -49,31 +49,14 @@ end
 
 local combat = Combat.rules(g("Combat", "CombatRules"), g("Combat", "Attacks"))
 
--- What each class starts with at level 1 (unlocks.csv, in its order): four abilities, the ultimate, perks.
 local abilityRules = Abilities.rules(
 	g("Classes", "Abilities"),
 	g("Classes", "Effects"),
-	g("Classes", "Perks"),
+	g("Classes", "Talents"),
+	g("Classes", "TalentEffects"),
 	g("Classes", "ClassRules"),
 	combat
 )
-export type Starter = { abilities: { string }, perks: { string }, ultimate: string? }
-local starters: { [string]: Starter } = {}
-for _, u in g("Classes", "Unlocks") do
-	if u.level == 1 then
-		local s: Starter = starters[u.class] or { abilities = {}, perks = {}, ultimate = nil }
-		starters[u.class] = s
-		local a = abilityRules.abilities[u.unlock]
-		if a == nil then
-			table.insert(s.perks, u.unlock)
-		elseif a.slot == "ultimate" then
-			s.ultimate = u.unlock
-		else
-			table.insert(s.abilities, u.unlock)
-		end
-	end
-end
-
 -- Only affixes with an effect in the raid are found, sold or added by the smith (Inventory.AFFIX_STATS).
 local affixRows = {}
 for _, a in g("Items", "Affixes") do
@@ -93,14 +76,14 @@ local stalls = {
 		Progression.db(
 			g("Classes", "XpRules"),
 			g("Classes", "XpCurve"),
-			g("Classes", "Unlocks"),
 			classRows,
 			g("Enemies", "Enemies"),
 			abilityRules
 		),
 		classRows,
 		rarityRows,
-		affixRows
+		affixRows,
+		g("Town", "TownRules")
 	),
 	merchant = Merchant.db(
 		profile,
@@ -117,7 +100,6 @@ local stalls = {
 return table.freeze({
 	combat = combat,
 	abilities = abilityRules,
-	starters = starters,
 	loot = Loot.index({
 		templates = templates,
 		rarities = g("Items", "Rarities"),

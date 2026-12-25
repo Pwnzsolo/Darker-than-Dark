@@ -17,6 +17,8 @@ local NAMES = {
 	-- S->C (character, ability id, what happened, ...): "cast" | "release" | "stance_start" | "stance_end" |
 	-- "interrupted"; "burst" (at); "mark" (at, radius, seconds); "beam" (to character);
 	-- "zone" (at, radius, seconds, id, way it faces) | "zone_end" (id); "trap" (at, id) | "sprung" (id) | "trap_end" (id)
+	-- "pulse" (at, radius): a blast on the floor; "arc" (from, to): lightning; "decoy" (at, seconds, copies)
+	-- "spotted" (models), to the team only, without a character: enemies The Long Hunt shows for a moment
 	"AbilityFx",
 	"Tracks", -- S->C ({ { at, age in seconds, a player's?, bleeding? } }, seconds to show them, oldest age)
 	"Tapped", -- C->S (a doorway or a light fixture, touched on the screen)

@@ -2,7 +2,7 @@
 -- Class ability rules (K-3, SPEC_CLASSES). Pure: no Roblox services. The server owns one Caster per
 -- player next to their Combat.Fighter, calls Abilities.start from input and Abilities.update every step,
 -- and carries out the events that come back (spawn a projectile, light a torch, hurt whoever it hits).
--- What each ability does is data: Data/Classes/effects.csv.
+-- What each ability does is data: Data/Classes/effects.csv, and talent_effects.csv for what talents change about it.
 -- Times are in milliseconds on the server clock, as in Core/Combat; CSV durations are in seconds.
 --
 -- A Warrior or Ranger pays with the Fighter's stamina. Resonance, Focus and Devotion are a pool of their own
@@ -21,7 +21,8 @@ export type Rules = {
 	combat: Combat.Rules,
 	abilities: { [string]: any },
 	effects: { [string]: { any } }, -- by ability id, in CSV order
-	perks: { [string]: any },
+	talents: { [string]: any },
+	talentEffects: { [string]: { any } }, -- by talent id, in CSV order
 }
 
 -- One thing for the server to apply. `when` says at which moment:
@@ -32,6 +33,10 @@ export type Rules = {
 --   backstab   as cast, but only to someone struck from behind or out of hiding
 --   active     for as long as the stance is held
 --   contact    to an enemy who strikes a stance's front or pushes against it
+--   land       where a dash ends
+--   splash     to the others near whoever the projectile hits
+--   echo       at the same spot, echo_delay_s later
+--   after      to the caster, once the ability has given them away
 export type Effect = {
 	ability: string,
 	when: string,
@@ -73,7 +78,8 @@ export type Caster = {
 	equipped: { [string]: boolean },
 	ultimate: string?,
 	charge: number, -- towards the ultimate, 0 to 100
-	perks: { [string]: any }, -- by stat
+	talents: { [string]: number }, -- by stat, for talents the server looks up
+	twists: { [string]: string }, -- ability -> the talent that changes it
 	readyAt: { [string]: number },
 	cast: Cast?,
 	stances: { [string]: boolean },
@@ -88,30 +94,28 @@ export type Caster = {
 export type Swing = {
 	heavy: boolean,
 	shot: boolean,
-	fromUnlit: boolean,
 }
 
 -- What the attack connected with. Everything is optional.
 export type Hit = {
-	behind: boolean?,
 	head: boolean?,
-	healthFrac: number?, -- target's health before the hit, 0 to 1
 	slowed: boolean?,
 	staggered: boolean?,
-	killed: boolean?,
 }
 
 -- Setup ------------------------------------------------------------------------------------------
 
--- Build rules from the generated Abilities, Effects, Perks and ClassRules tables.
+-- Build rules from the generated Abilities, Effects, Talents, TalentEffects and ClassRules tables.
 function Abilities.rules(
 	abilityRows: { any },
 	effectRows: { any },
-	perkRows: { any },
+	talentRows: { any },
+	talentEffectRows: { any },
 	ruleRows: { any },
 	combat: Combat.Rules
 ): Rules
-	local r: Rules = { p = {}, combat = combat, abilities = {}, effects = {}, perks = {} }
+	local r: Rules =
+		{ p = {}, combat = combat, abilities = {}, effects = {}, talents = {}, talentEffects = {} }
 	for _, row in abilityRows do
 		r.abilities[row.id] = row
 		r.effects[row.id] = {}
@@ -119,8 +123,12 @@ function Abilities.rules(
 	for _, row in effectRows do
 		table.insert(r.effects[row.ability], row)
 	end
-	for _, row in perkRows do
-		r.perks[row.id] = row
+	for _, row in talentRows do
+		r.talents[row.id] = row
+		r.talentEffects[row.id] = {}
+	end
+	for _, row in talentEffectRows do
+		table.insert(r.talentEffects[row.talent], row)
 	end
 	for _, row in ruleRows do
 		r.p[row.param] = row.value
@@ -128,7 +136,7 @@ function Abilities.rules(
 	return r
 end
 
--- Check abilities or perks against the class: right class, no duplicates, no more than the slots allow.
+-- Check abilities against the class: right class, no duplicates, no more than the slots allow.
 -- Ultimates have a slot of their own: see checkUltimate.
 function Abilities.checkLoadout(
 	ids: { string },
@@ -170,17 +178,41 @@ function Abilities.checkUltimate(id: string?, rules: Rules, class: string): stri
 	return nil
 end
 
--- Make one per raid: ultimate charge starts empty.
+-- Check talents: right class, no duplicates, one for each ability, and no more than there are points.
+function Abilities.checkTalents(ids: { string }, rules: Rules, class: string, points: number): string?
+	if #ids > points then
+		return "too many talents"
+	end
+	local seen, changed = {}, {}
+	for _, id in ids do
+		local t = rules.talents[id]
+		if t == nil then
+			return "unknown " .. id
+		elseif t.class ~= class then
+			return id .. " belongs to another class"
+		elseif seen[id] then
+			return "duplicate " .. id
+		elseif t.ability ~= "" and changed[t.ability] then
+			return "two talents on " .. t.ability
+		end
+		seen[id] = true
+		changed[t.ability] = true
+	end
+	return nil
+end
+
+-- Make one per raid: ultimate charge starts empty. Progression.validLoadout has checked how many talents the level
+-- allows.
 function Abilities.new(
 	rules: Rules,
 	classRow: any,
 	fighter: Fighter,
 	abilityIds: { string },
-	perkIds: { string },
+	talentIds: { string },
 	ultimateId: string?
 ): (Caster?, string?)
 	local problem = Abilities.checkLoadout(abilityIds, rules.abilities, classRow.id, classRow.ability_slots)
-		or Abilities.checkLoadout(perkIds, rules.perks, classRow.id, classRow.perk_slots)
+		or Abilities.checkTalents(talentIds, rules, classRow.id, math.huge)
 		or Abilities.checkUltimate(ultimateId, rules, classRow.id)
 	if problem then
 		return nil, problem
@@ -197,7 +229,8 @@ function Abilities.new(
 		equipped = {},
 		ultimate = ultimateId,
 		charge = 0,
-		perks = {},
+		talents = {},
+		twists = {},
 		readyAt = {},
 		cast = nil,
 		stances = {},
@@ -213,22 +246,42 @@ function Abilities.new(
 	if ultimateId then
 		c.equipped[ultimateId] = true
 	end
-	for _, id in perkIds do
-		local perk = rules.perks[id]
-		c.perks[perk.stat] = perk
+	for _, id in talentIds do
+		local t = rules.talents[id]
+		if t.stat ~= "" then
+			c.talents[t.stat] = t.value
+		end
+		if t.ability ~= "" then
+			c.twists[t.ability] = id
+		end
 	end
-	local extra = Abilities.perk(c, "max_resonance")
+	local extra = Abilities.talent(c, "max_resonance")
 	c.maxPower += extra
 	c.power += extra
-	c.powerPerHit += Abilities.perk(c, "resource_on_hit")
+	c.powerPerHit += Abilities.talent(c, "resource_on_hit")
 	return c, nil
 end
 
--- Value of an equipped perk by its stat (perks.csv), or 0. Perks that don't touch abilities or damage
--- (footstep noise, lockpicking, dark vision...) are read by the server through this.
-function Abilities.perk(c: Caster, stat: string): number
-	local perk = c.perks[stat]
-	return if perk then perk.value else 0
+-- Value of a talent by its stat (talents.csv), or 0. The server reads the ones that don't change an ability through this.
+function Abilities.talent(c: Caster, stat: string): number
+	return c.talents[stat] or 0
+end
+
+-- A number from an ability's row (cost, cooldown_s, range_m, duration_s) or its arc_deg from class_rules.csv, as this
+-- caster's talent has it.
+function Abilities.field(c: Caster, rules: Rules, id: string, name: string): number
+	local value: number = if name == "arc_deg"
+		then rules.p[id .. "_arc_deg"] or 360
+		else rules.abilities[id][name]
+	local talent = c.twists[id]
+	if talent then
+		for _, row in rules.talentEffects[talent] do
+			if row.op == "ability" and row.stat == name then
+				value *= row.value
+			end
+		end
+	end
+	return if name == "arc_deg" then math.min(value, 360) else value
 end
 
 -- What the class's abilities are paid with: stamina, or its own pool.
@@ -245,6 +298,16 @@ local function gain(c: Caster, amount: number)
 		f.stamina = math.min(f.maxStamina, f.stamina + amount)
 	else
 		c.power = math.min(c.maxPower, c.power + amount)
+	end
+end
+
+-- Give back some of what the class's abilities are paid with.
+Abilities.gain = gain
+
+-- Everything is ready sooner by this many seconds.
+function Abilities.hurry(c: Caster, seconds: number)
+	for id, at in c.readyAt do
+		c.readyAt[id] = at - seconds * 1000
 	end
 end
 
@@ -290,56 +353,61 @@ end
 
 -- Effects ----------------------------------------------------------------------------------------
 
--- An ability's effects for one mode, with the caster's perks worked in.
-local function effectsOf(c: Caster, rules: Rules, id: string, mode: string?): { Effect }
+-- An ability's effects for one mode, with the caster's talent worked in. Later rows of a talent see what earlier ones
+-- did, but `mult` and `drop` never touch what the talent itself adds.
+function Abilities.effects(c: Caster, rules: Rules, id: string, mode: string?): { Effect }
 	local out: { Effect } = {}
+	local function add(row: any)
+		table.insert(out, {
+			ability = id,
+			when = row.when,
+			target = row.target,
+			kind = row.kind,
+			stat = row.stat,
+			value = row.value,
+			duration = row.duration_s,
+			radius = row.radius_m,
+		})
+	end
 	for _, row in rules.effects[id] do
 		if row.mode == "" or row.mode == mode then
-			local value, duration = row.value, row.duration_s
-			if row.stat == "burn_per_s" then
-				value *= 1 + Abilities.perk(c, "burn_damage_pct") / 100
-			elseif row.stat == "slow_pct" then
-				duration *= 1 + Abilities.perk(c, "slow_duration_pct") / 100
-			elseif row.stat == "chain_targets" then
-				value += Abilities.perk(c, "chain_targets")
-			elseif row.stat == "tracks" then
-				value += Abilities.perk(c, "track_age_s")
-			elseif id == "mag_kindle" then
-				duration *= 1 + Abilities.perk(c, "kindle_duration_pct") / 100
-			end
-			if row.kind == "heal" or row.stat == "health_per_s" then
-				value *= 1 + Abilities.perk(c, "healing_done_pct") / 100
-			end
-			local radius = row.radius_m
-			if id == "cle_hallow" then
-				radius *= 1 + Abilities.perk(c, "hallow_radius_pct") / 100
-				if row.duration_s > 0 then
-					duration *= 1 + Abilities.perk(c, "hallow_duration_pct") / 100
+			add(row)
+		end
+	end
+	local talent = c.twists[id]
+	local changes = if talent then rules.talentEffects[talent] else {}
+	for _, row in changes do
+		if row.op == "mult" or row.op == "drop" then
+			for i = #out, 1, -1 do
+				local e = out[i]
+				if (row.stat == "*" or row.stat == e.stat) and (row.when == "" or row.when == e.when) then
+					if row.op == "drop" then
+						table.remove(out, i)
+					else
+						e.value *= row.value
+						e.duration *= row.duration_s
+						e.radius *= row.radius_m
+					end
 				end
 			end
-			table.insert(out, {
-				ability = id,
-				when = row.when,
-				target = row.target,
-				kind = row.kind,
-				stat = row.stat,
-				value = value,
-				duration = duration,
-				radius = radius,
-			})
+		end
+	end
+	for _, row in changes do
+		if row.op == "add" and (row.mode == "" or row.mode == mode) then
+			add(row)
 		end
 	end
 	return out
 end
 
-local function newEvent(rules: Rules, kind: any, id: string, reason: string?): Event
+local function newEvent(c: Caster, rules: Rules, kind: any, id: string, reason: string?): Event
 	local a = rules.abilities[id]
 	return {
 		kind = kind,
 		ability = id,
 		mode = nil,
 		effects = {},
-		range = a.range_m,
+		range = Abilities.field(c, rules, id, "range_m"),
 		noise = a.noise,
 		ammo = 0,
 		trap = nil,
@@ -367,7 +435,7 @@ function Abilities.gainCharge(c: Caster, rules: Rules, dealt: number, taken: num
 end
 
 local function startCooldown(c: Caster, rules: Rules, id: string, now: number)
-	c.readyAt[id] = now + rules.abilities[id].cooldown_s * 1000
+	c.readyAt[id] = now + Abilities.field(c, rules, id, "cooldown_s") * 1000
 end
 
 -- Milliseconds until an ability can be used again.
@@ -381,14 +449,14 @@ local function endStance(c: Caster, rules: Rules, id: string, now: number, reaso
 		dropStatuses(c, id)
 		c.fighter.braced = Abilities.stat(c, "brace_front", now) > 0
 		startCooldown(c, rules, id, now)
-		table.insert(out, newEvent(rules, "stance_end", id, reason))
+		table.insert(out, newEvent(c, rules, "stance_end", id, reason))
 	end
 end
 
 local function enterStance(c: Caster, rules: Rules, id: string, now: number, out: { Event })
 	c.stances[id] = true
-	local ev = newEvent(rules, "stance_start", id)
-	ev.effects = effectsOf(c, rules, id, nil)
+	local ev = newEvent(c, rules, "stance_start", id)
+	ev.effects = Abilities.effects(c, rules, id, nil)
 	for _, e in ev.effects do
 		if e.target == "self" then
 			Abilities.addStatus(c.statuses, e, now)
@@ -422,7 +490,7 @@ local function upFront(c: Caster, rules: Rules, a: any): number
 		return 0
 	end
 	local plate = c.fighter.plate and c.resource == "stamina"
-	return a.cost * (if plate then rules.combat.p.plate_stamina_mult else 1)
+	return Abilities.field(c, rules, a.id, "cost") * (if plate then rules.combat.p.plate_stamina_mult else 1)
 end
 
 -- Begin an ability. `mode` picks between the two uses of a spell: Kindle ("light", "burst"), Ward ("ally",
@@ -492,7 +560,7 @@ function Abilities.start(
 	local charge = if a.slot == "ultimate" then a.cost else 0
 	c.charge -= charge
 	if upFront(c, rules, a) > 0 then
-		pay(c, rules, a.cost, now)
+		pay(c, rules, Abilities.field(c, rules, id, "cost"), now)
 	end
 	c.cast = {
 		id = id,
@@ -537,7 +605,7 @@ function Abilities.interrupt(c: Caster, rules: Rules, now: number, reason: strin
 		refund(c, cast)
 	end
 	startCooldown(c, rules, cast.id, now)
-	return { newEvent(rules, "interrupted", cast.id, reason) }
+	return { newEvent(c, rules, "interrupted", cast.id, reason) }
 end
 
 -- The caster was hit: call with Combat.resolveHit's result. Any damage breaks a long cast, but not a blow being
@@ -554,10 +622,10 @@ function Abilities.tookHit(c: Caster, rules: Rules, result: Combat.HitResult, no
 end
 
 local function placeTrap(c: Caster, rules: Rules, ev: Event, now: number, out: { Event })
-	local limit = rules.p.max_traps + Abilities.perk(c, "max_traps")
+	local limit = rules.p.max_traps + Abilities.talent(c, "max_traps")
 	while #c.traps >= limit do
 		local old = table.remove(c.traps, 1) :: any
-		local gone = newEvent(rules, "trap_removed", old.ability, "replaced")
+		local gone = newEvent(c, rules, "trap_removed", old.ability, "replaced")
 		gone.trap = old.id
 		table.insert(out, gone)
 	end
@@ -566,7 +634,7 @@ local function placeTrap(c: Caster, rules: Rules, ev: Event, now: number, out: {
 	table.insert(c.traps, {
 		id = ev.trap :: number,
 		ability = ev.ability,
-		until_ = now + rules.abilities[ev.ability].duration_s * 1000,
+		until_ = now + Abilities.field(c, rules, ev.ability, "duration_s") * 1000,
 	})
 end
 
@@ -606,17 +674,17 @@ local function release(c: Caster, rules: Rules, cast: Cast, now: number, out: { 
 			endStance(c, rules, cast.id, now, "released", out)
 		elseif cast.id == "rog_unlit" and not c.env.dark then
 			startCooldown(c, rules, cast.id, now)
-			table.insert(out, newEvent(rules, "interrupted", cast.id, "light"))
+			table.insert(out, newEvent(c, rules, "interrupted", cast.id, "light"))
 		else
 			enterStance(c, rules, cast.id, now, out)
 		end
 		return
 	end
 	startCooldown(c, rules, cast.id, now)
-	local ev = newEvent(rules, "release", cast.id)
+	local ev = newEvent(c, rules, "release", cast.id)
 	ev.mode = cast.mode
 	ev.ammo = cast.ammo
-	ev.effects = effectsOf(c, rules, cast.id, cast.mode)
+	ev.effects = Abilities.effects(c, rules, cast.id, cast.mode)
 	ev.hidden = Abilities.hidden(c)
 	local hurts = false
 	for _, e in ev.effects do
@@ -633,6 +701,11 @@ local function release(c: Caster, rules: Rules, cast: Cast, now: number, out: { 
 	table.insert(out, ev)
 	if hurts then
 		reveal(c, rules, now, out)
+	end
+	for _, e in ev.effects do
+		if e.when == "after" then
+			grant(c, e, now)
+		end
 	end
 end
 
@@ -662,7 +735,7 @@ function Abilities.update(c: Caster, rules: Rules, now: number, env: Env?): { Ev
 				gain(c, rules.p.unlit_focus_per_s * (now - c.lastUpdate) / 1000)
 			end
 		elseif a.cost > 0 then
-			pay(c, rules, a.cost * (now - c.lastUpdate) / 1000, now)
+			pay(c, rules, Abilities.field(c, rules, id, "cost") * (now - c.lastUpdate) / 1000, now)
 			if Abilities.resource(c) <= 0 then
 				endStance(c, rules, id, now, "exhausted", out)
 			end
@@ -687,7 +760,7 @@ function Abilities.update(c: Caster, rules: Rules, now: number, env: Env?): { Ev
 	Effects.expire(c.statuses, now)
 	for i = #c.traps, 1, -1 do
 		if now >= c.traps[i].until_ then
-			local gone = newEvent(rules, "trap_removed", c.traps[i].ability, "expired")
+			local gone = newEvent(c, rules, "trap_removed", c.traps[i].ability, "expired")
 			gone.trap = c.traps[i].id
 			table.insert(out, gone)
 			table.remove(c.traps, i)
@@ -731,7 +804,6 @@ function Abilities.attackStarted(
 	local swing: Swing = {
 		heavy = (opts and opts.heavy) or false,
 		shot = (opts and opts.shot) or false,
-		fromUnlit = Abilities.hidden(c),
 	}
 	reveal(c, rules, now, out)
 	for _, ev in Abilities.unbrace(c, rules, now, "attacked") do
@@ -740,37 +812,9 @@ function Abilities.attackStarted(
 	return swing, out
 end
 
--- Multiply an attack's weapon damage by this before Combat.resolveHit. Bonuses add up. For spells pass
--- no swing: only the perks about the target count.
-function Abilities.damageMult(c: Caster, swing: Swing?, hit: Hit): number
-	local pct = 0
-	if (hit.healthFrac or 1) < 0.3 then
-		pct += Abilities.perk(c, "damage_vs_low_health_pct")
-	end
-	if hit.slowed then
-		pct += Abilities.perk(c, "damage_vs_slowed_pct")
-	end
-	if swing then
-		if hit.behind or swing.fromUnlit then
-			pct += Abilities.perk(c, "backstab_damage_pct")
-		end
-		if hit.head then
-			pct += Abilities.perk(c, "headshot_damage_pct")
-		end
-		if swing.heavy then
-			pct += Abilities.perk(c, "heavy_attack_damage_pct")
-		end
-	end
-	return 1 + pct / 100
-end
-
--- Multiply damage on its way to this player by this (Last Stand).
+-- Multiply damage on its way to this player by this.
 function Abilities.takenMult(c: Caster, now: number): number
-	local mult = 1 + Abilities.stat(c, "damage_taken_pct", now) / 100
-	if c.fighter.health < c.fighter.maxHealth * 0.25 then
-		mult *= 1 - Abilities.perk(c, "low_health_damage_reduction_pct") / 100
-	end
-	return mult
+	return 1 + Abilities.stat(c, "damage_taken_pct", now) / 100
 end
 
 -- This player's attack hurt someone: it feeds the class's resource (Opportunist adds to it). After a kill also
@@ -778,14 +822,14 @@ end
 function Abilities.hitLanded(c: Caster, hit: Hit)
 	if not c.fighter.dead then
 		local weak = hit.slowed or hit.staggered
-		gain(c, c.powerPerHit + (if weak then Abilities.perk(c, "focus_on_hit") else 0))
+		gain(c, c.powerPerHit + (if weak then Abilities.talent(c, "focus_on_hit") else 0))
 	end
 end
 
 -- Vanish: a kill in darkness puts a Rogue straight back into Unlit, whatever its cooldown.
 function Abilities.killed(c: Caster, rules: Rules, now: number): { Event }
 	local out: { Event } = {}
-	local vanishes = Abilities.perk(c, "unlit_after_kill") > 0 and c.equipped.rog_unlit
+	local vanishes = Abilities.talent(c, "unlit_after_kill") > 0 and c.equipped.rog_unlit
 	if vanishes and c.env.dark and not c.stances.rog_unlit and not c.fighter.dead then
 		enterStance(c, rules, "rog_unlit", now, out)
 	end
