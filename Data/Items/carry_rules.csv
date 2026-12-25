@@ -5,3 +5,4 @@ min_speed_mult,0.55,mult,Weight never slows a character below this fraction of b
 pocket_w,7,cells,Pocket grid width (no bag equipped)
 pocket_h,5,cells,Pocket grid height
 bag_cols_per_rarity,1,cells,A bag holds this many more columns per rarity step above Common
+worn_out_mult,0.5,mult,Damage or armour of gear that is worn out completely; the smith repairs it

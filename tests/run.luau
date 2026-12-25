@@ -33,6 +33,7 @@ local SPECS = {
 	"Matchmaker",
 	"Door",
 	"TownModel",
+	"Carry",
 	"Contracts",
 	"LagComp",
 	"Projectile",

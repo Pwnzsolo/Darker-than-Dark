@@ -16,6 +16,8 @@ export type Db = {
 	templates: { [string]: any },
 	bags: { [string]: any },
 	carry: { [string]: number },
+	rarities: { [number]: any }, -- empty: rarity and affixes change nothing
+	affixes: { [string]: any },
 }
 
 type Placement = { item: Item, x: number, y: number, w: number, h: number, rotated: boolean }
@@ -67,8 +69,35 @@ Inventory.SLOTS = {
 local ARMOR = { head = true, chest = true, hands = true, legs = true, feet = true }
 local WEAPON = { primary = true, secondary = true, offhand = true }
 
-function Inventory.db(templates: { any }, bags: { any }, carryRules: { any }): Db
-	local db: Db = { templates = {}, bags = {}, carry = {} }
+-- The affix stats that do something in a raid (Inventory.stats adds them up). Data/Db leaves the other affixes
+-- out, so nobody finds, buys or pays the smith for a property without an effect. Add a stat here once it works.
+local AFFIX_STATS: { [string]: boolean } = {
+	physical_damage = true,
+	physical_damage_pct = true,
+	armor_phys = true,
+	max_health = true,
+	max_stamina = true,
+	stamina_regen_pct = true,
+	move_speed_pct = true,
+	noise_reduction = true,
+	carry_capacity_kg = true,
+}
+Inventory.AFFIX_STATS = AFFIX_STATS
+
+function Inventory.db(
+	templates: { any },
+	bags: { any },
+	carryRules: { any },
+	rarityRows: { any }?,
+	affixRows: { any }?
+): Db
+	local db: Db = { templates = {}, bags = {}, carry = {}, rarities = {}, affixes = {} }
+	for _, r in rarityRows or {} :: { any } do
+		db.rarities[r.rarity] = r
+	end
+	for _, a in affixRows or {} :: { any } do
+		db.affixes[a.id] = a
+	end
 	for _, t in templates do
 		db.templates[t.id] = t
 	end
@@ -365,7 +394,42 @@ export type Stats = {
 	plate: boolean,
 	speed: number, -- class move_speed units (cm/s), after armour and weight
 	weaponDamage: number,
+	maxHealth: number, -- added by affixes, like the next two
+	maxStamina: number,
+	staminaRegenPct: number,
 }
+
+-- What an item's affixes give for one stat.
+local function affix(db: Db, item: Item, stat: string): number
+	local sum = 0
+	for id, value in item.affixes or {} do
+		local a = db.affixes[id]
+		if a and a.stat == stat then
+			sum += value
+		end
+	end
+	return sum
+end
+
+-- Used up completely: it works badly until the smith repairs it.
+function Inventory.wornOut(db: Db, item: Item): boolean
+	local t = db.templates[item.templateId]
+	return t.durability > 0 and (item.wear or 0) >= t.durability
+end
+
+-- The damage and armour of this very item, with its rarity, affixes and wear.
+function Inventory.power(db: Db, item: Item): (number, number)
+	local t = db.templates[item.templateId]
+	local r = db.rarities[item.rarity]
+	local base = if r then r.base_power_mult else 1
+	local worn = if Inventory.wornOut(db, item) then db.carry.worn_out_mult else 1
+	local damage = 0
+	if t.damage > 0 then
+		damage = (t.damage * base + affix(db, item, "physical_damage"))
+			* (1 + affix(db, item, "physical_damage_pct") / 100)
+	end
+	return damage * worn, (t.armor_phys * base + affix(db, item, "armor_phys")) * worn
+end
 
 function Inventory.stats(inv: Inventory): Stats
 	local db = inv.db
@@ -378,25 +442,36 @@ function Inventory.stats(inv: Inventory): Stats
 		plate = false,
 		speed = 0,
 		weaponDamage = 0,
+		maxHealth = 0,
+		maxStamina = 0,
+		staminaRegenPct = 0,
 	}
+	local carryKg, speedPct = db.carry.free_carry_kg, 0
 	for _, it in Inventory.allItems(inv) do
 		s.weightKg += db.templates[it.templateId].weight_kg * it.quantity
 	end
 	for slot, it in inv.equipped do
 		local t = db.templates[it.templateId]
-		s.armorPhys += t.armor_phys
+		s.armorPhys += select(2, Inventory.power(db, it))
 		s.armorMag += t.armor_mag
 		s.movePenaltyPct += t.move_penalty_pct
-		s.noise += t.noise
+		s.noise += math.max(0, t.noise - affix(db, it, "noise_reduction"))
+		s.maxHealth += affix(db, it, "max_health")
+		s.maxStamina += affix(db, it, "max_stamina")
+		s.staminaRegenPct += affix(db, it, "stamina_regen_pct")
+		speedPct += affix(db, it, "move_speed_pct")
+		carryKg += affix(db, it, "carry_capacity_kg")
 		if slot == "chest" and t.family == "plate" then
 			s.plate = true
 		end
 	end
 	local weapon = inv.equipped.primary
-	s.weaponDamage = if weapon then db.templates[weapon.templateId].damage else 0
-	local over = math.max(0, s.weightKg - db.carry.free_carry_kg)
-	local mult =
-		math.max(db.carry.min_speed_mult, (1 - s.movePenaltyPct / 100) - over * db.carry.speed_loss_per_kg)
+	s.weaponDamage = if weapon then (Inventory.power(db, weapon)) else 0
+	local over = math.max(0, s.weightKg - carryKg)
+	local mult = math.max(
+		db.carry.min_speed_mult,
+		(1 + (speedPct - s.movePenaltyPct) / 100) - over * db.carry.speed_loss_per_kg
+	)
 	s.speed = inv.class.move_speed * mult
 	return s
 end

@@ -9,6 +9,12 @@ local Inventory = require(Core:WaitForChild("Inventory"))
 local Extraction = require(Core:WaitForChild("Extraction"))
 local Hollowed = require(Core:WaitForChild("Hollowed"))
 local Abilities = require(Core:WaitForChild("Abilities"))
+local Affixes = require(Core:WaitForChild("Affixes"))
+local Crafting = require(Core:WaitForChild("Crafting"))
+local HubModel = require(Core:WaitForChild("HubModel"))
+local Merchant = require(Core:WaitForChild("Merchant"))
+local Profile = require(Core:WaitForChild("Profile"))
+local Progression = require(Core:WaitForChild("Progression"))
 
 local function g(folder: string, name: string): any
 	return (require :: any)(Generated:WaitForChild(folder):WaitForChild(name)) -- path built at runtime
@@ -68,6 +74,46 @@ for _, u in g("Classes", "Unlocks") do
 	end
 end
 
+-- Only affixes with an effect in the raid are found, sold or added by the smith (Inventory.AFFIX_STATS).
+local affixRows = {}
+for _, a in g("Items", "Affixes") do
+	if Inventory.AFFIX_STATS[a.stat] then
+		table.insert(affixRows, a)
+	end
+end
+local rarityRows, classRows = g("Items", "Rarities"), g("Classes", "Classes")
+local items = Inventory.db(templates, g("Items", "Bags"), g("Items", "CarryRules"), rarityRows, affixRows)
+local affixes = Affixes.db(affixRows, rarityRows)
+local profile = Profile.db(items, g("Profile", "Rules"), classRows, rarityRows)
+
+-- What the town needs (Core/HubModel, TownModel and Carry).
+local stalls = {
+	hub = HubModel.db(
+		profile,
+		Progression.db(
+			g("Classes", "XpRules"),
+			g("Classes", "XpCurve"),
+			g("Classes", "Unlocks"),
+			classRows,
+			g("Enemies", "Enemies"),
+			abilityRules
+		),
+		classRows,
+		rarityRows,
+		affixRows
+	),
+	merchant = Merchant.db(
+		profile,
+		affixes,
+		templates,
+		g("Loot", "Families"),
+		g("Town", "Merchants"),
+		g("Town", "Stock"),
+		g("Town", "TownRules")
+	),
+	crafting = Crafting.db(profile, g("Town", "Recipes")),
+}
+
 return table.freeze({
 	combat = combat,
 	abilities = abilityRules,
@@ -79,7 +125,9 @@ return table.freeze({
 		lootTables = g("Loot", "LootTables"),
 		families = g("Loot", "Families"),
 	}),
-	items = Inventory.db(templates, g("Items", "Bags"), g("Items", "CarryRules")),
+	items = items,
+	affixes = affixes,
+	stalls = stalls,
 	extractions = Extraction.rows(g("Raid", "Extractions")),
 	classes = classes,
 	enemies = enemies,

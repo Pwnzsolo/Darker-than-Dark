@@ -9,6 +9,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Affixes = require(Shared.Core.Affixes)
 local Inventory = require(Shared.Core.Inventory)
 local Loot = require(Shared.Core.Loot)
 local Rng = require(Shared.Core.Rng)
@@ -50,10 +51,7 @@ end
 local function view(c: Inventory.Container)
 	local out = {}
 	for _, it in c.items do
-		table.insert(
-			out,
-			{ uid = it.uid, templateId = it.templateId, rarity = it.rarity, quantity = it.quantity }
-		)
+		table.insert(out, RaidPlayers.itemView(it))
 	end
 	return out
 end
@@ -69,20 +67,28 @@ local function show(box: Box, player: Player)
 	)
 end
 
+-- Roll a loot table into new items, with affixes for the better gear.
+local function rollItems(tableId: string, tier: string, layer: number): { any }
+	local items: { any } = {}
+	for _, d in Loot.roll(Db.loot, rng, tableId, tier, layer) do
+		table.insert(items, {
+			uid = RaidPlayers.newUid(),
+			templateId = d.templateId,
+			rarity = d.rarity,
+			quantity = d.quantity,
+			affixes = Affixes.roll(rng, Db.items.templates[d.templateId], d.rarity, Db.affixes),
+		})
+	end
+	return items
+end
+
 local function contents(box: Box): Inventory.Container
 	if box.container == nil then
-		local items: { any } = {}
-		if box.tableId then
-			for _, d in Loot.roll(Db.loot, rng, box.tableId, box.tier or "container_small", box.layer) do
-				table.insert(items, {
-					uid = RaidPlayers.newUid(),
-					templateId = d.templateId,
-					rarity = d.rarity,
-					quantity = d.quantity,
-				})
-			end
-		end
-		box.container = { items = items }
+		box.container = {
+			items = if box.tableId
+				then rollItems(box.tableId, box.tier or "container_small", box.layer)
+				else {},
+		}
 	end
 	return box.container :: Inventory.Container
 end
@@ -155,13 +161,7 @@ end
 
 -- Roll a loot table into a fresh container (monster drops).
 function LootService.rollContainer(tableId: string, tier: string, layer: number?): Inventory.Container
-	local items = {}
-	for _, d in Loot.roll(Db.loot, rng, tableId, tier, layer or 1) do
-		local it = { uid = RaidPlayers.newUid(), templateId = d.templateId }
-		it.rarity, it.quantity = d.rarity, d.quantity
-		table.insert(items, it :: any)
-	end
-	return { items = items }
+	return { items = rollItems(tableId, tier, layer or 1) }
 end
 
 -- Items dropped on the floor: a small sack anyone can pick through.

@@ -1,0 +1,260 @@
+--!strict
+-- The stalls and the stash in the village. The rules are in Core/TownModel and Core/HubModel; this runs what a player
+-- presses on the server's copy of their things and sends back what the open window shows (client/StallUi).
+-- Clients send intents with the price they saw, and a changed price is refused.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Carry = require(Shared.Core.Carry)
+local HubModel = require(Shared.Core.HubModel)
+local Rng = require(Shared.Core.Rng)
+local TownModel = require(Shared.Core.TownModel)
+local Db = require(Shared.Data.Db)
+local Net = require(Shared.Net)
+local RaidPlayers = require(script.Parent.RaidPlayers)
+
+local TownService = {}
+
+local STALLS = { stash = true, merchant = true, smith = true, crafter = true }
+local db = Db.stalls
+local stateEvent = Net.get("TownState")
+local random = Random.new()
+
+type Open = { stall: string, merchant: string }
+local open: { [Player]: Open } = {}
+
+local WHY = {
+	class_cannot_use = "Your class can't use that.",
+	in_overflow = "Make room in your stash first.",
+	keyring_full = "Your keyring is full.",
+	wrong_slot = "That can't be worn.",
+	not_a_belt_item = "That doesn't go on your belt.",
+}
+
+local function town(rp: RaidPlayers.RaidPlayer): TownModel.Town
+	-- with the loadout in it: a trade must not overfill a stack that is on the belt
+	local profile = HubModel.save(rp.hub)
+	return TownModel.new(profile, profile.bought)
+end
+
+local function inUse(rp: RaidPlayers.RaidPlayer): { [string]: boolean }
+	local out = {}
+	for _, uid in HubModel.raidItems(rp.hub) do
+		out[uid] = true
+	end
+	return out
+end
+
+local function stashView(rp: RaidPlayers.RaidPlayer): any
+	local v = HubModel.view(rp.hub, db.hub)
+	local belt = {}
+	for slot = 1, 5 do
+		belt[slot] = v.belt[slot] or false -- a remote drops gaps in number keys
+	end
+	return {
+		stash = v.stash,
+		overflow = v.overflow,
+		equipped = v.equipped,
+		belt = belt,
+		keys = v.keys,
+		kit = Carry.needsKit(rp.hub),
+	}
+end
+
+local function push(player: Player, rp: RaidPlayers.RaidPlayer, show: boolean?)
+	local at = open[player]
+	if not at then
+		return
+	end
+	local state: any = { stall = at.stall, gold = rp.hub.profile.gold, show = show }
+	if at.stall == "stash" then
+		state.view = stashView(rp)
+	elseif at.stall == "merchant" then
+		state.view = TownModel.merchantView(town(rp), at.merchant, os.time(), inUse(rp), db)
+		state.merchants = {}
+		for _, m in db.merchant.merchants do
+			table.insert(state.merchants, { id = m.id, title = m.title })
+		end
+	elseif at.stall == "smith" then
+		state.view = TownModel.smithView(town(rp), inUse(rp), db)
+		state.repairAll = TownModel.repairAllCost(town(rp), db)
+	else
+		state.view = TownModel.crafterView(town(rp), nil, db)
+	end
+	stateEvent:FireClient(player, state)
+end
+
+local function inTown(rp: RaidPlayers.RaidPlayer?): boolean
+	return rp ~= nil and rp.state == "town" and rp.place == "town"
+end
+
+function TownService.open(player: Player, stall: string)
+	local rp = RaidPlayers.get(player)
+	if rp and inTown(rp) and STALLS[stall] then
+		local before = open[player]
+		open[player] =
+			{ stall = stall, merchant = if before then before.merchant else db.merchant.merchants[1].id }
+		push(player, rp, true)
+	end
+end
+
+-- What a trade changed becomes the player's; the loadout drops what was sold.
+local function keep(rp: RaidPlayers.RaidPlayer, after: TownModel.Town?, why: string?): string?
+	if after == nil then
+		return why or "failed"
+	end
+	local profile = table.clone(after.profile)
+	profile.bought = after.bought
+	rp.hub = HubModel.withProfile(rp.hub, profile, db.hub)
+	return nil
+end
+
+local function keepHub(rp: RaidPlayers.RaidPlayer, hub: HubModel.Hub?, why: string?): string?
+	if hub == nil then
+		return why or "failed"
+	end
+	rp.hub = hub
+	return nil
+end
+
+local function str(v: any): string?
+	return if type(v) == "string" and #v <= 64 then v else nil
+end
+
+local function num(v: any): number
+	return if type(v) == "number" and v == v and math.abs(v) < 1e9 then v else -1
+end
+
+-- Wear it, put it on the belt or take the key along: whatever suits the item. Again takes it off.
+local function use(rp: RaidPlayers.RaidPlayer, uid: string): string?
+	local hub = rp.hub
+	local item = hub.profile.items[uid]
+	if item == nil then
+		return "not_owned"
+	end
+	local mine = hub.loadouts[hub.classId]
+	for slot, other in mine.equipped do
+		if other == uid then
+			return keepHub(rp, HubModel.unequip(hub, slot))
+		end
+	end
+	for slot, other in mine.belt do
+		if other == uid then
+			return keepHub(rp, HubModel.offBelt(hub, tonumber(slot) :: number))
+		end
+	end
+	if table.find(mine.keys, uid) then
+		return keepHub(rp, HubModel.leaveKey(hub, uid))
+	end
+	local t = Db.items.templates[item.templateId]
+	if t.family == "key" then
+		return keepHub(rp, HubModel.takeKey(hub, uid, db.hub))
+	elseif t.belt_stack > 0 then
+		for slot = 1, 5 do
+			if mine.belt[tostring(slot)] == nil then
+				return keepHub(rp, HubModel.toBelt(hub, uid, slot, RaidPlayers.newUid(), db.hub))
+			end
+		end
+		return "belt_full"
+	end
+	return keepHub(rp, HubModel.equip(hub, uid, nil, db.hub))
+end
+
+type Action = (RaidPlayers.RaidPlayer, Open, any, any, any, any, any) -> string?
+local ACTIONS: { [string]: Action } = {
+	merchant = function(_rp, at, id)
+		if str(id) and db.merchant.byId[id] then
+			at.merchant = id
+		end
+		return nil
+	end,
+	buy = function(rp, _at, merchant, period, index, quantity, expect)
+		return keep(
+			rp,
+			TownModel.buy(
+				town(rp),
+				str(merchant) or "",
+				num(period),
+				num(index),
+				num(quantity),
+				num(expect),
+				os.time(),
+				db,
+				RaidPlayers.newUid
+			)
+		)
+	end,
+	sell = function(rp, _at, merchant, uid, quantity, expect)
+		return keep(
+			rp,
+			TownModel.sell(
+				town(rp),
+				str(merchant) or "",
+				{ [str(uid) or ""] = num(quantity) },
+				num(expect),
+				db
+			)
+		)
+	end,
+	smith = function(rp, _at, uid, kind, affix, expect)
+		local rng = Rng.new(random:NextInteger(1, 2 ^ 31 - 1))
+		return keep(
+			rp,
+			TownModel.smith(town(rp), str(uid) or "", str(kind) or "", str(affix), num(expect), db, rng)
+		)
+	end,
+	repairAll = function(rp, _at, expect)
+		return keep(rp, TownModel.repairAll(town(rp), num(expect), db))
+	end,
+	craft = function(rp, _at, id, times)
+		return keep(rp, TownModel.craft(town(rp), str(id) or "", num(times), db, RaidPlayers.newUid))
+	end,
+	use = function(rp, _at, uid)
+		return use(rp, str(uid) or "")
+	end,
+	refresh = function()
+		return nil
+	end,
+}
+
+local function explain(why: string): string
+	if why == "belt_full" then
+		return "Your belt is full."
+	end
+	return (WHY :: any)[why] or TownModel.explain(why)
+end
+
+function TownService.start()
+	local last: { [Player]: number } = {}
+	Net.get("TownAction").OnServerEvent:Connect(function(player, action, a, b, c, d, e)
+		local now = os.clock()
+		if type(action) ~= "string" or now - (last[player] or 0) < 0.08 then
+			return
+		end
+		last[player] = now
+		local rp = RaidPlayers.get(player)
+		if not rp or not inTown(rp) then
+			return
+		end
+		if action == "stash" then -- the bag key, anywhere in the village
+			TownService.open(player, "stash")
+			return
+		end
+		local at, run = open[player], ACTIONS[action]
+		if not at or not run then
+			return
+		end
+		local why = run(rp, at, a, b, c, d, e)
+		if why then
+			RaidPlayers.notify(player, explain(why))
+		end
+		push(player, rp)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		open[player] = nil
+		last[player] = nil
+	end)
+end
+
+return TownService

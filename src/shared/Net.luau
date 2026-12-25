@@ -15,6 +15,8 @@ local NAMES = {
 	"AbilityUse", -- C->S (slot 1-4, or 5 for the ultimate)
 	"AbilityFx", -- S->C (character, ability id, "release" | "stance_start" | "interrupted")
 	"Tapped", -- C->S (a doorway or a light fixture, touched on the screen)
+	"TownAction", -- C->S (action, ...) the stalls and the stash; see TownService
+	"TownState", -- S->C (what the open stall shows)
 	"PartyAction", -- C->S (action, user id | party id | yes or no)
 	"PartyState", -- S->C (Core/TownModel.partyView with names, people in town and the queue; see MatchService)
 }

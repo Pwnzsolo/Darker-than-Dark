@@ -61,7 +61,7 @@ M0 tasks T-005, T-007, T-008, T-009 and T-012 were Unreal-specific and are close
 | T-041 | Dodge roll wiring (rules K-13) | Lead | done | K-13 | Roll avoids a swing in play |
 | T-042 | Visible worn gear (armour and weapons on the avatar) | Lead + laptop | done | | Equipped gear shows in first and third person |
 | T-043 | Ability hotbar Q E R Z X, belt 1-5, mobile buttons, Controls menu | Lead | doing: Warrior, belt and Controls played on PC; other classes need K-25, touch buttons unplayed | K-12, K-14, K-15, K-25 | All usable on PC and mobile |
-| T-044 | Town Square greybox: arrival, stash, merchants, crafter, smith, party board, raid gate | Lead + laptop | party board, ready check and raid gate queue done (T-055); merchant, crafter and smith stalls to do | K-17 | Extract, trade, form a party, queue again |
+| T-044 | Town Square greybox: arrival, stash, merchants, crafter, smith, party board, raid gate | Lead + laptop | done, waits for Michael's look: party board and queue (T-055); stash, merchant, smith and crafter with gear that carries over (D-042). Played solo in Studio on 2026-12-25: buy, sell, repair, craft, extract, die. Not tested: two players looting each other's gear in play (rules are tested), a real touch screen | K-17 | Extract, trade, form a party, queue again |
 | T-045 | Ancestry in character setup and appearance | Lead | todo | K-16 | Lineage shows on the avatar and applies bonuses |
 | T-046 | Dungeon is black for about 10 s after arriving | Lead | review: rooms are visible at once since D-037, lamps still take about 10 s | | You can see within a second or two of arriving, or a covered arrival lasts until you can |
 | T-047 | New look (D-037): menus and HUD | Lead | review | | Michael likes the menus |

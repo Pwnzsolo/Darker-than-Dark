@@ -124,3 +124,16 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 **Limit:** one raid at a time per server, with a new dungeon built once the last player is out. Matching players across servers needs reserved servers, which only work in a published game; the header of `Services/MatchService.luau` says where that goes.
 **Numbers:** `Data/World/layout_rules.csv`, `Data/Town/town_rules.csv`, `Data/Raid/extractions.csv`, `Data/Enemies/ai_rules.csv` and the Door and Light values in `Config`.
 **Status:** Accepted (Creative Director asked for the features; the numbers and details are the Lead's and open to change)
+
+## D-042 · Gear carries over and the stalls are open (2026-12-25)
+**Asked by Michael:** gear, gold and stash that last from one raid to the next, then the merchant, the smith and the crafter (his yes to the plan, 2026-12-25).
+**Decision:**
+- **Carry-over:** what you wear, your belt and your keyring go into the dungeon; the rest of the stash is safe. Get out and everything you carry is yours, still worn, with coins in your purse. Die and all you took is lost. Replaces the fresh kit for every raid.
+- **Basic kit:** someone without a weapon is lent the old starting kit in Worn quality, filling empty places only. Carried out, it is theirs.
+- **A stash that overflows** has to be cleared (sold or used) before the next raid.
+- **Wear:** a weapon loses 1 durability with each blow it lands, armour or a shield with each blow it takes (`wear_per_hit`). Worn out, it does half its damage or armour until repaired (`worn_out_mult`).
+- **Rarity and affixes now count** in a raid: Worn gear is 10% weaker, and better gear found in chests has affixes. Only affixes with a working effect are found, sold or added by the smith (`Inventory.AFFIX_STATS`); the others wait until their stat does something.
+- **Windows:** one wide window for every stall. The bag key opens the stash anywhere in the village. The stash is 16 wide by 10 deep (was 10 by 16).
+- **Bags:** the Outfitter always has a pouch and a satchel, and sometimes a pack or a Fine bag. Shops never sell better than Fine; Rare and better bags and the Expedition Frame are only found.
+**How:** `Core/Carry` (tested), `Services/TownService`, `client/StallUi`. Everything lasts until the player leaves the server, because saving needs a published game (D-023). Then `RaidLedger`'s owners, mint budget and save order come in as well; see the header of `Core/Carry`.
+**Status:** Accepted for the plan; the numbers, the wear rules and the lent kit are the Lead's and open to change

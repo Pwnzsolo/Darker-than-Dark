@@ -21,7 +21,9 @@ local Noise = require(script.Parent.Noise)
 local WornGear = require(script.Parent.WornGear)
 local Hollowed = require(Shared.Core.Hollowed)
 local Dodge = require(Shared.Core.Dodge)
-local Belt = require(Shared.Core.Belt)
+local Carry = require(Shared.Core.Carry)
+local HubModel = require(Shared.Core.HubModel)
+local Upgrade = require(Shared.Core.Upgrade)
 local TownSquare = require(script.Parent.Parent.TownSquare)
 
 export type RaidPlayer = {
@@ -32,7 +34,9 @@ export type RaidPlayer = {
 	place: "town" | "raid", -- where the next character spawns
 	party: string?, -- who they are in the raid with: no harm between them (MatchService)
 	corner: number, -- which corner entrance their party uses, on every floor
-	stash: { Inventory.Item }, -- what this player extracted this session (saving needs publishing)
+	hub: HubModel.Hub, -- stash, gold and what they wear (Core/HubModel); kept until they leave, saving needs publishing
+	gearStamina: number, -- what worn affixes add to the fighter's stamina now
+	worn: boolean?, -- something just wore out: refresh after the simulation step
 	attackWasHeld: boolean,
 	dodgeWasHeld: boolean?,
 	roll: { path: Dodge.Path, start: number, root: BasePart }?, -- a dodge roll in progress (ms)
@@ -65,40 +69,38 @@ function RaidPlayers.notify(player: Player, text: string)
 	notice:FireClient(player, text)
 end
 
+-- What a client may know about an item.
+function RaidPlayers.itemView(it: Inventory.Item): any
+	return {
+		uid = it.uid,
+		templateId = it.templateId,
+		rarity = it.rarity,
+		quantity = it.quantity,
+		affixes = it.affixes,
+		wear = it.wear,
+	}
+end
+local itemView = RaidPlayers.itemView
+
 local function snapshot(inv: Inventory.Inventory)
 	local equipped = {}
 	for slot, it in inv.equipped do
-		equipped[slot] =
-			{ uid = it.uid, templateId = it.templateId, rarity = it.rarity, quantity = it.quantity }
+		equipped[slot] = itemView(it)
 	end
 	local bag = {}
-	for uid, p in inv.bag.placed do
-		local it = p.item
-		table.insert(bag, {
-			uid = uid,
-			templateId = it.templateId,
-			rarity = it.rarity,
-			quantity = it.quantity,
-			x = p.x,
-			y = p.y,
-			w = p.w,
-			h = p.h,
-			rotated = p.rotated,
-		})
+	for _, p in inv.bag.placed do
+		local view = itemView(p.item)
+		view.x, view.y, view.w, view.h, view.rotated = p.x, p.y, p.w, p.h, p.rotated
+		table.insert(bag, view)
 	end
 	local belt = {}
 	for slot = 1, 5 do
 		local it = inv.belt[slot]
-		belt[slot] = if it
-			then { uid = it.uid, templateId = it.templateId, rarity = it.rarity, quantity = it.quantity }
-			else false -- keeps the array dense for the remote
+		belt[slot] = if it then itemView(it) else false -- keeps the array dense for the remote
 	end
 	local keys = {}
 	for _, it in inv.keys do
-		table.insert(
-			keys,
-			{ uid = it.uid, templateId = it.templateId, rarity = it.rarity, quantity = it.quantity }
-		)
+		table.insert(keys, itemView(it))
 	end
 	local s = Inventory.stats(inv)
 	return {
@@ -159,6 +161,23 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 		local w = rp.inventory.equipped.primary
 		c.weaponFamily, c.weaponDamage, c.reachStuds =
 			Combatants.weapon(if w then Db.items.templates[w.templateId] else nil)
+		if w then
+			c.weaponDamage = s.weaponDamage -- with its rarity, affixes and wear
+		end
+		local class, f = rp.inventory.class, c.fighter
+		f.maxHealth = class.base_health + s.maxHealth
+		f.health = math.min(f.health, f.maxHealth)
+		if class.resource == "stamina" then
+			f.maxStamina += s.maxStamina - rp.gearStamina
+			rp.gearStamina = s.maxStamina
+			f.stamina = math.min(f.stamina, f.maxStamina)
+			f.regenPerS = class.resource_regen * (1 + s.staminaRegenPct / 100)
+		end
+		c.model:SetAttribute("MaxStamina", f.maxStamina)
+		local hum = c.model:FindFirstChildOfClass("Humanoid")
+		if hum and hum.MaxHealth ~= f.maxHealth then
+			hum.MaxHealth = f.maxHealth
+		end
 		c.model:SetAttribute("BaseSpeed", s.speed / 100 * Config.StudsPerMetre)
 		c.model:SetAttribute("CarryKg", s.weightKg)
 		c.model:SetAttribute("ArmorNoise", s.noise)
@@ -169,19 +188,15 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 	invChanged:FireClient(rp.player, snapshot(rp.inventory))
 end
 
-local function giveKit(inv: Inventory.Inventory)
-	for _, k: any in Config.Kit do
-		local item =
-			{ uid = RaidPlayers.newUid(), templateId = k.template, rarity = 1, quantity = k.quantity or 1 }
-		if k.bag then
-			Inventory.addToBag(inv, item)
-		else
-			local ok, err = Inventory.equip(inv, item, k.slot)
-			if not ok then
-				warn("[Lewter] kit item", k.template, "not equipped:", err)
-			end
-		end
+-- The raid is over for this player: with what they carry, or with nothing. Returns the gold banked.
+local function settle(rp: RaidPlayer, inv: Inventory.Inventory?): number
+	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant)
+	if hub then
+		rp.hub = hub
+	else
+		warn("[Lewter] raid result refused for", rp.player.Name, why)
 	end
+	return gold
 end
 
 -- Back to the Town Square after a raid ends (extracted or dead).
@@ -204,6 +219,9 @@ local function inTown(rp: RaidPlayer, character: Model)
 	rp.player:SetAttribute("Place", "town") -- the client switches to daylight (client/Ambience)
 	rp.player:SetAttribute("Party", nil)
 	rp.party = nil
+	if rp.hub.profile.activeRaid ~= nil then
+		settle(rp, nil) -- back without extracting: what they took is gone
+	end
 	rp.inventory = Inventory.new(Db.items, Db.classes[Config.Class])
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if root then
@@ -212,7 +230,7 @@ local function inTown(rp: RaidPlayer, character: Model)
 	RaidPlayers.refresh(rp)
 end
 
--- Into the dungeon with a fresh kit, at the party's corner (MatchService).
+-- Into the dungeon with what they wear, at the party's corner (MatchService).
 function RaidPlayers.enterRaid(player: Player, party: string, corner: number)
 	local rp = byPlayer[player]
 	if rp and rp.state == "town" then
@@ -237,38 +255,6 @@ function RaidPlayers.inRaid(): boolean
 	return false
 end
 
-local STALL_SOON = {
-	merchant = "The merchant opens soon: buying and selling loot.",
-	crafter = "The crafter opens soon: bags, potions and belt items.",
-	smith = "The smith opens soon: repairs and upgrades.",
-}
-
--- A Town Square stall. Only the stash has anything yet, and only for this session.
-function RaidPlayers.stall(player: Player, id: string)
-	local rp = byPlayer[player]
-	if not rp then
-		return
-	end
-	if id == "stash" then
-		local value = 0
-		for _, it in rp.stash do
-			local t = Db.items.templates[it.templateId]
-			local r = Db.rarities[it.rarity]
-			value += (t and t.base_value or 0) * it.quantity * (if r then r.value_mult else 1)
-		end
-		RaidPlayers.notify(
-			player,
-			string.format(
-				"Your stash holds %d items worth %d gold (kept until you leave).",
-				#rp.stash,
-				math.floor(value)
-			)
-		)
-	else
-		RaidPlayers.notify(player, STALL_SOON[id] or "Opens soon.")
-	end
-end
-
 local function onCharacter(rp: RaidPlayer, character: Model)
 	if rp.place == "town" then
 		inTown(rp, character)
@@ -280,17 +266,24 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		RaidPlayers.onEnter(rp)
 	end
 	rp.player:SetAttribute("Place", "raid") -- monsters give a fresh arrival a moment (MonsterService)
-	rp.inventory = Inventory.new(Db.items, class)
-	giveKit(rp.inventory)
-	-- the kit's belt items (bandages) start on the belt, keys 1-5
-	local slot = 1
-	for uid, p in rp.inventory.bag.placed do
-		if slot <= 5 and Belt.limit(rp.inventory.db, p.item.templateId) > 0 then
-			if Belt.fromBag(rp.inventory, uid, slot, RaidPlayers.newUid()) then
-				slot += 1
-			end
-		end
+	if rp.hub.profile.activeRaid ~= nil then
+		settle(rp, nil)
 	end
+	if Carry.needsKit(rp.hub) then
+		RaidPlayers.notify(
+			rp.player,
+			"You have no weapon, so you are lent a worn kit. Bring it back and it's yours."
+		)
+	end
+	local hub, inv, why =
+		Carry.enter(rp.hub, RaidPlayers.newUid(), Config.Kit :: any, Db.stalls.hub, RaidPlayers.newUid)
+	if hub and inv then
+		rp.hub, rp.inventory = hub, inv
+	else
+		warn("[Lewter] can't take gear along for", rp.player.Name, why)
+		rp.inventory = Inventory.new(Db.items, class)
+	end
+	rp.gearStamina = 0
 	rp.state = "alive"
 	local now = time() * 1000
 	local c: Combatants.Combatant = {
@@ -309,6 +302,7 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 			if RaidPlayers.onDeath then
 				RaidPlayers.onDeath(rp, character)
 			end
+			settle(rp, nil)
 			RaidPlayers.notify(rp.player, "You died. Everything you carried stays on your body.")
 			sendToTown(rp, Config.RespawnDelayS)
 		end,
@@ -328,10 +322,11 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	end
 	Combatants.add(c)
 	RaidPlayers.refresh(rp)
+	c.fighter.health, c.fighter.stamina = c.fighter.maxHealth, c.fighter.maxStamina -- with what the gear adds
 end
 
--- End this character's raid without dying (extraction).
-function RaidPlayers.extract(rp: RaidPlayer): { Inventory.Item }
+-- End this character's raid without dying (extraction). Returns what came out and the gold among it.
+function RaidPlayers.extract(rp: RaidPlayer): ({ Inventory.Item }, number)
 	local items = Inventory.allItems(rp.inventory)
 	rp.state = "extracted"
 	local c = rp.combatant
@@ -340,11 +335,49 @@ function RaidPlayers.extract(rp: RaidPlayer): { Inventory.Item }
 		Combatants.remove(c.model)
 		c.model:Destroy()
 	end
-	for _, it in items do
-		table.insert(rp.stash, it)
-	end
+	local gold = settle(rp, rp.inventory)
 	sendToTown(rp, 1.5)
-	return items
+	return items, gold
+end
+
+-- May they go on a raid? A stash that is too full has to be cleared first.
+function RaidPlayers.ready(rp: RaidPlayer): boolean
+	return #rp.hub.profile.overflow == 0
+end
+
+-- A blow wears the weapon that lands it and what it lands on: the shield if it was blocked, else a piece of armour.
+-- Runs inside the simulation step, so it only changes tables.
+local ARMOR_SLOTS = { "head", "chest", "hands", "legs", "feet" }
+local function wearDown(rp: RaidPlayer, item: Inventory.Item?): ()
+	if item and not Inventory.wornOut(Db.items, item) then
+		Upgrade.wear(item :: any, Db.town.wear_per_hit, Db.stalls.merchant)
+		rp.worn = rp.worn or Inventory.wornOut(Db.items, item)
+	end
+end
+
+local function onResolved(c: Combatants.Combatant, target: Combatants.Combatant, kind: string)
+	local by = c.player and byPlayer[c.player]
+	if by and by.combatant == c then
+		wearDown(by, by.inventory.equipped.primary)
+	end
+	local on = target.player and byPlayer[target.player]
+	if on and on.combatant == target then
+		local worn = on.inventory.equipped
+		if kind == "hit" then
+			local pieces: { Inventory.Item } = {}
+			for _, slot in ARMOR_SLOTS do
+				local piece = worn[slot]
+				if piece then
+					table.insert(pieces, piece)
+				end
+			end
+			if #pieces > 0 then
+				wearDown(on, pieces[math.random(#pieces)])
+			end
+		else
+			wearDown(on, worn.offhand or worn.primary)
+		end
+	end
 end
 
 -- Per-step input and movement for every living player. `now` in ms, `dt` in seconds.
@@ -480,6 +513,13 @@ function RaidPlayers.post()
 	local now = time() * 1000
 	for _, rp in byPlayer do
 		moveRoll(rp, now)
+		if rp.worn then
+			rp.worn = nil
+			if rp.state == "alive" then
+				RaidPlayers.notify(rp.player, "Something you wear is worn out. The smith can repair it.")
+				RaidPlayers.refresh(rp)
+			end
+		end
 		local c = rp.combatant
 		local hum = c and c.model:FindFirstChildOfClass("Humanoid")
 		if hum and rp.speed and hum.WalkSpeed ~= rp.speed then
@@ -492,6 +532,7 @@ local keySettings: { [Player]: { [string]: string } } = {}
 
 function RaidPlayers.start()
 	AbilityService.notify = RaidPlayers.notify
+	Combatants.onResolved = onResolved
 	Players.CharacterAutoLoads = false
 	local function added(player: Player)
 		Controls.build(player)
@@ -503,7 +544,8 @@ function RaidPlayers.start()
 			place = if Config.StartInTown then "town" else "raid",
 			party = nil,
 			corner = 1,
-			stash = {},
+			hub = Carry.new(player.UserId, Config.Class, Db.stalls.hub),
+			gearStamina = 0,
 			attackWasHeld = false,
 			nextStep = 0,
 		}

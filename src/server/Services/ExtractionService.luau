@@ -201,8 +201,15 @@ function ExtractionService.step(now: number)
 		for _, ev in events do
 			if ev.kind == "extracted" then
 				for _, rp in ev.players or {} do
-					local items = RaidPlayers.extract(rp)
-					RaidPlayers.notify(rp.player, summary(items))
+					local items, gold = RaidPlayers.extract(rp)
+					local text = summary(items)
+					if gold > 0 then
+						text ..= string.format(" %d gold went into your purse.", gold)
+					end
+					if not RaidPlayers.ready(rp) then
+						text ..= " Your stash is too full: sell something before the next raid."
+					end
+					RaidPlayers.notify(rp.player, text)
 					print(string.format("[Lewter] %s extracted (%d items)", rp.player.Name, #items))
 				end
 			elseif ev.kind == "arrived" then

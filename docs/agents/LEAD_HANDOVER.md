@@ -179,7 +179,7 @@ elite monsters in layouts.
 | 1 | Play the rest of section 6's "not yet played" list | Solo; fix what you find |
 | 2 | Abilities for the other classes (T-043) | The Warrior's work. Feed the assistant's K-25 AbilityRunner commands into `AbilityService` |
 | 3 | Per-class weapons and kits | After K-26 |
-| 4 | Town stalls working (T-044) | `Core/TownModel`, Merchant, Crafting and Upgrade are ready; `TownSquare` has an `onStall` callback |
+| 4 | ~~Town stalls working (T-044)~~ | Done (D-042): `Core/Carry`, `Services/TownService`, `client/StallUi` |
 | 5 | Ancestry in character setup (T-045) | `Core/Ancestry` |
 | 6 | Raid session (K-24); matching across servers once the game is published | Floors, parties and a one-server queue are done (D-041) |
 | 7 | Elites in `Config.LayoutEnemies` | Brains exist |

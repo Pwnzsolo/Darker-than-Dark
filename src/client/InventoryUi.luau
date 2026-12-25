@@ -8,7 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
-local Inventory = require(Shared.Core.Inventory)
+local HubModel = require(Shared.Core.HubModel)
 local ItemIcon = require(script.Parent.ItemIcon)
 local Tooltip = require(script.Parent.Tooltip)
 local Screen = require(script.Parent.Screen)
@@ -42,6 +42,7 @@ local LAYOUT = {
 	{ "utility2", "Utility", 0, 5 },
 	{ "utility3", "Utility", 1, 5 },
 }
+InventoryUi.LAYOUT = LAYOUT
 local SLOT = 60
 local BELT = 50 -- belt slot size
 local BELT_ROW = BELT + 26 -- belt label and slots under the equipment
@@ -69,30 +70,11 @@ local function describe(it: any, action: string?): string
 	if not t then
 		return it.templateId
 	end
-	local bits = {}
-	if t.damage > 0 then
-		table.insert(bits, string.format("Damage %d", t.damage))
-	end
-	if t.armor_phys > 0 then
-		table.insert(bits, string.format("Armour %d", t.armor_phys))
-	end
-	if t.slot == "back" then
-		local w, h = Inventory.bagSize(Db.items, it)
-		table.insert(bits, string.format("Holds %d × %d", w, h))
-	end
-	table.insert(bits, string.format("%.1f kg", t.weight_kg * (it.quantity or 1)))
-	if t.classes[1] ~= "any" then
-		table.insert(bits, "Classes: " .. table.concat(t.classes, ", "))
-	end
 	local hint = if t.belt_stack > 0
 		then "Click to put on your belt"
 		elseif t.slot == "loot" then "Valuable: extract with it"
 		else "Click to equip"
-	return ItemIcon.displayName(it)
-		.. "\n"
-		.. table.concat(bits, "  ·  ")
-		.. "\n"
-		.. (action or hint .. "  ·  " .. DROP_HINT)
+	return HubModel.tooltip(it, Db.stalls.hub) .. "\n" .. (action or hint .. "  ·  " .. DROP_HINT)
 end
 InventoryUi.describe = describe
 

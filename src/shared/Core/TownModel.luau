@@ -24,6 +24,7 @@ export type Db = { hub: HubModel.Db, merchant: Merchant.Db, crafting: Crafting.D
 export type InUse = { [string]: boolean }
 
 export type ItemView = {
+	templateId: string, -- for the picture
 	name: string,
 	rarity: number,
 	color: string, -- hex
@@ -137,6 +138,7 @@ end
 
 local function itemView(item: RaidLedger.Item, db: Db): any
 	return {
+		templateId = item.templateId,
 		name = HubModel.itemName(item, db.hub),
 		rarity = item.rarity,
 		color = db.hub.rarities[item.rarity].color_hex,

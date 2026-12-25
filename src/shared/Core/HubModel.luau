@@ -36,6 +36,7 @@ export type Db = {
 
 export type ItemView = {
 	uid: string,
+	templateId: string, -- for the picture
 	name: string,
 	rarity: number,
 	color: string, -- hex, from rarities.csv
@@ -525,11 +526,15 @@ end
 function HubModel.statsText(item: RaidLedger.Item, db: Db): string
 	local t = db.profile.items.templates[item.templateId]
 	local bits = {}
-	if t.damage > 0 then
-		table.insert(bits, string.format("Damage %d", t.damage))
+	local damage, armor = Inventory.power(db.profile.items, item :: any)
+	if damage > 0 then
+		table.insert(bits, string.format("Damage %d", math.floor(damage + 0.5)))
 	end
-	if t.armor_phys > 0 then
-		table.insert(bits, string.format("Armour %d", t.armor_phys))
+	if armor > 0 then
+		table.insert(bits, string.format("Armour %d", math.floor(armor + 0.5)))
+	end
+	if t.slot == "back" then
+		table.insert(bits, string.format("Holds %d x %d", Inventory.bagSize(db.profile.items, item :: any)))
 	end
 	if t.armor_mag > 0 then
 		table.insert(bits, string.format("Magic armour %d", t.armor_mag))
@@ -559,6 +564,10 @@ function HubModel.tooltip(item: RaidLedger.Item, db: Db): string
 	end
 	table.sort(affixes)
 	table.move(affixes, 1, #affixes, #lines + 1, lines)
+	if item.wear ~= nil and t.durability > 0 then
+		local left = math.ceil((1 - item.wear / t.durability) * 100)
+		table.insert(lines, if left > 0 then `Condition {left}%` else "Worn out: half as good until repaired")
+	end
 	if t.classes[1] ~= "any" then
 		local names = {}
 		for _, class in db.classes do
@@ -595,6 +604,7 @@ local function itemView(hub: Hub, uid: string, rotated: boolean, db: Db): ItemVi
 	end
 	return {
 		uid = uid,
+		templateId = item.templateId,
 		name = HubModel.itemName(item, db),
 		rarity = item.rarity,
 		color = db.rarities[item.rarity].color_hex,

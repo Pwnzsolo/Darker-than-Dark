@@ -123,6 +123,14 @@ local function enqueue(members: { number })
 			return
 		end
 	end
+	for _, m in members do
+		local player = Players:GetPlayerByUserId(m)
+		local rp = player and RaidPlayers.get(player)
+		if player and rp and not RaidPlayers.ready(rp) then
+			tell(members, player.DisplayName .. "'s stash is too full. Sell something first.")
+			return
+		end
+	end
 	if Matchmaker.join(line, members, time()) == nil then
 		tell(members, "Looking for a dungeon. Use the mansion door again to stop.")
 	end

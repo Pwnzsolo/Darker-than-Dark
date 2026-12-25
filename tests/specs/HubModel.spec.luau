@@ -142,7 +142,7 @@ return function(T)
 		T.eq(moved.profile.stash[a.uid].x, 5)
 		T.eq(moved.profile.stash[a.uid].rotated, true)
 		T.ok(hub.profile.stash[a.uid].x ~= 5)
-		for _, to in { { 5, 5 }, { 0, 1 }, { 10, 16 }, { 1.5, 8 }, { 0 / 0, 1 } } do
+		for _, to in { { 5, 5 }, { 0, 1 }, { 16, 10 }, { 1.5, 8 }, { 0 / 0, 1 } } do
 			T.eq((select(2, Hub.move(moved, b.uid, to[1], to[2], false, db))), "does_not_fit")
 		end
 		T.eq((select(2, Hub.move(hub, "nope", 1, 1, false, db))), "not_owned")

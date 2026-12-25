@@ -10,3 +10,4 @@ invite_s,60,s,A party invite lasts this long
 ready_check_s,30,s,Everyone must answer a ready check within this time
 raid_parties,4,parties,Most parties in one raid: one for each corner of the map
 queue_wait_s,25,s,A raid starts with the parties it has once the first one has waited this long
+wear_per_hit,1,points,"Durability a weapon loses with every blow that lands, and armour or a shield with every blow it takes"

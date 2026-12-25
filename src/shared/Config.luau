@@ -2,16 +2,14 @@
 -- R1 playtest settings. Gameplay numbers live in /Data; this file is only for the prototype harness.
 return table.freeze({
 	Class = "warrior",
-	-- Starting loadout for every player (template ids from item_templates.csv).
+	-- Lent to anyone who goes in without a weapon, in Worn quality (Core/Carry). No slot: on the belt.
 	Kit = table.freeze({
 		{ slot = "chest", template = "arm_gambeson" },
 		{ slot = "head", template = "arm_leather_cap" },
 		{ slot = "primary", template = "wpn_arming_sword" },
 		{ slot = "utility1", template = "use_torch" },
-		{ bag = true, template = "use_bandage", quantity = 3 },
+		{ template = "use_bandage", quantity = 3 },
 	}),
-	-- Respawn with a fresh kit after death or extraction (playtest only; the real raid has no respawns).
-	RespawnForTesting = true,
 	-- New players start in the Town Square and enter the dungeon through the raid gate.
 	StartInTown = true,
 	RespawnDelayS = 8,

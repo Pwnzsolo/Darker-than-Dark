@@ -26,6 +26,8 @@ local Hud = {}
 -- hides one calls Hud.windowsChanged().
 Hud.windows = {} :: { GuiObject }
 Hud.windowsChanged = function() end
+Hud.openStash = function() end -- set by StallUi: in the village the bag key opens the stash
+Hud.openControls = function() end
 
 local Style = require(script.Parent:WaitForChild("Style"))
 local FONT = Style.FONT
@@ -291,6 +293,8 @@ function Hud.start()
 			closeLoot()
 			closeBag()
 			closeControls()
+		elseif player:GetAttribute("Place") == "town" then
+			Hud.openStash()
 		else
 			bagFrame.Visible = true
 			setUi()
@@ -304,11 +308,12 @@ function Hud.start()
 	end)
 	local controls = ControlsUi.create(gui, closeControls)
 	controlsFrame = controls.frame
-	local inventory = InventoryUi.create(gui, closeBag, function()
+	Hud.openControls = function()
 		bagFrame.Visible = false
 		controls.open()
 		setUi()
-	end)
+	end
+	local inventory = InventoryUi.create(gui, closeBag, Hud.openControls)
 	bagFrame = inventory.frame
 	Screen.fit(bagFrame, 8)
 
@@ -462,8 +467,9 @@ function Hud.start()
 		local maxHp = if hum then hum.MaxHealth else 100
 		health.Size = UDim2.fromScale(math.clamp((hp or maxHp) / maxHp, 0, 1), 1)
 		healthText.Text = string.format("%d / %d", math.ceil(math.max(hp or maxHp, 0)), maxHp)
-		stamina.Size =
-			UDim2.fromScale(math.clamp(((c:GetAttribute("Stamina") :: number?) or 100) / 100, 0, 1), 1)
+		local maxStamina = (c:GetAttribute("MaxStamina") :: number?) or 100
+		local left = (c:GetAttribute("Stamina") :: number?) or maxStamina
+		stamina.Size = UDim2.fromScale(math.clamp(left / maxStamina, 0, 1), 1)
 		-- walking away from a chest closes it
 		if openBox and lootFrame.Visible then
 			local root = c:FindFirstChild("HumanoidRootPart") :: BasePart?

@@ -267,6 +267,10 @@ local function judge(
 	Combatants.report(c, target, result)
 end
 
+-- Set by RaidPlayers: a blow landed or was blocked, so gear wears. The killing blow is left out: the body has been
+-- emptied by then.
+Combatants.onResolved = nil :: ((Combatant, Combatant, string) -> ())?
+
 -- Feedback, noise, death and hooks for a resolved hit (melee here, projectiles in ProjectileService).
 function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitResult)
 	if result.kind == "ignored" then
@@ -300,6 +304,10 @@ function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitRe
 	end
 	if c.onHit then
 		c.onHit(c, target, result.kind)
+	end
+	local kind = result.kind
+	if Combatants.onResolved and (kind == "hit" or kind == "blocked" or kind == "guard_broken") then
+		Combatants.onResolved(c, target, kind)
 	end
 end
 

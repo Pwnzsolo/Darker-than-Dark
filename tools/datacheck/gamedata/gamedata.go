@@ -224,7 +224,7 @@ func (d *Data) Validate() []string {
 		}
 		carry[r["param"]] = true
 	}
-	for _, p := range []string{"free_carry_kg", "speed_loss_per_kg", "min_speed_mult", "pocket_w", "pocket_h", "bag_cols_per_rarity"} {
+	for _, p := range []string{"free_carry_kg", "speed_loss_per_kg", "min_speed_mult", "pocket_w", "pocket_h", "bag_cols_per_rarity", "worn_out_mult"} {
 		if !carry[p] {
 			bad("carry_rules: missing %s", p)
 		}
