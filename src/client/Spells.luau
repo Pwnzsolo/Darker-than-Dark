@@ -751,14 +751,21 @@ local function showTracks(list: { any }, seconds: number, oldest: number)
 	local f = Instance.new("Folder")
 	f.Name = "Tracks"
 	f.Parent = folder
+	-- prints lie on the floor, not on whoever stands there now
+	local bodies: { Instance } = { folder }
+	for _, m in workspace:GetChildren() do
+		if m:IsA("Model") and (m:GetAttribute("Monster") or m:FindFirstChildOfClass("Humanoid")) then
+			table.insert(bodies, m)
+		end
+	end
 	for i, t in list do
 		local at: Vector3, age: number, person: boolean, hurt: boolean = t[1], t[2], t[3], t[4]
-		local floor = Impact.floorAt(at, { folder })
+		local floor = Impact.floorAt(at, bodies)
 		if floor then
 			local color = if hurt
-				then Color3.fromRGB(255, 60, 60)
-				elseif person then Color3.fromRGB(120, 200, 255)
-				else Color3.fromRGB(150, 230, 120)
+				then Color3.fromRGB(230, 20, 20)
+				elseif person then Color3.fromRGB(30, 110, 255)
+				else Color3.fromRGB(40, 170, 30)
 			local p = part(
 				f,
 				Vector3.new(0.08, 0.6, 1.1),
