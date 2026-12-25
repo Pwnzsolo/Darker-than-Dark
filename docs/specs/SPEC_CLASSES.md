@@ -19,7 +19,7 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
 | | Warrior | Mage | Rogue | Ranger |
 |---|---|---|---|---|
 | Team job | Hold space, protect the loud moments | Reshape the fight, control light | Get in first, open locked loot | Know where everyone is, finish from range |
-| Signature | **Hold the Line**: planted damage reduction for allies behind | **Kindle**: create or snuff light anywhere | **Unlit**: near-invisible in darkness | **Read the Signs**: see recent tracks and blood |
+| Signature | **Hold the Line**: a braced shield that blocks the front and throws back whoever strikes it | **Kindle**: create or snuff light anywhere | **Unlit**: near-invisible in darkness | **Read the Signs**: see recent tracks and blood |
 | Light & Dark relation | Doesn't care; brings the torch | Controls it | Needs darkness | Lights targets for others (flare) |
 | Strong against | Rogues caught in the open, melee monsters | Groups, Warriors in plate (lightning), Gloamstalkers | Mages and Rangers alone in the dark | Warriors at range, anyone they've tracked |
 | Weak against | Kiting Rangers, magic | Rogue ambush, rushdown | Light, Warriors who brace | Close quarters, Rogues |
@@ -31,7 +31,7 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
 3. **Locked vault:** Rogue opens a Sealed Gate cache (*Light Fingers*); Warrior *Braces* the only door while the team loots.
 4. **The hunt:** Ranger *Reads the Signs* to find a team; Rogue scouts Unlit; Rogue *Ambush* plus Ranger *Pinning Shot* to start the fight.
 5. **Frozen crossing:** Mage *Frost Lance* freezes a flooded crypt into a shortcut; Ranger's *Rope Arrow* opens a private climb that nobody else knows about.
-6. **Monster bait:** Warrior *War Cry* holds the Bulwark's attention while the Rogue flanks it (it can only be hurt from the side or back).
+6. **Monster bait:** Warrior *War Cry* (level 5) holds the Bulwark's attention while the Rogue flanks it (it can only be hurt from the side or back).
 
 ## 4. Counter-play guarantees
 - Every stealth tool has a light counter (torch, Kindle, Flare Arrow).
@@ -67,11 +67,27 @@ What each ability does, as numbers, is in `Data/Classes/effects.csv`. Shared rul
 - **Ultimates** cost a full charge and no other resource. Charge comes from damage dealt to enemies, health lost to them and, slowly, time (`class_rules.csv`). It starts empty each raid and is lost on death. An interrupted ultimate keeps its charge but waits 10 s.
 - **Unlit:** hidden only in darkness while moving slowly. Attacking or standing in light ends it. Other abilities don't.
 
+### Blows with weight (D-043)
+The Warrior sets the pattern for every class: **an ability must visibly do something to an enemy or to the space.** Plain damage or armour bonuses belong on perks and gear. Rules in `Core/Impact.luau`, `Core/Combat.luau` and `Core/Abilities.luau`; numbers in `effects.csv` and `class_rules.csv`.
+
+| Key | Warrior ability | What it does | Tell |
+|---|---|---|---|
+| Q | Hold the Line | Blocks the front for 10 stamina a second and throws back whoever strikes it | Braced stance |
+| E | Shield Charge | Rams the first enemy, throws them 3 m | The run |
+| R | Cleave | Wide sweep in front, throws everyone hit 3 m | 450 ms wind-up |
+| Z | Skull Crusher | Overhead blow, breaks a guard, floors the target for 1.2 s | 700 ms wind-up, lit weapon |
+| X | Ground Breaker | Floors everyone within 6 m for 1.5 s | 800 ms wind-up |
+
+- **Strikes** (Cleave, Skull Crusher): ordinary hits don't break the wind-up, a stagger does.
+- **Walls:** a body thrown into a wall or closed door takes 8 damage and a longer stagger. A thrown body knocks others aside.
+- **Size:** elites are thrown half as far and stagger instead of falling. Bosses don't move.
+- **Answers for players:** a roll dodges everything; a perfect block parries both strikes; a plain guard cuts the throw to 40% and stops the stagger, except against Skull Crusher. After an ability holds a player, others can't hold them for 2.5 s.
+
 ### Ultimates
 
 | Class | From level 1 | From level 9 |
 |---|---|---|
-| Warrior | **Standfast**: shields the team and draws monsters | **Groundbreaker**: throws back and staggers everyone around |
+| Warrior | **Ground Breaker**: throws everyone around and floors them | **Standfast**: shields the team and draws monsters |
 | Mage | **False Dawn**: a small sun that cannot be snuffed | **Winter's Hold**: holds, then slows everyone in a circle |
 | Rogue | **Nightfall**: every light nearby dies | **Mirrorwalk**: vanish while three copies run off |
 | Ranger | **The Long Hunt**: the team sees enemies who hurry | **Black Rain**: denies a circle with falling arrows |

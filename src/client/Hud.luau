@@ -408,13 +408,20 @@ function Hud.start()
 				shout("PERFECT BLOCK · strike back!", Color3.fromRGB(255, 245, 210))
 			elseif kind == "parried" and attacker == player.Character then
 				shout("PARRIED", Color3.fromRGB(255, 90, 70))
+			elseif kind == "downed" and target == player.Character then
+				shout("KNOCKED DOWN", Color3.fromRGB(255, 120, 80))
+			elseif kind == "guard_broken" and target == player.Character then
+				shout("GUARD BROKEN", Color3.fromRGB(255, 120, 80))
+			end
+			if kind == "staggered" or kind == "downed" then
+				return -- the blow that did it has its own flash
 			end
 			local h = Instance.new("Highlight")
 			h.FillTransparency = 0.6
 			h.OutlineTransparency = 1
 			h.FillColor = if kind == "parried"
 				then Color3.fromRGB(255, 255, 255)
-				elseif kind == "blocked" then Color3.fromRGB(120, 140, 255)
+				elseif kind == "blocked" or kind == "shoved" then Color3.fromRGB(120, 140, 255)
 				elseif kind == "contact" then Color3.fromRGB(255, 200, 150)
 				elseif kind == "dodged" then Color3.fromRGB(190, 230, 255)
 				else Color3.fromRGB(255, 40, 40)

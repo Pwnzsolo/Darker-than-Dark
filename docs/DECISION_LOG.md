@@ -137,3 +137,13 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Bags:** the Outfitter always has a pouch and a satchel, and sometimes a pack or a Fine bag. Shops never sell better than Fine; Rare and better bags and the Expedition Frame are only found.
 **How:** `Core/Carry` (tested), `Services/TownService`, `client/StallUi`. Everything lasts until the player leaves the server, because saving needs a published game (D-023). Then `RaidLedger`'s owners, mint budget and save order come in as well; see the header of `Core/Carry`.
 **Status:** Accepted for the plan; the numbers, the wear rules and the lent kit are the Lead's and open to change
+
+## D-043 · Abilities move people, not numbers (2026-12-25)
+**Asked by Michael:** Charge feels fine, but the Warrior's other abilities have no weight, and damage or mitigation numbers aren't fun because players can't feel them. He had no design in mind and wanted direction.
+**Decision:**
+- **Rule for every class:** an ability must visibly do something to an enemy or to the space. Bonuses in numbers belong on perks and gear.
+- **Warrior at level 1:** Hold the Line, Shield Charge, Cleave, Skull Crusher (new) and Ground Breaker (ultimate). War Cry moves to level 5 and Standfast to level 9. Bloodrush is removed.
+- **Shared rules:** throws, slams into walls and doors, bodies knocking others aside, knockdowns and broken guards.
+- **Fair between players:** every strong blow has a wind-up others can see; rolls, perfect blocks and guards each answer something; 2.5 s of safety after being held.
+**How:** SPEC_CLASSES §7.
+**Status:** The Lead's proposal, waiting for Michael to play it; every number is open to change

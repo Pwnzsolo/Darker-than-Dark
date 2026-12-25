@@ -149,10 +149,14 @@ cancel a rebind: Esc also cancels, but Roblox opens its own menu and that closes
 **Warrior abilities, played solo on the desktop on 2026-12-24:** Hold the Line (Q), Shield Charge (E),
 Cleave (R), War Cry (Z) and Standfast (X). `AbilityService` (server) carries out what `Core/Abilities`
 decides; `AbilityBar` (client) shows names, cooldowns, ultimate charge and the cast bar.
+- **Reworked on 2026-12-25 (D-043, T-051):** level 1 is now Hold the Line (Q), Shield Charge (E), Cleave (R),
+  Skull Crusher (Z) and Ground Breaker (X). War Cry is level 5, Standfast level 9, Bloodrush is gone.
+  `Core/Impact` holds throws and arcs, `AbilityService.stepMoves` carries them out, and `client/Moves` and
+  `client/Impact` do the poses, dust, sound and shake. Rules: `docs/specs/SPEC_CLASSES.md` §7.
 - Pressing the same key during a cast cancels it for free. A hit breaks Standfast's cast, keeps the
   charge and starts a 10 s wait.
 - Using War Cry or Standfast ends the 5 s of peace after arriving.
-- Not played: help for allies, Groundbreaker, the touch buttons.
+- Not played: help for allies, the reworked abilities against a second player or in first person, the touch buttons.
 - Not wired: the perks Plate Trained and Momentum. Normal swings already hit everyone in reach, so
   Cleave's "hits all targets" adds nothing yet (its extra damage works).
 

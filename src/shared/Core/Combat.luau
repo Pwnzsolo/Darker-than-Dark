@@ -34,6 +34,9 @@ export type Fighter = {
 
 	blocking: boolean,
 	blockSince: number,
+	braced: boolean, -- Hold the Line: blows from the front are blocked, without a raised guard
+	downUntil: number, -- knocked flat until then; the phase is "stagger"
+	steadyUntil: number, -- players: no ability can stagger or fell them again before this (Core/Impact)
 
 	-- perfect block (parry): an attack started before riposteUntil is a riposte, faster and harder
 	riposteUntil: number,
@@ -88,6 +91,9 @@ function Combat.newFighter(classRow: any, opts: FighterOpts?): Fighter
 		hitThisSwing = {},
 		blocking = false,
 		blockSince = 0,
+		braced = false,
+		downUntil = -math.huge,
+		steadyUntil = -math.huge,
 		riposteUntil = -math.huge,
 		riposteAttack = nil,
 		casting = false,
@@ -132,7 +138,7 @@ function Combat.update(f: Fighter, rules: Rules, now: number)
 		end
 	end
 	local regenFrom = math.max(f.lastUpdate, f.lastSpend + rules.p.stamina_regen_delay_ms)
-	if not f.blocking and now > regenFrom then
+	if not f.blocking and not f.braced and now > regenFrom then
 		f.stamina = math.min(f.maxStamina, f.stamina + f.regenPerS * (now - regenFrom) / 1000)
 	end
 	f.lastUpdate = now
@@ -238,10 +244,27 @@ function Combat.stagger(f: Fighter, rules: Rules, ms: number, now: number)
 		return
 	end
 	f.blocking = false
+	f.braced = false
 	f.casting = false
 	f.attack = nil
 	f.chain = 0
 	enter(f, "stagger", math.max(now + ms, if f.phase == "stagger" then f.phaseEnd else 0))
+end
+
+-- A stagger spent on the floor.
+function Combat.knockdown(f: Fighter, rules: Rules, ms: number, now: number)
+	Combat.stagger(f, rules, ms, now)
+	if not f.dead and ms > 0 then
+		f.downUntil = math.max(f.downUntil, now + ms)
+	end
+end
+
+-- Getting the weapon back up after an ability's blow: no attack or guard for a moment.
+function Combat.recover(f: Fighter, ms: number, now: number)
+	if not f.dead and f.phase == "idle" then
+		f.attack = nil
+		enter(f, "recovery", now + ms)
+	end
 end
 
 -- Take damage that is already reduced by armour: a shield soaks first, then health.
@@ -256,6 +279,7 @@ local function wound(f: Fighter, damage: number, now: number): HitResult
 		f.health = 0
 		f.dead = true
 		f.blocking = false
+		f.braced = false
 		f.casting = false
 		f.phase = "idle"
 		f.attack = nil
@@ -269,6 +293,37 @@ function Combat.armorReduction(rules: Rules, armor: number): number
 		return 0
 	end
 	return math.min(rules.p.armor_cap, armor / (armor + rules.p.armor_k))
+end
+
+-- A blow of `raw` damage meets a guard. `parry`: a guard raised just in time turns it back on the attacker.
+local function guard(
+	rules: Rules,
+	attacker: Fighter,
+	defender: Fighter,
+	raw: number,
+	parry: boolean,
+	now: number
+): HitResult
+	if parry and defender.blocking and now - defender.blockSince <= rules.p.parry_window_ms then
+		local row = rules.attacks.parry
+		Combat.stagger(attacker, rules, if row then row.stagger_ms else 600, now)
+		defender.riposteUntil = now + (rules.p.riposte_window_ms or 0)
+		return { kind = "parried", damage = 0 }
+	end
+	spend(defender, rules, raw * rules.p.block_stamina_per_damage, now)
+	local chip = raw * rules.p.block_chip * (1 - Combat.armorReduction(rules, defender.armor))
+	defender.health -= chip
+	if defender.health <= 0 then
+		defender.health = 0
+		defender.dead = true
+		return { kind = "killed", damage = chip }
+	end
+	if defender.stamina <= 0 then
+		defender.blocking = false
+		defender.braced = false
+		return { kind = "guard_broken", damage = chip }
+	end
+	return { kind = "blocked", damage = chip }
 end
 
 local ZONE = { head = "zone_head", torso = "zone_torso", limb = "zone_limb" }
@@ -330,26 +385,8 @@ function Combat.resolveHit(
 		raw *= rules.p.riposte_damage_mult or 1
 	end
 
-	if defender.blocking and hit.inFront then
-		if not hit.projectile and now - defender.blockSince <= rules.p.parry_window_ms then
-			local parry = rules.attacks.parry
-			Combat.stagger(attacker, rules, if parry then parry.stagger_ms else 600, now)
-			defender.riposteUntil = now + (rules.p.riposte_window_ms or 0)
-			return { kind = "parried", damage = 0 }
-		end
-		spend(defender, rules, raw * rules.p.block_stamina_per_damage, now)
-		local chip = raw * rules.p.block_chip * (1 - Combat.armorReduction(rules, defender.armor))
-		defender.health -= chip
-		if defender.health <= 0 then
-			defender.health = 0
-			defender.dead = true
-			return { kind = "killed", damage = chip }
-		end
-		if defender.stamina <= 0 then
-			defender.blocking = false
-			return { kind = "guard_broken", damage = chip }
-		end
-		return { kind = "blocked", damage = chip }
+	if (defender.blocking or defender.braced) and hit.inFront then
+		return guard(rules, attacker, defender, raw, not hit.projectile, now)
 	end
 
 	local damage = raw * (1 - Combat.armorReduction(rules, defender.armor))
@@ -368,6 +405,43 @@ function Combat.hurt(rules: Rules, f: Fighter, amount: number, now: number): Hit
 		return { kind = "ignored", damage = 0 }
 	end
 	return wound(f, amount * (1 - Combat.armorReduction(rules, f.armor)), now)
+end
+
+-- An ability's blow (Cleave, Skull Crusher): a guard in front blocks it like a swing, and a perfect block turns
+-- it back if `parry`. One that breaks guards goes through any other guard at full force.
+function Combat.strike(
+	rules: Rules,
+	attacker: Fighter,
+	defender: Fighter,
+	hit: {
+		damage: number,
+		inFront: boolean,
+		breaksGuard: boolean?,
+		parry: boolean?,
+		now: number,
+	}
+): HitResult
+	local now = hit.now
+	Combat.update(attacker, rules, now)
+	Combat.update(defender, rules, now)
+	if defender.dead then
+		return { kind = "ignored", damage = 0 }
+	end
+	if hit.inFront and (defender.blocking or defender.braced) then
+		local perfect = hit.parry == true
+			and defender.blocking
+			and now - defender.blockSince <= rules.p.parry_window_ms
+		if perfect or not hit.breaksGuard then
+			return guard(rules, attacker, defender, hit.damage, hit.parry == true, now)
+		end
+		defender.blocking, defender.braced = false, false
+		local through = Combat.hurt(rules, defender, hit.damage, now)
+		return {
+			kind = if through.kind == "killed" then "killed" else "guard_broken",
+			damage = through.damage,
+		}
+	end
+	return Combat.hurt(rules, defender, hit.damage, now)
 end
 
 -- Claim contact with a defender for this swing without judging it yet (it will be judged later with

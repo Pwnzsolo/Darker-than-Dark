@@ -13,6 +13,7 @@ local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local Sounds = require(Shared.Sounds)
 local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
+local Impact = require(script.Parent:WaitForChild("Impact"))
 
 local AbilityBar = {}
 
@@ -148,6 +149,9 @@ function AbilityBar.start()
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local a = abilities[id]
 		if not (root and a) then
+			return
+		end
+		if Impact.ability(character :: Model, root, id, kind) then
 			return
 		end
 		if kind == "release" or kind == "stance_start" then

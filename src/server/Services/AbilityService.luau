@@ -1,6 +1,7 @@
 --!strict
 -- Class abilities in play (T-043). Core/Abilities decides what may be used and when; this carries out what
--- comes back in the world: dashes, knockback, taunts, help for allies. Presses arrive by remote, wait here,
+-- comes back in the world: dashes, blows, throws, taunts, help for allies (what a blow does to a body is in
+-- Core/Impact). Presses arrive by remote, wait here,
 -- and are handled inside the simulation step like the rest of the rules. Moving characters and firing
 -- remotes happens after it (AbilityService.post).
 --
@@ -10,8 +11,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Abilities = require(Shared.Core.Abilities)
-local Combat = require(Shared.Core.Combat)
+local Dodge = require(Shared.Core.Dodge)
 local Effects = require(Shared.Core.Effects)
+local Impact = require(Shared.Core.Impact)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
@@ -23,9 +25,10 @@ local rules = Db.abilities
 local S = Config.StudsPerMetre
 
 local DASH_MS = 450 -- how long the full length of a dash takes
-local KNOCKBACK_MS = 220
+local THROW_MS, THROW_MS_PER_M = 180, 35 -- how long a throw takes, plus this for every metre
+local BOWL_REACH = 3.4 -- studs around a thrown body in which it knocks into others
+local BOWL_SHOVE_M = 1
 local DASH_REACH = 5 -- studs in front of the caster that a charge connects at
-local AURA_S = 0.3 -- a stance's help for allies lasts this long after they leave it
 
 -- Set by MonsterService: turn a monster on a player for some seconds. False if it can't see them.
 AbilityService.onTaunt = nil :: ((Model, Model, number) -> ())?
@@ -37,6 +40,7 @@ type Unit = {
 	caster: Abilities.Caster,
 	slots: { string }, -- ability ids on Q E R Z X
 	pressed: number?,
+	shoved: { [Combatants.Combatant]: number }, -- Hold the Line: when each enemy was last thrown back
 }
 
 type Move = {
@@ -46,6 +50,13 @@ type Move = {
 	left: number, -- studs still to go
 	by: Unit?, -- a dash: whose, and what happens to the first enemy it meets
 	effects: { Abilities.Effect },
+	-- a throw: who threw them, how far, when it began and how long it lasts (ms); it can end against a wall
+	thrower: Unit?,
+	total: number,
+	startAt: number,
+	ms: number,
+	hard: boolean, -- a wall hurts, and others in the way are knocked aside
+	bowled: { [Combatants.Combatant]: boolean },
 }
 
 local units: { [Combatants.Combatant]: Unit } = {}
@@ -84,36 +95,134 @@ function AbilityService.attach(c: Combatants.Combatant, classId: string)
 	slots[5] = start.ultimate :: string
 	c.caster = caster
 	c.statuses = caster.statuses
-	units[c] = { c = c, caster = caster, slots = slots, pressed = nil }
+	units[c] = { c = c, caster = caster, slots = slots, pressed = nil, shoved = {} }
 	for i, id in slots do
 		c.model:SetAttribute("Ability" .. i, id)
 	end
 end
 
-local function push(c: Combatants.Combatant, dir: Vector3, metres: number, ms: number, by: Unit?, list: any)
+-- Whatever was moving them stops: the newest push wins.
+local function halt(c: Combatants.Combatant)
+	for i = #moves, 1, -1 do
+		if moves[i].c == c then
+			table.remove(moves, i)
+		end
+	end
+end
+
+local function dash(u: Unit, dir: Vector3, metres: number, onHit: { Abilities.Effect }, now: number)
 	local studs = metres * S
-	table.insert(
-		moves,
-		{ c = c, dir = dir, speed = studs / (ms / 1000), left = studs, by = by, effects = list or {} }
+	halt(u.c)
+	table.insert(moves, {
+		c = u.c,
+		dir = dir,
+		speed = studs / (DASH_MS / 1000),
+		left = studs,
+		by = u,
+		effects = onHit,
+		thrower = nil,
+		total = studs,
+		startAt = now,
+		ms = DASH_MS,
+		hard = false,
+		bowled = {},
+	})
+end
+
+local function throw(
+	from: Unit,
+	c: Combatants.Combatant,
+	dir: Vector3,
+	metres: number,
+	hard: boolean,
+	now: number
+)
+	if metres <= 0 then
+		return
+	end
+	halt(c)
+	table.insert(moves, {
+		c = c,
+		dir = dir,
+		speed = 0,
+		left = metres * S,
+		by = nil,
+		effects = {},
+		thrower = from,
+		total = metres * S,
+		startAt = now,
+		ms = THROW_MS + THROW_MS_PER_M * metres,
+		hard = hard,
+		bowled = {},
+	})
+end
+
+local function hold(
+	target: Combatants.Combatant,
+	what: "stagger" | "knockdown",
+	seconds: number,
+	now: number,
+	same: boolean?
+): string?
+	return Impact.hold(
+		target.fighter,
+		rules.combat,
+		rules.p,
+		what,
+		seconds,
+		target.weight or 1,
+		target.player ~= nil,
+		now,
+		same
 	)
 end
 
--- Stagger, knock back or otherwise affect one enemy.
-local function affect(from: Unit, target: Combatants.Combatant, e: Abilities.Effect, now: number)
+-- Everything one ability does to one enemy at once: the blow first, then the throw and the stagger, which a
+-- guard mostly stops.
+local function affect(from: Unit, target: Combatants.Combatant, list: { Abilities.Effect }, now: number)
 	local root, tRoot = rootOf(from.c), rootOf(target)
 	if target.fighter.dead or not (root and tRoot) then
 		return
 	end
-	if e.stat == "knockback" then
-		push(target, flat(tRoot.Position - root.Position) or root.CFrame.LookVector, e.value, KNOCKBACK_MS)
-	elseif e.kind == "damage" then
-		Combatants.hurt(from.c, target, e.value, now)
-	elseif target.caster then
-		AbilityService.handle(target, Abilities.receive(target.caster, rules, e, now), now)
-	elseif e.stat == "stagger" then
-		Combat.stagger(target.fighter, rules.combat, e.duration * 1000, now)
-	elseif target.statuses and (e.kind == "debuff" or e.stat == "root") then
-		Effects.give(target.statuses, e.ability, e.stat, e.value, e.duration, now)
+	local damage, blow, breaks = 0, false, false
+	for _, e in list do
+		if e.stat == "weapon_pct" then
+			damage += from.c.weaponDamage * e.value / 100
+			blow = true
+		elseif e.kind == "damage" then
+			damage += e.value
+		elseif e.stat == "guard_break" then
+			breaks = true
+		end
+	end
+	local guarded = false
+	if damage > 0 then
+		-- a perfect block turns a weapon's blow, not a shaking floor
+		local kind = Combatants.strike(from.c, target, damage, { breaksGuard = breaks, parry = blow }, now)
+		if kind == "dodged" or kind == "parried" or kind == "ignored" or kind == "killed" then
+			return
+		end
+		guarded = kind == "blocked"
+	elseif target.dodge and Dodge.invulnerable(target.dodge, rules.combat, now) then
+		Combatants.tell("dodged", target, from.c)
+		return
+	end
+	local weight = target.weight or 1
+	for _, e in list do
+		if e.stat == "knockback" then
+			local away = flat(tRoot.Position - root.Position) or flat(root.CFrame.LookVector) or Vector3.zAxis
+			throw(from, target, away, Impact.throw(e.value, weight, guarded, rules.p), not guarded, now)
+		elseif (e.stat == "stagger" or e.stat == "knockdown") and not guarded then
+			local happened = hold(target, e.stat :: any, e.duration, now)
+			if happened then
+				if target.dodge then
+					Dodge.stop(target.dodge, now)
+				end
+				Combatants.tell(if happened == "knockdown" then "downed" else "staggered", target, from.c)
+			end
+		elseif (e.kind == "debuff" or e.stat == "root") and target.statuses then
+			Effects.give(target.statuses, e.ability, e.stat, e.value, e.duration, now)
+		end
 	end
 end
 
@@ -136,12 +245,25 @@ local function inRange(from: Unit, metres: number): { Combatants.Combatant }
 	return out
 end
 
+-- Is this enemy inside the ability's arc? Bodies are about a metre wide, so someone standing right against
+-- the caster is always hit.
+local function ahead(u: Unit, target: Combatants.Combatant, degrees: number): boolean
+	local root, tRoot = rootOf(u.c), rootOf(target)
+	if not (root and tRoot) then
+		return false
+	end
+	local look, to = root.CFrame.LookVector, tRoot.Position - root.Position
+	return Impact.inArc(look.X, look.Z, to.X, to.Z, degrees)
+end
+
 local function release(u: Unit, ev: Abilities.Event, now: number)
 	local root = rootOf(u.c)
 	if not root then
 		return
 	end
-	local onHit = {}
+	local onHit: { Abilities.Effect } = {}
+	local onEnemies: { Abilities.Effect } = {}
+	local reach = 0
 	for _, e in ev.effects do
 		if e.when == "hit" then
 			table.insert(onHit, e)
@@ -159,15 +281,20 @@ local function release(u: Unit, ev: Abilities.Event, now: number)
 				end
 			end
 		elseif e.target == "enemies" then
-			for _, other in inRange(u, e.radius) do
-				if enemies(u.c, other) and Combatants.clear(u.c, other) then
-					affect(u, other, e, now)
-				end
+			table.insert(onEnemies, e)
+			reach = math.max(reach, e.radius)
+		end
+	end
+	if reach > 0 then
+		local arc = rules.p[ev.ability .. "_arc_deg"] or 360
+		for _, other in inRange(u, reach) do
+			if enemies(u.c, other) and ahead(u, other, arc) and Combatants.clear(u.c, other) then
+				affect(u, other, onEnemies, now)
 			end
 		end
 	end
 	if rules.abilities[ev.ability].kind == "dash" then
-		push(u.c, flat(root.CFrame.LookVector) or Vector3.zAxis, ev.range, DASH_MS, u, onHit)
+		dash(u, flat(root.CFrame.LookVector) or Vector3.zAxis, ev.range, onHit, now)
 	end
 end
 
@@ -207,6 +334,12 @@ local function press(u: Unit, slot: number, now: number)
 		return
 	end
 	local ok, why = Abilities.start(u.caster, rules, id, now)
+	if ok and not u.caster.stances[id] then
+		AbilityService.handle(u.c, Abilities.unbrace(u.caster, rules, now, "another ability"), now)
+		if rules.abilities[id].kind == "strike" then
+			table.insert(fx, { u.c.model, id, "cast" }) -- everyone sees and hears the wind-up
+		end
+	end
 	local text = if ok then nil else WHY[why or ""]
 	if text and u.c.player then
 		table.insert(said, { player = u.c.player, text = text })
@@ -223,20 +356,59 @@ function AbilityService.dashing(c: Combatants.Combatant): boolean
 	return false
 end
 
--- Hold the Line shelters allies standing behind the Warrior.
-local function shelter(u: Unit, now: number)
-	local root = rootOf(u.c)
+-- Hold the Line: throw one enemy back from the front, unless that just happened.
+local function shove(u: Unit, other: Combatants.Combatant, now: number)
+	local last = u.shoved[other]
+	if last and now - last < rules.p.contact_every_ms then
+		return
+	end
+	local list: { Abilities.Effect } = {}
 	for _, id in Abilities.activeStances(u.caster) do
 		for _, e in rules.effects[id] do
-			if root and e.target == "allies_behind" then
-				for _, other in inRange(u, e.radius_m) do
-					local oRoot = rootOf(other)
-					local behind = oRoot and (oRoot.Position - root.Position):Dot(root.CFrame.LookVector) < 0
-					if other.caster and other.statuses and behind and not enemies(u.c, other) then
-						Effects.give(other.statuses, id .. "_ally", e.stat, e.value, AURA_S, now)
-					end
-				end
+			if e.when == "contact" then
+				table.insert(list, {
+					ability = id,
+					when = e.when,
+					target = e.target,
+					kind = e.kind,
+					stat = e.stat,
+					value = e.value,
+					duration = e.duration_s,
+					radius = e.radius_m,
+				})
 			end
+		end
+	end
+	if #list > 0 then
+		u.shoved[other] = now
+		Combatants.tell("shoved", other, u.c)
+		affect(u, other, list, now)
+	end
+end
+
+-- Whoever pushes against a planted Warrior's front is thrown back.
+local function holdLine(u: Unit, now: number)
+	local root = rootOf(u.c)
+	if not u.c.fighter.braced then
+		if next(u.shoved) then
+			table.clear(u.shoved)
+		end
+		return
+	end
+	if u.c.dodge and Dodge.rolling(u.c.dodge, now) then
+		AbilityService.handle(u.c, Abilities.unbrace(u.caster, rules, now, "rolled"), now)
+		return
+	end
+	local reach = 0
+	for _, id in Abilities.activeStances(u.caster) do
+		for _, e in rules.effects[id] do
+			reach = if e.when == "contact" then math.max(reach, e.radius_m) else reach
+		end
+	end
+	for _, other in inRange(u, reach) do
+		local oRoot = rootOf(other)
+		if root and oRoot and enemies(u.c, other) and Combatants.inFront(root, oRoot) then
+			shove(u, other, now)
 		end
 	end
 end
@@ -254,14 +426,19 @@ function AbilityService.step(now: number)
 			press(u, slot, now)
 		end
 		AbilityService.handle(c, Abilities.update(u.caster, rules, now), now)
-		shelter(u, now)
+		holdLine(u, now)
 	end
 end
 
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Exclude
 ray.RespectCanCollide = true
-local MOVE_RAYS = { 0, -2.6 } -- chest height, and knee height for chests and barrels
+
+-- Heights from the root to look for obstacles at: the chest, and just off the floor for chests and barrels.
+local function rayHeights(c: Combatants.Combatant, root: BasePart): { number }
+	local hum = c.model:FindFirstChildOfClass("Humanoid")
+	return { 0, 0.4 - ((if hum then hum.HipHeight else 2) + root.Size.Y / 2) }
+end
 
 -- The first enemy a charge runs into.
 local function met(u: Unit, dir: Vector3): Combatants.Combatant?
@@ -279,42 +456,100 @@ local function met(u: Unit, dir: Vector3): Combatants.Combatant?
 	return best
 end
 
+-- The end of a throw against something solid.
+local function slam(m: Move, now: number)
+	local by = m.thrower
+	if not by or not m.hard or m.left < 1 or (m.c.weight or 1) <= 0 then
+		return -- it had almost stopped anyway
+	end
+	Combatants.tell("slammed", m.c, by.c)
+	Combatants.hurt(by.c, m.c, rules.p.slam_damage, now)
+	hold(m.c, "stagger", rules.p.slam_stagger_s, now, true)
+end
+
+-- A thrown body knocks others of its side out of the way.
+local function bowl(m: Move, at: Vector3, now: number)
+	local by = m.thrower
+	if not by or not m.hard then
+		return
+	end
+	for _, other in Combatants.all() do
+		local oRoot = rootOf(other)
+		if
+			other ~= m.c
+			and not m.bowled[other]
+			and not other.fighter.dead
+			and enemies(by.c, other)
+			and oRoot
+			and (oRoot.Position - at).Magnitude < BOWL_REACH
+			and (oRoot.Position - at):Dot(m.dir) > 0
+		then
+			m.bowled[other] = true
+			local moving = false
+			for _, o in moves do
+				moving = moving or o.c == other
+			end
+			if not moving and hold(other, "stagger", rules.p.bowl_stagger_s, now) then
+				Combatants.tell("staggered", other, by.c)
+				throw(
+					by,
+					other,
+					m.dir,
+					Impact.throw(BOWL_SHOVE_M, other.weight or 1, false, rules.p),
+					false,
+					now
+				)
+			end
+		end
+	end
+end
+
 local function stepMoves(now: number, dt: number)
 	local bodies: { Instance } = {}
 	for model in Combatants.all() do
 		table.insert(bodies, model)
 	end
 	ray.FilterDescendantsInstances = bodies
-	for i = #moves, 1, -1 do
-		local m = moves[i]
+	for _, m in table.clone(moves) do
+		if not table.find(moves, m) then
+			continue -- a newer push took its place just now
+		end
 		local root = rootOf(m.c)
 		local over = root == nil or not m.c.model.Parent or m.c.fighter.dead
 		if root and not over then
 			local target = if m.by then met(m.by, m.dir) else nil
 			if m.by and target then
-				for _, e in m.effects do
-					affect(m.by, target, e, now)
-				end
+				affect(m.by, target, m.effects, now)
 				over = true
 			else
-				local step = m.dir * math.min(m.speed * dt, m.left)
-				for _, y in MOVE_RAYS do
-					if workspace:Raycast(root.Position + Vector3.new(0, y, 0), step + m.dir * 1.5, ray) then
+				local studs = if m.thrower
+					then m.total * Impact.slide((now - m.startAt) / m.ms) - (m.total - m.left)
+					else m.speed * dt
+				local step = m.dir * math.clamp(studs, 0, m.left)
+				for _, y in rayHeights(m.c, root) do
+					if
+						not over
+						and workspace:Raycast(root.Position + Vector3.new(0, y, 0), step + m.dir * 1.5, ray)
+					then
 						over = true
 					end
 				end
-				if not over then
+				if over then
+					slam(m, now)
+				else
 					root.CFrame += step
 					m.left -= step.Magnitude
-					over = m.left <= 1e-3
+					over = m.left <= 1e-3 or (m.thrower ~= nil and now - m.startAt >= m.ms)
+					bowl(m, root.Position, now)
 				end
 			end
 			if over then
 				root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
 			end
 		end
-		if over then
-			table.remove(moves, table.find(moves, m) :: number)
+		local at = table.find(moves, m)
+		if over and at then
+			table.remove(moves, at)
 		end
 	end
 end
@@ -346,6 +581,7 @@ local function mirror(u: Unit, now: number)
 	model:SetAttribute("UltCharge", math.floor(Abilities.charge(u.caster) * 100))
 	local cast = u.caster.cast
 	model:SetAttribute("Casting", if cast then cast.id else nil)
+	model:SetAttribute("Charging", if AbilityService.dashing(u.c) then true else nil)
 end
 
 -- After the simulation step.
@@ -371,6 +607,12 @@ end
 
 function AbilityService.start()
 	Combatants.onAbilityEvents = AbilityService.handle
+	Combatants.onBraced = function(attacker, holder, now)
+		local u = units[holder]
+		if u and enemies(holder, attacker) then
+			shove(u, attacker, now)
+		end
+	end
 	Net.get("AbilityUse").OnServerEvent:Connect(function(player, slot)
 		if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > 5 then
 			return

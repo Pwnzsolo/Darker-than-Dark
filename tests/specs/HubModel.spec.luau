@@ -151,7 +151,7 @@ return function(T)
 	T.test("each class keeps its own gear and picks", function()
 		local sword = item("wpn_arming_sword")
 		local hub = ok(Hub.equip(Hub.open(owning({ sword }), db), sword.uid, nil, db))
-		hub = ok(Hub.pick(hub, { "war_cleave" }, {}, "war_standfast", db))
+		hub = ok(Hub.pick(hub, { "war_cleave" }, {}, "war_groundbreaker", db))
 		hub = ok(Hub.pickClass(hub, "mage"))
 		T.eq(#Hub.raidItems(hub), 0)
 		hub = ok(Hub.pickClass(hub, "warrior"))
@@ -163,11 +163,11 @@ return function(T)
 	T.test("picks follow Progression.validLoadout and the class's level", function()
 		local p = Profile.new(1, profileDb)
 		local hub = Hub.open(p, db)
-		T.eq((select(2, Hub.pick(hub, { "war_bloodrush" }, {}, nil, db))), "locked war_bloodrush")
+		T.eq((select(2, Hub.pick(hub, { "war_war_cry" }, {}, nil, db))), "locked war_war_cry")
 		T.eq((select(2, Hub.pick(hub, { "mag_ward" }, {}, nil, db))), "mag_ward belongs to another class")
 		p.classes.warrior.level = 5
 		hub = Hub.withProfile(hub, p, db)
-		local mine = { "war_bloodrush" }
+		local mine = { "war_war_cry" }
 		hub = ok(Hub.pick(hub, mine, {}, nil, db))
 		table.insert(mine, "war_brace")
 		T.eq(#hub.loadouts.warrior.abilities, 1, "the caller's list is not shared")
@@ -272,7 +272,7 @@ return function(T)
 				equipped = { primary = staff.uid, secondary = sword.uid, head = cap.uid, chest = "gone" },
 				belt = { ["1"] = stack.uid, ["2"] = sword.uid },
 				keys = { key.uid, key.uid, sword.uid, "gone" },
-				abilities = { "war_bloodrush", "war_cleave", "gone" },
+				abilities = { "war_war_cry", "war_cleave", "gone" },
 				perks = { "gone" },
 				ultimate = "gone",
 			},

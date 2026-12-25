@@ -1,22 +1,26 @@
 ability,mode,when,target,kind,stat,value,duration_s,radius_m,notes
-war_hold_the_line,,active,self,buff,damage_taken_pct,-20,0,0,
-war_hold_the_line,,active,allies_behind,buff,damage_taken_pct,-30,0,4,
+war_hold_the_line,,active,self,buff,brace_front,1,0,0,Blows from the front are blocked
 war_hold_the_line,,active,self,buff,walk_only,1,0,0,Cannot move faster than a walk
+war_hold_the_line,,contact,enemy,control,knockback,2.5,0,1.2,Whoever strikes the front or pushes against it
+war_hold_the_line,,contact,enemy,control,stagger,1,0.5,1.2,
 war_shield_charge,,hit,enemy,control,stagger,1,0.7,0,First enemy only
-war_shield_charge,,hit,enemy,control,knockback,2,0,0,Metres; distance not in the ability text
+war_shield_charge,,hit,enemy,control,knockback,3,0,0,Metres
 war_brace,,cast,door,world,barricade_hp,300,20,0,
 war_war_cry,,cast,monsters,control,taunt,1,6,10,
 war_war_cry,,cast,allies,resource,stamina,20,0,10,Only allies whose resource is stamina
-war_cleave,,cast,self,buff,heavy_damage_pct,25,8,0,
-war_cleave,,cast,self,buff,heavy_hits_all,1,8,0,Heavy swings hit every target in the arc
-war_bloodrush,,cast,self,buff,hit_heal_pct,3,8,0,Percent of max health per melee hit
-war_bloodrush,,cast,self,buff,kill_extend_s,2,8,0,Each kill extends Bloodrush
+war_cleave,,cast,enemies,damage,weapon_pct,110,0,3.4,Percent of the weapon's damage; arc in class_rules
+war_cleave,,cast,enemies,control,knockback,3,0,3.4,Metres
+war_cleave,,cast,enemies,control,stagger,1,0.6,3.4,
+war_crush,,cast,enemies,damage,weapon_pct,180,0,3.2,
+war_crush,,cast,enemies,control,guard_break,1,0,3.2,A raised guard doesn't help; a perfect block does
+war_crush,,cast,enemies,control,knockback,1,0,3.2,Metres
+war_crush,,cast,enemies,control,knockdown,1,1.2,3.2,
 war_standfast,,cast,self,buff,absorb,50,10,0,
 war_standfast,,cast,allies,buff,absorb,50,10,8,
 war_standfast,,cast,monsters,control,taunt,1,5,8,
 war_groundbreaker,,cast,enemies,damage,physical,30,0,6,
-war_groundbreaker,,cast,enemies,control,stagger,1,1.2,6,
-war_groundbreaker,,cast,enemies,control,knockback,3,0,6,Metres
+war_groundbreaker,,cast,enemies,control,knockback,4,0,6,Metres
+war_groundbreaker,,cast,enemies,control,knockdown,1,1.5,6,
 mag_kindle,light,cast,point,world,light,1,12,6,Burns webs
 mag_kindle,light,cast,point,world,reveal,1,12,6,Reveals stealthed enemies
 mag_kindle,snuff,cast,point,world,snuff,1,0,6,Puts out every light source

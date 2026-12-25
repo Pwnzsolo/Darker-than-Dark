@@ -8,10 +8,12 @@ import (
 // MaxLockdown is the longest one player may hold another in place, in seconds (SPEC_CLASSES section 4).
 const MaxLockdown = 2.0
 
-var effectWhen = set("cast", "active", "hit", "zone", "trap", "next_shot")
+var effectWhen = set("cast", "active", "hit", "zone", "trap", "next_shot", "contact")
 var effectKinds = set("damage", "buff", "debuff", "control", "resource", "world")
 var requiredClassRules = []string{"hit_interrupt_cast_ms", "unlit_focus_per_s", "armed_shot_s", "max_traps", "max_paths",
-	"ult_charge_per_s", "ult_charge_per_damage_dealt", "ult_charge_per_damage_taken"}
+	"ult_charge_per_s", "ult_charge_per_damage_dealt", "ult_charge_per_damage_taken",
+	"strike_recovery_ms", "throw_guard_mult", "weight_elite", "slam_damage", "slam_stagger_s", "bowl_stagger_s",
+	"control_immunity_s", "contact_every_ms"}
 
 // validateEffects checks that every ability does something and that its effects suit its kind.
 func (d *Data) validateEffects() []string {
@@ -34,7 +36,7 @@ func (d *Data) validateEffects() []string {
 		if !effectWhen[e["when"]] || !effectKinds[e["kind"]] {
 			bad("effects: %s has invalid when %q or kind %q", id, e["when"], e["kind"])
 		}
-		if held := k == "stance" || k == "toggle"; held != (e["when"] == "active") {
+		if held := k == "stance" || k == "toggle"; held != (e["when"] == "active" || e["when"] == "contact") {
 			bad("effects: %s is a %s but has a %q effect", id, k, e["when"])
 		}
 		if (k == "trap") != (e["when"] == "trap") {
@@ -48,7 +50,7 @@ func (d *Data) validateEffects() []string {
 		if timed && e.Float("duration_s") <= 0 {
 			bad("effects: %s %s needs a duration", id, e["stat"])
 		}
-		if (e["stat"] == "stagger" || e["stat"] == "root") && e.Float("duration_s") > MaxLockdown {
+		if (e["stat"] == "stagger" || e["stat"] == "knockdown" || e["stat"] == "root") && e.Float("duration_s") > MaxLockdown {
 			bad("effects: %s holds a player for more than %.0f s", id, MaxLockdown)
 		}
 	}

@@ -12,6 +12,7 @@ local Hollowed = require(Shared.Core.Hollowed)
 local Lampwraith = require(Shared.Core.Lampwraith)
 local Bonewright = require(Shared.Core.Bonewright)
 local Creature = require(Shared.Core.Creature)
+local Impact = require(Shared.Core.Impact)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Combatants = require(script.Parent.Combatants)
@@ -235,6 +236,7 @@ local function spawnOne(
 		wantBlock = false,
 		swingDir = "overhead",
 		checkedWall = true,
+		weight = Impact.weight(row.tier, Db.abilities.p),
 		onDeath = function()
 			monsters[model] = nil
 			local pos = root.Position
@@ -785,6 +787,10 @@ function MonsterService.think(now: number)
 				* (if intent.state == "wander" then 0.5 else 1)
 				* Effects.modifiers(m.combatant.statuses or {}, now * 1000).speed
 				* (if charging then Db.ai.demon_charge_speed else 1)
+			if f.phase == "stagger" then -- reeling or on the floor: it goes nowhere
+				hum:MoveTo(root.Position)
+				hum.WalkSpeed = 0
+			end
 			-- the archer's brain spaces its own shots
 			local rested = m.kind == "bonewright"
 				or (intent.attackId ~= nil and m.kind == "creature")

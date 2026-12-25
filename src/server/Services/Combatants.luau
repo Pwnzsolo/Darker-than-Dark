@@ -43,6 +43,7 @@ export type Combatant = {
 	caster: Abilities.Caster?, -- class abilities (players; AbilityService)
 	statuses: Effects.List?, -- timed effects; a player's are its caster's
 	swing: Abilities.Swing?, -- what the current attack carries (Ambush, a stance), kept until it lands
+	weight: number?, -- how far abilities throw it (Core/Impact.weight); nil is 1
 	resting: boolean?, -- a monster far from every player (MonsterService): skipped until someone comes near
 	dodgedBy: { attack: any, targets: { [Combatant]: boolean } }?, -- who already rolled through this attack
 }
@@ -50,6 +51,8 @@ export type Combatant = {
 local Combatants = {}
 -- Set by AbilityService: carries out ability events (a broken cast, a stance that ended).
 Combatants.onAbilityEvents = nil :: ((Combatant, { Abilities.Event }, number) -> ())?
+-- Set by AbilityService: a melee blow stopped dead on someone holding the line (attacker, holder, now).
+Combatants.onBraced = nil :: ((Combatant, Combatant, number) -> ())?
 local byModel: { [Model]: Combatant } = {}
 -- Work that is not allowed inside simulation callbacks (Humanoid.Health, remotes, death handling)
 -- is queued during the step and done in Combatants.post(), which runs after the simulation.
@@ -244,7 +247,7 @@ local function judge(
 	end
 	local info = hitInfo(root, target, tRoot, zone, now)
 	if c.caster then
-		damage *= Abilities.damageMult(c.caster, swing, info, now)
+		damage *= Abilities.damageMult(c.caster, swing, info)
 	end
 	if target.caster then
 		damage *= Abilities.takenMult(target.caster, now)
@@ -261,10 +264,13 @@ local function judge(
 		held = held,
 	})
 	if c.caster and swing and (result.kind == "hit" or result.kind == "killed") then
-		info.killed = result.kind == "killed"
-		Abilities.hitLanded(c.caster, swing, info, now)
+		Abilities.hitLanded(c.caster, info)
 	end
+	local braced = target.fighter.braced
 	Combatants.report(c, target, result)
+	if braced and result.kind == "blocked" and Combatants.onBraced then
+		Combatants.onBraced(c, target, now)
+	end
 end
 
 -- Set by RaidPlayers: a blow landed or was blocked, so gear wears. The killing blow is left out: the body has been
@@ -311,7 +317,52 @@ function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitRe
 	end
 end
 
--- Damage from an ability around its caster: no swing and no guard, but armour and shields count.
+-- Tell every client about something that happened to `target` (client/Impact, Hud, Feel).
+function Combatants.tell(kind: string, target: Combatant, by: Combatant, damage: number?)
+	table.insert(pendingFeedback, { kind, damage or 0, target.model, by.model })
+end
+
+-- An ability's blow: a guard in front counts, and so does a roll's safe part. Returns what became of it
+-- (Combat.HitResult kinds, or "dodged").
+function Combatants.strike(
+	c: Combatant,
+	target: Combatant,
+	amount: number,
+	opts: { breaksGuard: boolean, parry: boolean },
+	now: number
+): string
+	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (root and tRoot) then
+		return "ignored"
+	elseif target.dodge and Dodge.invulnerable(target.dodge, rules, now) then
+		Combatants.tell("dodged", target, c)
+		return "dodged"
+	end
+	if c.caster then
+		local info = hitInfo(root, target, tRoot, "torso", now)
+		amount *= Abilities.damageMult(c.caster, nil, info)
+	end
+	if target.caster then
+		amount *= Abilities.takenMult(target.caster, now)
+	end
+	if target.takenFrom then
+		amount *= target.takenFrom(target, root.Position)
+	end
+	local result = Combat.strike(rules, c.fighter, target.fighter, {
+		damage = amount,
+		inFront = inFront(tRoot, root),
+		breaksGuard = opts.breaksGuard,
+		parry = opts.parry,
+		now = now,
+	})
+	Combatants.report(c, target, result)
+	return result.kind
+end
+
+Combatants.inFront = inFront
+
+-- Damage from an ability that no guard stops (a wall at the end of a throw), but armour and shields count.
 function Combatants.hurt(c: Combatant, target: Combatant, amount: number, now: number)
 	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1
 	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -491,6 +542,8 @@ local function mirror(c: Combatant)
 	m:SetAttribute("AttackKind", if f.attack then f.attack.kind else nil)
 	m:SetAttribute("SwingDir", c.swingDir)
 	m:SetAttribute("Blocking", f.blocking)
+	m:SetAttribute("Bracing", if f.braced then true else nil)
+	m:SetAttribute("Downed", if f.phase == "stagger" and f.lastUpdate < f.downUntil then true else nil)
 	m:SetAttribute("Riposte", if f.attack ~= nil and f.attack == f.riposteAttack then true else nil)
 end
 

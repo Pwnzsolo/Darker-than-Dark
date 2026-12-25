@@ -15,6 +15,7 @@ local ItemModels = require(Shared.ItemModels)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local SwingTiming = require(script.Parent:WaitForChild("SwingTiming"))
+local Moves = require(script.Parent:WaitForChild("Moves"))
 
 local ViewModel = {}
 
@@ -36,6 +37,12 @@ local POSE: { [string]: CFrame } = {
 	active_right = CFrame.new(1.3, -0.95, -2.0) * A(rad(-70), 0, rad(-70)),
 	windup_overhead = CFrame.new(0.95, 0.05, -2.3) * A(rad(14), 0, rad(12)),
 	active_overhead = CFrame.new(0.4, -0.8, -2) * A(rad(-72), 0, rad(12)),
+	windup_cleave = CFrame.new(2.1, 0.05, -1.2) * A(rad(-10), 0, rad(-80)),
+	active_cleave = CFrame.new(-1.9, -0.9, -1.8) * A(rad(-80), 0, rad(85)),
+	windup_crush = CFrame.new(0.7, 0.55, -2.0) * A(rad(40), 0, rad(6)),
+	active_crush = CFrame.new(0.15, -1.35, -2.1) * A(rad(-100), 0, rad(4)),
+	brace = CFrame.new(0.1, -0.75, -1.8) * A(rad(-5), 0, rad(72)),
+	charge = CFrame.new(0.35, -0.65, -1.9) * A(rad(-15), 0, rad(65)),
 	recovery = CFrame.new(0.9, -1.3, -2.0) * A(rad(-60), 0, rad(20)),
 	stagger = CFrame.new(1.25, -1, -2.1) * A(rad(-25), 0, rad(-50)),
 }
@@ -43,6 +50,14 @@ local SPEED: { [string]: number } =
 	{ windup = 9, active = 28, recovery = 9, stagger = 18, idle = 9, block = 16 }
 
 local function poseKey(m: Model): (string, string)
+	local move, moving = Moves.current(m)
+	if move and POSE[move] then
+		return move, moving
+	elseif m:GetAttribute("Charging") then
+		return "charge", "block"
+	elseif m:GetAttribute("Bracing") then
+		return "brace", "block"
+	end
 	local phase = (m:GetAttribute("CombatPhase") :: string?) or "idle"
 	local dir = (m:GetAttribute("SwingDir") :: string?) or "left"
 	if m:GetAttribute("Blocking") then
@@ -156,6 +171,11 @@ local function build(character: Model, templateId: string?): State
 	return s
 end
 
+-- Shake the view: 0.4 is a landed blow, 1 a blow taken, 2 and up the floor breaking (client/Impact).
+function ViewModel.kick(amount: number)
+	shake = math.max(shake, amount)
+end
+
 function ViewModel.start()
 	local player = Players.LocalPlayer
 	-- impact feel: a short shake when you land a blow or take one, and a hit-stop on your swing
@@ -222,7 +242,11 @@ function ViewModel.start()
 		local key, phase = poseKey(character)
 		local now = os.clock()
 		local _, _, progress = SwingTiming.progress(character)
-		if phase == "active" then
+		local move, _, moved = Moves.current(character)
+		if phase == "active" and move then
+			local from = string.gsub(key, "^active", "windup")
+			s.pose = POSE[from]:Lerp(POSE[key], SwingTiming.easeOut(moved)) -- hit-stop is in Moves
+		elseif phase == "active" then
 			-- sweep along the arc from the wind-up; freeze briefly on contact (hit-stop)
 			local from = string.gsub(key, "^active", "windup")
 			if POSE[from] then
@@ -247,7 +271,7 @@ function ViewModel.start()
 		else
 			s.pose = s.pose:Lerp(POSE[key], math.min(1, dt * (SPEED[phase] or 9)))
 		end
-		wasActive = phase == "active"
+		wasActive = phase == "active" and move == nil
 		-- walk bob, stronger when moving fast
 		local speed = (hum.MoveDirection.Magnitude > 0.1 and hum.FloorMaterial ~= Enum.Material.Air) and 1
 			or 0

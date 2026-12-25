@@ -1,12 +1,12 @@
 id,class,name,path,signature,slot,kind,cost_resource,cost,cooldown_s,cast_ms,range_m,radius_m,duration_s,noise,light,description
-war_hold_the_line,warrior,Hold the Line,any,1,ability,stance,stamina,8,6,300,0,4,0,1,none,Plant your feet: you take 20% less damage and allies within 4 m behind you take 30% less. Drains 8 stamina/s; cannot move faster than a walk.
-war_shield_charge,warrior,Shield Charge,bulwark,0,ability,dash,stamina,30,14,150,8,0,0,2,none,Charge up to 8 m with shield raised; the first enemy hit is staggered for 700 ms and knocked back.
+war_hold_the_line,warrior,Hold the Line,any,1,ability,stance,stamina,10,8,200,0,1.2,0,1,none,"Plant your feet and become a wall: blows from the front stop dead and throw the attacker back, and nobody squeezes past you. Drains 10 stamina/s and every blow costs more. Swinging, rolling or a Skull Crusher ends it."
+war_shield_charge,warrior,Shield Charge,bulwark,0,ability,dash,stamina,30,14,150,8,0,0,2,none,"Charge up to 8 m with shield raised; the first enemy hit is staggered for 700 ms and thrown back 3 m. Into a wall hurts more."
 war_brace,warrior,Brace,bulwark,0,ability,interact,stamina,20,30,1200,1.5,0,20,1,none,Bar a door shut for 20 s. Enemies must break it (300 HP) or find another route.
 war_war_cry,warrior,War Cry,bulwark,0,ability,instant,stamina,25,35,400,0,10,6,3,none,Monsters within 10 m switch their attention to you for 6 s; allies in range regain 20 stamina.
-war_cleave,warrior,Cleave,reaver,0,ability,buff,stamina,20,18,0,0,0,8,1,none,For 8 s your heavy attacks hit every target in the swing arc and deal 25% more damage.
-war_bloodrush,warrior,Bloodrush,reaver,0,ability,buff,stamina,15,40,0,0,0,8,1,none,For 8 s each melee hit heals you for 3% of max health; each kill extends it by 2 s.
+war_cleave,warrior,Cleave,reaver,0,ability,strike,stamina,25,8,450,0,3.4,0,2,none,"One huge swing that hits everyone in front of you, throws them back 3 m and staggers them. Walls and other enemies stop them hard."
+war_crush,warrior,Skull Crusher,reaver,0,ability,strike,stamina,30,12,700,0,3.2,0,3,none,"A slow overhead blow that smashes through a raised guard and knocks whoever is under it flat for 1.2 s. Step aside, roll or block perfectly to beat it."
 war_standfast,warrior,Standfast,bulwark,0,ultimate,instant,charge,100,10,700,0,8,10,3,none,"You and allies within 8 m are shielded for 50 damage for 10 s, and monsters within 8 m turn on you for 5 s."
-war_groundbreaker,warrior,Groundbreaker,reaver,0,ultimate,instant,charge,100,10,800,0,6,0,4,none,"Strike the floor: enemies within 6 m take 30 damage, are thrown back 3 m and staggered for 1.2 s. Heard across the whole floor."
+war_groundbreaker,warrior,Ground Breaker,reaver,0,ultimate,strike,charge,100,10,800,0,6,0,4,none,"Strike the floor: enemies within 6 m take 30 damage, are thrown back 4 m and knocked flat for 1.5 s. Heard across the whole floor."
 mag_kindle,mage,Kindle,any,1,ability,cast,resonance,1,8,600,25,6,12,1,create_or_snuff,"Create a floating light at a point for 12 s, or snuff every light source in a 6 m radius. Lights you create burn webs and reveal stealthed enemies."
 mag_firebolt,mage,Firebolt,pyre,0,ability,projectile,resonance,1,2,700,35,1,4,2,brief,"Fire bolt for 30 damage that sets the target burning (4 dmg/s for 4 s). Ignites webs, oil and wooden doors."
 mag_flame_wall,mage,Flame Wall,pyre,0,ability,cast,resonance,2,20,1100,20,6,6,2,area,Raise a 6 m wall of fire for 6 s that blocks sight and burns anything crossing it for 20 damage.

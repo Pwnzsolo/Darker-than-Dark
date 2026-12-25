@@ -10,10 +10,10 @@ local NAMES = {
 	"InventoryChanged", -- S->C (snapshot)
 	"InventoryAction", -- C->S (action, uid | slot, ...) equip/unequip/drop/use/move
 	"Notice", -- S->C (text)
-	"CombatFeedback", -- S->C (kind, damage)
+	"CombatFeedback", -- S->C (kind, damage, target, attacker)
 	"Keybinds", -- C->S (changed keys, as Keybinds.encode gives them); S->C (the same, as the server took them)
 	"AbilityUse", -- C->S (slot 1-4, or 5 for the ultimate)
-	"AbilityFx", -- S->C (character, ability id, "release" | "stance_start" | "interrupted")
+	"AbilityFx", -- S->C (character, ability id, "cast" | "release" | "stance_start" | "stance_end" | "interrupted")
 	"Tapped", -- C->S (a doorway or a light fixture, touched on the screen)
 	"TownAction", -- C->S (action, ...) the stalls and the stash; see TownService
 	"TownState", -- S->C (what the open stall shows)

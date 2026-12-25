@@ -19,6 +19,7 @@ Poses.JOINTS = table.freeze({
 	{ key = "rElbow", part = "RightLowerArm", name = "RightElbow" },
 	{ key = "lShoulder", part = "LeftUpperArm", name = "LeftShoulder" },
 	{ key = "lElbow", part = "LeftLowerArm", name = "LeftElbow" },
+	{ key = "root", part = "LowerTorso", name = "Root" }, -- the whole body
 })
 
 export type Pose = { [string]: CFrame }
@@ -136,6 +137,85 @@ Poses.POSE = (
 			rElbow = { 10 },
 			lShoulder = { 45, 0, 10 },
 			lElbow = { 25 },
+		}),
+		-- Cleave: wound right round to one side, and swung through to the other
+		windup_cleave = P({
+			waist = { 8, -72, 0 },
+			neck = { 0, 58, 0 },
+			rShoulder = { 105, 0, 48 },
+			rElbow = { 55 },
+			lShoulder = { 80, 0, -40 },
+			lElbow = { 55 },
+			root = { 0, -14, 0 },
+		}),
+		through_cleave = P({
+			waist = { -14, 0, 0 },
+			rShoulder = { 82, 0, 0 },
+			rElbow = { 6 },
+			lShoulder = { 55, 0, -10 },
+			lElbow = { 40 },
+		}),
+		active_cleave = P({
+			waist = { -18, 68, 0 },
+			neck = { 8, -48, 0 },
+			rShoulder = { 62, 0, -62 },
+			rElbow = { 5 },
+			lShoulder = { -25, 0, -30 },
+			lElbow = { 30 },
+			root = { 0, 16, 0 },
+		}),
+		-- Skull Crusher and Groundbreaker: both hands far back over the head, then down with the whole body
+		windup_crush = P({
+			waist = { 28, 0, 0 },
+			neck = { -20, 0, 0 },
+			rShoulder = { 168, 0, 6 },
+			rElbow = { 70 },
+			lShoulder = { 160, 0, -14 },
+			lElbow = { 75 },
+			root = { 6, 0, 0 },
+		}),
+		through_crush = P({
+			waist = { -15, 0, 0 },
+			rShoulder = { 115, 0, 0 },
+			rElbow = { 15 },
+			lShoulder = { 105, 0, -12 },
+			lElbow = { 20 },
+		}),
+		active_crush = P({
+			waist = { -52, 0, 0 },
+			neck = { 34, 0, 0 },
+			rShoulder = { 58, 0, 0 },
+			rElbow = { 5 },
+			lShoulder = { 52, 0, -8 },
+			lElbow = { 12 },
+			root = { -10, 0, 0 },
+		}),
+		-- Hold the Line: low and leaning into it, guard arm across the front
+		brace = P({
+			waist = { -20, 24, 0 },
+			neck = { 14, -20, 0 },
+			rShoulder = { 72, 0, -22 },
+			rElbow = { 62 },
+			lShoulder = { 88, 0, 28 },
+			lElbow = { 68 },
+		}),
+		-- Shield Charge: shoulder first
+		charge = P({
+			waist = { -34, 34, 0 },
+			neck = { 26, -28, 0 },
+			rShoulder = { 25, 0, 12 },
+			rElbow = { 60 },
+			lShoulder = { 90, 0, 26 },
+			lElbow = { 85 },
+		}),
+		-- flat on the back; WeaponVisuals lowers the body to the floor
+		downed = P({
+			neck = { 12, 0, 0 },
+			rShoulder = { 25, 0, 62 },
+			rElbow = { 25 },
+			lShoulder = { 35, 0, -58 },
+			lElbow = { 35 },
+			root = { 88, 0, 0 },
 		}),
 		recovery = P({
 			waist = { -5, 0, 0 },

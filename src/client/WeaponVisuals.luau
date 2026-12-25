@@ -13,6 +13,7 @@ local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local SwingTiming = require(script.Parent:WaitForChild("SwingTiming"))
 local Poses = require(script.Parent:WaitForChild("Poses"))
+local Moves = require(script.Parent:WaitForChild("Moves"))
 
 local WeaponVisuals = {}
 
@@ -27,6 +28,7 @@ type Rig = {
 	lastPhase: string,
 	flinchAt: number?, -- when this character was last hit, for a short recoil
 	slung: boolean?, -- weapon hidden while climbing
+	fall: number, -- studs the hips drop when the body lies on the floor
 }
 
 local rigs: { [Model]: Rig } = {}
@@ -68,19 +70,33 @@ local GRIP: { [string]: CFrame } = {
 	active_left = CFrame.new(0, 0, -0.3) * A(rad(-169), rad(-2), rad(-17)),
 	active_right = CFrame.new(0, 0, -0.3) * A(rad(-166), rad(2), rad(16)),
 	active_overhead = CFrame.new(0, 0, -0.3) * A(rad(-160), 0, 0),
+	windup_cleave = CFrame.new(0, 0, 0) * A(rad(178), 0, rad(-23)),
+	active_cleave = CFrame.new(0, 0, -0.3) * A(rad(-169), rad(-2), rad(-17)),
+	windup_crush = CFrame.new(0, 0, 0) * A(rad(-150), 0, 0),
+	active_crush = CFrame.new(0, 0, -0.3) * A(rad(-150), 0, 0),
+	brace = CFrame.new(0, 0, -0.4) * A(rad(-172), rad(3), rad(45)),
 	recovery = CFrame.new(0, -0.2, -0.2) * A(rad(-140), 0, 0),
 	stagger = CFrame.new(0, -0.1, -0.1) * A(rad(-140), 0, 0),
 }
 
 -- How quickly each pose is reached (higher = snappier). Strikes snap, wind-ups ease in.
 local SPEED: { [string]: number } =
-	{ windup = 8, active = 30, recovery = 10, stagger = 20, idle = 10, block = 18 }
+	{ windup = 8, active = 30, recovery = 10, stagger = 20, idle = 10, block = 18, down = 16 }
 
 local function poseKey(m: Model): (string, string)
 	local phase = (m:GetAttribute("CombatPhase") :: string?) or "idle"
 	local dir = (m:GetAttribute("SwingDir") :: string?) or "left"
+	local move, moving = Moves.current(m)
 	if m:GetAttribute("Climbing") then
 		return "climb", "idle"
+	elseif m:GetAttribute("Downed") then
+		return "downed", "down"
+	elseif move and GRIP[move] then
+		return move, moving
+	elseif m:GetAttribute("Charging") then
+		return "charge", "block"
+	elseif m:GetAttribute("Bracing") then
+		return "brace", "block"
 	elseif m:GetAttribute("Rolling") then
 		return "roll", "active"
 	elseif m:GetAttribute("Blocking") then
@@ -179,7 +195,15 @@ local function attach(character: Model)
 		trail = nil,
 		joints = joints,
 		lastPhase = "idle",
+		fall = 0,
 	}
+	local root, hips = character:FindFirstChild("HumanoidRootPart"), character:FindFirstChild("LowerTorso")
+	local hum = character:FindFirstChildOfClass("Humanoid")
+	if hum and root and root:IsA("BasePart") and hips and hips:IsA("BasePart") then
+		-- how high the hips stand, less half a body's thickness
+		local up = root.CFrame:PointToObjectSpace(hips.Position).Y
+		rig.fall = math.max(0, hum.HipHeight + root.Size.Y / 2 + up - hips.Size.Z / 2)
+	end
 	rigs[character] = rig
 	local monster = character:GetAttribute("Monster")
 	equipWeapon(
@@ -252,7 +276,8 @@ function WeaponVisuals.start()
 			-- active window, instead of snapping to one pose
 			local _, _, progress = SwingTiming.progress(m)
 			if phase == "active" and not m:GetAttribute("Monster") then
-				local t = SwingTiming.easeOut(progress)
+				local move, _, moved = Moves.current(m)
+				local t = SwingTiming.easeOut(if move then moved else progress)
 				local track = Poses.strike(key, t)
 				local from = string.gsub(key, "^active", "windup")
 				if track and GRIP[from] then
@@ -268,11 +293,19 @@ function WeaponVisuals.start()
 			local flinch = rig.flinchAt and math.max(0, 1 - (now - rig.flinchAt) / 0.25) or 0
 			local overlay = if flinch > 0 then Poses.add({}, Poses.POSE.flinch, flinch) else nil
 			for k, j in rig.joints do
-				j.current = j.current:Lerp(body[k] or CFrame.identity, alpha)
+				local goal = body[k] or CFrame.identity
+				if k == "root" and key == "downed" then
+					goal = CFrame.new(0, -rig.fall, 0) * goal
+				end
+				j.current = j.current:Lerp(goal, alpha)
 				j.extra = if overlay and overlay[k] then overlay[k] else CFrame.identity
 				-- hand the joint back to animations once the pose has eased out to idle
 				local _, angle = j.current:ToAxisAngle()
-				j.active = flinch > 0 or not (key == "idle" and math.abs(angle) < 0.02)
+				local settled = math.abs(angle) < 0.02 and j.current.Position.Magnitude < 0.02
+				-- the root joint carries the walk's sway: only take it for poses that move the whole body
+				j.active = if k == "root"
+					then not settled or body.root ~= nil
+					else flinch > 0 or not (key == "idle" and settled)
 			end
 			if rig.trail then
 				rig.trail.Enabled = phase == "active"

@@ -70,7 +70,7 @@ return function(T)
 			return (Abilities.new(rules, w, Combat.newFighter(w), abilities, perks or {}))
 		end
 		T.ok(try({ "war_brace", "war_cleave", "war_war_cry" }, { "war_momentum" }))
-		local five = { "war_brace", "war_cleave", "war_war_cry", "war_bloodrush", "war_shield_charge" }
+		local five = { "war_brace", "war_cleave", "war_war_cry", "war_crush", "war_shield_charge" }
 		T.eq(try(five), nil, "4 slots")
 		T.eq(try({ "war_standfast" }), nil, "an ultimate is not an ability")
 		for ultimate, fine in
@@ -104,7 +104,7 @@ return function(T)
 			elseif not stance then
 				T.eq(ev.ammo, if a.cost_resource == "ammo" then a.cost else 0, a.id)
 				T.eq(Abilities.cooldownLeft(c, a.id, at), a.cooldown_s * 1000, a.id)
-				local ok, why = Abilities.start(c, rules, a.id, at + 1, { mode = ev.mode, ammo = 5 })
+				local ok, why = Abilities.start(c, rules, a.id, at + 1000, { mode = ev.mode, ammo = 5 })
 				T.eq(ok, false)
 				T.eq(why, "cooldown", a.id)
 			end
@@ -303,35 +303,40 @@ return function(T)
 
 	-- Warrior --------------------------------------------------------------------------------------
 
-	T.test("warrior: Hold the Line drains stamina, cuts damage, and ends when pressed again", function()
+	T.test("warrior: Hold the Line braces the front, drains stamina, and ends when pressed again", function()
 		local c = caster("warrior", { "war_hold_the_line" })
 		local ev, t = use(c, "war_hold_the_line", 0)
-		T.eq(effect(ev, "damage_taken_pct").value, -20)
-		near(T, Abilities.takenMult(c, t), 0.8)
+		T.eq(effect(ev, "knockback").when, "contact")
+		T.eq(c.fighter.braced, true)
 		Abilities.update(c, rules, t + 1000)
-		near(T, c.fighter.stamina, 92)
+		near(T, c.fighter.stamina, 90)
 		T.ok(Abilities.stat(c, "walk_only", t + 1000) > 0)
 		assert(Abilities.start(c, rules, "war_hold_the_line", t + 1000))
 		T.eq(Abilities.update(c, rules, t + 1000)[1].kind, "stance_end")
-		near(T, Abilities.takenMult(c, t + 1000), 1)
-		T.eq(Abilities.cooldownLeft(c, "war_hold_the_line", t + 1000), 6000, "cools down from the end")
+		T.eq(c.fighter.braced, false)
+		T.eq(Abilities.cooldownLeft(c, "war_hold_the_line", t + 1000), 8000, "cools down from the end")
 	end)
 
-	T.test("warrior: Hold the Line protects allies more, and ends on exhaustion or a stagger", function()
-		local c, ally = caster("warrior", { "war_hold_the_line" }), caster("mage", {})
-		local ev, t = use(c, "war_hold_the_line", 0)
-		for _, e in ev.effects do
-			if e.target == "allies_behind" then
-				Abilities.receive(ally, rules, e, t)
-			end
+	T.test("warrior: Hold the Line ends on exhaustion, a stagger, a swing or a roll", function()
+		local function planted(): (any, number)
+			local c = caster("warrior", { "war_hold_the_line" })
+			local _, t = use(c, "war_hold_the_line", 0)
+			return c, t
 		end
-		near(T, Abilities.takenMult(ally, t), 0.7)
-		T.eq(Abilities.update(c, rules, t + 13000)[1].reason, "exhausted")
-
-		c = caster("warrior", { "war_hold_the_line" })
-		_, t = use(c, "war_hold_the_line", 0)
+		local c, t = planted()
+		T.eq(Abilities.update(c, rules, t + 10500)[1].reason, "exhausted")
+		T.eq(c.fighter.braced, false)
+		c, t = planted()
 		Combat.stagger(c.fighter, combat, 400, t)
 		T.eq(Abilities.update(c, rules, t + 50)[1].reason, "stagger")
+		c, t = planted()
+		assert(Combat.startAttack(c.fighter, combat, "sword_light", t))
+		local _, events = Abilities.attackStarted(c, rules, t)
+		T.eq(events[1].reason, "attacked")
+		T.eq(c.fighter.braced, false)
+		c, t = planted()
+		T.eq(Abilities.unbrace(c, rules, t, "rolled")[1].reason, "rolled")
+		T.eq(#Abilities.unbrace(c, rules, t, "rolled"), 0)
 	end)
 
 	T.test("warrior: Shield Charge staggers whoever it hits for 700 ms", function()
@@ -360,32 +365,48 @@ return function(T)
 		T.eq(mage.fighter.stamina, 2, "a Mage's Resonance is not stamina")
 	end)
 
-	T.test("warrior: Cleave boosts heavy attacks only, for 8 s, and adds to Heavy Hands", function()
-		local c = caster("warrior", { "war_cleave" }, { "war_heavy_hands" })
-		local _, t = use(c, "war_cleave", 0)
-		local heavy = Abilities.attackStarted(c, rules, t, { heavy = true })
-		local light = Abilities.attackStarted(c, rules, t)
-		near(T, Abilities.damageMult(c, heavy, {}, t), 1.37)
-		near(T, Abilities.damageMult(c, light, {}, t), 1)
-		T.ok(Abilities.stat(c, "heavy_hits_all", t) > 0)
-		near(T, Abilities.damageMult(c, heavy, {}, t + 8000), 1.12, "worn off")
+	T.test("warrior: hits don't break a blow being wound up, a stagger does", function()
+		for _, id in { "war_cleave", "war_crush", "war_groundbreaker" } do
+			for _, staggered in { false, true } do
+				local ult = rules.abilities[id].slot == "ultimate"
+				local c = if ult then charged("warrior", id) else caster("warrior", { id })
+				assert(Abilities.start(c, rules, id, 0))
+				T.eq(#Abilities.tookHit(c, rules, { kind = "hit", damage = 20 }, 100), 0, id)
+				if staggered then
+					Combat.stagger(c.fighter, combat, 200, 100)
+				end
+				local ev = Abilities.update(c, rules, rules.abilities[id].cast_ms)[1]
+				T.eq(ev.kind, if staggered then "interrupted" else "release", id)
+			end
+		end
 	end)
 
-	T.test("warrior: Bloodrush heals 3% per hit and each kill adds 2 s", function()
-		local c = caster("warrior", { "war_bloodrush" })
-		c.fighter.health = 100
-		local _, t = use(c, "war_bloodrush", 0)
-		local swing = Abilities.attackStarted(c, rules, t)
-		near(T, Abilities.hitLanded(c, swing, {}, t)[1].value, 3.9)
-		near(T, c.fighter.health, 103.9)
-		Abilities.hitLanded(c, swing, { killed = true }, t + 7000)
-		T.eq(#Abilities.hitLanded(c, swing, {}, t + 9500), 1, "extended to 10 s")
-		T.eq(#Abilities.hitLanded(c, swing, {}, t + 10000), 0)
-		c.fighter.health = c.fighter.maxHealth
-		T.eq(Abilities.strongest(c.statuses, "hit_heal_pct", t + 1) > 0, true)
-		Abilities.hitLanded(c, swing, {}, t + 1)
-		T.eq(c.fighter.health, c.fighter.maxHealth, "never above full")
+	T.test("warrior: a blow leaves the Warrior open for a moment", function()
+		local c = caster("warrior", { "war_crush" })
+		local ev, t = use(c, "war_crush", 0)
+		T.eq(effect(ev, "guard_break").value, 1)
+		T.eq(effect(ev, "knockdown").duration, 1.2)
+		T.eq(c.fighter.phase, "recovery")
+		T.eq((Combat.startAttack(c.fighter, combat, "sword_light", t + 100)), false)
+		T.eq((Combat.startBlock(c.fighter, combat, t + 100)), false)
+		T.eq((Combat.startBlock(c.fighter, combat, t + rules.p.strike_recovery_ms)), true)
 	end)
+
+	T.test(
+		"warrior: every starting ability moves or blocks someone, and none only changes a number",
+		function()
+			for _, id in
+				{ "war_hold_the_line", "war_shield_charge", "war_cleave", "war_crush", "war_groundbreaker" }
+			do
+				local moves = false
+				for _, e in rules.effects[id] do
+					moves = moves or e.stat == "knockback"
+					T.ok(not string.find(e.stat, "taken_pct") and not string.find(e.stat, "damage_pct"), id)
+				end
+				T.ok(moves, id)
+			end
+		end
+	)
 
 	T.test("warrior: plate raises ability costs, Last Stand and Executioner work at low health", function()
 		local c = caster(
@@ -395,11 +416,11 @@ return function(T)
 			{ plate = true }
 		)
 		use(c, "war_cleave", 0)
-		near(T, c.fighter.stamina, 100 - 20 * 1.2)
+		near(T, c.fighter.stamina, 100 - 25 * 1.2)
 		near(T, Abilities.takenMult(c, 0), 1)
 		c.fighter.health = c.fighter.maxHealth * 0.2
 		near(T, Abilities.takenMult(c, 0), 0.8)
-		near(T, Abilities.damageMult(c, nil, { healthFrac = 0.2 }, 0), 1.15)
+		near(T, Abilities.damageMult(c, nil, { healthFrac = 0.2 }), 1.15)
 	end)
 
 	-- Mage -----------------------------------------------------------------------------------------
@@ -459,7 +480,7 @@ return function(T)
 		T.eq(effect(ev, "chain_targets").value, 3)
 		c = caster("mage", { "mag_kindle" }, { "mag_lantern_soul", "mag_shatter" })
 		T.eq(effect(use(c, "mag_kindle", 0, { mode = "light" }), "light").duration, 24)
-		near(T, Abilities.damageMult(c, nil, { slowed = true }, 0), 1.2)
+		near(T, Abilities.damageMult(c, nil, { slowed = true }), 1.2)
 	end)
 
 	T.test("mage: Ward soaks 60 damage in combat for 8 s, or makes a dome", function()
@@ -526,19 +547,19 @@ return function(T)
 		use(c, "rog_ambush", t)
 		T.eq(Abilities.hidden(c), true, "Ambush does not break Unlit")
 		local swing = Abilities.attackStarted(c, rules, t + 100)
-		near(T, Abilities.damageMult(c, swing, {}, t + 100), 2.5)
-		near(T, Abilities.damageMult(c, Abilities.attackStarted(c, rules, t + 200), { behind = true }, t), 1)
+		near(T, Abilities.damageMult(c, swing, {}), 2.5)
+		near(T, Abilities.damageMult(c, Abilities.attackStarted(c, rules, t + 200), { behind = true }), 1)
 
 		t += 20000
 		use(c, "rog_ambush", t)
 		swing = Abilities.attackStarted(c, rules, t + 100)
-		near(T, Abilities.damageMult(c, swing, {}, t), 1, "seen, from the front")
-		near(T, Abilities.damageMult(c, swing, { behind = true }, t), 2.5)
+		near(T, Abilities.damageMult(c, swing, {}), 1, "seen, from the front")
+		near(T, Abilities.damageMult(c, swing, { behind = true }), 2.5)
 		t += 20000
 		c.fighter.stamina = 100
 		use(c, "rog_ambush", t)
 		swing = Abilities.attackStarted(c, rules, t + 4000)
-		near(T, Abilities.damageMult(c, swing, { behind = true }, t + 4000), 1, "too late")
+		near(T, Abilities.damageMult(c, swing, { behind = true }), 1, "too late")
 	end)
 
 	T.test("rogue: an Ambush from Unlit leaves a Mage above 30% health", function()
@@ -546,7 +567,7 @@ return function(T)
 		Abilities.update(c, rules, 0, DARK)
 		local _, t = use(c, "rog_unlit", 0)
 		use(c, "rog_ambush", t)
-		local mult = Abilities.damageMult(c, Abilities.attackStarted(c, rules, t), { behind = true }, t)
+		local mult = Abilities.damageMult(c, Abilities.attackStarted(c, rules, t), { behind = true })
 		local dagger = 0
 		for _, item in require(G .. "Items/ItemTemplates") do
 			if item.family == "dagger" then
@@ -577,10 +598,10 @@ return function(T)
 		T.eq(#Abilities.killed(c, rules, 0), 0, "not in light")
 		Abilities.update(c, rules, 1, DARK)
 		local swing = Abilities.attackStarted(c, rules, 1)
-		near(T, Abilities.damageMult(c, swing, { behind = true }, 1), 1.25)
-		Abilities.hitLanded(c, swing, {}, 1)
+		near(T, Abilities.damageMult(c, swing, { behind = true }), 1.25)
+		Abilities.hitLanded(c, {})
 		T.eq(c.fighter.stamina, 10)
-		Abilities.hitLanded(c, swing, { slowed = true }, 1)
+		Abilities.hitLanded(c, { slowed = true })
 		T.eq(c.fighter.stamina, 18)
 		T.eq(Abilities.killed(c, rules, 1)[1].kind, "stance_start")
 		T.eq(Abilities.hidden(c), true)
@@ -627,9 +648,9 @@ return function(T)
 		Abilities.update(c, rules, t + 500)
 		near(T, c.fighter.stamina, 97)
 		local shot = Abilities.attackStarted(c, rules, t + 500, { shot = true })
-		near(T, Abilities.damageMult(c, shot, {}, t + 500), 1.2)
-		near(T, Abilities.damageMult(c, shot, { head = true }, t + 500), 1.4)
-		near(T, Abilities.damageMult(c, Abilities.attackStarted(c, rules, t + 500), {}, t + 500), 1)
+		near(T, Abilities.damageMult(c, shot, {}), 1.2)
+		near(T, Abilities.damageMult(c, shot, { head = true }), 1.4)
+		near(T, Abilities.damageMult(c, Abilities.attackStarted(c, rules, t + 500), {}), 1)
 	end)
 
 	T.test("ranger: one snare at a time, two with Trap Expert; they spring once and expire", function()

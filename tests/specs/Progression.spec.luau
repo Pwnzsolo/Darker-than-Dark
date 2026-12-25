@@ -162,11 +162,11 @@ return function(T)
 	end)
 
 	T.test("sidegrades only: level 15 has no more slots than level 1", function()
-		local L1 = { "war_hold_the_line", "war_shield_charge", "war_cleave", "war_war_cry" }
+		local L1 = { "war_hold_the_line", "war_shield_charge", "war_cleave", "war_crush" }
 		local perks = { "war_plate_trained", "war_heavy_hands" }
-		T.ok(Progression.validLoadout("warrior", 1, L1, perks, "war_standfast", db))
+		T.ok(Progression.validLoadout("warrior", 1, L1, perks, "war_groundbreaker", db))
 		T.ok(
-			Progression.validLoadout("warrior", 15, L1, perks, "war_standfast", db),
+			Progression.validLoadout("warrior", 15, L1, perks, "war_groundbreaker", db),
 			"a level-1 loadout stays valid"
 		)
 		for _, class in classRows do
@@ -209,9 +209,9 @@ return function(T)
 		T.eq(why("warrior", 15, { "war_cleave", "war_cleave" }, {}), "duplicate war_cleave")
 		T.eq(why("bard", 1, {}, {}), "unknown class: bard")
 		T.eq(why("warrior", 15, { "war_standfast" }, {}), "war_standfast is an ultimate")
-		T.eq(why("warrior", 1, {}, {}, "war_standfast"), nil)
-		T.eq(why("warrior", 8, {}, {}, "war_groundbreaker"), "locked war_groundbreaker")
-		T.eq(why("warrior", 9, {}, {}, "war_groundbreaker"), nil)
+		T.eq(why("warrior", 1, {}, {}, "war_groundbreaker"), nil)
+		T.eq(why("warrior", 8, {}, {}, "war_standfast"), "locked war_standfast")
+		T.eq(why("warrior", 9, {}, {}, "war_standfast"), nil)
 		T.eq(why("warrior", 15, {}, {}, "war_cleave"), "war_cleave is not an ultimate")
 		T.eq(why("warrior", 15, {}, {}, "mag_false_dawn"), "mag_false_dawn belongs to another class")
 		T.eq(

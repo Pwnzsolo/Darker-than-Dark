@@ -30,6 +30,7 @@ export type Rules = {
 --   trap       when the trap is sprung
 --   next_shot  when the prepared arrow connects
 --   active     for as long as the stance is held
+--   contact    to an enemy who strikes a stance's front or pushes against it
 export type Effect = {
 	ability: string,
 	when: string,
@@ -332,6 +333,7 @@ local function endStance(c: Caster, rules: Rules, id: string, now: number, reaso
 	if c.stances[id] then
 		c.stances[id] = nil
 		dropStatuses(c, id)
+		c.fighter.braced = Abilities.stat(c, "brace_front", now) > 0
 		startCooldown(c, rules, id, now)
 		table.insert(out, newEvent(rules, "stance_end", id, reason))
 	end
@@ -346,7 +348,19 @@ local function enterStance(c: Caster, rules: Rules, id: string, now: number, out
 			Abilities.addStatus(c.statuses, e, now)
 		end
 	end
+	c.fighter.braced = Abilities.stat(c, "brace_front", now) > 0
 	table.insert(out, ev)
+end
+
+-- Something else the player does ends a planted stance: a swing, a roll, another ability.
+function Abilities.unbrace(c: Caster, rules: Rules, now: number, reason: string): { Event }
+	local out: { Event } = {}
+	for _, s in table.clone(c.statuses) do
+		if s.stat == "brace_front" then
+			endStance(c, rules, s.ability, now, reason, out)
+		end
+	end
+	return out
 end
 
 -- Casting ----------------------------------------------------------------------------------------
@@ -475,11 +489,12 @@ function Abilities.interrupt(c: Caster, rules: Rules, now: number, reason: strin
 	return { newEvent(rules, "interrupted", cast.id, reason) }
 end
 
--- The caster was hit: call with Combat.resolveHit's result. Any damage breaks a long cast. A stagger
--- breaks every cast and stance, and is picked up here or in the next update.
+-- The caster was hit: call with Combat.resolveHit's result. Any damage breaks a long cast, but not a blow being
+-- wound up (kind "strike"), which goes through like a swing. A stagger breaks every cast and stance, and is picked up here or in the next update.
 function Abilities.tookHit(c: Caster, rules: Rules, result: Combat.HitResult, now: number): { Event }
 	local cast = c.cast
-	local long = cast ~= nil and rules.abilities[cast.id].cast_ms >= rules.p.hit_interrupt_cast_ms
+	local a = cast and rules.abilities[cast.id]
+	local long = a ~= nil and a.kind ~= "strike" and a.cast_ms >= rules.p.hit_interrupt_cast_ms
 	if long and result.damage > 0 then
 		return Abilities.interrupt(c, rules, now, "hit")
 	end
@@ -542,6 +557,8 @@ local function release(c: Caster, rules: Rules, cast: Cast, now: number, out: { 
 	end
 	if a.kind == "trap" then
 		placeTrap(c, rules, ev, now, out)
+	elseif a.kind == "strike" then
+		Combat.recover(c.fighter, rules.p.strike_recovery_ms, now)
 	end
 	table.insert(out, ev)
 end
@@ -653,6 +670,9 @@ function Abilities.attackStarted(
 		end
 	end
 	endStance(c, rules, "rog_unlit", now, "attacked", out)
+	for _, ev in Abilities.unbrace(c, rules, now, "attacked") do
+		table.insert(out, ev)
+	end
 	local armed = c.armedShot
 	if shot and armed then
 		if now < armed.until_ then
@@ -665,7 +685,7 @@ end
 
 -- Multiply an attack's weapon damage by this before Combat.resolveHit. Bonuses add up. For spells pass
 -- no swing: only the perks about the target count.
-function Abilities.damageMult(c: Caster, swing: Swing?, hit: Hit, now: number): number
+function Abilities.damageMult(c: Caster, swing: Swing?, hit: Hit): number
 	local pct = 0
 	if (hit.healthFrac or 1) < 0.3 then
 		pct += Abilities.perk(c, "damage_vs_low_health_pct")
@@ -684,14 +704,14 @@ function Abilities.damageMult(c: Caster, swing: Swing?, hit: Hit, now: number): 
 			pct += Abilities.perk(c, "headshot_damage_pct")
 		end
 		if swing.heavy then
-			pct += Abilities.stat(c, "heavy_damage_pct", now) + Abilities.perk(c, "heavy_attack_damage_pct")
+			pct += Abilities.perk(c, "heavy_attack_damage_pct")
 		end
 		pct += swing.stancePct
 	end
 	return 1 + pct / 100
 end
 
--- Multiply damage on its way to this player by this (Hold the Line, Last Stand).
+-- Multiply damage on its way to this player by this (Last Stand).
 function Abilities.takenMult(c: Caster, now: number): number
 	local mult = 1 + Abilities.stat(c, "damage_taken_pct", now) / 100
 	if c.fighter.health < c.fighter.maxHealth * 0.25 then
@@ -700,41 +720,12 @@ function Abilities.takenMult(c: Caster, now: number): number
 	return mult
 end
 
--- This player's attack hurt someone. Handles Bloodrush and Opportunist; returns the
--- heal it gave, already applied. After a kill also call Abilities.killed.
-function Abilities.hitLanded(c: Caster, swing: Swing, hit: Hit, now: number): { Effect }
+-- This player's attack hurt someone (Opportunist). After a kill also call Abilities.killed.
+function Abilities.hitLanded(c: Caster, hit: Hit)
 	local f = c.fighter
-	local out: { Effect } = {}
-	if f.dead then
-		return out
-	end
-	local healPct = if swing.shot then 0 else Abilities.stat(c, "hit_heal_pct", now)
-	if healPct > 0 then
-		local healed = math.min(f.maxHealth - f.health, f.maxHealth * healPct / 100)
-		f.health += healed
-		table.insert(out, {
-			ability = "war_bloodrush",
-			when = "cast",
-			target = "self",
-			kind = "heal",
-			stat = "health",
-			value = healed,
-			duration = 0,
-			radius = 0,
-		})
-	end
-	if hit.killed then
-		local extend = Abilities.stat(c, "kill_extend_s", now) * 1000
-		for _, s in c.statuses do
-			if s.ability == "war_bloodrush" and now < s.until_ then
-				s.until_ += extend
-			end
-		end
-	end
-	if hit.slowed or hit.staggered then
+	if not f.dead and (hit.slowed or hit.staggered) then
 		f.stamina = math.min(f.maxStamina, f.stamina + Abilities.perk(c, "focus_on_hit"))
 	end
-	return out
 end
 
 -- Vanish: a kill in darkness puts a Rogue straight back into Unlit, whatever its cooldown.
