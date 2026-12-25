@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
+local Inventory = require(Shared.Core.Inventory)
 local ItemIcon = require(script.Parent.ItemIcon)
 local Tooltip = require(script.Parent.Tooltip)
 local Screen = require(script.Parent.Screen)
@@ -75,6 +76,10 @@ local function describe(it: any, action: string?): string
 	if t.armor_phys > 0 then
 		table.insert(bits, string.format("Armour %d", t.armor_phys))
 	end
+	if t.slot == "back" then
+		local w, h = Inventory.bagSize(Db.items, it)
+		table.insert(bits, string.format("Holds %d × %d", w, h))
+	end
 	table.insert(bits, string.format("%.1f kg", t.weight_kg * (it.quantity or 1)))
 	if t.classes[1] ~= "any" then
 		table.insert(bits, "Classes: " .. table.concat(t.classes, ", "))
@@ -98,7 +103,8 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 	frame.Name = "Inventory"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromOffset(3 * SLOT + 40 + 6 * CELL + 40, 6 * SLOT + 104 + BELT_ROW)
+	local HEIGHT = 6 * SLOT + 104 + BELT_ROW
+	frame.Size = UDim2.fromOffset(3 * SLOT + 64 + 7 * CELL, HEIGHT)
 	frame.BackgroundColor3 = PANEL
 	frame.BackgroundTransparency = 0.04
 	frame.BorderSizePixel = 0
@@ -230,6 +236,8 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 
 		clear(bagArea)
 		bagArea.Size = UDim2.fromOffset(snap.bagW * CELL, snap.bagH * CELL)
+		-- the window is as wide as the bag needs; Screen.fit shrinks it on small screens
+		frame.Size = UDim2.fromOffset(3 * SLOT + 64 + math.max(7, snap.bagW) * CELL, HEIGHT)
 		for y = 0, snap.bagH - 1 do
 			for x = 0, snap.bagW - 1 do
 				local cell = Instance.new("Frame")

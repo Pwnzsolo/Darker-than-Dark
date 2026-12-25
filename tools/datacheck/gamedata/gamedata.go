@@ -224,7 +224,7 @@ func (d *Data) Validate() []string {
 		}
 		carry[r["param"]] = true
 	}
-	for _, p := range []string{"free_carry_kg", "speed_loss_per_kg", "min_speed_mult", "pocket_w", "pocket_h"} {
+	for _, p := range []string{"free_carry_kg", "speed_loss_per_kg", "min_speed_mult", "pocket_w", "pocket_h", "bag_cols_per_rarity"} {
 		if !carry[p] {
 			bad("carry_rules: missing %s", p)
 		}
@@ -459,7 +459,7 @@ func pickWeighted(rng *rand.Rand, entries []Row) Row {
 // Stackables, valuables and currency don't roll rarity: they are always Common.
 func rollsRarity(t Row) bool {
 	switch t["slot"] {
-	case "loot", "utility", "back":
+	case "loot", "utility":
 		return false
 	}
 	return true

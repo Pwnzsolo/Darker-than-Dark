@@ -101,7 +101,11 @@ return function(T)
 	end)
 
 	T.test("belt: back to the bag only if there is room", function()
-		local inv = inventory(item("arm_leather_cap"), item("arm_leather_cap")) -- fills the 4x2 pockets
+		local inv = inventory()
+		inv.bag = Inventory.grid.new(4, 2) -- two caps fill it
+		for _ = 1, 2 do
+			T.ok(Inventory.addToBag(inv, item("arm_leather_cap")))
+		end
 		inv.belt[1] = item("use_antidote", 1)
 		T.eq((select(2, Belt.toBag(inv, 1))), "bag_full")
 		T.ok(inv.belt[1])

@@ -9,7 +9,10 @@ provisioner,item,use_lockpick,1,0,1,2,5
 provisioner,item,mat_linen,1,1,1,4,10
 provisioner,item,mat_herbs,1,1,1,3,8
 provisioner,item,mat_vial,1,1,1,3,6
+outfitter,item,bag_pouch,1,1,1,1,1
 outfitter,item,bag_satchel,1,1,1,1,1
+outfitter,item,bag_satchel,2,0,1,1,1
+outfitter,item,bag_pack,1,0,1,1,1
 outfitter,item,mat_leather,1,1,1,3,8
 outfitter,item,mat_iron,1,1,1,2,6
 outfitter,item_family,weapons,0,2,3,1,1

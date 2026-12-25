@@ -43,7 +43,8 @@ return function(T)
 	end)
 
 	T.test("grid: items take their footprint, rotate to fit, and refuse overlaps", function()
-		local inv = Inventory.new(db, class("warrior")) -- 4x2 pockets
+		local inv = Inventory.new(db, class("warrior"))
+		inv.bag = Inventory.grid.new(4, 2) -- small, so there is an edge to run into
 		T.ok(Inventory.addToBag(inv, item("wpn_arming_sword")), "1x3 sword rotates into a 4x2 grid")
 		T.eq(inv.bag.placed[("u" .. n)].rotated, true)
 		T.eq((Inventory.placeInBag(inv, item("val_saints_bone"), 1, 1, false)), false, "cell taken")
@@ -68,7 +69,7 @@ return function(T)
 
 	T.test("a full bag rejects items and leaves the remainder with the caller", function()
 		local inv = Inventory.new(db, class("warrior"))
-		for _ = 1, 8 do
+		for _ = 1, 35 do -- 7 across by 5 down
 			T.ok(Inventory.addToBag(inv, item("val_saints_bone")))
 		end
 		T.eq(Inventory.addToBag(inv, item("val_saints_bone")), false)
@@ -77,7 +78,7 @@ return function(T)
 	T.test("bags grow the grid; unequipping fails if contents don't fit in pockets", function()
 		local inv = Inventory.new(db, class("warrior"))
 		T.ok((Inventory.equip(inv, item("bag_pack"), "back")))
-		T.eq(inv.bag.w * inv.bag.h, 36)
+		T.eq(inv.bag.w * inv.bag.h, 54)
 		for _ = 1, 10 do
 			T.ok(Inventory.addToBag(inv, item("val_reliquary")) or true)
 		end
@@ -87,6 +88,23 @@ return function(T)
 		T.eq(got, nil)
 		T.ok(err ~= nil)
 		T.eq(#Inventory.bagItems(inv), count, "nothing lost on a refused swap")
+	end)
+
+	T.test("a rarer bag is wider; Worn and Common are the same size", function()
+		local function size(id: string, rarity: number): string
+			local w, h = Inventory.bagSize(db, { templateId = id, rarity = rarity })
+			return w .. "x" .. h
+		end
+		T.eq(size("bag_satchel", 0), "8x6")
+		T.eq(size("bag_satchel", 1), "8x6")
+		T.eq(size("bag_satchel", 3), "10x6")
+		T.eq(size("bag_frame", 5), "14x6")
+		T.eq(size("wpn_arming_sword", 1), "0x0")
+		local inv = Inventory.new(db, class("warrior"))
+		local fine = item("bag_pouch")
+		fine.rarity = 2
+		T.ok((Inventory.equip(inv, fine, "back")))
+		T.eq(inv.bag.w, 9)
 	end)
 
 	T.test("stats: plate armour, weight slows you, never below the floor", function()

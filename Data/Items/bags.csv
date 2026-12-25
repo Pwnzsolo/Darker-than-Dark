@@ -1,5 +1,5 @@
 id,cap_w,cap_h,buy,craft,notes
-bag_pouch,5,2,1,1,Barely better than pockets
-bag_satchel,6,3,1,1,Small bag; replaces pockets
-bag_pack,6,6,0,1,Large bag; replaces pockets
-bag_frame,8,7,0,1,Heavy (3 kg) and takes 12 stash cells; the most room there is
+bag_pouch,8,5,1,1,One column more than pockets
+bag_satchel,8,6,1,1,Small bag; replaces pockets
+bag_pack,9,6,1,1,Large bag; replaces pockets
+bag_frame,10,6,0,1,Heavy (3 kg) and takes 12 stash cells; the most room there is

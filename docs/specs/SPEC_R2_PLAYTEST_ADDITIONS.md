@@ -70,7 +70,7 @@ in SPEC_CLASSES.
 - **Keyring.** Keys (chest keys, door keys, the key to a lower level) go on the keyring, not in the
   bag grid, so they don't use space. A locked chest, door or descent uses the right key from the
   keyring automatically when you interact. Keys on the keyring drop on death.
-- **Bags.** Bags expand the raid inventory (`bags.csv`: satchel 6x3, pack 6x6, more to come). They
+- **Bags.** Bags expand the raid inventory (`bags.csv`) from 7x5 to at most 14x6; a rarer bag is wider (D-039). They
   can be found in the dungeon, crafted in town, or bought from a merchant. Only one bag is worn.
 
 ## 6. Town Square (D-033)

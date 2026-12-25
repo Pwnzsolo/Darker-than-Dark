@@ -275,6 +275,18 @@ function Inventory.bagItems(inv: Inventory): { Item }
 	return out
 end
 
+-- How many columns and rows a bag item holds: better rarities are wider.
+function Inventory.bagSize(
+	db: Db,
+	item: { templateId: string, rarity: number, [string]: any }
+): (number, number)
+	local b = db.bags[item.templateId]
+	if not b then
+		return 0, 0
+	end
+	return b.cap_w + math.max(0, item.rarity - 1) * db.carry.bag_cols_per_rarity, b.cap_h
+end
+
 -- Repack every bag item into a new grid; fails (changing nothing) if they don't all fit.
 local function rebag(inv: Inventory, w: number, h: number): boolean
 	local g = newGrid(w, h)
@@ -309,8 +321,8 @@ function Inventory.equip(inv: Inventory, item: Item, slot: string): (boolean, st
 		return false, "class cannot use", nil
 	end
 	if slot == "back" then
-		local b = inv.db.bags[item.templateId]
-		if not b or not rebag(inv, b.cap_w, b.cap_h) then
+		local w, h = Inventory.bagSize(inv.db, item)
+		if w == 0 or not rebag(inv, w, h) then
 			return false, "bag contents do not fit", nil
 		end
 	end

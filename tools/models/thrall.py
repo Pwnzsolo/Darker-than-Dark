@@ -75,12 +75,12 @@ c.cut(limb(tuple(V(*B.wr) + V(0, 0.05, 0.12)), tuple(V(*B.wr) + V(0.02, -0.15, -
 c.cut(ball((-1.12, 0.2, 3.62), (0.16, 0.14, 0.2)), 0.04)  # elbow worn through
 
 
-def tails(p):
+def tails(p):  # one short skirt on the hips: long split tails looked like a second pair of legs when it walked
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     t = np.clip((3.4 - z) / 1.9, 0, 1)
     yy = 0.36 + 0.3 * t - 0.5 * (np.abs(x) / 0.7) ** 2 * 0.5 + 0.04 * np.sin(x * 15) * t
-    hem = 1.5 + np.abs(x) * 0.55 + (noise(p, (7, 7, 1)) - 0.5) * 0.5
-    return np.maximum.reduce([np.abs(y - yy) - 0.05, np.abs(x) - 0.56, z - 3.5, (hem - z) * 0.8, 0.05 * t - np.abs(x)])
+    hem = 2.25 + np.abs(x) * 0.35 + (noise(p, (7, 7, 1)) - 0.5) * 0.3
+    return np.maximum.reduce([np.abs(y - yy) - 0.05, np.abs(x) - 0.56, z - 3.5, (hem - z) * 0.8])
 
 
 c.add((tails, V(-0.8, -0.2, 1.2), V(0.8, 0.9, 3.6)), 0.05)
@@ -114,4 +114,4 @@ for zz in (3.3, 3.6, 3.9):
     s_, n_ = b.snap((0.4, -0.7, zz + 0.1))
     u.add(ball(s_ + n_ * 0.13, 0.05), 0.001, None, True)
 u.mesh("Gold", None, 0.35, 1.0)
-RIG = B.rig(head=(0, -0.4, 5.75), tris=9500, face=-0.5, only=dict(Hair=("Head",), Eyes=("Head",), Tie=("UpperTorso",), Gloves=("Hand",), Shoes=("Foot",), Vest=("UpperTorso", "LowerTorso"), Gold=("UpperTorso",)))
+RIG = B.rig(head=(0, -0.4, 5.75), tris=9500, face=-0.5, only=dict(Hair=("Head",), Eyes=("Head",), Tie=("UpperTorso",), Gloves=("Hand",), Shoes=("Foot",), Vest=("UpperTorso", "LowerTorso"), Coat=("UpperTorso", "LowerTorso", "UpperArm", "LowerArm"), Gold=("UpperTorso",)))

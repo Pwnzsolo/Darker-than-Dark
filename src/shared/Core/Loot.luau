@@ -62,9 +62,9 @@ local function pickWeighted(rng: any, entries: { any }): any
 	return entries[#entries]
 end
 
--- Stackables, valuables and currency don't roll rarity: always Common.
+-- Stackables, valuables and currency don't roll rarity: always Common. A bag's rarity makes it bigger.
 local function rollsRarity(t: any): boolean
-	return t.slot ~= "loot" and t.slot ~= "utility" and t.slot ~= "back"
+	return t.slot ~= "loot" and t.slot ~= "utility"
 end
 Loot.rollsRarity = rollsRarity
 

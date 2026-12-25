@@ -73,7 +73,9 @@ creatures. What changes for you:
   floor 2 as its own PR before floor 3.
 - **Floor 3 models are in the repo too:** `en_imp`, `en_demon_brute`, `en_stone_golem`, `en_geode` (the crystal
   creature: a walking geode whose mouth is full of crystals). Use those ids.
-- **Order: K-30 (section 6.8), K-27, K-26, K-24, K-29, K-28.**
+- **Changed 2026-12-25: the Lead has taken K-30 and K-27**, because no `cl/*` branch had arrived and Michael is
+  waiting for the stairs. If you have started either, push what you have to a draft PR at once and stop.
+- **Your order now: K-26, K-24, K-29, K-28.** (Was: K-30, K-27 first.)
 - **K-25 is on hold.** Michael will rework how abilities feel; don't start it until this file says so. If you
   already have a branch, push it as a draft and stop.
 - K-27: exactly three layers, one per row of `src/shared/Floors.luau`; each layer uses its own enemy list.
@@ -464,7 +466,7 @@ Kit": a weapon, light armour, a torch, bandages, and arrows for Rangers), replac
 in `Config.Kit` (the Lead will switch to it). Make sure every class can fight from level 1. Tests
 that every class's kit is valid for that class and every family it can wield has attacks.
 
-### K-27 · More than one layer (`Core/Layout.luau`)
+### K-27 · (Lead) More than one layer (`Core/Layout.luau`)
 
 Raids have layers (SPEC_RAID_AND_EXTRACTION): extend the layout generator to make 2 or 3 layers in
 one call, linked by descents (stairs down) and by Rope Climbs going up, with the Lift on layer 1
@@ -493,7 +495,7 @@ lag (use generous margins and the LagComp numbers). Tests including laggy but ho
 
 ### 6.8 New direction (2026-12-24, v2.0)
 
-### K-30 · Monsters for floors 2 and 3 (`enemies.csv`, `attacks.csv`, `layout_packs.csv`, `Core/` brains)
+### K-30 · (Lead) Monsters for floors 2 and 3 (`enemies.csv`, `attacks.csv`, `layout_packs.csv`, `Core/` brains)
 
 Floor 1 is done and is the example: see `en_thrall`, `en_werewolf` and `en_vampire` in the three CSVs. The Lead
 builds the models and wires the brains; you do rules, numbers and tests.

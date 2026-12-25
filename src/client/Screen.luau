@@ -34,14 +34,16 @@ end
 function Screen.fit(window: Frame, margin: number)
 	local scale = Instance.new("UIScale")
 	scale.Parent = window
-	Screen.watch(function()
+	local function layout()
 		local s = Screen.size()
 		scale.Scale = math.clamp(
 			math.min((s.X - margin * 2) / window.Size.X.Offset, (s.Y - margin * 2) / window.Size.Y.Offset),
 			0.3,
 			1
 		)
-	end)
+	end
+	Screen.watch(layout)
+	window:GetPropertyChangedSignal("Size"):Connect(layout)
 end
 
 return Screen
