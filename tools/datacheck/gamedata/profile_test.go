@@ -20,3 +20,18 @@ func TestProfileRulesValidatorCatchesBadData(t *testing.T) {
 		}
 	}
 }
+
+func TestLockOutlivesAMissedAutosave(t *testing.T) {
+	d, err := Load("../../../Data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range d.ProfileRules.Rows {
+		if r["param"] == "lock_stale_s" {
+			r["value"] = "100"
+		}
+	}
+	if got := strings.Join(d.Validate(), "\n"); !strings.Contains(got, "missed autosave") {
+		t.Errorf("a short lock_stale_s passed: %q", got)
+	}
+}

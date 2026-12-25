@@ -11,7 +11,7 @@ Previous Unreal architecture: `archive/unreal-docs/TECHNICAL_ARCHITECTURE.md`.
 | Source of truth | This Git repo. **Rojo** syncs `src/` into Studio; Studio is never the only copy of code |
 | Tool versions | `rokit.toml`: Rojo, Lune, StyLua, Selene |
 | Game data | `Data/*.csv` → `tools/datacheck` validates and generates `src/shared/Data/Generated/*.luau` (never edited by hand) |
-| Player data | ProfileStore (session-locked DataStores), added in R2 |
+| Player data | DataStores through our own `Core/Saves`: one server at a time holds a player's save (D-046, SPEC_ITEM_LEDGER §7) |
 | Movement & physics | Server Authority (`Workspace.AuthorityMode = Server`, prediction + rollback), Input Action System, StreamingEnabled |
 | Combat | Server-decided inside `RunService:BindToSimulation`; predicted state in attributes, not Luau locals |
 | Matchmaking | MemoryStore queues in the Lanternhold place → `TeleportService:ReserveServer` raid servers (R2) |
@@ -44,7 +44,7 @@ tools/datacheck/     Go: CSV validation, loot simulation, Luau generation
 ## 4. Authority rules (unchanged from the Unreal plan)
 1. Clients send intent (input actions, "use", "loot this"), never results.
 2. The server decides damage, inventory, containers, extraction and death.
-3. Persistent items have unique ids; profiles are session-locked; item moves between profiles save the giver first (lose, never duplicate). See `src/shared/Core/RaidLedger.luau` and its 10,000-raid fuzz test.
+3. Persistent items have unique ids; profiles are session-locked; an item that changes hands in a raid is claimed in that raid's record before the new owner is saved (lose, never duplicate). See `src/shared/Core/Saves.luau` and `RaidClaims.luau`.
 4. Monetization never touches gameplay state (D-010 rule).
 
 ## 5. Known platform limits and how we handle them
@@ -53,7 +53,7 @@ tools/datacheck/     Go: CSV validation, loot simulation, Luau generation
 | No per-player replication filter: every client receives every character it streams in, so ESP cheats can see hidden players | R1 research spike: server-managed proxy characters sent only to observers with line of sight. Fallback: streaming radius, server-gated audio, reporting |
 | Server Authority: PvP contact always mispredicts; 8 animation tracks per Animator; RemoteEvents have ~40–50 ms ordering variance vs property updates | Combat decided on the server inside the simulation; hits confirmed by server state, not remote ordering |
 | Shared, limited server CPU | 18 players, ~40 active AI with sleep beyond 60 studs-equivalent range, profiling in R2 |
-| DataStore and MemoryStore quotas scale with players | Save on extraction and periodic autosave only; queues sharded if needed |
+| DataStore and MemoryStore quotas scale with players | Save on entering, leaving or dying in a raid, and once a minute; queues sharded if needed |
 | Assets uploaded by a personal account may not work after moving the game to a group | No uploads until the KnightShyft Studios group exists (D-023) |
 
 ## 6. Units

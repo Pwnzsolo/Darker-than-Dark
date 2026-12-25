@@ -36,6 +36,7 @@ local SPECS = {
 	"Door",
 	"TownModel",
 	"Carry",
+	"Saves",
 	"Contracts",
 	"LagComp",
 	"Projectile",

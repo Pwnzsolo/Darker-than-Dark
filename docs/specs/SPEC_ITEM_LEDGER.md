@@ -83,13 +83,47 @@ Items carried out of the raid that originally belonged to **another** player (lo
 ## 6. Saved profile (Roblox, `Core/Profile.luau`)
 - **Contents:** items, stash places, overflow, gold, level and XP per class, the last class and one loadout per class, lineage and looks, today's purchases and contracts, owned cosmetics, and settings with their keybinds. Limits are in `Data/Profile/rules.csv`.
 - **Stash:** a grid with the same rules as the raid bag. Items in a raid keep their place, so they always fit when a crashed raid gives them back. Loot that doesn't fit goes to the overflow, which must be empty before the next raid.
-- **After a raid:** the server turns each ledger call into one result per player with `Profile.raidResult`, and applies it to the saved profile with `Profile.applyRaidResult`. Save givers first and stop at the first refusal.
+- **After a raid:** `Core/Carry` works out one result per player and applies it with `Profile.applyRaidResult`. How it is saved is in §7. (`RaidLedger.extract` and its giver-first order are kept with their tests, but the game doesn't use them: D-046.)
 - **No duplication:** items are gained only while the profile is still in that raid, and lost only while still marked for it. A repeated or late result is refused or changes nothing.
 - **One raid at a time:** an item left behind stays marked for its raid until that raid closes or crashes. `RaidLedger.escrow` refuses it for another raid (`item_in_raid`) and marks nothing, because someone may still loot it. The rest of the player's gear can be queued.
-- **Stacks:** splitting a stack (part of it onto the belt) gives the new part its own id and the same owner. When units go from one player's stack to another's, that player is saved first, as with whole items, so a crash can lose units but never copy them.
+- **Stacks:** splitting a stack (part of it onto the belt) gives the new part its own id and the same owner. When units go from one player's stack to another's, they are claimed as whole items are (§7), so a crash can lose units but never copy them.
 - **Loadouts** (version 3) point at stash items by id: what is worn, on the belt and on the keyring, plus abilities, talents and the ultimate. Belt and keyring contents stay in the stash. `HubModel.save` writes them and `HubModel.open` restores them, leaving out items that are gone or in a raid and picks the level doesn't allow. Since a loadout only points at items, a stale one can never copy or bring back anything.
 - **Versions:** when the shape changes, raise `Profile.VERSION`, add a migration step, and add a saved example of the old version to the tests.
 
-## 7. Open questions
+## 7. Saving (D-046: `Core/Saves`, `SaveRecord`, `RaidClaims`, `Services/SaveService`)
+Two DataStores. Every change is one `UpdateAsync`, and running it twice does no harm.
+
+| Store, key | Holds |
+|---|---|
+| `Players`, `player_<userId>` | `format`, `profile` (§6), `aside` (what this version can't use), `lock` (which visit has it, and when it last saved), `last`, `savedAt` |
+| `Raids`, `raid_<raidId>` | Only when needed. `left`: units that may still go back to the owner. `back`: given back to the owner. Removed once everyone is settled |
+
+| Moment | What happens |
+|---|---|
+| Join | Take the lock, migrate, take back what a dead raid still has, `Profile.repair`. While another server has the lock: wait. Silent for `lock_stale_s` (150 s): take over |
+| In the village | Saved every `autosave_s` (60 s), which also renews the lock |
+| Into a raid | Save with the items marked, and wait for it. No save, no raid |
+| Death, extraction | Save at once |
+| Carrying out another player's item | Claim it in the raid's record first, unless the owner's save shows it gone. Four tries; without an answer it is lost |
+| Leaving mid-raid | As death, after `leave_wait_s` (5 s) to see if the server itself is closing |
+| Server closes | Everyone in a raid gets their own things back; all are saved and let go within 27 s (Roblox allows 30) |
+| Crash | Nothing to do: the save still has the marks, so the next join gives things back |
+| Lock lost | The old server can't write any more and sends the player away |
+
+**Separate raid servers later:** save with the marks, let go, teleport; the raid server calls `Saves.open` with its raid id and the marks stay. A player who never arrives gets everything back in the village. Still to build: the teleport itself, and packing the inventory from a marked profile on the other side.
+
+**Tests** (`tests/specs/Saves.spec`, on `tests/FakeStore`): each row above, and 600 random stories with three players on two servers, crashes, closing servers, servers cut off, and requests that fail or arrive without an answer.
+
+## 8. To check once the game is published
+These can't be tried on an unpublished place. Use a private test with two accounts.
+1. Play, leave, come back: level, talents, gold, stash, worn gear and keys are there. Look at the server log for "progress is saved".
+2. Leave during a raid: the gear is gone. Do the same as the last player on the server.
+3. **Shut the servers down from the dashboard during a raid:** everyone gets their own gear back. This is the one we can't be sure of: it depends on Roblox telling the server why it closes within 5 s of the players leaving.
+4. One player drops a sword, the other walks out with it, then shut down: only the second has it.
+5. Join from a second device while playing: the first is disconnected and the newest progress is loaded.
+6. Watch the DataStore dashboard for errors and request use during a full raid.
+7. Players can ask Roblox to have their data erased. Saves carry the user id so Roblox can tell us which key; the owner of the game has to act on those messages.
+
+## 9. Open questions
 - Trading between players at the Lanternhold: direct trade with both-confirm window is planned; it uses the same move + idempotency path.
 - Item ID minting inside raids vs requesting ranges from backend: pre-registration chosen for M2; revisit if allocation latency hurts.

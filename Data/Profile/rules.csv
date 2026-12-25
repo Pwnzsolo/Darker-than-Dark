@@ -4,3 +4,6 @@ stash_h,10,cells,Stash grid height
 max_level,15,level,Class level cap (SPEC_CLASSES section 6)
 max_gold,1000000000,gold,Sanity limit; more than this means a bug or an exploit
 max_settings,64,entries,Most saved settings
+autosave_s,60,s,"How often each player's progress is saved, and how often a server shows it is still alive"
+lock_stale_s,150,s,A save held by a server that has been silent this long may be opened by another one
+leave_wait_s,5,s,After someone leaves mid-raid: how long to wait for news that the whole server is closing
