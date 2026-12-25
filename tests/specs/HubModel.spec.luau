@@ -20,19 +20,26 @@ local profileDb = Profile.db(
 local rules = Abilities.rules(
 	require(G .. "Classes/Abilities"),
 	require(G .. "Classes/Effects"),
-	require(G .. "Classes/Perks"),
+	require(G .. "Classes/Talents"),
+	require(G .. "Classes/TalentEffects"),
 	require(G .. "Classes/ClassRules"),
 	Combat.rules(require(G .. "Combat/CombatRules"), require(G .. "Combat/Attacks"))
 )
 local progressionDb = Progression.db(
 	require(G .. "Classes/XpRules"),
 	require(G .. "Classes/XpCurve"),
-	require(G .. "Classes/Unlocks"),
 	classRows,
 	require(G .. "Enemies/Enemies"),
 	rules
 )
-local db = Hub.db(profileDb, progressionDb, classRows, rarityRows, require(G .. "Items/Affixes"))
+local db = Hub.db(
+	profileDb,
+	progressionDb,
+	classRows,
+	rarityRows,
+	require(G .. "Items/Affixes"),
+	require(G .. "Town/TownRules")
+)
 
 local nextUid = 0
 local function item(templateId: string, rarity: number?, quantity: number?): any
@@ -86,7 +93,7 @@ return function(T)
 			T.eq((select(2, Hub.canQueue(hub, db))), nil)
 			local mine = hub.loadouts[class.id]
 			T.eq(#mine.abilities, class.ability_slots)
-			T.eq(#mine.perks, class.perk_slots)
+			T.eq(#mine.talents, 0)
 			T.ok(mine.ultimate)
 		end
 		T.eq(#Hub.raidItems(hub), 0)
@@ -151,7 +158,7 @@ return function(T)
 	T.test("each class keeps its own gear and picks", function()
 		local sword = item("wpn_arming_sword")
 		local hub = ok(Hub.equip(Hub.open(owning({ sword }), db), sword.uid, nil, db))
-		hub = ok(Hub.pick(hub, { "war_cleave" }, {}, "war_groundbreaker", db))
+		hub = ok(Hub.pick(hub, { "war_cleave" }, "war_groundbreaker", db))
 		hub = ok(Hub.pickClass(hub, "mage"))
 		T.eq(#Hub.raidItems(hub), 0)
 		hub = ok(Hub.pickClass(hub, "warrior"))
@@ -163,14 +170,84 @@ return function(T)
 	T.test("picks follow Progression.validLoadout and the class's level", function()
 		local p = Profile.new(1, profileDb)
 		local hub = Hub.open(p, db)
-		T.eq((select(2, Hub.pick(hub, { "war_war_cry" }, {}, nil, db))), "locked war_war_cry")
-		T.eq((select(2, Hub.pick(hub, { "mag_ward" }, {}, nil, db))), "mag_ward belongs to another class")
+		T.eq((select(2, Hub.pick(hub, { "war_war_cry" }, nil, db))), "locked war_war_cry")
+		T.eq((select(2, Hub.pick(hub, { "mag_ward" }, nil, db))), "mag_ward belongs to another class")
 		p.classes.warrior.level = 5
+		p.classes.warrior.learned = { "war_war_cry" }
 		hub = Hub.withProfile(hub, p, db)
 		local mine = { "war_war_cry" }
-		hub = ok(Hub.pick(hub, mine, {}, nil, db))
+		hub = ok(Hub.pick(hub, mine, nil, db))
 		table.insert(mine, "war_brace")
 		T.eq(#hub.loadouts.warrior.abilities, 1, "the caller's list is not shared")
+	end)
+
+	T.test("a chosen ability is there for good, can go on the bar, and only at the right level", function()
+		local p = Profile.new(1, profileDb)
+		local hub = Hub.open(p, db)
+		T.eq((select(2, Hub.learn(hub, "war_hook", db))), "no_choice_left")
+		p.classes.warrior.level = 3
+		hub = Hub.open(p, db)
+		T.eq(Hub.build(hub, db).choices, 1)
+		local after = ok(Hub.learn(hub, "war_hook", db))
+		T.eq(#p.classes.warrior.learned, 0, "the original is left alone")
+		T.eq((select(2, Hub.learn(after, "war_leap", db))), "no_choice_left")
+		after = ok(Hub.pick(after, { "war_hook", "war_cleave" }, "war_groundbreaker", db))
+		assert(Profile.validate(Hub.save(after), profileDb))
+		local back = Hub.open(Hub.save(after), db)
+		T.eq(back.loadouts.warrior.abilities[1], "war_hook")
+		T.eq(Hub.build(back, db).choices, 0)
+		T.eq(#back.profile.classes.mage.learned, 0, "other classes choose for themselves")
+	end)
+
+	T.test("talents: points are free to spend, and taking one back costs gold from the stash", function()
+		local p = Profile.new(1, profileDb)
+		p.classes.warrior.level, p.gold = 4, 30
+		local hub = Hub.open(p, db)
+		local each = db.talentGold * 4
+		T.eq(each, 12)
+		hub = ok(Hub.setTalents(hub, { "war_blood_rush", "war_cleave_reap", "war_heavy_hands" }, 0, db))
+		T.eq(hub.profile.gold, 30, "new points are free")
+		T.eq((select(2, Hub.setTalents(hub, { "war_blood_rush" }, 0, db))), "price_changed")
+		T.eq((select(2, Hub.setTalents(hub, {}, 3 * each, db))), "not_enough_gold")
+		local swapped =
+			ok(Hub.setTalents(hub, { "war_blood_rush", "war_cleave_whirl", "war_heavy_hands" }, each, db))
+		T.eq(swapped.profile.gold, 30 - each, "one taken back, one put in")
+		T.eq(hub.profile.gold, 30, "the original is left alone")
+		T.eq((select(2, Hub.setTalents(hub, { "war_hook_long" }, 0, db))), "locked war_hook_long")
+		local build = Hub.build(swapped, db)
+		T.eq(build.points, 4)
+		T.eq(build.talentGold, each)
+		local back = Hub.open(Hub.save(swapped), db)
+		T.eq(dump(back.loadouts.warrior.talents), dump(swapped.loadouts.warrior.talents))
+	end)
+
+	T.test("nothing about a build can change during a raid", function()
+		local p = Profile.new(1, profileDb)
+		p.classes.warrior.level = 6
+		local hub = Hub.open(p, db)
+		hub.profile = table.clone(hub.profile)
+		hub.profile.activeRaid = "r1"
+		T.eq((select(2, Hub.learn(hub, "war_hook", db))), "in_raid")
+		T.eq((select(2, Hub.pick(hub, { "war_cleave" }, nil, db))), "in_raid")
+		T.eq((select(2, Hub.setTalents(hub, { "war_blood_rush" }, 0, db))), "in_raid")
+	end)
+
+	T.test("the build window lists the class's 10 abilities with 2 talents each, and 6 passives", function()
+		local hub = Hub.open(Profile.new(1, profileDb), db)
+		for _, class in classRows do
+			hub = ok(Hub.pickClass(hub, class.id))
+			local b = Hub.build(hub, db)
+			T.eq(#b.abilities, 10)
+			T.eq(#b.passives, 6)
+			T.eq(b.nextChoice, 3)
+			T.eq(b.points, 1)
+			for i, a in b.abilities do
+				T.eq(#a.talents, 2, a.id)
+				T.eq(a.ultimate, i > 8, a.id)
+				T.eq(a.slot, if i <= 4 then i elseif i == 9 then 5 else nil, a.id)
+				T.eq(a.known, a.slot ~= nil, a.id)
+			end
+		end
 	end)
 
 	T.test("queueing waits for the overflow, and for a raid the player is already in", function()
@@ -222,7 +299,7 @@ return function(T)
 			item("use_door_key")
 		local hub = Hub.open(owning({ sword, bow, potion, key }), db)
 		hub = ok(Hub.equip(hub, sword.uid, nil, db))
-		hub = ok(Hub.pick(hub, { "war_cleave" }, {}, nil, db))
+		hub = ok(Hub.pick(hub, { "war_cleave" }, nil, db))
 		hub = ok(Hub.pickClass(hub, "ranger"))
 		hub = ok(Hub.equip(hub, bow.uid, nil, db))
 		hub = ok(Hub.toBelt(hub, potion.uid, 4, "x", db))
@@ -273,7 +350,7 @@ return function(T)
 				belt = { ["1"] = stack.uid, ["2"] = sword.uid },
 				keys = { key.uid, key.uid, sword.uid, "gone" },
 				abilities = { "war_war_cry", "war_cleave", "gone" },
-				perks = { "gone" },
+				talents = { "gone", "war_blood_rush", "war_hook_long", "war_heavy_hands" },
 				ultimate = "gone",
 			},
 		}
@@ -286,7 +363,7 @@ return function(T)
 		T.eq(dump(mine.keys), dump({ key.uid }))
 		T.eq(#mine.abilities, 3, "as many as were picked")
 		T.eq(mine.abilities[1], "war_cleave", "the allowed one stays")
-		T.eq(#mine.perks, 1)
+		T.eq(dump(mine.talents), dump({ "war_blood_rush" }), "one point, and only for what it has")
 		T.eq(mine.ultimate, first.ultimate)
 		T.ok(Hub.canQueue(hub, db))
 	end)
@@ -351,8 +428,8 @@ return function(T)
 		local sword, cap = item("wpn_arming_sword", 3), item("arm_leather_cap")
 		local p = leaveBehind(owning({ sword, cap }), { cap.uid })
 		p.gold = 42
-		p.classes.warrior = { level = 3, xp = 175 }
-		p.classes.rogue = { level = 15, xp = 0 }
+		p.classes.warrior = { level = 3, xp = 175, learned = {} }
+		p.classes.rogue = { level = 15, xp = 0, learned = {} }
 		p.classes.ranger = nil -- added to the game after this profile was saved
 		local hub = ok(Hub.equip(Hub.open(p, db), sword.uid, nil, db))
 		hub = ok(Hub.move(hub, sword.uid, 4, 2, true, db))
@@ -380,15 +457,6 @@ return function(T)
 				T.eq(c.level, 1)
 			end
 		end
-		T.eq(#v.abilities, 6)
-		T.eq(#v.perks, 8)
-		T.eq(#v.ultimates, 2)
-		T.eq(v.ultimates[1].picked, true)
-		T.eq(v.ultimates[2].unlocked, false)
-		T.eq(v.perks[5].id, "war_unbreakable")
-		T.eq(v.perks[5].unlocked, true)
-		T.eq(v.perks[6].unlocked, false)
-		T.eq(v.perks[6].level, 7)
 		T.eq(v.ready, true)
 		T.eq(v.blocked, nil)
 	end)
@@ -423,7 +491,7 @@ return function(T)
 		for id in rules.abilities do
 			table.insert(picks, id)
 		end
-		for id in rules.perks do
+		for id in rules.talents do
 			table.insert(picks, id)
 		end
 		table.sort(picks)
@@ -489,9 +557,16 @@ return function(T)
 				return "class", Hub.pickClass(hub, any(classes))
 			elseif roll <= 97 then
 				local c = hub.classId
+				local what = rng:int(1, 6)
+				if what <= 2 then
+					return "learn",
+						Hub.learn(hub, some(hub.classId, rules.abilities, 12)[1] or "nonsense", db)
+				elseif what <= 4 then
+					local talents = some(c, rules.talents, 8)
+					return "talents", Hub.setTalents(hub, talents, Hub.talentCost(hub, talents, db), db)
+				end
 				local ultimate = some(c, rules.abilities, 1)[1]
-				return "pick",
-					Hub.pick(hub, some(c, rules.abilities, 12), some(c, rules.perks, 12), ultimate, db)
+				return "pick", Hub.pick(hub, some(c, rules.abilities, 12), ultimate, db)
 			end
 			-- Something happens outside the hub: loot, losses, items stuck in a raid or freed, a level.
 			local p = table.clone(hub.profile)
@@ -514,7 +589,8 @@ return function(T)
 			end
 			p = owning({}, p) -- settle again
 			p.classes = table.clone(p.classes)
-			p.classes[hub.classId] = { level = rng:int(1, 15), xp = 0 }
+			p.gold = math.min(p.gold + 20, 500)
+			p.classes[hub.classId] = { level = rng:int(1, 15), xp = 0, learned = {} }
 			return "profile", Hub.withProfile(hub, p, db), nil
 		end
 
@@ -535,9 +611,17 @@ return function(T)
 			local valid, why = Profile.validate(hub.profile, profileDb)
 			assert(valid, why)
 			for classId, l in hub.loadouts do
-				local level = hub.profile.classes[classId].level
+				local now = hub.profile.classes[classId]
 				assert(
-					Progression.validLoadout(classId, level, l.abilities, l.perks, l.ultimate, progressionDb)
+					Progression.validLoadout(
+						classId,
+						now.level,
+						now.learned,
+						l.abilities,
+						l.talents,
+						l.ultimate,
+						progressionDb
+					)
 				)
 				local seen = {}
 				for slot, u in l.equipped do
@@ -577,8 +661,10 @@ return function(T)
 				end
 			end
 		end
-		for _, name in { "move", "equip", "unequip", "class", "pick", "profile", "belt", "key" } do
-			assert((done[name] or 0) > 200, name .. " hardly ever worked")
+		for _, name in
+			{ "move", "equip", "unequip", "class", "pick", "learn", "talents", "profile", "belt", "key" }
+		do
+			assert((done[name] or 0) > 100, `{name} hardly ever worked: {done[name]}`)
 			assert(name == "profile" or (refused[name] or 0) > 200, name .. " was hardly ever refused")
 		end
 		print(string.format("      fuzz: ready to queue in %d of %d looks", ready, 2000))

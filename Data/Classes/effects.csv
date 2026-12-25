@@ -5,7 +5,7 @@ war_hold_the_line,,contact,enemy,control,knockback,2.5,0,1.2,Whoever strikes the
 war_hold_the_line,,contact,enemy,control,stagger,1,0.5,1.2,
 war_shield_charge,,hit,enemy,control,stagger,1,0.7,0,First enemy only
 war_shield_charge,,hit,enemy,control,knockback,3,0,0,Metres
-war_brace,,cast,door,world,barricade_hp,300,20,0,
+war_brace,,cast,door,world,bar_door,1,20,0,The nearest door within range
 war_war_cry,,cast,monsters,control,taunt,1,6,10,
 war_war_cry,,cast,allies,resource,stamina,20,0,10,Only allies whose resource is stamina
 war_cleave,,cast,enemies,damage,weapon_pct,110,0,3.4,Percent of the weapon's damage; arc in class_rules
@@ -21,9 +21,9 @@ war_standfast,,cast,monsters,control,taunt,1,5,8,
 war_groundbreaker,,cast,enemies,damage,physical,30,0,6,
 war_groundbreaker,,cast,enemies,control,knockback,4,0,6,Metres
 war_groundbreaker,,cast,enemies,control,knockdown,1,1.5,6,
-mag_chain_lightning,,hit,enemy,damage,lightning,34,0,0,
+mag_chain_lightning,,hit,enemy,damage,lightning,28,0,0,
 mag_chain_lightning,,hit,enemy,world,chain_targets,2,0,8,Further targets the bolt jumps to
-mag_chain_lightning,,hit,wet_or_metal,world,damage_mult,2,0,0,Wet targets or anyone in mail or plate
+mag_chain_lightning,,hit,plate,world,damage_mult,1.5,0,0,Anyone in plate
 mag_ward,ally,cast,ally,buff,absorb,60,8,0,
 mag_ward,dome,cast,point,world,projectile_dome,1,8,5,
 mag_false_dawn,,cast,point,world,light,1,15,20,Cannot be snuffed
@@ -46,8 +46,8 @@ mag_frost_lance,,hit,enemy,debuff,slow_pct,40,3,0,
 mag_winters_hold,,cast,enemies,control,root,1,1.5,8,
 mag_winters_hold,,zone,enemies,debuff,slow_pct,50,5,8,
 rog_unlit,,active,self,buff,unlit,1,0,0,Hidden only in darkness while moving slowly
-rog_caltrops,,trap,enemy,debuff,slow_pct,50,2,2,
-rog_caltrops,,trap,enemy,world,noise,15,0,0,Metres; as loud as a weapon hit
+rog_caltrops,,zone,enemies,debuff,slow_pct,50,30,2.5,
+rog_caltrops,,zone,enemies,world,noise,15,30,2.5,Metres; as loud as a weapon hit
 rog_decoy,,cast,point,world,decoy,1,3,0,Footsteps and a door creak
 rog_mirrorwalk,,cast,self,buff,unseen,1,3,0,Hidden even in light and at any speed; attacking ends it
 rog_mirrorwalk,,cast,self,world,decoy,3,6,0,Copies that run off
@@ -63,7 +63,7 @@ rog_smoke_vial,,zone,enemies,debuff,slow_pct,30,8,5,
 rog_nightfall,,cast,self,world,snuff,1,10,20,Carried lights too; they stay out for the duration
 rog_nightfall,,cast,self,buff,unseen,1,3,0,Attacking ends it
 rng_read_signs,,cast,self,world,tracks,60,10,30,Value is the oldest track shown in seconds
-rng_rope_arrow,,cast,surface,world,rope,1,90,0,
+rng_rope_arrow,,cast,self,world,to_aim,1,0,0,The dash goes to where the player aims
 rng_flare_arrow,,cast,point,world,light,1,20,15,
 rng_flare_arrow,,cast,point,world,reveal,1,20,15,
 rng_long_hunt,,cast,team,world,reveal_moving,1,10,35,Only enemies moving faster than a walk
@@ -105,3 +105,29 @@ cle_last_light,,cast,allies,heal,health,40,0,10,
 cle_great_bell,,cast,enemies,damage,holy,20,0,8,
 cle_great_bell,,cast,enemies,control,knockback,3,0,8,Metres
 cle_great_bell,,cast,enemies,control,stagger,1,1.5,8,
+war_hook,,hit,enemy,damage,physical,10,0,0,
+war_hook,,hit,enemy,control,pull,14,0,0,Metres at most; stops at arm's length
+war_hook,,hit,enemy,control,stagger,1,0.4,0,
+war_leap,,cast,self,world,to_aim,1,0,0,
+war_leap,,cast,self,world,leap,1.6,0,0,Metres up
+war_leap,,land,enemies,damage,physical,12,0,3,
+war_leap,,land,enemies,control,knockback,2.5,0,3,
+war_leap,,land,enemies,control,stagger,1,0.5,3,
+mag_blink,,cast,self,world,blink,1,0,0,So fast that nobody sees the way
+mag_undertow,,cast,enemies,control,pull,5,0,5,
+mag_undertow,,cast,enemies,control,stagger,1,0.4,5,
+rog_swap,,hit,enemy,damage,physical,8,0,0,
+rog_swap,,hit,enemy,control,swap,1,0,0,Bosses stay where they are
+rog_vault,,cast,self,world,vault,1.4,0,0,Metres past the enemy
+rog_vault,,cast,self,world,leap,1.4,0,0,
+rng_fan,,cast,self,world,fan,5,0,0,Arrows
+rng_fan,,hit,enemy,damage,weapon_pct,45,0,0,
+rng_fan,,hit,enemy,control,knockback,2,0,0,
+rng_powder,,echo,enemies,damage,fire,20,0,3.5,
+rng_powder,,echo,enemies,control,knockback,4,0,3.5,
+rng_powder,,echo,enemies,control,stagger,1,0.4,3.5,
+cle_intercede,ally,cast,ally,world,rush,12,0,0,Metres at most
+cle_intercede,self,cast,self,world,rush,5,0,0,Metres at most
+cle_intercede,,land,enemies,control,knockback,3,0,3,
+cle_intercede,,land,enemies,control,stagger,1,0.4,3,
+cle_light_wall,,cast,point,world,projectile_wall,1,6,3,The radius is half its width

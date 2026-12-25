@@ -14,4 +14,5 @@ return table.freeze({
 	table.freeze({ param = "raid_parties", value = 4, unit = "parties", notes = "Most parties in one raid: one for each corner of the map" }),
 	table.freeze({ param = "queue_wait_s", value = 25, unit = "s", notes = "A raid starts with the parties it has once the first one has waited this long" }),
 	table.freeze({ param = "wear_per_hit", value = 1, unit = "points", notes = "Durability a weapon loses with every blow that lands, and armour or a shield with every blow it takes" }),
+	table.freeze({ param = "talent_change_gold", value = 3, unit = "gold", notes = "Taking back one talent point costs this much for every level of the class; spending a new point is free" }),
 })

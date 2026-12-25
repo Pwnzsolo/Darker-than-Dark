@@ -4,8 +4,7 @@
 return table.freeze({
 	table.freeze({ param = "hit_interrupt_cast_ms", value = 500, unit = "ms", notes = "Casts at least this long are interrupted by any damaging hit; shorter ones only by a stagger. Burning never interrupts" }),
 	table.freeze({ param = "unlit_focus_per_s", value = 5, unit = "focus", notes = "Focus gained per second while hidden by Unlit" }),
-	table.freeze({ param = "max_traps", value = 1, unit = "traps", notes = "Traps one player can have placed at a time (Trap Expert adds one)" }),
-	table.freeze({ param = "max_paths", value = 2, unit = "paths", notes = "Most paths one loadout may mix (Mage: pick 2 of 3 per raid). Path 'any' doesn't count" }),
+	table.freeze({ param = "max_traps", value = 1, unit = "traps", notes = "Traps one player can have placed at a time (the talent Trap Expert adds one)" }),
 	table.freeze({ param = "ult_charge_per_s", value = 0.15, unit = "pct", notes = "Ultimate charge gained each second alive; time alone fills it in about 11 minutes" }),
 	table.freeze({ param = "ult_charge_per_damage_dealt", value = 0.15, unit = "pct", notes = "Ultimate charge per point of damage dealt to an enemy; a Hollowed gives about 9%" }),
 	table.freeze({ param = "ult_charge_per_damage_taken", value = 0.2, unit = "pct", notes = "Ultimate charge per point of health lost to an enemy" }),
@@ -26,4 +25,12 @@ return table.freeze({
 	table.freeze({ param = "wall_burn_every_s", value = 1, unit = "s", notes = "Flame Wall burns the same enemy at most this often" }),
 	table.freeze({ param = "lamp_light_m", value = 5, unit = "m", notes = "A lit lamp or flame within this and in view is too bright to hide in" }),
 	table.freeze({ param = "kindle_burst_reach_m", value = 3, unit = "m", notes = "How near Kindle has to be aimed to a light to burst it" }),
+	table.freeze({ param = "ability_every_levels", value = 3, unit = "levels", notes = "Levels between choices of a new ability; a class has 5 to choose from" }),
+	table.freeze({ param = "talent_points_per_level", value = 1, unit = "points", notes = "Talent points for every level, the first one included" }),
+	table.freeze({ param = "echo_delay_s", value = 1, unit = "s", notes = "From an ability going off to the second blow some talents add" }),
+	table.freeze({ param = "blink_ms_per_m", value = 12, unit = "ms", notes = "How long Blink takes for every metre" }),
+	table.freeze({ param = "fan_deg", value = 9, unit = "deg", notes = "Angle between the arrows of Split Shot" }),
+	table.freeze({ param = "talent_haste_s", value = 3, unit = "s", notes = "How long rolling through a blow makes you faster; a kill gives a second more" }),
+	table.freeze({ param = "low_shove_every_s", value = 60, unit = "s", notes = "Last Stand and its kin happen at most this often" }),
+	table.freeze({ param = "mercy_radius_m", value = 8, unit = "m", notes = "How near teammates have to be for Mercy" }),
 })

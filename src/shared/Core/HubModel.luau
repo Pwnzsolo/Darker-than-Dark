@@ -1,5 +1,5 @@
 --!strict
--- What the hub screen shows and does (K-9, K-10): stash, equipment, class, abilities, perks and readiness to
+-- What the hub screen shows and does (K-9, K-10): stash, equipment, class, abilities, talents and readiness to
 -- queue. Pure: no Roblox services. The UI draws HubModel.view and sends actions; the server runs the
 -- same actions on its own copy and is the one that counts.
 --
@@ -32,6 +32,7 @@ export type Db = {
 	classes: { any }, -- in the order the screen lists them
 	rarities: { [number]: any },
 	affixes: { [string]: any },
+	talentGold: number, -- what taking back one talent costs, for each level of the class
 }
 
 export type ItemView = {
@@ -63,14 +64,33 @@ export type ClassView = {
 	progress: number, -- 0 to 1; 1 at the cap
 }
 
-export type ChoiceView = { -- an ability, an ultimate or a perk
+-- What the build window shows for the current class (HubModel.build).
+export type TalentView = { id: string, name: string, description: string, taken: boolean }
+
+export type AbilityView = {
 	id: string,
 	name: string,
 	description: string,
-	path: string,
-	level: number, -- unlocks at
-	unlocked: boolean,
-	picked: boolean,
+	ultimate: boolean,
+	known: boolean, -- started with it or chose it
+	slot: number?, -- 1 to 4 on the bar, 5 for the ultimate
+	cost: number,
+	resource: string, -- "" for an ultimate
+	cooldown: number,
+	talents: { TalentView }, -- one of them can be taken, once the ability is known
+}
+
+export type BuildView = {
+	classId: string,
+	className: string,
+	level: number,
+	gold: number,
+	abilities: { AbilityView }, -- what the class starts with first, ultimates last
+	passives: { TalentView },
+	choices: number, -- new abilities to choose now
+	nextChoice: number?, -- the level that gives the next one
+	points: number, -- talent points, spent or not
+	talentGold: number, -- for each talent taken back
 }
 
 export type View = {
@@ -81,11 +101,6 @@ export type View = {
 	belt: { [number]: ItemView }, -- 1 to 5; empty slots are missing
 	keys: { ItemView }, -- on the keyring
 	classes: { ClassView },
-	abilities: { ChoiceView },
-	perks: { ChoiceView },
-	ultimates: { ChoiceView }, -- one can be picked
-	abilitySlots: number,
-	perkSlots: number,
 	ready: boolean,
 	blocked: string?, -- why not ready
 }
@@ -109,16 +124,28 @@ HubModel.SLOT_ORDER = {
 	"back",
 }
 
--- Build the lookups from Profile.db, Progression.db and the generated Classes, Rarities and Affixes tables.
+-- Build the lookups from Profile.db, Progression.db and the generated Classes, Rarities, Affixes and TownRules tables.
 function HubModel.db(
 	profile: Profile.Db,
 	progression: Progression.Db,
 	classRows: { any },
 	rarityRows: { any },
-	affixRows: { any }
+	affixRows: { any },
+	townRows: { any }
 ): Db
-	local db: Db =
-		{ profile = profile, progression = progression, classes = classRows, rarities = {}, affixes = {} }
+	local db: Db = {
+		profile = profile,
+		progression = progression,
+		classes = classRows,
+		rarities = {},
+		affixes = {},
+		talentGold = 0,
+	}
+	for _, r in townRows do
+		if r.param == "talent_change_gold" then
+			db.talentGold = r.value
+		end
+	end
 	for _, r in rarityRows do
 		db.rarities[r.rarity] = r
 	end
@@ -133,16 +160,21 @@ local function levelOf(profile: Profile.Profile, classId: string): number
 	return if c then c.level else 1
 end
 
+local function learnedBy(profile: Profile.Profile, classId: string): { string }
+	local c = profile.classes[classId]
+	return if c then c.learned else {}
+end
+
 -- What a new class starts with fills every slot (D-027), so it is also the default pick.
 local function starting(classId: string, db: Db): Loadout
-	local first = Progression.unlocked(classId, 1, db.progression)
+	local first = db.progression.starters[classId]
 	return {
 		equipped = {},
 		belt = {},
 		keys = {},
-		abilities = first.abilities,
-		perks = first.perks,
-		ultimate = first.ultimates[1],
+		abilities = table.clone(first.abilities),
+		talents = {},
+		ultimate = first.ultimate,
 	}
 end
 
@@ -263,17 +295,20 @@ local function restore(old: Loadout, classId: string, profile: Profile.Profile, 
 	end
 
 	local class = db.profile.classes[classId]
+	local learned = learnedBy(profile, classId)
+	local have = Progression.known(classId, learned, db.progression)
+	new.abilities = keepPicks(old.abilities, first.abilities, have.abilities, class.ability_slots)
+	new.ultimate = if old.ultimate == nil or table.find(have.ultimates, old.ultimate)
+		then old.ultimate
+		else first.ultimate
+	-- a talent that is gone or no longer fits gives its point back
 	local level = levelOf(profile, classId)
-	local have = Progression.unlocked(classId, level, db.progression)
-	local abilities = keepPicks(old.abilities, first.abilities, have.abilities, class.ability_slots)
-	local perks = keepPicks(old.perks, first.perks, have.perks, class.perk_slots)
-	local ultimate = old.ultimate
-	if ultimate and not table.find(have.ultimates, ultimate) then
-		ultimate = first.ultimate
-	end
-	-- Together they may still break a rule, such as too many paths. Then it stays with the starting picks.
-	if Progression.validLoadout(classId, level, abilities, perks, ultimate, db.progression) then
-		new.abilities, new.perks, new.ultimate = abilities, perks, ultimate
+	for _, id in old.talents do
+		local more = table.clone(new.talents)
+		table.insert(more, id)
+		if Progression.validLoadout(classId, level, learned, {}, more, nil, db.progression) then
+			new.talents = more
+		end
 	end
 	return new
 end
@@ -456,21 +491,78 @@ function HubModel.pickClass(hub: Hub, classId: string): (Hub?, string?)
 	return out, nil
 end
 
--- Pick abilities, perks and the ultimate for the current class. The reason comes from Progression.validLoadout.
-function HubModel.pick(
-	hub: Hub,
-	abilities: { string },
-	perks: { string },
-	ultimate: string?,
-	db: Db
-): (Hub?, string?)
-	local level = levelOf(hub.profile, hub.classId)
-	local ok, err = Progression.validLoadout(hub.classId, level, abilities, perks, ultimate, db.progression)
+-- Choose a new ability for the current class. It stays chosen for good.
+function HubModel.learn(hub: Hub, id: string, db: Db): (Hub?, string?)
+	if hub.profile.activeRaid ~= nil then
+		return nil, "in_raid"
+	end
+	local classId = hub.classId
+	local level, learned = levelOf(hub.profile, classId), learnedBy(hub.profile, classId)
+	local why = Progression.cannotLearn(classId, level, learned, id, db.progression)
+	if why then
+		return nil, why
+	end
+	local now = table.clone(hub.profile.classes[classId])
+	now.learned = table.clone(learned)
+	table.insert(now.learned, id)
+	local out = table.clone(hub)
+	out.profile = table.clone(hub.profile)
+	out.profile.classes = table.clone(hub.profile.classes)
+	out.profile.classes[classId] = now
+	return out, nil
+end
+
+-- Put abilities on the bar, in the order of the slots, and pick the ultimate. Free. The reason comes from
+-- Progression.validLoadout.
+function HubModel.pick(hub: Hub, abilities: { string }, ultimate: string?, db: Db): (Hub?, string?)
+	if hub.profile.activeRaid ~= nil then
+		return nil, "in_raid"
+	end
+	local level, learned = levelOf(hub.profile, hub.classId), learnedBy(hub.profile, hub.classId)
+	local ok, err =
+		Progression.validLoadout(hub.classId, level, learned, abilities, {}, ultimate, db.progression)
 	if not ok then
 		return nil, err
 	end
 	local out, mine = copy(hub)
-	mine.abilities, mine.perks, mine.ultimate = table.clone(abilities), table.clone(perks), ultimate
+	mine.abilities, mine.ultimate = table.clone(abilities), ultimate
+	return out, nil
+end
+
+-- What it costs in gold to go from the current talents to these. Only taking a point back costs something.
+function HubModel.talentCost(hub: Hub, talents: { string }, db: Db): number
+	local gone = 0
+	for _, id in hub.loadouts[hub.classId].talents do
+		if table.find(talents, id) == nil then
+			gone += 1
+		end
+	end
+	return gone * db.talentGold * levelOf(hub.profile, hub.classId)
+end
+
+-- Take exactly these talents for the current class and pay for the ones taken back. `expect` is the price the player saw.
+function HubModel.setTalents(hub: Hub, talents: { string }, expect: number, db: Db): (Hub?, string?)
+	if hub.profile.activeRaid ~= nil then
+		return nil, "in_raid"
+	end
+	local level, learned = levelOf(hub.profile, hub.classId), learnedBy(hub.profile, hub.classId)
+	local ok, err = Progression.validLoadout(hub.classId, level, learned, {}, talents, nil, db.progression)
+	if not ok then
+		return nil, err
+	end
+	local cost = HubModel.talentCost(hub, talents, db)
+	if cost ~= expect then
+		return nil, "price_changed"
+	end
+	local out, mine = copy(hub)
+	if cost > 0 then
+		local profile, problem = Profile.trade(hub.profile, db.profile, { gold = -cost })
+		if profile == nil then
+			return nil, problem
+		end
+		out.profile = profile
+	end
+	mine.talents = table.clone(talents)
 	return out, nil
 end
 
@@ -494,8 +586,9 @@ function HubModel.canQueue(hub: Hub, db: Db): (boolean, string?)
 	return Progression.validLoadout(
 		hub.classId,
 		level,
+		learnedBy(hub.profile, hub.classId),
 		mine.abilities,
-		mine.perks,
+		mine.talents,
 		mine.ultimate,
 		db.progression
 	)
@@ -619,33 +712,79 @@ local function itemView(hub: Hub, uid: string, rotated: boolean, db: Db): ItemVi
 	}
 end
 
--- Every ability, ultimate or perk of the class in the order it unlocks.
-local function choices(hub: Hub, slot: string, picked: { string }, db: Db): { ChoiceView }
-	local level = levelOf(hub.profile, hub.classId)
-	local rules = db.progression.rules
-	local out = {}
-	for _, u in db.progression.unlocks[hub.classId] do
-		local ability = rules.abilities[u.unlock]
-		local row = ability or rules.perks[u.unlock]
-		if (if ability then ability.slot else "perk") == slot then
-			table.insert(out, {
-				id = u.unlock,
-				name = row.name,
-				description = row.description,
-				path = row.path,
-				level = u.level,
-				unlocked = u.level <= level,
-				picked = table.find(picked, u.unlock) ~= nil,
-			})
+-- The current class's abilities and talents, for the build window.
+function HubModel.build(hub: Hub, db: Db): BuildView
+	local classId, mine = hub.classId, hub.loadouts[hub.classId]
+	local level, learned = levelOf(hub.profile, classId), learnedBy(hub.profile, classId)
+	local prog = db.progression
+	local rules = prog.rules
+	local on: { [string]: { TalentView } } = {} -- by ability; "" for the passives
+	local order: { any } = {}
+	for _, t in rules.talents do
+		if t.class == classId then
+			table.insert(order, t)
 		end
 	end
-	return out
+	table.sort(order, function(a: any, b: any): boolean
+		return a.id < b.id
+	end)
+	for _, t in order do
+		on[t.ability] = on[t.ability] or {}
+		table.insert(on[t.ability], {
+			id = t.id,
+			name = t.name,
+			description = t.description,
+			taken = table.find(mine.talents, t.id) ~= nil,
+		})
+	end
+	local known = Progression.known(classId, learned, prog)
+	local first = prog.starters[classId]
+	local abilities: { AbilityView } = {}
+	local function list(ids: { string }, ultimates: boolean)
+		for _, id in ids do
+			local a = rules.abilities[id]
+			if (a.slot == "ultimate") == ultimates then
+				table.insert(abilities, {
+					id = id,
+					name = a.name,
+					description = a.description,
+					ultimate = ultimates,
+					known = table.find(if ultimates then known.ultimates else known.abilities, id) ~= nil,
+					slot = if ultimates
+						then (if mine.ultimate == id then 5 else nil)
+						else table.find(mine.abilities, id),
+					cost = a.cost,
+					resource = if ultimates then "" else a.cost_resource,
+					cooldown = a.cooldown_s,
+					talents = on[id] or {},
+				})
+			end
+		end
+	end
+	for _, ultimates in { false, true } do
+		list(first.abilities, ultimates)
+		list({ first.ultimate }, ultimates)
+		list(prog.pool[classId], ultimates)
+	end
+	local every = rules.p.ability_every_levels
+	local nextChoice = (level // every + 1) * every
+	return {
+		classId = classId,
+		className = db.profile.classes[classId].name,
+		level = level,
+		gold = hub.profile.gold,
+		abilities = abilities,
+		passives = on[""] or {},
+		choices = math.max(0, Progression.choices(level, prog) - #learned),
+		nextChoice = if nextChoice <= #prog.curve then nextChoice else nil,
+		points = Progression.points(level, prog),
+		talentGold = db.talentGold * level,
+	}
 end
 
 -- Everything the screen draws.
 function HubModel.view(hub: Hub, db: Db): View
 	local profile, mine = hub.profile, hub.loadouts[hub.classId]
-	local class = db.profile.classes[hub.classId]
 	local ready, blocked = HubModel.canQueue(hub, db)
 	local view: View = {
 		gold = profile.gold,
@@ -655,11 +794,6 @@ function HubModel.view(hub: Hub, db: Db): View
 		belt = {},
 		keys = {},
 		classes = {},
-		abilities = choices(hub, "ability", mine.abilities, db),
-		perks = choices(hub, "perk", mine.perks, db),
-		ultimates = choices(hub, "ultimate", { mine.ultimate :: any }, db),
-		abilitySlots = class.ability_slots,
-		perkSlots = class.perk_slots,
 		ready = ready,
 		blocked = blocked,
 	}
@@ -685,7 +819,7 @@ function HubModel.view(hub: Hub, db: Db): View
 		table.insert(view.keys, itemView(hub, uid, false, db))
 	end
 	for _, c in db.classes do
-		local now = profile.classes[c.id] or { level = 1, xp = 0 }
+		local now = profile.classes[c.id] or { level = 1, xp = 0, learned = {} }
 		local need = db.progression.curve[now.level]
 		table.insert(view.classes, {
 			id = c.id,

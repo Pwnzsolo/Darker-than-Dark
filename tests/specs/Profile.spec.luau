@@ -102,6 +102,14 @@ return function(T)
 			"bought":{"period":12,"count":{"provisioner/1":2}},
 			"contracts":{"day":20446,"offers":["x"],"held":["y"],"rep":{"g":30}},
 			"cosmetics":{"cos_lantern_brass":true},"settings":{"music":0.5,"key_pc_dodge":"V"}}]],
+		[3] = [[{"version":3,"userId":7,"gold":120,
+			"items":{"a":{"uid":"a","templateId":"wpn_arming_sword","rarity":2,"quantity":1}},
+			"stash":{"a":{"x":1,"y":1,"rotated":false}},"overflow":[],
+			"classes":{"warrior":{"level":3,"xp":250,"learned":["war_hook"]}},"classId":"warrior",
+			"loadouts":{"warrior":{"equipped":{"primary":"a"},"belt":{},"keys":[],
+				"abilities":["war_hook","war_cleave"],"talents":["war_blood_rush"],"ultimate":"war_groundbreaker"}},
+			"lineage":"hearthkin:100","looks":[],"bought":{"period":-1,"count":{}},
+			"contracts":{"day":-1,"offers":[],"held":[],"rep":{}},"cosmetics":{},"settings":{}}]],
 	}
 
 	T.test("profile: every past version migrates to a valid current profile", function()
@@ -122,7 +130,9 @@ return function(T)
 		local raw = serde.decode("json", SAVED[1])
 		local p: any, fresh: any = Profile.migrate(raw), Profile.new(7, db)
 		for field, value in raw do
-			if field ~= "version" then
+			if field == "classes" then
+				T.eq(dump(p.classes.ranger), dump({ level = 3, xp = 250, learned = {} }))
+			elseif field ~= "version" then
 				T.eq(dump(p[field]), dump(value), field)
 			end
 		end
@@ -238,14 +248,14 @@ return function(T)
 		end)
 		local function loadout(change: (any) -> ()): (any) -> ()
 			return function(p)
-				local l: any = { equipped = {}, belt = {}, keys = {}, abilities = {}, perks = {} }
+				local l: any = { equipped = {}, belt = {}, keys = {}, abilities = {}, talents = {} }
 				p.loadouts.warrior = l
 				valid(p)
 				change(l)
 			end
 		end
 		broken("loadout of an unknown class", function(p)
-			p.loadouts.bard = { equipped = {}, belt = {}, keys = {}, abilities = {}, perks = {} }
+			p.loadouts.bard = { equipped = {}, belt = {}, keys = {}, abilities = {}, talents = {} }
 		end)
 		broken(
 			"unknown slot",
@@ -284,9 +294,9 @@ return function(T)
 			end)
 		)
 		broken(
-			"perks with a gap",
+			"talents with a gap",
 			loadout(function(l)
-				l.perks = { first = "war_thick_skin" }
+				l.talents = { first = "war_blood_rush" }
 			end)
 		)
 		broken("bad lineage", function(p)
@@ -350,7 +360,8 @@ return function(T)
 	T.test("profile: bought units top up a stack on the belt only as far as the belt holds", function()
 		local a = item("use_bandage", 2)
 		local p = owning(1, { a })
-		p.loadouts.rogue = { equipped = {}, belt = { ["1"] = a.uid }, keys = {}, abilities = {}, perks = {} }
+		p.loadouts.rogue =
+			{ equipped = {}, belt = { ["1"] = a.uid }, keys = {}, abilities = {}, talents = {} }
 		local give = { { templateId = "use_bandage", rarity = 1, quantity = 4 } }
 		local out: any = Profile.trade(p, db, { gold = 0, give = give }, function()
 			return "new"
@@ -604,7 +615,7 @@ return function(T)
 		T.ok(crashes > 50 and trades > 500, crashes .. " crashes, " .. trades .. " trades")
 	end)
 
-	T.test("profile: the largest possible stash and overflow stay under 100 KB as JSON", function()
+	T.test("profile: the largest possible stash and overflow stay under 110 KB as JSON", function()
 		-- 1x1 Legendary jewellery with four long affix names and full-length ids in every cell, plus a
 		-- full pack and every equipment slot waiting in the overflow
 		local names = {}
@@ -643,13 +654,17 @@ return function(T)
 			end
 			return out
 		end
+		local picks = {} -- as long as the ids of abilities and talents get
+		for i = 1, 20 do
+			table.insert(picks, string.format("cle_some_long_talent_%02d", i))
+		end
 		for classId, class in db.classes do
 			local l: any = {
 				equipped = {},
 				belt = {},
 				keys = ids(Profile.MAX_KEYS),
 				abilities = ids(class.ability_slots),
-				perks = ids(class.perk_slots),
+				talents = picks,
 				ultimate = ids(1)[1],
 			}
 			for slot in Inventory.SLOTS do
@@ -659,6 +674,7 @@ return function(T)
 				l.belt[tostring(slot)] = ids(1)[1]
 			end
 			p.loadouts[classId] = l
+			p.classes[classId].learned = picks
 		end
 		p.lineage = string.rep("x", 100)
 		p.looks = ids(16)
@@ -675,7 +691,7 @@ return function(T)
 		valid(p)
 		T.eq(#p.overflow, 51)
 		local bytes = #serde.encode("json", p)
-		T.ok(bytes < 100 * 1024, bytes .. " bytes")
+		T.ok(bytes < 110 * 1024, bytes .. " bytes")
 		print(string.format("      largest profile: %.1f KB", bytes / 1024))
 	end)
 end

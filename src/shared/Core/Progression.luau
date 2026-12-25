@@ -1,13 +1,13 @@
 --!strict
--- Class levels (SPEC_CLASSES section 6): XP from raids, what each level unlocks, and which loadouts a
--- player may take. Every unlock is a sidegrade: the number of slots never depends on level. Pure: no
--- Roblox services. The hub and the raid server both call Progression.validLoadout.
+-- Class levels (SPEC_CLASSES section 6): XP from raids, the abilities a player chooses as they level,
+-- talent points, and which loadouts a player may take. Every ability and talent is a sidegrade: the number of slots
+-- never depends on level. Pure: no Roblox services. The hub and the raid server both call Progression.validLoadout.
 local Abilities = require("./Abilities")
 local Profile = require("./Profile")
 
 local Progression = {}
 
-type Unlock = { level: number, unlock: string }
+export type Starter = { abilities: { string }, ultimate: string } -- abilities in slot order
 
 export type Db = {
 	p: { [string]: number }, -- xp_rules.csv
@@ -15,7 +15,8 @@ export type Db = {
 	enemyXp: { [string]: number },
 	classes: { [string]: any },
 	rules: Abilities.Rules,
-	unlocks: { [string]: { Unlock } }, -- by class, lowest level first
+	starters: { [string]: Starter }, -- what a class has from level 1, by class
+	pool: { [string]: { string } }, -- what it can choose later: abilities, then ultimates
 }
 
 -- What one player did in a raid that ended for them. Don't build one for a crashed raid (D-007).
@@ -25,19 +26,18 @@ export type RaidSummary = {
 	kills: { [string]: number }, -- enemy id -> how many
 }
 
-export type LevelUp = { classId: string, level: number, unlocked: { string } }
+export type LevelUp = { classId: string, level: number, choice: boolean } -- choice: a new ability to choose
 
--- Build the lookups from the generated tables: Classes/XpRules, XpCurve, Unlocks and Classes,
+-- Build the lookups from the generated tables: Classes/XpRules, XpCurve and Classes,
 -- Enemies/Enemies, and the rules from Abilities.rules.
 function Progression.db(
 	ruleRows: { any },
 	curveRows: { any },
-	unlockRows: { any },
 	classRows: { any },
 	enemyRows: { any },
 	rules: Abilities.Rules
 ): Db
-	local db: Db = { p = {}, curve = {}, enemyXp = {}, classes = {}, rules = rules, unlocks = {} }
+	local db: Db = { p = {}, curve = {}, enemyXp = {}, classes = {}, rules = rules, starters = {}, pool = {} }
 	for _, r in ruleRows do
 		db.p[r.param] = r.value
 	end
@@ -46,15 +46,27 @@ function Progression.db(
 	end
 	for _, c in classRows do
 		db.classes[c.id] = c
-		db.unlocks[c.id] = {}
+		db.starters[c.id] = { abilities = {}, ultimate = "" }
+		db.pool[c.id] = {}
 	end
-	for _, r in unlockRows do
-		table.insert(db.unlocks[r.class], { level = r.level, unlock = r.unlock })
+	local rows = {}
+	for _, a in rules.abilities do
+		table.insert(rows, a)
 	end
-	for _, list in db.unlocks do
-		table.sort(list, function(a: Unlock, b: Unlock)
-			return if a.level == b.level then a.unlock < b.unlock else a.level < b.level
-		end)
+	table.sort(rows, function(a: any, b: any): boolean
+		if a.slot ~= b.slot then
+			return a.slot == "ability"
+		end
+		return if a.start == b.start then a.id < b.id else a.start < b.start
+	end)
+	for _, a in rows do
+		if a.start == 0 then
+			table.insert(db.pool[a.class], a.id)
+		elseif a.slot == "ultimate" then
+			db.starters[a.class].ultimate = a.id
+		else
+			table.insert(db.starters[a.class].abilities, a.id)
+		end
 	end
 	for _, e in enemyRows do
 		db.enemyXp[e.id] = e.xp
@@ -97,55 +109,76 @@ function Progression.gain(
 	if xp == nil then
 		return nil, {}, err
 	end
-	local now = profile.classes[classId] or { level = 1, xp = 0 } -- a class added after the last save
+	local now = profile.classes[classId] or { level = 1, xp = 0, learned = {} } -- a class added after the last save
 	local level, have = now.level, now.xp + xp
 	local events: { LevelUp } = {}
 	while level < #db.curve and have >= db.curve[level] do
 		have -= db.curve[level]
 		level += 1
-		local new = {}
-		for _, u in db.unlocks[classId] do
-			if u.level == level then
-				table.insert(new, u.unlock)
-			end
-		end
-		table.insert(events, { classId = classId, level = level, unlocked = new })
+		local choice = Progression.choices(level, db) > Progression.choices(level - 1, db)
+		table.insert(events, { classId = classId, level = level, choice = choice })
 	end
 	if level >= #db.curve then
 		have = 0
 	end
 	local p = table.clone(profile)
 	p.classes = table.clone(profile.classes)
-	p.classes[classId] = { level = level, xp = have }
+	p.classes[classId] = { level = level, xp = have, learned = now.learned }
 	return p, events, nil
 end
 
--- Everything a class has at a level, in the order it was unlocked.
-function Progression.unlocked(
+-- How many abilities a class has been able to choose by this level.
+function Progression.choices(level: number, db: Db): number
+	return level // db.rules.p.ability_every_levels
+end
+
+-- How many talent points a class has at this level.
+function Progression.points(level: number, db: Db): number
+	return level * db.rules.p.talent_points_per_level
+end
+
+-- Everything a class can use: what it starts with, then what the player chose.
+function Progression.known(
 	classId: string,
-	level: number,
+	learned: { string },
 	db: Db
-): { abilities: { string }, ultimates: { string }, perks: { string } }
-	local out = { abilities = {}, ultimates = {}, perks = {} }
-	for _, u in db.unlocks[classId] or {} do
-		if u.level <= level then
-			local a = db.rules.abilities[u.unlock]
-			local list = if a == nil
-				then out.perks
-				elseif a.slot == "ultimate" then out.ultimates
-				else out.abilities
-			table.insert(list, u.unlock)
+): { abilities: { string }, ultimates: { string } }
+	local first = db.starters[classId]
+	local out = { abilities = table.clone(first.abilities), ultimates = { first.ultimate } }
+	for _, id in learned do
+		local a = db.rules.abilities[id]
+		if a and a.class == classId and a.start == 0 then
+			table.insert(if a.slot == "ultimate" then out.ultimates else out.abilities, id)
 		end
 	end
 	return out
 end
 
--- May a class at this level take these abilities, perks and ultimate into a raid? Empty slots are fine.
+-- May a class at this level choose this ability now? nil if so, or why not.
+function Progression.cannotLearn(
+	classId: string,
+	level: number,
+	learned: { string },
+	id: string,
+	db: Db
+): string?
+	if db.pool[classId] == nil or table.find(db.pool[classId], id) == nil then
+		return "unknown_ability"
+	elseif table.find(learned, id) then
+		return "already_known"
+	elseif #learned >= Progression.choices(level, db) then
+		return "no_choice_left"
+	end
+	return nil
+end
+
+-- May a class at this level take these abilities, talents and ultimate into a raid? Empty slots are fine.
 function Progression.validLoadout(
 	classId: string,
 	level: number,
+	learned: { string },
 	abilities: { string },
-	perks: { string },
+	talents: { string },
 	ultimate: string?,
 	db: Db
 ): (boolean, string?)
@@ -155,33 +188,27 @@ function Progression.validLoadout(
 	end
 	local rules = db.rules
 	local problem = Abilities.checkLoadout(abilities, rules.abilities, classId, class.ability_slots)
-		or Abilities.checkLoadout(perks, rules.perks, classId, class.perk_slots)
+		or Abilities.checkTalents(talents, rules, classId, Progression.points(level, db))
 		or Abilities.checkUltimate(ultimate, rules, classId)
 	if problem then
 		return false, problem
 	end
-	local have = Progression.unlocked(classId, level, db)
-	local paths, pathCount = {}, 0
-	local function check(ids: { string }, open: { string }, rows: { [string]: any }): string?
-		for _, id in ids do
-			if table.find(open, id) == nil then
-				return "locked " .. id
-			end
-			local path = rows[id].path
-			if path ~= "any" and not paths[path] then
-				paths[path] = true
-				pathCount += 1
-			end
+	local have = Progression.known(classId, learned, db)
+	for _, id in abilities do
+		if table.find(have.abilities, id) == nil then
+			return false, "locked " .. id
 		end
-		return nil
 	end
-	problem = check(abilities, have.abilities, rules.abilities)
-		or check(perks, have.perks, rules.perks)
-		or check({ ultimate :: any }, have.ultimates, rules.abilities)
-	if problem == nil and pathCount > rules.p.max_paths then
-		problem = "too many paths"
+	if ultimate and table.find(have.ultimates, ultimate) == nil then
+		return false, "locked " .. ultimate
 	end
-	return problem == nil, problem
+	for _, id in talents do
+		local on = rules.talents[id].ability
+		if on ~= "" and not table.find(have.abilities, on) and not table.find(have.ultimates, on) then
+			return false, "locked " .. id
+		end
+	end
+	return true, nil
 end
 
 return Progression

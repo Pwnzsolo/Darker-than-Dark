@@ -2,3 +2,4 @@ param,value,unit,notes
 extraction_xp,100,xp,For extracting; about half of what a typical successful raid gives
 long_raid_death_xp,40,xp,For dying after a long raid so that losing still progresses; about a fifth of a successful raid
 long_raid_min_s,900,s,How long a player must survive for long_raid_death_xp; just over half of the 28-minute raid
+share_range_m,40,m,Teammates this near share the XP of a kill in full

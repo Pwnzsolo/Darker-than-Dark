@@ -13,4 +13,7 @@ return table.freeze({
 	table.freeze({ id = "mag_frost_lance", speed_mps = 34, gravity_mps2 = 0, max_range_m = 35, damage_mult = 1.00, stagger_ms = 0, notes = "Frost Lance" }),
 	table.freeze({ id = "rng_pinning_shot", speed_mps = 48, gravity_mps2 = 6, max_range_m = 40, damage_mult = 1.00, stagger_ms = 0, notes = "Pinning Shot" }),
 	table.freeze({ id = "cle_binding_chain", speed_mps = 28, gravity_mps2 = 0, max_range_m = 20, damage_mult = 1.00, stagger_ms = 0, notes = "Binding Chain" }),
+	table.freeze({ id = "war_hook", speed_mps = 34, gravity_mps2 = 0, max_range_m = 14, damage_mult = 1.0, stagger_ms = 0, notes = "Hook Chain" }),
+	table.freeze({ id = "rog_swap", speed_mps = 40, gravity_mps2 = 0, max_range_m = 18, damage_mult = 1.0, stagger_ms = 0, notes = "Trade Places" }),
+	table.freeze({ id = "rng_fan", speed_mps = 42, gravity_mps2 = 4, max_range_m = 18, damage_mult = 1.0, stagger_ms = 0, notes = "Split Shot" }),
 })
