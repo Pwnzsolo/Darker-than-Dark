@@ -43,4 +43,9 @@ return table.freeze({
 	table.freeze({ id = "golem_pound", family = "stone_golem", kind = "heavy", windup_ms = 1050, active_ms = 240, recovery_ms = 1300, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 600 }),
 	table.freeze({ id = "demon_fists", family = "demon_brute", kind = "heavy", windup_ms = 650, active_ms = 220, recovery_ms = 750, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
 	table.freeze({ id = "demon_charge", family = "demon_brute", kind = "heavy", windup_ms = 800, active_ms = 900, recovery_ms = 700, chain_window_ms = 0, stamina = 0, damage_mult = 1.10, stagger_ms = 600 }),
+	table.freeze({ id = "bow_light", family = "bow", kind = "light", windup_ms = 60, active_ms = 100, recovery_ms = 260, chain_window_ms = 0, stamina = 8, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "bow_heavy_light", family = "bow_heavy", kind = "light", windup_ms = 60, active_ms = 100, recovery_ms = 360, chain_window_ms = 0, stamina = 11, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "crossbow_light", family = "crossbow", kind = "light", windup_ms = 250, active_ms = 100, recovery_ms = 900, chain_window_ms = 0, stamina = 8, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "staff_light", family = "staff", kind = "light", windup_ms = 260, active_ms = 100, recovery_ms = 340, chain_window_ms = 0, stamina = 6, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "focus_light", family = "focus", kind = "light", windup_ms = 200, active_ms = 100, recovery_ms = 280, chain_window_ms = 0, stamina = 5, damage_mult = 1.00, stagger_ms = 0 }),
 })

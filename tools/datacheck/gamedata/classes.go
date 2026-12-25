@@ -13,12 +13,13 @@ const (
 )
 
 var attributes = []string{"might", "agility", "will", "vigor", "wits"}
-var validResources = set("stamina", "resonance", "focus", "ammo")
+var validResources = set("stamina", "resonance", "focus", "devotion", "ammo")
 var validPaths = map[string]map[string]bool{
 	"warrior": set("any", "bulwark", "reaver"),
 	"mage":    set("any", "pyre", "frost", "storm"),
 	"rogue":   set("any", "assassin", "infiltrator"),
 	"ranger":  set("any", "marksman", "trapper"),
+	"cleric":  set("any", "mercy", "wrath"),
 }
 
 // CanEquip reports whether a class can equip a template (explicit class list AND class's allowed families).
@@ -62,6 +63,9 @@ func (d *Data) validateClasses() []string {
 		}
 		if total != AttributeBudget {
 			bad("classes: %s attributes sum to %d, want %d", id, total, AttributeBudget)
+		}
+		if c.Float("stamina_max") <= 0 || c.Float("stamina_regen") <= 0 {
+			bad("classes: %s needs stamina", id)
 		}
 		if !validResources[c["resource"]] {
 			bad("classes: %s has invalid resource %q", id, c["resource"])

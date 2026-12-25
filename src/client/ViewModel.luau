@@ -41,6 +41,17 @@ local POSE: { [string]: CFrame } = {
 	active_cleave = CFrame.new(-1.9, -0.9, -1.8) * A(rad(-80), 0, rad(85)),
 	windup_crush = CFrame.new(0.7, 0.55, -2.0) * A(rad(40), 0, rad(6)),
 	active_crush = CFrame.new(0.15, -1.35, -2.1) * A(rad(-100), 0, rad(4)),
+	windup_stab = CFrame.new(1.5, -0.95, -1.3) * A(rad(-80), 0, rad(4)),
+	active_stab = CFrame.new(0.25, -0.55, -3.0) * A(rad(-86), 0, rad(2)),
+	windup_cast = CFrame.new(1.2, -0.2, -1.6) * A(rad(10), 0, rad(-14)),
+	active_cast = CFrame.new(0.5, -0.65, -2.7) * A(rad(-62), 0, rad(6)),
+	windup_raise = CFrame.new(0.9, -1.5, -1.9) * A(rad(-15), 0, rad(10)),
+	active_raise = CFrame.new(0.7, 0.1, -2.3) * A(rad(6), 0, rad(6)),
+	windup_shove = CFrame.new(0.9, -1.2, -1.4) * A(rad(-10), 0, rad(35)),
+	active_shove = CFrame.new(0.35, -0.7, -2.8) * A(rad(-20), 0, rad(55)),
+	-- bows: in the left hand, the string towards the eye
+	bow_idle = CFrame.new(-0.95, -1.15, -2.2) * A(0, 0, rad(24)) * A(0, rad(90), 0),
+	bow_draw = CFrame.new(-0.3, -0.4, -2.0) * A(0, 0, rad(-8)) * A(0, rad(90), 0),
 	brace = CFrame.new(0.1, -0.75, -1.8) * A(rad(-5), 0, rad(72)),
 	charge = CFrame.new(0.35, -0.65, -1.9) * A(rad(-15), 0, rad(65)),
 	recovery = CFrame.new(0.9, -1.3, -2.0) * A(rad(-60), 0, rad(20)),
@@ -49,8 +60,25 @@ local POSE: { [string]: CFrame } = {
 local SPEED: { [string]: number } =
 	{ windup = 9, active = 28, recovery = 9, stagger = 18, idle = 9, block = 16 }
 
+local SHOOTS: { [string]: string } =
+	{ bow = "bow", bow_heavy = "bow", crossbow = "cast", staff = "cast", focus = "cast" }
+
+local function shoots(m: Model): string?
+	local id = m:GetAttribute("WeaponTemplate") :: string?
+	local t = id and Db.items.templates[id]
+	return t and SHOOTS[t.family]
+end
+
 local function poseKey(m: Model): (string, string)
 	local move, moving = Moves.current(m)
+	local how = shoots(m)
+	if how == "bow" then
+		local drawn = m:GetAttribute("Drawing")
+			or m:GetAttribute("Casting") ~= nil
+			or m:GetAttribute("CombatPhase") == "windup"
+			or m:GetAttribute("CombatPhase") == "active"
+		return if drawn then "bow_draw" else "bow_idle", "idle"
+	end
 	if move and POSE[move] then
 		return move, moving
 	elseif m:GetAttribute("Charging") then
@@ -63,7 +91,7 @@ local function poseKey(m: Model): (string, string)
 	if m:GetAttribute("Blocking") then
 		return "block", "block"
 	elseif phase == "windup" or phase == "active" then
-		local key = phase .. "_" .. dir
+		local key = phase .. "_" .. (how or dir)
 		return if POSE[key] then key else "idle", phase
 	end
 	return if POSE[phase] then phase else "idle", phase
@@ -284,13 +312,14 @@ function ViewModel.start()
 			s.weapon:PivotTo(grip)
 		end
 		s.hand.CFrame = grip
-		local elbow = (cam * bob) * ELBOW
+		local left = shoots(character) == "bow"
+		local elbow = (cam * bob) * (if left then ELBOW * Vector3.new(-1, 1, 1) else ELBOW)
 		local mid = (grip.Position + elbow) / 2
 		local len = (grip.Position - elbow).Magnitude
 		s.arm.Size = Vector3.new(0.36, 0.36, len)
 		s.arm.CFrame = CFrame.lookAt(mid, grip.Position)
 		if s.trail then
-			s.trail.Enabled = phase == "active"
+			s.trail.Enabled = phase == "active" and shoots(character) == nil
 		end
 	end)
 end

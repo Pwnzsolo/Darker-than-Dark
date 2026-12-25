@@ -147,3 +147,15 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Fair between players:** every strong blow has a wind-up others can see; rolls, perfect blocks and guards each answer something; 2.5 s of safety after being held.
 **How:** SPEC_CLASSES §7.
 **Status:** The Lead's proposal, waiting for Michael to play it; every number is open to change
+
+## D-044 · Rogue, Ranger, Mage and a new class, the Cleric (2026-12-25)
+**Asked by Michael:** start on Rogue, Ranger, Cleric and Mage; the Warrior can be changed later.
+**Decision:**
+- **Five classes.** The Cleric is new: a front-line healer who holds ground, with Devotion built by landing hits.
+- **Kits** follow D-043: every ability does something you can see to an enemy or to the space (SPEC_CLASSES §7).
+- **Stamina for everyone**, with the class resource on a bar of its own. Before, a Mage out of charges couldn't block.
+- **Picking a class:** buttons at the top of the stash window, in the village only. Each class is lent its own starting kit.
+- **Teammates** aren't hurt by area spells or ability missiles. Weapon hits stay at half damage (D-041).
+- **Ordinary arrows** are unlimited for now.
+**Not built:** the level 5 to 13 abilities of these classes are in the data only (levels aren't earned in play yet).
+**Status:** The Lead's proposal, waiting for Michael to play it; every number is open to change

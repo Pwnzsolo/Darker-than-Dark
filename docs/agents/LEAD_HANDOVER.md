@@ -18,7 +18,7 @@ Lewter (working title) is an original multiplayer PvPvE extraction looter on **R
 free to play and rated Moderate 9+ (D-022). It is inspired by Dark and Darker but uses none of its
 maps, names, art, numbers or exact mechanics. Players enter a dark, procedurally laid out dungeon (the
 Sunken Abbey, under the Murk), fight monsters and each other, loot, and extract by rope or lift to a
-daylight **Town Square** village (D-033). The four classes are Warrior, Mage, Rogue and Ranger. Each
+daylight **Town Square** village (D-033). The five classes are Warrior, Mage, Rogue, Ranger and Cleric. Each
 has 4 abilities plus an ultimate (D-031). Players use their own Roblox avatars, with an **ancestry**
 that gives small free bonuses (D-034). The design is in `docs/GAME_DESIGN_DOCUMENT.md`, and the
 details are in `docs/specs/` (start with `SPEC_R2_PLAYTEST_ADDITIONS.md`).
@@ -160,6 +160,14 @@ decides; `AbilityBar` (client) shows names, cooldowns, ultimate charge and the c
 - Not wired: the perks Plate Trained and Momentum. Normal swings already hit everyone in reach, so
   Cleave's "hits all targets" adds nothing yet (its extra damage works).
 
+**The other classes, played solo on 2026-12-25 (D-044, T-056):** starting kits for Mage, Rogue, Ranger and
+Cleric, picked with the buttons in the stash window. `Config.Class` is what a new player starts as; to test a
+class quickly set it and `StartInTown = false`.
+- `AbilityService` runs places (`Core/Zone`), traps, marks and missiles, and tells clients through `AbilityFx`
+  (events listed in `shared/Net`). `client/Spells` draws them, `client/Aim` sends the crosshair point,
+  `Services/Tracks` keeps footprints.
+- Not played: a second player, touch, how it sounds. Level 5 and up is data only.
+
 **Open problem, found 2026-12-24 (T-046):** after the gate takes you into the dungeon, everything but the
 flames is black for about 10 to 12 s, longer than the 5 s of peace. Seen on every entry timed in Studio on
 the desktop at 25 fps. The map is fully loaded after 2 s. Turning off the lights' shadows or their
@@ -172,8 +180,7 @@ the peace when it ends, or move town and dungeon closer together.
 2. A roll looks slightly choppy (about 20 steps a second), and the hotbar may touch the health bar
    on windows narrower than about 1160 px.
 
-**Not built yet:** abilities for the other classes, per-class kits, working
-town stalls, ancestry in character setup, saving (needs publishing) and
+**Not built yet:** abilities from level 5 up (levels aren't earned in play), ancestry in character setup, saving (needs publishing) and
 elite monsters in layouts.
 
 ## 7. Next work, in order
@@ -181,8 +188,8 @@ elite monsters in layouts.
 | # | Work | Notes |
 |---|---|---|
 | 1 | Play the rest of section 6's "not yet played" list | Solo; fix what you find |
-| 2 | Abilities for the other classes (T-043) | The Warrior's work. Feed the assistant's K-25 AbilityRunner commands into `AbilityService` |
-| 3 | Per-class weapons and kits | After K-26 |
+| 2 | ~~Abilities and kits for the other classes~~ (T-056) | Built (D-044); change them after Michael has played |
+| 3 | XP, levels and choosing a loadout | Then build the level 5 to 13 abilities |
 | 4 | ~~Town stalls working (T-044)~~ | Done (D-042): `Core/Carry`, `Services/TownService`, `client/StallUi` |
 | 5 | Ancestry in character setup (T-045) | `Core/Ancestry` |
 | 6 | Raid session (K-24); matching across servers once the game is published | Floors, parties and a one-server queue are done (D-041) |

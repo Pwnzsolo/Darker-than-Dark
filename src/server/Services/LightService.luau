@@ -6,6 +6,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
+local AbilityService = require(script.Parent.AbilityService)
+local Combatants = require(script.Parent.Combatants)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 
 local LightService = {}
@@ -148,7 +150,63 @@ function LightService.tapped(player: Player, inst: Instance): boolean
 	return spot ~= nil
 end
 
+-- The nearest lit lamp within `studs` that can be seen from here, and where its flame is.
+local function lampNear(from: Vector3, studs: number): (Model?, Vector3?)
+	local best: Model?, bestAt: Vector3?, bestD = nil, nil, studs
+	local bodies: { Instance } = {}
+	for model in Combatants.all() do
+		table.insert(bodies, model)
+	end
+	for fixture, spot in spots do
+		local way = spot.Position - from
+		if way.Magnitude <= bestD and LightService.isLit(fixture) then
+			local filter = table.clone(bodies)
+			table.insert(filter, fixture)
+			sight.FilterDescendantsInstances = filter
+			if
+				workspace:Raycast(from, way * math.max(0, 1 - 1 / math.max(way.Magnitude, 1)), sight) == nil
+			then
+				best, bestAt, bestD = fixture :: Model, spot.Position, way.Magnitude
+			end
+		end
+	end
+	return best, bestAt
+end
+
+-- Nightfall: every lamp and carried torch around goes out for some seconds, through walls too. Lamps that were
+-- lit come back by themselves unless someone has seen to them since.
+local function snuffArea(at: Vector3, studs: number, seconds: number, by: Model)
+	local dark: { Model } = {}
+	for fixture, spot in spots do
+		if (spot.Position - at).Magnitude <= studs and LightService.isLit(fixture) then
+			table.insert(dark, fixture :: Model)
+		end
+	end
+	task.defer(function() -- not inside the simulation step
+		for _, fixture in dark do
+			LightService.set(fixture, false)
+		end
+		for _, c in Combatants.all() do
+			local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if c.player and c.model ~= by and root and (root.Position - at).Magnitude <= studs then
+				RaidPlayers.snuff(c.model, seconds)
+			end
+		end
+		task.wait(seconds)
+		for _, fixture in dark do
+			if fixture.Parent then
+				LightService.set(fixture, true)
+			end
+		end
+	end)
+end
+
 function LightService.start()
+	AbilityService.lampNear = lampNear
+	AbilityService.snuffArea = snuffArea
+	AbilityService.snuffLamp = function(fixture)
+		task.defer(LightService.set, fixture, false)
+	end
 	for _, inst in CollectionService:GetTagged("LightFixture") do
 		add(inst)
 	end

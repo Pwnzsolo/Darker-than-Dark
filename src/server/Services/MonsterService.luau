@@ -22,6 +22,8 @@ local RaidPlayers = require(script.Parent.RaidPlayers)
 local ProjectileService = require(script.Parent.ProjectileService)
 local AbilityService = require(script.Parent.AbilityService)
 local LightService = require(script.Parent.LightService)
+local Tracks = require(script.Parent.Tracks)
+local Abilities = require(Shared.Core.Abilities)
 local MonsterModels = require(script.Parent.Parent.MonsterModels)
 local Effects = require(Shared.Core.Effects)
 
@@ -425,7 +427,9 @@ function MonsterService.reset()
 	monsters = {}
 end
 
--- Living player characters near a point (metres), for the brain's "sight_close" check.
+local ARMS_LENGTH = 5 -- studs at which even someone hidden is noticed
+
+-- Living player characters (metres), for the brain's "sight_close" check.
 local function nearbyPlayers(): { Hollowed.Target }
 	local out = {}
 	for _, c in Combatants.all() do
@@ -487,22 +491,6 @@ local function snuffFixture(light: Light)
 	end
 end
 
--- Put out a player's carried torch; it can't be relit for lampwraith_relight_s.
-local function snuffPlayer(character: Model)
-	local player = game:GetService("Players"):GetPlayerFromCharacter(character)
-	local rp = player and RaidPlayers.get(player)
-	if not rp then
-		return
-	end
-	character:SetAttribute("SnuffedUntil", os.clock() + Db.ai.lampwraith_relight_s)
-	RaidPlayers.refresh(rp)
-	task.delay(Db.ai.lampwraith_relight_s + 0.1, function()
-		if character.Parent and rp then
-			RaidPlayers.refresh(rp)
-		end
-	end)
-end
-
 local function turnTo(root: BasePart, target: Model)
 	local tRoot = target:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if tRoot then
@@ -543,14 +531,25 @@ local function heardBy(root: BasePart, noises: { any }): { any }
 	return out
 end
 
--- Players this monster could notice up close: only those it can actually see.
+-- Players this monster could notice up close: only those it can actually see. Smoke, a wall of fire and a hidden
+-- Rogue fool it.
 local function seenBy(root: BasePart, players: { Hollowed.Target }): { Hollowed.Target }
 	local out = {}
 	local eye = root.Position + Vector3.new(0, 1.5, 0)
 	for _, t in players do
 		local tRoot = (t.id :: Model):FindFirstChild("HumanoidRootPart") :: BasePart?
-		local near = tRoot and (tRoot.Position - root.Position).Magnitude <= Db.ai.sight_close_m * S + 2
-		if tRoot and (not near or not walled(eye, tRoot.Position)) then
+		if not tRoot then
+			continue
+		end
+		local d = (tRoot.Position - root.Position).Magnitude
+		local c = Combatants.get(t.id :: Model)
+		local hidden = d > ARMS_LENGTH and c ~= nil and c.caster ~= nil and Abilities.hidden(c.caster)
+		local near = d <= Db.ai.sight_close_m * S + 2
+		if
+			not hidden
+			and not (near and walled(eye, tRoot.Position))
+			and not AbilityService.hides(eye, tRoot.Position)
+		then
 			table.insert(out, t)
 		end
 	end
@@ -642,7 +641,13 @@ function MonsterService.think(now: number)
 			local pos = toMetres(root.Position)
 			local noises = heardBy(root, allNoises)
 			local players = seenBy(root, allPlayers)
-			local sensed: { Hollowed.Target } = allPlayers
+			local sensed: { Hollowed.Target } = {} -- for what sees light through walls: all but the hidden
+			for _, t in allPlayers do
+				local c = Combatants.get(t.id :: Model)
+				if not (c and c.caster and Abilities.hidden(c.caster)) then
+					table.insert(sensed, t)
+				end
+			end
 			local taunt = m.taunt
 			if taunt and now < taunt.until_ and Combatants.get(taunt.by) then
 				local by = taunt.by
@@ -657,7 +662,7 @@ function MonsterService.think(now: number)
 					return out
 				end
 				players = only(players)
-				sensed = only(allPlayers)
+				sensed = only(sensed)
 				local at = sensed[1]
 				noises = {}
 				if at then
@@ -696,7 +701,7 @@ function MonsterService.think(now: number)
 						snuffFixture(inst)
 						m.restUntil = now + Db.ai.lampwraith_rest_s
 					elseif inst:IsA("Model") then
-						snuffPlayer(inst)
+						RaidPlayers.snuff(inst, Db.ai.lampwraith_relight_s)
 					end
 				end
 			elseif m.kind == "bonewright" then
@@ -756,6 +761,8 @@ function MonsterService.think(now: number)
 				intent = Hollowed.step(m.brain, Db.ai, now, pos, noises, players)
 			end
 			m.thoughtAt = now
+			local mf = m.combatant.fighter
+			Tracks.step(model, root.Position, mf.health < mf.maxHealth * 0.4, false)
 			-- idle wandering never leaves the room it spawned in (no drifting into entrance rooms)
 			if intent.moveTo and intent.state == "wander" then
 				local to = toStuds(intent.moveTo)

@@ -18,6 +18,8 @@ local AbilityService = require(script.Parent.AbilityService)
 local Abilities = require(Shared.Core.Abilities)
 local Effects = require(Shared.Core.Effects)
 local Noise = require(script.Parent.Noise)
+local ProjectileService = require(script.Parent.ProjectileService)
+local Tracks = require(script.Parent.Tracks)
 local WornGear = require(script.Parent.WornGear)
 local Hollowed = require(Shared.Core.Hollowed)
 local Dodge = require(Shared.Core.Dodge)
@@ -150,6 +152,51 @@ local function updateTorch(rp: RaidPlayer, character: Model)
 	character:SetAttribute("TorchLit", hasTorch)
 end
 
+-- Put out a carried torch; it can't be relit for this long.
+function RaidPlayers.snuff(character: Model, seconds: number)
+	local player = Players:GetPlayerFromCharacter(character)
+	local rp = player and byPlayer[player]
+	if not rp then
+		return
+	end
+	local until_ = os.clock() + seconds
+	character:SetAttribute(
+		"SnuffedUntil",
+		math.max(until_, (character:GetAttribute("SnuffedUntil") :: number?) or 0)
+	)
+	updateTorch(rp, character)
+	task.delay(seconds + 0.1, function()
+		if character.Parent then
+			updateTorch(rp, character)
+		end
+	end)
+end
+
+-- A player's bow, crossbow, staff or rod goes off: at what the crosshair is on.
+local function shoot(c: Combatants.Combatant, _now: number)
+	local missile = Combatants.missile(c.weaponFamily)
+	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local attack = c.fighter.attack
+	if not (missile and root and attack) then
+		return
+	end
+	local look = root.CFrame.LookVector
+	local from = root.Position + Vector3.new(0, 1.5, 0) + look
+	local at = c.aim
+	if not at or (at - from):Dot(look) <= 0 then
+		at = from + look * 100
+	end
+	ProjectileService.fire(
+		c,
+		missile,
+		from,
+		ProjectileService.aim(missile, from, at :: Vector3),
+		c.weaponDamage * attack.damage_mult * (c.shotPower or 1),
+		nil,
+		c.swing
+	)
+end
+
 -- Push inventory to the owner and refresh everything gear affects (armour, weapon, speed).
 function RaidPlayers.refresh(rp: RaidPlayer)
 	local s = Inventory.stats(rp.inventory)
@@ -164,15 +211,14 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 		if w then
 			c.weaponDamage = s.weaponDamage -- with its rarity, affixes and wear
 		end
+		c.ranged = Combatants.missile(c.weaponFamily) ~= nil
 		local class, f = rp.inventory.class, c.fighter
 		f.maxHealth = class.base_health + s.maxHealth
 		f.health = math.min(f.health, f.maxHealth)
-		if class.resource == "stamina" then
-			f.maxStamina += s.maxStamina - rp.gearStamina
-			rp.gearStamina = s.maxStamina
-			f.stamina = math.min(f.stamina, f.maxStamina)
-			f.regenPerS = class.resource_regen * (1 + s.staminaRegenPct / 100)
-		end
+		f.maxStamina += s.maxStamina - rp.gearStamina
+		rp.gearStamina = s.maxStamina
+		f.stamina = math.min(f.stamina, f.maxStamina)
+		f.regenPerS = class.stamina_regen * (1 + s.staminaRegenPct / 100)
 		c.model:SetAttribute("MaxStamina", f.maxStamina)
 		local hum = c.model:FindFirstChildOfClass("Humanoid")
 		if hum and hum.MaxHealth ~= f.maxHealth then
@@ -222,12 +268,31 @@ local function inTown(rp: RaidPlayer, character: Model)
 	if rp.hub.profile.activeRaid ~= nil then
 		settle(rp, nil) -- back without extracting: what they took is gone
 	end
-	rp.inventory = Inventory.new(Db.items, Db.classes[Config.Class])
+	rp.inventory = Inventory.new(Db.items, Db.classes[rp.hub.classId])
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if root then
 		character:PivotTo(TownSquare.arrival())
 	end
 	RaidPlayers.refresh(rp)
+	RaidPlayers.notify(
+		rp.player,
+		`You are a {Db.classes[rp.hub.classId].name}. Open your things to play another class.`
+	)
+end
+
+-- Another class, in the village only. Each class keeps its own loadout.
+function RaidPlayers.pickClass(rp: RaidPlayer, classId: string): string?
+	if rp.state ~= "town" or rp.place ~= "town" then
+		return "not_in_town"
+	end
+	local hub, why = HubModel.pickClass(rp.hub, classId)
+	if not hub then
+		return why
+	end
+	rp.hub = hub
+	rp.inventory = Inventory.new(Db.items, Db.classes[classId])
+	RaidPlayers.refresh(rp)
+	return nil
 end
 
 -- Into the dungeon with what they wear, at the party's corner (MatchService).
@@ -260,7 +325,8 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		inTown(rp, character)
 		return
 	end
-	local class = Db.classes[Config.Class]
+	local classId = rp.hub.classId
+	local class = Db.classes[classId]
 	character:SetAttribute("ArrivedAt", time())
 	if RaidPlayers.onEnter then
 		RaidPlayers.onEnter(rp)
@@ -275,8 +341,8 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 			"You have no weapon, so you are lent a worn kit. Bring it back and it's yours."
 		)
 	end
-	local hub, inv, why =
-		Carry.enter(rp.hub, RaidPlayers.newUid(), Config.Kit :: any, Db.stalls.hub, RaidPlayers.newUid)
+	local kit = (Config.Kits :: any)[classId]
+	local hub, inv, why = Carry.enter(rp.hub, RaidPlayers.newUid(), kit, Db.stalls.hub, RaidPlayers.newUid)
 	if hub and inv then
 		rp.hub, rp.inventory = hub, inv
 	else
@@ -307,8 +373,13 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 			sendToTown(rp, Config.RespawnDelayS)
 		end,
 	}
-	c.dodge = Dodge.new(class.resource)
-	AbilityService.attach(c, Config.Class)
+	c.onActive = function(self, at)
+		if self.ranged then
+			shoot(self, at)
+		end
+	end
+	c.dodge = Dodge.new("stamina") -- every class pays for a roll with stamina
+	AbilityService.attach(c, classId)
 	rp.roll = nil
 	rp.combatant = c
 	character:WaitForChild("HumanoidRootPart", 10)
@@ -380,6 +451,8 @@ local function onResolved(c: Combatants.Combatant, target: Combatants.Combatant,
 	end
 end
 
+local HIDDEN_NOISE = 0.35 -- how far the steps of someone hidden carry
+
 -- Per-step input and movement for every living player. `now` in ms, `dt` in seconds.
 function RaidPlayers.step(now: number, dt: number)
 	local p = Db.combat.p
@@ -388,7 +461,8 @@ function RaidPlayers.step(now: number, dt: number)
 		if c and rp.state == "alive" and not c.fighter.dead then
 			-- dodge roll (C): no attacking or blocking until it ends
 			local dodge = Controls.held(player, "Dodge")
-			if dodge and not rp.dodgeWasHeld and c.dodge and not AbilityService.dashing(c) then
+			local held = Effects.has(c.statuses or {}, "root", now)
+			if dodge and not rp.dodgeWasHeld and c.dodge and not held and not AbilityService.dashing(c) then
 				local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 				local hum = c.model:FindFirstChildOfClass("Humanoid")
 				if root and hum then
@@ -402,6 +476,7 @@ function RaidPlayers.step(now: number, dt: number)
 						facing = { x = look.X, y = 0, z = look.Z },
 					}, Dodge.weight(t and t.family), now)
 					if path then
+						c.attackHeldSince = if c.ranged then nil else c.attackHeldSince -- a drawn bow is let down
 						rp.roll = { path = path, start = now, root = root }
 						c.model:SetAttribute("Rolling", true)
 						Noise.emit(root.Position, Hollowed.footstepRadius(Db.ai, 0, true), c.model)
@@ -428,10 +503,12 @@ function RaidPlayers.step(now: number, dt: number)
 				local f = c.fighter
 				local moving = hum.MoveDirection.Magnitude > 0.1
 				local statuses = c.statuses or {}
+				local drawing = Combatants.drawing(c)
 				local sprint = Controls.held(player, "Sprint")
 					and not f.casting
 					and not Effects.has(statuses, "walk_only", now)
 					and moving
+					and not drawing
 					and f.stamina > 0
 					and f.phase == "idle"
 				if sprint then
@@ -440,6 +517,7 @@ function RaidPlayers.step(now: number, dt: number)
 				local mult = if sprint
 					then p.sprint_speed_mult
 					elseif f.blocking or f.casting or f.phase ~= "idle" then 0.6
+					elseif drawing then p.draw_speed_mult
 					else 1
 				-- a Lampwraith's chilling touch slows for a moment
 				if c.model:GetAttribute("UsingItem") then
@@ -453,6 +531,9 @@ function RaidPlayers.step(now: number, dt: number)
 				rp.speed = base * mult
 				-- footsteps: monsters (and later players' audio) hear you move
 				local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if moving and root then
+					Tracks.step(c.model, root.Position, f.health < f.maxHealth * 0.4, true)
+				end
 				if moving and root and now >= rp.nextStep then
 					rp.nextStep = now + (if sprint then 300 else 450)
 					local radius = Hollowed.footstepRadius(
@@ -460,6 +541,12 @@ function RaidPlayers.step(now: number, dt: number)
 						(c.model:GetAttribute("ArmorNoise") :: number?) or 0,
 						sprint
 					)
+					if c.caster then
+						radius *= 1 + Abilities.perk(c.caster, "footstep_noise_pct") / 100
+						if Abilities.hidden(c.caster) then
+							radius *= HIDDEN_NOISE
+						end
+					end
 					Noise.emit(root.Position, radius, c.model)
 				end
 			end

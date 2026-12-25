@@ -71,6 +71,12 @@ local function bar(parent: Instance, height: number, color: Color3): Frame
 	return fill
 end
 
+local POWER: { [string]: { name: string, color: Color3 } } = {
+	mage = { name = "Resonance", color = Color3.fromRGB(96, 150, 255) },
+	rogue = { name = "Focus", color = Color3.fromRGB(170, 116, 245) },
+	cleric = { name = "Devotion", color = Color3.fromRGB(240, 186, 70) },
+}
+
 local function rarityColor(r: number): Color3
 	local row = Db.rarities[r]
 	return if row then Color3.fromHex(row.color_hex) else INK
@@ -186,6 +192,12 @@ function Hud.start()
 	local health = bar(gui, 22, Style.HEALTH)
 	local healthText = label(health.Parent :: Frame, "", UDim2.new(1, 0, 1, -6), UDim2.fromOffset(0, 3))
 	local stamina = bar(gui, 14, Style.STAMINA)
+	-- Focus, Resonance or Devotion, for the classes that have it
+	local power = bar(gui, 14, Style.ACCENT)
+	local powerText = label(power.Parent :: Frame, "", UDim2.fromScale(1, 1), UDim2.new())
+	powerText.TextSize = 12
+	local powerFrame = power.Parent :: Frame
+	powerFrame.Visible = false
 	local weight = label(gui, "", UDim2.fromOffset(260, 18), UDim2.new(0, 24, 1, -30))
 	weight.TextXAlignment = Enum.TextXAlignment.Left
 	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
@@ -219,17 +231,20 @@ function Hud.start()
 	local crosshair = label(gui, "·", UDim2.fromOffset(20, 20), UDim2.new(0.5, -10, 0.5, -10))
 	crosshair.TextTransparency = 0.3
 	-- On touch the thumbstick owns the bottom left, so health and stamina go to the top middle.
-	Screen.watch(function()
+	local function layout()
 		local touch = Screen.touch()
 		local healthBar, staminaBar = health.Parent :: Frame, stamina.Parent :: Frame
 		hint.Visible = not touch and not hintOver
 		healthBar.Position = if touch then UDim2.new(0.5, -130, 0, 8) else UDim2.new(0, 24, 1, -82)
 		staminaBar.Position = if touch then UDim2.new(0.5, -130, 0, 35) else UDim2.new(0, 24, 1, -54)
-		weight.Position = if touch then UDim2.new(0.5, -130, 0, 53) else UDim2.new(0, 26, 1, -34)
+		powerFrame.Position = if touch then UDim2.new(0.5, -130, 0, 54) else UDim2.new(0, 24, 1, -103)
+		local low = if powerFrame.Visible then 72 else 53
+		weight.Position = if touch then UDim2.new(0.5, -130, 0, low) else UDim2.new(0, 26, 1, -34)
 		weight.Size = UDim2.fromOffset(260, if touch then 14 else 18)
 		weight.TextXAlignment = if touch then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
-		notice.Position = if touch then UDim2.new(0.2, 0, 0, 72) else UDim2.fromScale(0.2, 0.12)
-	end)
+		notice.Position = if touch then UDim2.new(0.2, 0, 0, low + 19) else UDim2.fromScale(0.2, 0.12)
+	end
+	Screen.watch(layout)
 
 	local lootFrame: Frame, lootList: ScrollingFrame, bagFrame: Frame, controlsFrame: Frame
 	local openBox: string? = nil
@@ -477,6 +492,22 @@ function Hud.start()
 		local maxStamina = (c:GetAttribute("MaxStamina") :: number?) or 100
 		local left = (c:GetAttribute("Stamina") :: number?) or maxStamina
 		stamina.Size = UDim2.fromScale(math.clamp(left / maxStamina, 0, 1), 1)
+		local most = c:GetAttribute("MaxPower") :: number?
+		if powerFrame.Visible ~= (most ~= nil) then
+			powerFrame.Visible = most ~= nil
+			layout()
+		end
+		if most then
+			local have = (c:GetAttribute("Power") :: number?) or 0
+			power.Size = UDim2.fromScale(math.clamp(have / most, 0, 1), 1)
+			local first = c:GetAttribute("Ability1") :: string?
+			local a = first and Db.abilities.abilities[first]
+			local look = a and POWER[a.class]
+			if look then
+				power.BackgroundColor3 = look.color
+				powerText.Text = `{look.name}  {math.floor(have)}`
+			end
+		end
 		-- walking away from a chest closes it
 		if openBox and lootFrame.Visible then
 			local root = c:FindFirstChild("HumanoidRootPart") :: BasePart?

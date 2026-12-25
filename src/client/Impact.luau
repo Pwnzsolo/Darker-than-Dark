@@ -139,6 +139,9 @@ local function arc(root: BasePart, metres: number, degrees: number, color: Color
 	end
 end
 
+-- Client/Spells uses these too.
+Impact.sound, Impact.dust, Impact.rubble, Impact.floorAt = sound, dust, rubble, floorAt
+
 local punch = 0 -- the view jumps in a little and eases back
 
 -- Everyone near feels a heavy blow; the one who struck feels all of it.
@@ -148,6 +151,8 @@ local function quake(at: Vector3, amount: number, reach: number)
 	ViewModel.kick(amount * near)
 	punch = math.max(punch, amount * near * 3)
 end
+
+Impact.quake = quake
 
 -- What each blow does the moment it lands. `front` is where the weapon comes down.
 local PLAY: { [string]: (Model, BasePart, Vector3) -> () } = {
@@ -183,6 +188,12 @@ local PLAY: { [string]: (Model, BasePart, Vector3) -> () } = {
 	end,
 }
 
+local GLOW: { [string]: Color3 } = {
+	mage = Color3.fromRGB(130, 180, 255),
+	rogue = Color3.fromRGB(170, 130, 230),
+	ranger = Color3.fromRGB(170, 220, 120),
+	cleric = Color3.fromRGB(255, 222, 130),
+}
 local glows: { [Model]: Highlight } = {}
 local function unglow(m: Model)
 	local h = glows[m]
@@ -201,7 +212,8 @@ function Impact.ability(m: Model, root: BasePart, id: string, kind: string): boo
 		local weapon = m:FindFirstChild("HeldWeapon")
 		if weapon then
 			local h = Instance.new("Highlight")
-			h.FillColor, h.OutlineColor = Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 225, 160)
+			local color = GLOW[a.class] or Color3.fromRGB(255, 190, 90)
+			h.FillColor, h.OutlineColor = color, color:Lerp(Color3.new(1, 1, 1), 0.4)
 			h.FillTransparency = 0.45
 			h.DepthMode = Enum.HighlightDepthMode.Occluded -- never through a wall
 			h.Parent = weapon
@@ -214,16 +226,16 @@ function Impact.ability(m: Model, root: BasePart, id: string, kind: string): boo
 		end
 		sound(Sounds.equip, root, math.clamp(450 / a.cast_ms, 0.5, 1), 0.7)
 		return true
-	elseif kind == "interrupted" then
+	elseif kind == "interrupted" or kind == "loose" then
 		unglow(m)
 		return true
 	elseif kind == "release" then
+		unglow(m)
 		local lands = Moves.released(m, id)
 		local play = PLAY[id]
 		if not (lands and play) then
 			return false
 		end
-		unglow(m)
 		sound(Sounds.swingHeavy, root, if id == "war_cleave" then 0.8 else 0.65, 1)
 		if id == "war_cleave" then
 			arc(root, a.radius_m, Db.abilities.p.war_cleave_arc_deg, Color3.fromRGB(255, 214, 140))
@@ -284,6 +296,12 @@ local function onFeedback(kind: string, _damage: number, target: Instance?, atta
 			dust(by.Position:Lerp(root.Position, 0.5), Color3.fromRGB(200, 190, 170), 5, 12)
 		end
 		quake(root.Position, if mine or attacker == player.Character then 0.8 else 0.3, 25)
+	elseif kind == "rooted" then
+		sound(Sounds.lock, root, 0.8, 0.8)
+		quake(root.Position, if mine then 1 else 0.3, 25)
+	elseif kind == "backstab" then
+		sound(Sounds.hit, root, 0.6, 1.1)
+		quake(root.Position, if mine or attacker == player.Character then 1.2 else 0.3, 25)
 	elseif kind == "staggered" then
 		quake(root.Position, if mine then 1 else 0.3, 25)
 	elseif kind == "guard_broken" then
@@ -292,10 +310,11 @@ local function onFeedback(kind: string, _damage: number, target: Instance?, atta
 	end
 end
 
+folder = Instance.new("Folder")
+folder.Name = "ImpactFx"
+folder.Parent = workspace
+
 function Impact.start()
-	folder = Instance.new("Folder")
-	folder.Name = "ImpactFx"
-	folder.Parent = workspace
 	Net.get("CombatFeedback").OnClientEvent:Connect(onFeedback)
 	local base: number? = nil
 	RunService:BindToRenderStep("LewterPunch", Enum.RenderPriority.Camera.Value + 1, function(dt)

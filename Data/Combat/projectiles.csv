@@ -5,3 +5,8 @@ bolt,60,9.8,30,1.00,0,Crossbow bolt; flatter and faster than an arrow
 bone_spear,24,4.9,22,1.00,0,A Choir Sister's spear; slow enough to sidestep
 firebolt,20,2.5,24,1.00,0,An imp's ball of fire; slow enough to sidestep
 crystal_shard,22,4.9,7,0.60,0,One shard of a geode's burst; short range
+spark,30,0,18,1.00,0,A Mage's everyday attack from a staff or rod
+mag_firebolt,26,1,35,1.00,0,Firebolt
+mag_frost_lance,34,0,35,1.00,0,Frost Lance
+rng_pinning_shot,48,6,40,1.00,0,Pinning Shot
+cle_binding_chain,28,0,20,1.00,0,Binding Chain

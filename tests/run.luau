@@ -12,6 +12,7 @@ local SPECS = {
 	"Combat",
 	"Dodge",
 	"Impact",
+	"Zone",
 	"Abilities",
 	"Progression",
 	"HubModel",

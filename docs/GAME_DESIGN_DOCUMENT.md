@@ -60,7 +60,7 @@ Extraction is a strategic decision: weight, noise, time, and team state all matt
 - Sound: footsteps differ by armour weight and surface; doors creak; lifts clang. Sound is information.
 
 ## 7. Classes
-Design goal: four different *verbs*, not four damage types. Every class has 1 class resource, ~6 abilities to choose from (3 equipped), ~8 perks (4 equipped), and a weapon/armour family.
+Design goal: five different *verbs*, not five damage types. The kits as built are in SPEC_CLASSES §7. Every class has 1 class resource, ~6 abilities to choose from (4 and an ultimate equipped), ~8 perks (4 equipped), and a weapon/armour family.
 
 ### Warrior ("Vanguard")
 - **Fantasy:** the wall. Protects allies, controls space, wins close fights.
@@ -93,6 +93,14 @@ Design goal: four different *verbs*, not four damage types. Every class has 1 cl
 - **Signature:** *Read the Signs*: reveals the direction and age of nearby player tracks.
 - **Weakness:** weak in tight corridors, dependent on ammo supply.
 - **Paths:** Marksman (damage) · Trapper (control, scouting).
+
+### Cleric (added 2026-12-25, D-044)
+- **Fantasy:** the light the team stands in.
+- **Resource:** Devotion (built by landing hits, spent on healing).
+- **Verbs:** hold ground, throw enemies back, pull a friend out of trouble.
+- **Signature:** *Hallowed Ground*: a ring of light that throws enemies out, reveals the hidden and heals the team.
+- **Weakness:** has to stand in the fight, short reach, bright and easy to find.
+- **Paths:** Mercy (healing) · Wrath (blows).
 
 ### Synergies (examples)
 - Ranger's flare lights a room → Mage's Kindle detonates it; Rogue snuffs it after to escape.

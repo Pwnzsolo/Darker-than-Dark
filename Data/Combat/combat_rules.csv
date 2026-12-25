@@ -33,3 +33,7 @@ dodge_distance_mult_medium,0.85,mult,Mail chest armour
 dodge_distance_mult_heavy,0.7,mult,Plate chest armour
 dodge_duration_mult_medium,1.1,mult,Mail chest armour
 dodge_duration_mult_heavy,1.25,mult,Plate chest armour
+bow_draw_ms,700,ms,Hold a Short Bow this long for a full shot
+bow_heavy_draw_ms,1100,ms,The same for a War Bow
+shot_min_power,0.35,mult,Damage of an arrow loosed without drawing; it grows evenly to a full draw
+draw_speed_mult,0.6,mult,Walking speed while a bow is drawn

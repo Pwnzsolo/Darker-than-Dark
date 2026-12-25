@@ -40,3 +40,8 @@ geode_burst,geode,heavy,700,120,900,0,0,0.60,0
 golem_pound,stone_golem,heavy,1050,240,1300,0,0,1.00,600
 demon_fists,demon_brute,heavy,650,220,750,0,0,1.00,0
 demon_charge,demon_brute,heavy,800,900,700,0,0,1.10,600
+bow_light,bow,light,60,100,260,0,8,1.00,0
+bow_heavy_light,bow_heavy,light,60,100,360,0,11,1.00,0
+crossbow_light,crossbow,light,250,100,900,0,8,1.00,0
+staff_light,staff,light,260,100,340,0,6,1.00,0
+focus_light,focus,light,200,100,280,0,5,1.00,0

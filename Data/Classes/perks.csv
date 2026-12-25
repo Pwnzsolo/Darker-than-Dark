@@ -31,3 +31,11 @@ rng_trap_expert,ranger,Trap Expert,trapper,max_traps,1,flat,One additional trap 
 rng_long_memory,ranger,Long Memory,trapper,track_age_s,60,flat,Read the Signs shows tracks up to 120 s old.
 rng_wayfinder,ranger,Wayfinder,trapper,team_extraction_reveal,1,flat,Your team sees the nearest open extraction on the map.
 rng_light_step,ranger,Light Step,any,mail_noise_pct,-30,pct,Mail armour is 30% quieter on you.
+cle_open_hand,cleric,Open Hand,mercy,healing_done_pct,20,pct,Your healing is 20% stronger.
+cle_wide_circle,cleric,Wide Circle,mercy,hallow_radius_pct,20,pct,Hallowed Ground is 20% wider.
+cle_sturdy_faith,cleric,Sturdy Faith,any,armor_phys_pct,8,pct,8% more physical armour from all gear.
+cle_zeal,cleric,Zeal,wrath,resource_on_hit,4,flat,Blows that land give 4 more Devotion.
+cle_shared_light,cleric,Shared Light,mercy,heal_echo_pct,30,pct,Healing a teammate also heals you for 30% as much.
+cle_undaunted,cleric,Undaunted,any,low_health_damage_reduction_pct,15,pct,Below 25% health you take 15% less damage.
+cle_heavy_bell,cleric,Heavy Bell,wrath,heavy_attack_damage_pct,10,pct,Heavy attacks deal 10% more damage.
+cle_long_vigil,cleric,Long Vigil,mercy,hallow_duration_pct,40,pct,Hallowed Ground lasts 40% longer.

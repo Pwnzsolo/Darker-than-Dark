@@ -26,9 +26,14 @@ func (d *Data) validateProjectiles() []string {
 			bad("projectiles: %s drops more than a quarter of its range", id)
 		}
 	}
-	for _, id := range []string{"arrow", "volley_arrow", "bolt"} {
+	for _, id := range []string{"arrow", "volley_arrow", "bolt", "spark"} {
 		if !ids[id] {
 			bad("projectiles: missing %s", id)
+		}
+	}
+	for _, a := range d.Abilities.Rows {
+		if a["kind"] == "projectile" && !ids[a["id"]] {
+			bad("projectiles: %s flies but has no row", a["id"])
 		}
 	}
 	return errs

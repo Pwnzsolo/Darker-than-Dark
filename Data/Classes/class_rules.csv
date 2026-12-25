@@ -1,7 +1,6 @@
 param,value,unit,notes
-hit_interrupt_cast_ms,500,ms,Casts at least this long are interrupted by any damaging hit; shorter ones only by a stagger
+hit_interrupt_cast_ms,500,ms,"Casts at least this long are interrupted by any damaging hit; shorter ones only by a stagger. Burning never interrupts"
 unlit_focus_per_s,5,focus,Focus gained per second while hidden by Unlit
-armed_shot_s,10,s,How long a prepared arrow (Pinning Shot) waits for the next shot
 max_traps,1,traps,Traps one player can have placed at a time (Trap Expert adds one)
 max_paths,2,paths,Most paths one loadout may mix (Mage: pick 2 of 3 per raid). Path 'any' doesn't count
 ult_charge_per_s,0.15,pct,Ultimate charge gained each second alive; time alone fills it in about 11 minutes
@@ -17,3 +16,10 @@ slam_stagger_s,0.8,s,Stagger from it
 bowl_stagger_s,0.5,s,Stagger for whoever a thrown enemy is knocked into
 control_immunity_s,2.5,s,After an ability staggers or fells a player none can again for this long (monsters don't get this)
 contact_every_ms,900,ms,Hold the Line shoves the same enemy at most this often
+rog_ambush_arc_deg,80,deg,How wide Ambush reaches
+rng_break_away_arc_deg,150,deg,How wide the kick of Break Away reaches
+cle_rebuke_arc_deg,90,deg,How wide Rebuke sweeps
+judgement_delay_s,0.8,s,From the mark on the floor to the hammer
+wall_burn_every_s,1,s,Flame Wall burns the same enemy at most this often
+lamp_light_m,5,m,A lit lamp or flame within this and in view is too bright to hide in
+kindle_burst_reach_m,3,m,How near Kindle has to be aimed to a light to burst it

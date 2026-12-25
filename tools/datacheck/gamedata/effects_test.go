@@ -9,7 +9,7 @@ func TestEffectsValidatorCatchesBadData(t *testing.T) {
 	for _, c := range []struct{ name, stat, column, value, want string }{
 		{"unknown ability", "root", "ability", "rng_nothing", "unknown ability"},
 		{"long lockdown", "root", "duration_s", "3", "for more than 2 s"},
-		{"endless buff", "ambush_pct", "duration_s", "0", "needs a duration"},
+		{"endless buff", "burn_per_s", "duration_s", "0", "needs a duration"},
 		{"trap effect that never triggers", "root", "when", "cast", "is a trap"},
 	} {
 		d, err := Load("../../../Data")

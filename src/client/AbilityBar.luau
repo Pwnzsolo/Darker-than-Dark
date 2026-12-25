@@ -14,6 +14,8 @@ local Net = require(Shared.Net)
 local Sounds = require(Shared.Sounds)
 local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
 local Impact = require(script.Parent:WaitForChild("Impact"))
+local Moves = require(script.Parent:WaitForChild("Moves"))
+local Spells = require(script.Parent:WaitForChild("Spells"))
 
 local AbilityBar = {}
 
@@ -26,6 +28,7 @@ local COLORS: { [string]: Color3 } = {
 	mage = Color3.fromRGB(130, 180, 255),
 	rogue = Color3.fromRGB(170, 140, 220),
 	ranger = Color3.fromRGB(150, 210, 120),
+	cleric = Color3.fromRGB(255, 222, 130),
 }
 
 local function castBar(gui: Instance): (Frame, Frame, TextLabel)
@@ -145,9 +148,17 @@ function AbilityBar.start()
 		end
 	end)
 
-	Net.get("AbilityFx").OnClientEvent:Connect(function(character: Model?, id: string, kind: string)
+	Net.get("AbilityFx").OnClientEvent:Connect(function(character: Model?, id: string, kind: string, ...: any)
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local a = abilities[id]
+		-- what stays behind outlives its caster, so this comes before asking whether they are still here
+		if Spells.event(character, id, kind, ...) then
+			if kind == "release" and character and root then
+				Impact.ability(character, root, id, "loose")
+				Moves.released(character, id)
+			end
+			return
+		end
 		if not (root and a) then
 			return
 		end

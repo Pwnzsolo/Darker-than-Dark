@@ -157,11 +157,12 @@ var requiredCombatRules = []string{
 	"dodge_stamina", "dodge_cooldown_ms", "dodge_cooldown_free_ms", "dodge_duration_ms", "dodge_distance_m",
 	"dodge_invuln_from_ms", "dodge_invuln_ms", "dodge_distance_mult_medium", "dodge_distance_mult_heavy",
 	"dodge_duration_mult_medium", "dodge_duration_mult_heavy",
+	"bow_draw_ms", "bow_heavy_draw_ms", "shot_min_power", "draw_speed_mult",
 }
 
 var (
 	validSlots   = set("head", "chest", "hands", "legs", "feet", "primary", "secondary", "offhand", "neck", "ring", "utility", "back", "loot")
-	validClasses = set("any", "warrior", "mage", "rogue", "ranger")
+	validClasses = set("any", "warrior", "mage", "rogue", "ranger", "cleric")
 	armorSlots   = set("head", "chest", "hands", "legs", "feet")
 )
 

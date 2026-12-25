@@ -13,7 +13,12 @@ local NAMES = {
 	"CombatFeedback", -- S->C (kind, damage, target, attacker)
 	"Keybinds", -- C->S (changed keys, as Keybinds.encode gives them); S->C (the same, as the server took them)
 	"AbilityUse", -- C->S (slot 1-4, or 5 for the ultimate)
-	"AbilityFx", -- S->C (character, ability id, "cast" | "release" | "stance_start" | "stance_end" | "interrupted")
+	"Aim", -- C->S (the point in the world under the crosshair)
+	-- S->C (character, ability id, what happened, ...): "cast" | "release" | "stance_start" | "stance_end" |
+	-- "interrupted"; "burst" (at); "mark" (at, radius, seconds); "beam" (to character);
+	-- "zone" (at, radius, seconds, id, way it faces) | "zone_end" (id); "trap" (at, id) | "sprung" (id) | "trap_end" (id)
+	"AbilityFx",
+	"Tracks", -- S->C ({ { at, age in seconds, a player's?, bleeding? } }, seconds to show them, oldest age)
 	"Tapped", -- C->S (a doorway or a light fixture, touched on the screen)
 	"TownAction", -- C->S (action, ...) the stalls and the stash; see TownService
 	"TownState", -- S->C (what the open stall shows)

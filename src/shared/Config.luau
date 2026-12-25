@@ -1,14 +1,45 @@
 --!strict
 -- R1 playtest settings. Gameplay numbers live in /Data; this file is only for the prototype harness.
 return table.freeze({
-	Class = "warrior",
+	Class = "warrior", -- what a new player starts as; they pick another in the stash window
 	-- Lent to anyone who goes in without a weapon, in Worn quality (Core/Carry). No slot: on the belt.
-	Kit = table.freeze({
-		{ slot = "chest", template = "arm_gambeson" },
-		{ slot = "head", template = "arm_leather_cap" },
-		{ slot = "primary", template = "wpn_arming_sword" },
-		{ slot = "utility1", template = "use_torch" },
-		{ template = "use_bandage", quantity = 3 },
+	Kits = table.freeze({
+		warrior = {
+			{ slot = "chest", template = "arm_gambeson" },
+			{ slot = "head", template = "arm_leather_cap" },
+			{ slot = "primary", template = "wpn_arming_sword" },
+			{ slot = "utility1", template = "use_torch" },
+			{ template = "use_bandage", quantity = 3 },
+		},
+		mage = {
+			{ slot = "chest", template = "arm_robe" },
+			{ slot = "head", template = "arm_cloth_hood" },
+			{ slot = "primary", template = "wpn_ash_staff" },
+			{ slot = "utility1", template = "use_torch" },
+			{ template = "use_bandage", quantity = 3 },
+		},
+		-- no torch: a Rogue who carries a light can't hide
+		rogue = {
+			{ slot = "chest", template = "arm_leather_jerkin" },
+			{ slot = "head", template = "arm_leather_cap" },
+			{ slot = "primary", template = "wpn_dirk" },
+			{ template = "use_bandage", quantity = 3 },
+		},
+		ranger = {
+			{ slot = "chest", template = "arm_leather_jerkin" },
+			{ slot = "head", template = "arm_leather_cap" },
+			{ slot = "primary", template = "wpn_short_bow" },
+			{ slot = "utility1", template = "use_torch" },
+			{ template = "use_bandage", quantity = 3 },
+		},
+		cleric = {
+			{ slot = "chest", template = "arm_gambeson" },
+			{ slot = "head", template = "arm_leather_cap" },
+			{ slot = "primary", template = "wpn_flanged_mace" },
+			{ slot = "offhand", template = "off_buckler" },
+			{ slot = "utility1", template = "use_torch" },
+			{ template = "use_bandage", quantity = 2 },
+		},
 	}),
 	-- New players start in the Town Square and enter the dungeon through the raid gate.
 	StartInTown = true,

@@ -64,4 +64,25 @@ function Impact.hold(
 	return if falls then "knockdown" else "stagger"
 end
 
+-- Hold someone to the spot: frost, a trap, a wall they are nailed to. They can still turn, block and strike. The same
+-- pause as after a stagger protects players. Returns for how many seconds, or nil.
+function Impact.root(
+	f: Combat.Fighter,
+	p: Params,
+	seconds: number,
+	weight: number,
+	player: boolean,
+	now: number,
+	same: boolean?
+): number?
+	local held = seconds * weight
+	if f.dead or held <= 0 or (player and not same and now < f.steadyUntil) then
+		return nil
+	end
+	if player then
+		f.steadyUntil = now + (held + p.control_immunity_s) * 1000
+	end
+	return held
+end
+
 return Impact

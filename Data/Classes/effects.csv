@@ -21,16 +21,6 @@ war_standfast,,cast,monsters,control,taunt,1,5,8,
 war_groundbreaker,,cast,enemies,damage,physical,30,0,6,
 war_groundbreaker,,cast,enemies,control,knockback,4,0,6,Metres
 war_groundbreaker,,cast,enemies,control,knockdown,1,1.5,6,
-mag_kindle,light,cast,point,world,light,1,12,6,Burns webs
-mag_kindle,light,cast,point,world,reveal,1,12,6,Reveals stealthed enemies
-mag_kindle,snuff,cast,point,world,snuff,1,0,6,Puts out every light source
-mag_firebolt,,hit,enemy,damage,fire,30,0,0,Ignites webs oil and wooden doors
-mag_firebolt,,hit,enemy,debuff,burn_per_s,4,4,0,
-mag_flame_wall,,zone,anyone,damage,fire,20,6,6,On crossing
-mag_flame_wall,,cast,point,world,sight_block,1,6,6,
-mag_frost_lance,,hit,enemy,damage,frost,24,0,0,
-mag_frost_lance,,hit,enemy,debuff,slow_pct,40,3,0,
-mag_frost_lance,,hit,water,world,freeze,1,20,0,Walkable ice
 mag_chain_lightning,,hit,enemy,damage,lightning,34,0,0,
 mag_chain_lightning,,hit,enemy,world,chain_targets,2,0,8,Further targets the bolt jumps to
 mag_chain_lightning,,hit,wet_or_metal,world,damage_mult,2,0,0,Wet targets or anyone in mail or plate
@@ -38,30 +28,80 @@ mag_ward,ally,cast,ally,buff,absorb,60,8,0,
 mag_ward,dome,cast,point,world,projectile_dome,1,8,5,
 mag_false_dawn,,cast,point,world,light,1,15,20,Cannot be snuffed
 mag_false_dawn,,cast,point,world,reveal,1,15,20,
-mag_winters_hold,,cast,anyone,control,root,1,1.5,8,Not the caster
-mag_winters_hold,,cast,anyone,debuff,slow_pct,50,6.5,8,5 s once the hold ends
-mag_winters_hold,,cast,water,world,freeze,1,30,8,Walkable ice
+mag_kindle,light,cast,point,world,light,1,12,6,
+mag_kindle,light,cast,point,world,reveal,1,12,6,Hidden enemies show themselves
+mag_kindle,burst,cast,enemies,damage,fire,22,0,4,
+mag_kindle,burst,cast,enemies,control,knockback,3,0,4,Metres; away from the flame
+mag_kindle,burst,cast,enemies,debuff,burn_per_s,4,3,4,
+mag_kindle,burst,cast,point,world,snuff,1,0,2,The light that burst
+mag_firebolt,,hit,enemy,damage,fire,30,0,0,
+mag_firebolt,,hit,enemy,control,knockback,1.5,0,0,Metres
+mag_firebolt,,hit,enemy,debuff,burn_per_s,4,4,0,
+mag_flame_wall,,zone,enemies,damage,fire,20,6,3,On crossing; at most once a second. The radius is half its width
+mag_flame_wall,,zone,enemies,debuff,burn_per_s,4,2,3,
+mag_flame_wall,,cast,point,world,sight_block,1,6,3,
+mag_frost_lance,,hit,enemy,damage,frost,24,0,0,
+mag_frost_lance,,hit,enemy,control,root,1,1,0,
+mag_frost_lance,,hit,enemy,debuff,slow_pct,40,3,0,
+mag_winters_hold,,cast,enemies,control,root,1,1.5,8,
+mag_winters_hold,,zone,enemies,debuff,slow_pct,50,5,8,
 rog_unlit,,active,self,buff,unlit,1,0,0,Hidden only in darkness while moving slowly
-rog_snuff,,cast,self,world,snuff,1,6,8,Enemy torches and lanterns too; they stay out for the duration
-rog_ambush,,cast,self,buff,ambush_pct,150,4,0,Next attack if made from Unlit or from behind
-rog_smoke_vial,,cast,point,world,sight_block,1,8,6,Blocks lock-on too
 rog_caltrops,,trap,enemy,debuff,slow_pct,50,2,2,
 rog_caltrops,,trap,enemy,world,noise,15,0,0,Metres; as loud as a weapon hit
 rog_decoy,,cast,point,world,decoy,1,3,0,Footsteps and a door creak
-rog_nightfall,,cast,self,world,snuff,1,10,20,Carried lights too; they stay out for the duration
-rog_nightfall,,cast,self,buff,move_speed_pct,15,10,0,
 rog_mirrorwalk,,cast,self,buff,unseen,1,3,0,Hidden even in light and at any speed; attacking ends it
 rog_mirrorwalk,,cast,self,world,decoy,3,6,0,Copies that run off
+rog_slip,,hit,enemy,damage,weapon_pct,90,0,0,Everyone on the way
+rog_slip,,hit,enemy,control,stagger,1,0.35,0,
+rog_slip,,cast,self,world,pierce,1,0,0,The dash doesn't stop at bodies
+rog_ambush,,cast,enemies,damage,weapon_pct,120,0,2.8,
+rog_ambush,,cast,enemies,control,stagger,1,0.3,2.8,
+rog_ambush,,backstab,enemies,damage,weapon_pct,130,0,2.8,On top; from behind or out of hiding
+rog_ambush,,backstab,enemies,control,knockdown,1,1.2,2.8,
+rog_smoke_vial,,cast,point,world,sight_block,1,8,5,
+rog_smoke_vial,,zone,enemies,debuff,slow_pct,30,8,5,
+rog_nightfall,,cast,self,world,snuff,1,10,20,Carried lights too; they stay out for the duration
+rog_nightfall,,cast,self,buff,unseen,1,3,0,Attacking ends it
 rng_read_signs,,cast,self,world,tracks,60,10,30,Value is the oldest track shown in seconds
 rng_rope_arrow,,cast,surface,world,rope,1,90,0,
 rng_flare_arrow,,cast,point,world,light,1,20,15,
 rng_flare_arrow,,cast,point,world,reveal,1,20,15,
-rng_snare,,trap,enemy,control,root,1,2,1,First enemy only
-rng_snare,,trap,team,world,alert,1,0,0,Silent
-rng_pinning_shot,,next_shot,enemy,debuff,slow_pct,50,3,0,
-rng_pinning_shot,,next_shot,enemy,control,interrupt,1,0,0,
-rng_steady_aim,,active,self,buff,shot_damage_pct,20,0,0,
-rng_steady_aim,,active,self,buff,no_sway,1,0,0,Zoomed in while drawing
 rng_long_hunt,,cast,team,world,reveal_moving,1,10,35,Only enemies moving faster than a walk
-rng_black_rain,,zone,anyone,damage,physical_per_s,8,5,6,
-rng_black_rain,,zone,anyone,debuff,slow_pct,30,1,6,Refreshed while inside
+rng_break_away,,cast,enemies,damage,physical,8,0,2.8,
+rng_break_away,,cast,enemies,control,knockback,3,0,2.8,Metres
+rng_break_away,,cast,enemies,control,stagger,1,0.5,2.8,
+rng_break_away,,cast,self,world,backward,1,0,0,The dash goes the other way
+rng_pinning_shot,,hit,enemy,damage,weapon_pct,110,0,0,
+rng_pinning_shot,,hit,enemy,control,knockback,3,0,0,Metres
+rng_pinning_shot,,hit,enemy,control,pin,1,1.5,0,If the throw ends at a wall
+rng_pinning_shot,,hit,enemy,debuff,slow_pct,40,2,0,
+rng_snare,,trap,enemy,damage,physical,10,0,1,
+rng_snare,,trap,enemy,control,root,1,2,1,First enemy only
+rng_snare,,trap,team,world,alert,1,0,0,Only the team hears where
+rng_black_rain,,cast,enemies,control,stagger,1,0.6,5,The first volley
+rng_black_rain,,zone,enemies,damage,physical_per_s,9,5,5,
+rng_black_rain,,zone,enemies,debuff,slow_pct,30,5,5,
+cle_hallow,,cast,enemies,control,knockback,2.5,0,5,Metres
+cle_hallow,,cast,point,world,light,1,7,5,
+cle_hallow,,cast,point,world,reveal,1,7,5,Hidden enemies show themselves
+cle_hallow,,zone,allies,buff,health_per_s,6,7,5,Also the Cleric
+cle_hallow,,zone,enemies,debuff,slow_pct,35,7,5,
+cle_rebuke,,cast,enemies,damage,holy,15,0,5,
+cle_rebuke,,cast,enemies,control,knockback,4,0,5,Metres
+cle_rebuke,,cast,enemies,control,stagger,1,0.6,5,
+cle_lifeline,ally,cast,ally,heal,health,35,0,0,
+cle_lifeline,ally,cast,ally,control,pull,1,0,0,To the Cleric's side
+cle_lifeline,self,cast,self,heal,health,25,0,0,
+cle_judgement,,cast,enemies,damage,holy,35,0,2.5,After judgement_delay_s
+cle_judgement,,cast,enemies,control,knockdown,1,1,2.5,
+cle_kindred_ward,ally,cast,ally,buff,absorb,50,6,0,
+cle_kindred_ward,self,cast,self,buff,absorb,50,6,0,
+cle_binding_chain,,hit,enemy,damage,holy,12,0,0,
+cle_binding_chain,,hit,enemy,control,root,1,1.2,0,
+cle_last_light,,cast,self,buff,undying,1,5,0,Health can't fall below 1
+cle_last_light,,cast,self,heal,health,40,0,0,
+cle_last_light,,cast,allies,buff,undying,1,5,10,
+cle_last_light,,cast,allies,heal,health,40,0,10,
+cle_great_bell,,cast,enemies,damage,holy,20,0,8,
+cle_great_bell,,cast,enemies,control,knockback,3,0,8,Metres
+cle_great_bell,,cast,enemies,control,stagger,1,1.5,8,

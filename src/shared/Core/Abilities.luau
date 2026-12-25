@@ -5,9 +5,10 @@
 -- What each ability does is data: Data/Classes/effects.csv.
 -- Times are in milliseconds on the server clock, as in Core/Combat; CSV durations are in seconds.
 --
--- Costs come out of the Fighter's stamina, which holds the class's own resource (a Mage's Resonance, a
--- Rogue's Focus). Ammo stays in the inventory: the caller says how much there is and spends it when the
--- release event arrives. An ultimate costs charge instead, which only this module holds.
+-- A Warrior or Ranger pays with the Fighter's stamina. Resonance, Focus and Devotion are a pool of their own
+-- (`power`), because everybody needs stamina to swing, block, sprint and roll. Ammo stays in the inventory: the
+-- caller says how much there is and spends it when the release event arrives. An ultimate costs charge instead,
+-- which only this module holds.
 local Combat = require("./Combat")
 local Effects = require("./Effects")
 
@@ -28,7 +29,7 @@ export type Rules = {
 --   hit        when the projectile, bolt or charge connects
 --   zone       to anyone who crosses the area
 --   trap       when the trap is sprung
---   next_shot  when the prepared arrow connects
+--   backstab   as cast, but only to someone struck from behind or out of hiding
 --   active     for as long as the stance is held
 --   contact    to an enemy who strikes a stance's front or pushes against it
 export type Effect = {
@@ -54,6 +55,7 @@ export type Event = {
 	ammo: number, -- arrows to take from the inventory
 	trap: number?, -- id of the trap placed or removed
 	reason: string?, -- why a cast or stance ended
+	hidden: boolean, -- the caster was hidden when it went off
 }
 
 export type Env = { dark: boolean, slow: boolean } -- standing in darkness; moving slowly or not at all
@@ -64,6 +66,10 @@ export type Caster = {
 	classId: string,
 	resource: string,
 	fighter: Fighter,
+	power: number, -- what is left of a resource that isn't stamina
+	maxPower: number,
+	powerRegen: number, -- a second
+	powerPerHit: number, -- for every blow that lands
 	equipped: { [string]: boolean },
 	ultimate: string?,
 	charge: number, -- towards the ultimate, 0 to 100
@@ -72,7 +78,6 @@ export type Caster = {
 	cast: Cast?,
 	stances: { [string]: boolean },
 	statuses: { Status },
-	armedShot: { effects: { Effect }, until_: number }?,
 	traps: { { id: number, ability: string, until_: number } },
 	nextTrap: number,
 	env: Env,
@@ -84,9 +89,6 @@ export type Swing = {
 	heavy: boolean,
 	shot: boolean,
 	fromUnlit: boolean,
-	ambushPct: number,
-	stancePct: number,
-	effects: { Effect }, -- apply to whoever it hits
 }
 
 -- What the attack connected with. Everything is optional.
@@ -183,10 +185,15 @@ function Abilities.new(
 	if problem then
 		return nil, problem
 	end
+	local own = classRow.resource ~= "stamina"
 	local c: Caster = {
 		classId = classRow.id,
 		resource = classRow.resource,
 		fighter = fighter,
+		power = if own then classRow.resource_max else 0,
+		maxPower = if own then classRow.resource_max else 0,
+		powerRegen = if own then classRow.resource_regen else 0,
+		powerPerHit = classRow.resource_per_hit,
 		equipped = {},
 		ultimate = ultimateId,
 		charge = 0,
@@ -195,7 +202,6 @@ function Abilities.new(
 		cast = nil,
 		stances = {},
 		statuses = {},
-		armedShot = nil,
 		traps = {},
 		nextTrap = 1,
 		env = { dark = false, slow = false },
@@ -212,8 +218,9 @@ function Abilities.new(
 		c.perks[perk.stat] = perk
 	end
 	local extra = Abilities.perk(c, "max_resonance")
-	fighter.maxStamina += extra
-	fighter.stamina += extra
+	c.maxPower += extra
+	c.power += extra
+	c.powerPerHit += Abilities.perk(c, "resource_on_hit")
 	return c, nil
 end
 
@@ -222,6 +229,31 @@ end
 function Abilities.perk(c: Caster, stat: string): number
 	local perk = c.perks[stat]
 	return if perk then perk.value else 0
+end
+
+-- What the class's abilities are paid with: stamina, or its own pool.
+function Abilities.resource(c: Caster): (number, number)
+	if c.resource == "stamina" then
+		return c.fighter.stamina, c.fighter.maxStamina
+	end
+	return c.power, c.maxPower
+end
+
+local function gain(c: Caster, amount: number)
+	local f = c.fighter
+	if c.resource == "stamina" then
+		f.stamina = math.min(f.maxStamina, f.stamina + amount)
+	else
+		c.power = math.min(c.maxPower, c.power + amount)
+	end
+end
+
+local function pay(c: Caster, rules: Rules, amount: number, now: number)
+	if c.resource == "stamina" then
+		Combat.spendStamina(c.fighter, rules.combat, amount, now)
+	else
+		c.power = math.max(0, c.power - amount)
+	end
 end
 
 -- Statuses ---------------------------------------------------------------------------------------
@@ -245,6 +277,9 @@ end
 
 -- Almost invisible right now: Unlit is on, in darkness, moving slowly; or Mirrorwalk is running.
 function Abilities.hidden(c: Caster): boolean
+	if Abilities.stat(c, "revealed", c.lastUpdate) > 0 then
+		return false
+	end
 	for _, s in c.statuses do
 		if s.stat == "unseen" and c.lastUpdate < s.until_ then
 			return not c.fighter.dead
@@ -272,6 +307,16 @@ local function effectsOf(c: Caster, rules: Rules, id: string, mode: string?): { 
 			elseif id == "mag_kindle" then
 				duration *= 1 + Abilities.perk(c, "kindle_duration_pct") / 100
 			end
+			if row.kind == "heal" or row.stat == "health_per_s" then
+				value *= 1 + Abilities.perk(c, "healing_done_pct") / 100
+			end
+			local radius = row.radius_m
+			if id == "cle_hallow" then
+				radius *= 1 + Abilities.perk(c, "hallow_radius_pct") / 100
+				if row.duration_s > 0 then
+					duration *= 1 + Abilities.perk(c, "hallow_duration_pct") / 100
+				end
+			end
 			table.insert(out, {
 				ability = id,
 				when = row.when,
@@ -280,7 +325,7 @@ local function effectsOf(c: Caster, rules: Rules, id: string, mode: string?): { 
 				stat = row.stat,
 				value = value,
 				duration = duration,
-				radius = row.radius_m,
+				radius = radius,
 			})
 		end
 	end
@@ -299,6 +344,7 @@ local function newEvent(rules: Rules, kind: any, id: string, reason: string?): E
 		ammo = 0,
 		trap = nil,
 		reason = reason,
+		hidden = false,
 	}
 end
 
@@ -315,8 +361,8 @@ end
 -- anything a player does to themselves. Time adds its share in Abilities.update.
 function Abilities.gainCharge(c: Caster, rules: Rules, dealt: number, taken: number)
 	if c.ultimate and not c.fighter.dead then
-		local gain = dealt * rules.p.ult_charge_per_damage_dealt + taken * rules.p.ult_charge_per_damage_taken
-		c.charge = math.min(FULL, c.charge + gain)
+		local more = dealt * rules.p.ult_charge_per_damage_dealt + taken * rules.p.ult_charge_per_damage_taken
+		c.charge = math.min(FULL, c.charge + more)
 	end
 end
 
@@ -375,11 +421,13 @@ local function upFront(c: Caster, rules: Rules, a: any): number
 	if isStance(a) or a.cost_resource == "ammo" or a.slot == "ultimate" then
 		return 0
 	end
-	return a.cost * (if c.fighter.plate then rules.combat.p.plate_stamina_mult else 1)
+	local plate = c.fighter.plate and c.resource == "stamina"
+	return a.cost * (if plate then rules.combat.p.plate_stamina_mult else 1)
 end
 
--- Begin an ability. `mode` picks between the two uses of Kindle ("light", "snuff") and Ward ("ally",
--- "dome"). Pressing a stance that is already up ends it. The effects come out of Abilities.update.
+-- Begin an ability. `mode` picks between the two uses of a spell: Kindle ("light", "burst"), Ward ("ally",
+-- "dome"), Lifeline ("ally", "self"). Pressing a stance that is already up ends it. The effects come out of
+-- Abilities.update.
 function Abilities.start(
 	c: Caster,
 	rules: Rules,
@@ -408,6 +456,9 @@ function Abilities.start(
 	if now < (c.readyAt[id] or 0) then
 		return false, "cooldown"
 	end
+	if a.kind == "dash" and Abilities.stat(c, "root", now) > 0 then
+		return false, "rooted"
+	end
 	local mode = opts and opts.mode
 	local modes = false
 	local known = false
@@ -419,6 +470,7 @@ function Abilities.start(
 		return false, "unknown mode"
 	end
 	local ammo = 0
+	local have = Abilities.resource(c)
 	if not c.stances[id] then
 		if id == "rog_unlit" and not c.env.dark then
 			return false, "in light"
@@ -432,22 +484,21 @@ function Abilities.start(
 			if ((opts and opts.ammo) or 0) < ammo then
 				return false, "no ammo"
 			end
-		elseif f.stamina < upFront(c, rules, a) or (isStance(a) and a.cost > 0 and f.stamina <= 0) then
+		elseif have < upFront(c, rules, a) or (isStance(a) and a.cost > 0 and have <= 0) then
 			return false, "no " .. c.resource
 		end
 	end
 
 	local charge = if a.slot == "ultimate" then a.cost else 0
 	c.charge -= charge
-	local before = f.stamina
 	if upFront(c, rules, a) > 0 then
-		Combat.spendStamina(f, rules.combat, a.cost, now)
+		pay(c, rules, a.cost, now)
 	end
 	c.cast = {
 		id = id,
 		mode = if modes then mode else nil,
 		endsAt = now + (if c.stances[id] then 0 else a.cast_ms),
-		paid = before - f.stamina,
+		paid = have - Abilities.resource(c),
 		charge = charge,
 		ammo = ammo,
 	}
@@ -463,7 +514,7 @@ local function endCast(c: Caster): Cast?
 end
 
 local function refund(c: Caster, cast: Cast)
-	c.fighter.stamina = math.min(c.fighter.maxStamina, c.fighter.stamina + cast.paid)
+	gain(c, cast.paid)
 	c.charge = math.min(FULL, c.charge + cast.charge)
 end
 
@@ -490,7 +541,8 @@ function Abilities.interrupt(c: Caster, rules: Rules, now: number, reason: strin
 end
 
 -- The caster was hit: call with Combat.resolveHit's result. Any damage breaks a long cast, but not a blow being
--- wound up (kind "strike"), which goes through like a swing. A stagger breaks every cast and stance, and is picked up here or in the next update.
+-- wound up (kind "strike"), which goes through like a swing. A stagger breaks every cast and stance, and is
+-- picked up here or in the next update.
 function Abilities.tookHit(c: Caster, rules: Rules, result: Combat.HitResult, now: number): { Event }
 	local cast = c.cast
 	local a = cast and rules.abilities[cast.id]
@@ -522,6 +574,31 @@ local function grantShield(f: Fighter, e: Effect, now: number)
 	f.shield, f.shieldUntil = e.value, now + e.duration * 1000
 end
 
+-- Put a self or team effect on someone: a shield, a heal, or a timed status.
+local function grant(c: Caster, e: Effect, now: number)
+	local f = c.fighter
+	if e.kind == "heal" then
+		f.health = math.min(f.maxHealth, f.health + e.value)
+	elseif e.stat == "absorb" then
+		grantShield(f, e, now)
+	else
+		if e.stat == "undying" then
+			f.undyingUntil = math.max(f.undyingUntil, now + e.duration * 1000)
+		end
+		Abilities.addStatus(c.statuses, e, now)
+	end
+end
+
+-- Attacking gives a hidden player away.
+local function reveal(c: Caster, rules: Rules, now: number, out: { Event })
+	for i = #c.statuses, 1, -1 do
+		if c.statuses[i].stat == "unseen" then
+			table.remove(c.statuses, i)
+		end
+	end
+	endStance(c, rules, "rog_unlit", now, "attacked", out)
+end
+
 local function release(c: Caster, rules: Rules, cast: Cast, now: number, out: { Event })
 	local a = rules.abilities[cast.id]
 	if isStance(a) then
@@ -540,20 +617,13 @@ local function release(c: Caster, rules: Rules, cast: Cast, now: number, out: { 
 	ev.mode = cast.mode
 	ev.ammo = cast.ammo
 	ev.effects = effectsOf(c, rules, cast.id, cast.mode)
-	local armed: { Effect } = {}
+	ev.hidden = Abilities.hidden(c)
+	local hurts = false
 	for _, e in ev.effects do
-		if e.when == "cast" and e.target == "self" and e.kind == "buff" then
-			if e.stat == "absorb" then
-				grantShield(c.fighter, e, now)
-			else
-				Abilities.addStatus(c.statuses, e, now)
-			end
-		elseif e.when == "next_shot" then
-			table.insert(armed, e)
+		if e.when == "cast" and e.target == "self" and (e.kind == "buff" or e.kind == "heal") then
+			grant(c, e, now)
 		end
-	end
-	if #armed > 0 then
-		c.armedShot = { effects = armed, until_ = now + rules.p.armed_shot_s * 1000 }
+		hurts = hurts or (e.kind == "damage" and a.kind ~= "trap")
 	end
 	if a.kind == "trap" then
 		placeTrap(c, rules, ev, now, out)
@@ -561,6 +631,9 @@ local function release(c: Caster, rules: Rules, cast: Cast, now: number, out: { 
 		Combat.recover(c.fighter, rules.p.strike_recovery_ms, now)
 	end
 	table.insert(out, ev)
+	if hurts then
+		reveal(c, rules, now, out)
+	end
 end
 
 -- Advance casts, stances and timers. Call every step after Combat.update, with the caster's
@@ -586,12 +659,11 @@ function Abilities.update(c: Caster, rules: Rules, now: number, env: Env?): { Ev
 			if not c.env.dark then
 				endStance(c, rules, id, now, "light", out)
 			elseif Abilities.hidden(c) then
-				local gain = rules.p.unlit_focus_per_s * (now - c.lastUpdate) / 1000
-				f.stamina = math.min(f.maxStamina, f.stamina + gain)
+				gain(c, rules.p.unlit_focus_per_s * (now - c.lastUpdate) / 1000)
 			end
 		elseif a.cost > 0 then
-			Combat.spendStamina(f, rules.combat, a.cost * (now - c.lastUpdate) / 1000, now)
-			if f.stamina <= 0 then
+			pay(c, rules, a.cost * (now - c.lastUpdate) / 1000, now)
+			if Abilities.resource(c) <= 0 then
 				endStance(c, rules, id, now, "exhausted", out)
 			end
 		end
@@ -599,8 +671,10 @@ function Abilities.update(c: Caster, rules: Rules, now: number, env: Env?): { Ev
 	if f.dead then
 		c.charge = 0
 	elseif c.ultimate then
-		local gain = rules.p.ult_charge_per_s * (now - c.lastUpdate) / 1000
-		c.charge = math.min(FULL, c.charge + gain)
+		c.charge = math.min(FULL, c.charge + rules.p.ult_charge_per_s * (now - c.lastUpdate) / 1000)
+	end
+	if not f.dead then
+		c.power = math.min(c.maxPower, c.power + c.powerRegen * (now - c.lastUpdate) / 1000)
 	end
 	c.lastUpdate = now
 
@@ -646,7 +720,7 @@ end
 -- Attacks ----------------------------------------------------------------------------------------
 
 -- An attack started (Combat.startAttack succeeded, or an arrow was loosed with opts.shot). It breaks
--- Unlit and Mirrorwalk and uses up Ambush and a prepared arrow. Keep the Swing until the attack connects.
+-- Unlit and Mirrorwalk. Keep the Swing until the attack connects.
 function Abilities.attackStarted(
 	c: Caster,
 	rules: Rules,
@@ -654,31 +728,14 @@ function Abilities.attackStarted(
 	opts: { heavy: boolean?, shot: boolean? }?
 ): (Swing, { Event })
 	local out: { Event } = {}
-	local shot = (opts and opts.shot) or false
 	local swing: Swing = {
 		heavy = (opts and opts.heavy) or false,
-		shot = shot,
+		shot = (opts and opts.shot) or false,
 		fromUnlit = Abilities.hidden(c),
-		ambushPct = Abilities.stat(c, "ambush_pct", now),
-		stancePct = if shot then Abilities.stat(c, "shot_damage_pct", now) else 0,
-		effects = {},
 	}
-	dropStatuses(c, "rog_ambush")
-	for i = #c.statuses, 1, -1 do
-		if c.statuses[i].stat == "unseen" then
-			table.remove(c.statuses, i)
-		end
-	end
-	endStance(c, rules, "rog_unlit", now, "attacked", out)
+	reveal(c, rules, now, out)
 	for _, ev in Abilities.unbrace(c, rules, now, "attacked") do
 		table.insert(out, ev)
-	end
-	local armed = c.armedShot
-	if shot and armed then
-		if now < armed.until_ then
-			swing.effects = armed.effects
-		end
-		c.armedShot = nil
 	end
 	return swing, out
 end
@@ -694,10 +751,7 @@ function Abilities.damageMult(c: Caster, swing: Swing?, hit: Hit): number
 		pct += Abilities.perk(c, "damage_vs_slowed_pct")
 	end
 	if swing then
-		if swing.fromUnlit or hit.behind then
-			pct += swing.ambushPct
-		end
-		if hit.behind then
+		if hit.behind or swing.fromUnlit then
 			pct += Abilities.perk(c, "backstab_damage_pct")
 		end
 		if hit.head then
@@ -706,7 +760,6 @@ function Abilities.damageMult(c: Caster, swing: Swing?, hit: Hit): number
 		if swing.heavy then
 			pct += Abilities.perk(c, "heavy_attack_damage_pct")
 		end
-		pct += swing.stancePct
 	end
 	return 1 + pct / 100
 end
@@ -720,11 +773,12 @@ function Abilities.takenMult(c: Caster, now: number): number
 	return mult
 end
 
--- This player's attack hurt someone (Opportunist). After a kill also call Abilities.killed.
+-- This player's attack hurt someone: it feeds the class's resource (Opportunist adds to it). After a kill also
+-- call Abilities.killed.
 function Abilities.hitLanded(c: Caster, hit: Hit)
-	local f = c.fighter
-	if not f.dead and (hit.slowed or hit.staggered) then
-		f.stamina = math.min(f.maxStamina, f.stamina + Abilities.perk(c, "focus_on_hit"))
+	if not c.fighter.dead then
+		local weak = hit.slowed or hit.staggered
+		gain(c, c.powerPerHit + (if weak then Abilities.perk(c, "focus_on_hit") else 0))
 	end
 end
 
@@ -747,16 +801,14 @@ function Abilities.receive(c: Caster, rules: Rules, e: Effect, now: number): { E
 	if f.dead then
 		return {}
 	end
-	if e.kind == "heal" then
-		f.health = math.min(f.maxHealth, f.health + e.value)
-	elseif e.kind == "resource" then
-		if e.stat == c.resource then
+	if e.kind == "resource" then
+		if e.stat == "stamina" then
 			f.stamina = math.min(f.maxStamina, f.stamina + e.value)
+		elseif e.stat == c.resource then
+			gain(c, e.value)
 		end
-	elseif e.stat == "absorb" then
-		grantShield(f, e, now)
-	elseif e.kind == "buff" or e.kind == "debuff" or e.stat == "root" then
-		Abilities.addStatus(c.statuses, e, now)
+	elseif e.kind == "heal" or e.kind == "buff" or e.kind == "debuff" or e.stat == "root" then
+		grant(c, e, now)
 	elseif e.stat == "stagger" then
 		Combat.stagger(f, rules.combat, e.duration * 1000, now)
 		return Abilities.interrupt(c, rules, now, "stagger")

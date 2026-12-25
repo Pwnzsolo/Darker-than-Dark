@@ -7,12 +7,14 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
 - **Same attribute budget** (75 points across Might, Agility, Will, Vigor, Wits). Classes differ in *how* they spend it, not how much they have.
 - **Different resources** so each class plays to a different rhythm:
   - Warrior: **Stamina**, which regenerates fast and is spent constantly. Fight in bursts and manage breath.
-  - Mage: **Resonance**, 6 prepared charges with no regen in combat, restored by meditating in quiet places. Every spell is a decision.
-  - Rogue: **Focus**, built while hidden (Unlit) and spent on burst or escape. Rewards patience.
-  - Ranger: **Stamina + physical ammo**. Rope and flare arrows are items that must be carried, crafted or looted.
-- **4 abilities and 1 ultimate equipped (Q E R Z + X), D-031.** Superseded the earlier "6 abilities per class, 3 equipped". Exactly one of the 4 is the *signature* ability that ties the class to the Light & Dark system.
+  - Mage: **Resonance**, 6 charges that come back slowly, and faster by landing staff hits. Every spell is a decision.
+  - Rogue: **Focus**, built while hidden (Unlit) and by landing hits, spent on burst or escape.
+  - Ranger: **Stamina**, shared with the bow. Ordinary arrows are unlimited for now; rope and flare arrows are items.
+  - Cleric: **Devotion**, built by landing hits, spent on healing and holding ground. A Cleric who hangs back runs dry.
+- **Everyone has stamina** (100, 25 a second) for blocks, rolls and sprinting. The class resource is a separate bar (D-044).
+- **4 abilities and 1 ultimate equipped (Q E R Z + X), D-031.** Superseded the earlier "6 abilities per class, 3 equipped". One of the 4 is the *signature* ability that ties the class to the Light & Dark system.
 - **8 perks per class, 4 equipped**, all sidegrades. No perk is strictly better than another.
-- **Equipment rules** come from armour and weapon families: Mage wears cloth only, Rogue cloth/leather, Ranger up to mail, Warrior up to plate. Heavier armour means more noise and slower movement.
+- **Equipment rules** come from armour and weapon families: Mage wears cloth only, Rogue cloth/leather, Ranger and Cleric up to mail, Warrior up to plate. Heavier armour means more noise and slower movement.
 
 ## 2. Class identities
 
@@ -24,6 +26,8 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
 | Strong against | Rogues caught in the open, melee monsters | Groups, Warriors in plate (lightning), Gloamstalkers | Mages and Rangers alone in the dark | Warriors at range, anyone they've tracked |
 | Weak against | Kiting Rangers, magic | Rogue ambush, rushdown | Light, Warriors who brace | Close quarters, Rogues |
 | Paths | Bulwark (control) / Reaver (damage) | Pyre / Frost / Storm (pick 2 per raid) | Assassin / Infiltrator | Marksman / Trapper |
+
+**Cleric** (D-044): front-line healer who holds ground. Signature **Hallowed Ground**: a ring of light that throws enemies out, slows them, shows the hidden and heals the team inside. Strong against groups and Rogues; weak against being kept at range. Paths: Mercy (healing) / Wrath (blows).
 
 ## 3. Synergies (designed combos)
 1. **The Lift Defence:** Warrior's *Hold the Line* + Mage's *Ward* dome make the loud Lift extraction survivable against a third party.
@@ -83,17 +87,36 @@ The Warrior sets the pattern for every class: **an ability must visibly do somet
 - **Size:** elites are thrown half as far and stagger instead of falling. Bosses don't move.
 - **Answers for players:** a roll dodges everything; a perfect block parries both strikes; a plain guard cuts the throw to 40% and stops the stagger, except against Skull Crusher. After an ability holds a player, others can't hold them for 2.5 s.
 
+### Starting kits (D-044)
+
+| Key | Mage | Rogue | Ranger | Cleric |
+|---|---|---|---|---|
+| Q | **Kindle**: hang a floating flame; aim at a flame or lamp to burst it, throwing everyone near back on fire | **Unlit**: near-invisible in the dark | **Read the Signs**: footprints glow, blood in red | **Hallowed Ground**: throws enemies out of a ring, slows them, heals the team in it |
+| E | **Firebolt**: throws the target back and burns | **Slip Through**: dash through enemies, cutting each | **Snare**: holds whoever steps in it | **Rebuke**: a front of force that throws enemies back |
+| R | **Flame Wall**: blocks sight, burns whoever crosses | **Ambush**: from behind or hiding, hits twice as hard and floors | **Pinning Shot**: carries the target back and nails them to a wall | **Lifeline**: heals a teammate and pulls them to you, or heals yourself for less |
+| Z | **Frost Lance**: freezes the target's feet, then slows | **Smoke Vial**: a cloud nobody sees through | **Break Away**: kick the enemy and leap back | **Judgement**: a marked spot, then a hammer from above |
+| X | **Winter's Hold** | **Nightfall** | **Black Rain** | **Last Light**: for 5 s nobody near you can die |
+
+- **From behind** (`backstab` rows in `effects.csv`): Ambush counts it from hiding as well.
+- **Teammates:** ability missiles pass through them and area spells don't hurt them. Weapon hits still do half damage.
+- **Fire** never breaks a cast. A roll gets through a Flame Wall unhurt.
+- **Smoke and Flame Wall** block monsters' sight as well.
+- **Hallowed Ground and Last Light** cast in 450 ms, so only a stagger stops them: a Cleric stands where the blows land.
+- **No starting ability holds a player over 2 s**, and the 2.5 s of safety after a hold counts here too.
+- Zones, traps and marks live in `Services/AbilityService`, shapes in `Core/Zone`, looks in `client/Spells`.
+
 ### Ultimates
 
 | Class | From level 1 | From level 9 |
 |---|---|---|
 | Warrior | **Ground Breaker**: throws everyone around and floors them | **Standfast**: shields the team and draws monsters |
-| Mage | **False Dawn**: a small sun that cannot be snuffed | **Winter's Hold**: holds, then slows everyone in a circle |
+| Mage | **Winter's Hold**: holds, then slows everyone in a circle | **False Dawn**: a small sun that cannot be snuffed |
 | Rogue | **Nightfall**: every light nearby dies | **Mirrorwalk**: vanish while three copies run off |
-| Ranger | **The Long Hunt**: the team sees enemies who hurry | **Black Rain**: denies a circle with falling arrows |
+| Ranger | **Black Rain**: denies a circle with falling arrows | **The Long Hunt**: the team sees enemies who hurry |
+| Cleric | **Last Light**: nobody near can die for 5 s | **Great Bell**: a toll that floors everyone around |
 
-Counter-play: stand still or walk against The Long Hunt; attack or wait out Mirrorwalk's 3 s; leave the circle for Black Rain and Winter's Hold; relight after Nightfall's 10 s. All but Mirrorwalk take 500 ms or more to cast, so a hit stops them.
+Counter-play: stand still or walk against The Long Hunt; attack or wait out Mirrorwalk's 3 s; leave the circle for Black Rain and Winter's Hold; relight after Nightfall's 10 s. All but Mirrorwalk and Last Light take 500 ms or more to cast, so a hit stops them.
 
 ## 8. Open questions
 - Should Mage's Resonance be restorable from potions (convenience vs. tension)? Proposed: no.
-- Friendly fire on Chain Lightning and Flame Wall: yes at 50% damage (matches melee).
+- Friendly fire on spells: none for now (D-044); weapon hits do half.

@@ -8,4 +8,9 @@ return table.freeze({
 	table.freeze({ id = "bone_spear", speed_mps = 24, gravity_mps2 = 4.9, max_range_m = 22, damage_mult = 1.00, stagger_ms = 0, notes = "A Choir Sister's spear; slow enough to sidestep" }),
 	table.freeze({ id = "firebolt", speed_mps = 20, gravity_mps2 = 2.5, max_range_m = 24, damage_mult = 1.00, stagger_ms = 0, notes = "An imp's ball of fire; slow enough to sidestep" }),
 	table.freeze({ id = "crystal_shard", speed_mps = 22, gravity_mps2 = 4.9, max_range_m = 7, damage_mult = 0.60, stagger_ms = 0, notes = "One shard of a geode's burst; short range" }),
+	table.freeze({ id = "spark", speed_mps = 30, gravity_mps2 = 0, max_range_m = 18, damage_mult = 1.00, stagger_ms = 0, notes = "A Mage's everyday attack from a staff or rod" }),
+	table.freeze({ id = "mag_firebolt", speed_mps = 26, gravity_mps2 = 1, max_range_m = 35, damage_mult = 1.00, stagger_ms = 0, notes = "Firebolt" }),
+	table.freeze({ id = "mag_frost_lance", speed_mps = 34, gravity_mps2 = 0, max_range_m = 35, damage_mult = 1.00, stagger_ms = 0, notes = "Frost Lance" }),
+	table.freeze({ id = "rng_pinning_shot", speed_mps = 48, gravity_mps2 = 6, max_range_m = 40, damage_mult = 1.00, stagger_ms = 0, notes = "Pinning Shot" }),
+	table.freeze({ id = "cle_binding_chain", speed_mps = 28, gravity_mps2 = 0, max_range_m = 20, damage_mult = 1.00, stagger_ms = 0, notes = "Binding Chain" }),
 })

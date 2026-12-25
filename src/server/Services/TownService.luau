@@ -59,6 +59,7 @@ local function stashView(rp: RaidPlayers.RaidPlayer): any
 		belt = belt,
 		keys = v.keys,
 		kit = Carry.needsKit(rp.hub),
+		classes = v.classes,
 	}
 end
 
@@ -212,6 +213,9 @@ local ACTIONS: { [string]: Action } = {
 	end,
 	use = function(rp, _at, uid)
 		return use(rp, str(uid) or "")
+	end,
+	class = function(rp, _at, id)
+		return RaidPlayers.pickClass(rp, str(id) or "")
 	end,
 	refresh = function()
 		return nil

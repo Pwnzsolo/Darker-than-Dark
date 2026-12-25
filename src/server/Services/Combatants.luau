@@ -46,7 +46,13 @@ export type Combatant = {
 	weight: number?, -- how far abilities throw it (Core/Impact.weight); nil is 1
 	resting: boolean?, -- a monster far from every player (MonsterService): skipped until someone comes near
 	dodgedBy: { attack: any, targets: { [Combatant]: boolean } }?, -- who already rolled through this attack
+	aim: Vector3?, -- a player's crosshair in the world, as their client says (AbilityService)
+	shotPower: number?, -- how far the bow was drawn when it was let go, up to 1
+	burn: Burn?, -- damage over time that has not been dealt yet
+	burnedBy: Combatant?, -- who set it alight
+	tickedAt: number?, -- how far its timed effects have been worked out (ms)
 }
+type Burn = { damage: number, since: number }
 
 local Combatants = {}
 -- Set by AbilityService: carries out ability events (a broken cast, a stance that ended).
@@ -96,6 +102,25 @@ function Combatants.weapon(t: any?): (string, number, number)
 	return t.family, t.damage, 3 + t.reach_m * Config.StudsPerMetre
 end
 
+-- Weapons that shoot, with the missile (projectiles.csv). Bows are drawn by holding the button.
+local MISSILE: { [string]: string } = {
+	bow = "arrow",
+	bow_heavy = "arrow",
+	crossbow = "bolt",
+	staff = "spark",
+	focus = "spark",
+}
+local DRAW: { [string]: number } = { bow = rules.p.bow_draw_ms, bow_heavy = rules.p.bow_heavy_draw_ms }
+
+function Combatants.missile(family: string): string?
+	return MISSILE[family]
+end
+
+-- Holding a bow drawn right now?
+function Combatants.drawing(c: Combatant): boolean
+	return c.attackHeldSince ~= nil and DRAW[c.weaponFamily] ~= nil and c.fighter.phase == "idle"
+end
+
 -- Intents (from input or AI) --------------------------------------------------------------------
 
 function Combatants.pressAttack(c: Combatant, now: number)
@@ -117,14 +142,24 @@ function Combatants.releaseAttack(c: Combatant, now: number)
 	if since == nil then
 		return
 	end
-	local heavy = now - since >= rules.p.heavy_hold_ms
+	local draw = DRAW[c.weaponFamily]
+	if draw then
+		draw /= 1 + (if c.caster then Abilities.perk(c.caster, "draw_speed_pct") else 0) / 100
+	end
+	c.shotPower = if draw then math.clamp((now - since) / draw, rules.p.shot_min_power, 1) else 1
+	local heavy = now - since >= rules.p.heavy_hold_ms and MISSILE[c.weaponFamily] == nil
 	local id = c.weaponFamily .. (if heavy then "_heavy" else "_light")
 	if not rules.attacks[id] then
 		id = "sword" .. (if heavy then "_heavy" else "_light")
 	end
 	if Combat.startAttack(c.fighter, rules, id, now) then
 		if c.caster then
-			local swing, events = Abilities.attackStarted(c.caster, Db.abilities, now, { heavy = heavy })
+			local swing, events = Abilities.attackStarted(
+				c.caster,
+				Db.abilities,
+				now,
+				{ heavy = heavy, shot = MISSILE[c.weaponFamily] ~= nil }
+			)
 			c.swing = swing
 			abilityEvents(c, events, now)
 		end
@@ -151,6 +186,9 @@ function Combatants.setBlock(c: Combatant, want: boolean, now: number)
 	local f = c.fighter
 	local pressed = want and not c.wantBlock
 	c.wantBlock = want
+	if pressed and DRAW[c.weaponFamily] then
+		c.attackHeldSince = nil -- the string is let down
+	end
 	-- Only a fresh press raises the guard, so a broken guard stays down until the button is released.
 	if pressed and not f.blocking then
 		if f.phase == "windup" then
@@ -210,25 +248,30 @@ type HeldHit = {
 }
 local heldHits: { HeldHit } = {}
 
--- What abilities want to know about a hit.
-local function hitInfo(
-	root: BasePart,
-	target: Combatant,
-	tRoot: BasePart,
-	zone: string,
-	now: number
-): Abilities.Hit
-	local f = target.fighter
-	local to = root.Position - tRoot.Position
+-- Is this spot behind their back?
+function Combatants.behind(from: Vector3, target: Combatant): boolean
+	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not tRoot then
+		return false
+	end
+	local to = from - tRoot.Position
 	local flat = Vector3.new(to.X, 0, to.Z)
+	return flat.Magnitude > 1e-3 and tRoot.CFrame.LookVector:Dot(flat.Unit) < -0.5
+end
+
+-- What abilities want to know about a hit.
+local function hitInfo(from: Vector3, target: Combatant, zone: string, now: number): Abilities.Hit
+	local f = target.fighter
 	return {
-		behind = flat.Magnitude > 1e-3 and tRoot.CFrame.LookVector:Dot(flat.Unit) < -0.5,
+		behind = Combatants.behind(from, target),
 		head = zone == "head",
 		healthFrac = f.health / f.maxHealth,
 		slowed = Effects.has(target.statuses or {}, "slow_pct", now),
 		staggered = f.phase == "stagger",
 	}
 end
+
+Combatants.hitInfo = hitInfo
 
 local function judge(
 	c: Combatant,
@@ -245,7 +288,7 @@ local function judge(
 	if not (root and tRoot) then
 		return
 	end
-	local info = hitInfo(root, target, tRoot, zone, now)
+	local info = hitInfo(root.Position, target, zone, now)
 	if c.caster then
 		damage *= Abilities.damageMult(c.caster, swing, info)
 	end
@@ -340,7 +383,7 @@ function Combatants.strike(
 		return "dodged"
 	end
 	if c.caster then
-		local info = hitInfo(root, target, tRoot, "torso", now)
+		local info = hitInfo(root.Position, target, "torso", now)
 		amount *= Abilities.damageMult(c.caster, nil, info)
 	end
 	if target.caster then
@@ -370,6 +413,55 @@ function Combatants.hurt(c: Combatant, target: Combatant, amount: number, now: n
 		mult *= target.takenFrom(target, root.Position)
 	end
 	Combatants.report(c, target, Combat.hurt(rules, target.fighter, amount * mult, now))
+end
+
+-- Fire, holy ground and arrows from above: a little at a time, for as long as it lasts. Unlike `hurt` it breaks no
+-- cast or roll and wears no gear, or a burn would be worth more than the blow that lit it.
+function Combatants.scorch(target: Combatant, by: Combatant?, amount: number, now: number)
+	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1
+	local result = Combat.hurt(rules, target.fighter, amount * mult, now)
+	if result.kind == "ignored" then
+		return
+	end
+	local friendly = by ~= nil and by.fighter.team ~= nil and by.fighter.team == target.fighter.team
+	if target.caster and not friendly then
+		Abilities.gainCharge(target.caster, Db.abilities, 0, result.damage)
+	end
+	if by and by.caster and not friendly then
+		Abilities.gainCharge(by.caster, Db.abilities, result.damage, 0)
+	end
+	Combatants.tell("burned", target, by or target, result.damage)
+	if result.kind == "killed" then
+		if by and by.caster and not friendly then
+			abilityEvents(by, Abilities.killed(by.caster, Db.abilities, now), now)
+		end
+		kill(target, by)
+	end
+end
+
+-- Burning and healing over time (Core/Effects). Damage is dealt every half second.
+local BURN_EVERY_MS = 500
+local function overTime(c: Combatant, now: number)
+	local list, f = c.statuses, c.fighter
+	local from = c.tickedAt or now
+	c.tickedAt = now
+	if not list or (#list == 0 and not c.burn) then
+		return
+	end
+	local tick = Effects.tick(list, from, now)
+	if tick.heal > 0 then
+		f.health = math.min(f.maxHealth, f.health + tick.heal)
+	end
+	if tick.damage > 0 then
+		local burn: Burn = c.burn or { damage = 0, since = now }
+		burn.damage += tick.damage
+		c.burn = burn
+	end
+	local due = c.burn
+	if due and (now - due.since >= BURN_EVERY_MS or tick.damage <= 0) then
+		c.burn = nil
+		Combatants.scorch(c, c.burnedBy, due.damage, now)
+	end
 end
 
 -- Nothing solid between one character's chest and another.
@@ -536,6 +628,10 @@ end
 
 local function mirror(c: Combatant)
 	local f, m = c.fighter, c.model
+	m:SetAttribute("Burning", if Effects.has(c.statuses or {}, "burn_per_s", f.lastUpdate) then true else nil)
+	m:SetAttribute("Rooted", if Effects.has(c.statuses or {}, "root", f.lastUpdate) then true else nil)
+	m:SetAttribute("Slowed", if Effects.has(c.statuses or {}, "slow_pct", f.lastUpdate) then true else nil)
+	m:SetAttribute("Drawing", if Combatants.drawing(c) then true else nil)
 	m:SetAttribute("Health", math.floor(f.health * 10 + 0.5) / 10)
 	m:SetAttribute("Stamina", math.floor(f.stamina))
 	m:SetAttribute("CombatPhase", f.phase)
@@ -586,6 +682,10 @@ function Combatants.step(now: number)
 				LagComp.record(c.history :: LagComp.History<CFrame>, now, root.CFrame)
 			end
 			Combat.update(f, rules, now)
+			overTime(c, now)
+			if f.dead then
+				continue
+			end
 			if c.statuses and not c.caster then
 				Effects.expire(c.statuses, now) -- a caster's own expire in Abilities.update
 			end
@@ -609,6 +709,9 @@ function Combatants.environmentDamage(c: Combatant, amount: number)
 		return
 	end
 	f.health -= amount
+	if f.health < 1 and f.lastUpdate < f.undyingUntil then
+		f.health = 1
+	end
 	if f.health <= 0 then
 		f.health = 0
 		f.dead = true

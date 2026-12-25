@@ -95,8 +95,12 @@ return function(T)
 			local at = a.cast_ms
 			assert(Abilities.start(c, rules, a.id, 0, { mode = if mode ~= "" then mode else nil, ammo = 5 }))
 			local paid = if stance or ult or a.cost_resource == "ammo" then 0 else a.cost
-			near(T, c.fighter.maxStamina - c.fighter.stamina, paid, a.id .. " cost")
-			local ev = Abilities.update(c, rules, at)[1]
+			local have, most = Abilities.resource(c)
+			near(T, most - have, paid, a.id .. " cost")
+			local ev: any = nil
+			for _, x in Abilities.update(c, rules, at) do
+				ev = if x.ability == a.id then x else ev
+			end
 			T.eq(ev.kind, if stance then "stance_start" else "release", a.id)
 			T.ok(#ev.effects > 0, a.id)
 			if ult then
@@ -116,11 +120,12 @@ return function(T)
 		function()
 			local c = caster("mage", { "mag_firebolt" })
 			assert(Abilities.start(c, rules, "mag_firebolt", 0))
-			T.eq(#Abilities.update(c, rules, 699), 0)
-			T.eq((Combat.startAttack(c.fighter, combat, "dagger_light", 699)), false)
-			T.eq((Combat.startBlock(c.fighter, combat, 699)), false)
-			T.eq(#Abilities.update(c, rules, 700), 1)
-			T.eq((Combat.startAttack(c.fighter, combat, "dagger_light", 701)), true)
+			local ms = rules.abilities.mag_firebolt.cast_ms
+			T.eq(#Abilities.update(c, rules, ms - 1), 0)
+			T.eq((Combat.startAttack(c.fighter, combat, "dagger_light", ms - 1)), false)
+			T.eq((Combat.startBlock(c.fighter, combat, ms - 1)), false)
+			T.eq(#Abilities.update(c, rules, ms), 1)
+			T.eq((Combat.startAttack(c.fighter, combat, "dagger_light", ms + 1)), true)
 		end
 	)
 
@@ -145,11 +150,12 @@ return function(T)
 	T.test("abilities: a hit breaks a long cast, which is refunded but goes on cooldown", function()
 		local c = caster("mage", { "mag_chain_lightning" })
 		assert(Abilities.start(c, rules, "mag_chain_lightning", 0))
-		T.eq(c.fighter.stamina, 4)
+		T.eq(c.power, 4)
+		T.eq(c.fighter.stamina, 100, "spells don't tire a Mage")
 		T.eq(#Abilities.tookHit(c, rules, { kind = "hit", damage = 0 }, 400), 0, "fully absorbed")
 		local events = Abilities.tookHit(c, rules, { kind = "hit", damage = 5 }, 500)
 		T.eq(events[1].kind, "interrupted")
-		T.eq(c.fighter.stamina, 6)
+		T.eq(c.power, 6)
 		T.eq(c.fighter.casting, false)
 		T.eq(#Abilities.update(c, rules, 900), 0, "no lightning")
 		T.eq(Abilities.cooldownLeft(c, "mag_chain_lightning", 500), 12000)
@@ -180,7 +186,7 @@ return function(T)
 		local c = caster("mage", { "mag_firebolt" })
 		assert(Abilities.start(c, rules, "mag_firebolt", 0))
 		T.eq(Abilities.cancel(c), true)
-		T.eq(c.fighter.stamina, 6)
+		T.eq(c.power, 6)
 		assert(Abilities.start(c, rules, "mag_firebolt", 1))
 		c.fighter.dead = true
 		local events = Abilities.update(c, rules, 2000)
@@ -349,21 +355,25 @@ return function(T)
 		T.eq(foe.fighter.phaseEnd, t + 700)
 	end)
 
-	T.test("warrior: Brace and War Cry describe their effects; War Cry only feeds stamina users", function()
-		local c = caster("warrior", { "war_brace", "war_war_cry" })
-		local ev, t = use(c, "war_brace", 0)
-		T.eq(effect(ev, "barricade_hp").value, 300)
-		T.eq(effect(ev, "barricade_hp").duration, 20)
-		ev = use(c, "war_war_cry", t)
-		T.eq(effect(ev, "taunt").duration, 6)
-		T.eq(effect(ev, "taunt").radius, 10)
-		local ranger, mage = caster("ranger", {}), caster("mage", {})
-		ranger.fighter.stamina, mage.fighter.stamina = 50, 2
-		Abilities.receive(ranger, rules, effect(ev, "stamina"), t)
-		Abilities.receive(mage, rules, effect(ev, "stamina"), t)
-		T.eq(ranger.fighter.stamina, 70)
-		T.eq(mage.fighter.stamina, 2, "a Mage's Resonance is not stamina")
-	end)
+	T.test(
+		"warrior: Brace and War Cry describe their effects; War Cry gives stamina, not Resonance",
+		function()
+			local c = caster("warrior", { "war_brace", "war_war_cry" })
+			local ev, t = use(c, "war_brace", 0)
+			T.eq(effect(ev, "barricade_hp").value, 300)
+			T.eq(effect(ev, "barricade_hp").duration, 20)
+			ev = use(c, "war_war_cry", t)
+			T.eq(effect(ev, "taunt").duration, 6)
+			T.eq(effect(ev, "taunt").radius, 10)
+			local ranger, mage = caster("ranger", {}), caster("mage", {})
+			ranger.fighter.stamina, mage.fighter.stamina, mage.power = 50, 50, 2
+			Abilities.receive(ranger, rules, effect(ev, "stamina"), t)
+			Abilities.receive(mage, rules, effect(ev, "stamina"), t)
+			T.eq(ranger.fighter.stamina, 70)
+			T.eq(mage.fighter.stamina, 70, "everyone has stamina")
+			T.eq(mage.power, 2, "a Mage's Resonance is not stamina")
+		end
+	)
 
 	T.test("warrior: hits don't break a blow being wound up, a stagger does", function()
 		for _, id in { "war_cleave", "war_crush", "war_groundbreaker" } do
@@ -425,27 +435,35 @@ return function(T)
 
 	-- Mage -----------------------------------------------------------------------------------------
 
-	T.test("mage: Kindle makes a light or snuffs an area, and needs to be told which", function()
+	T.test("mage: Kindle hangs a light or bursts one, and needs to be told which", function()
 		local c = caster("mage", { "mag_kindle" })
+		c.powerRegen = 0
 		T.eq((select(2, Abilities.start(c, rules, "mag_kindle", 0))), "unknown mode")
 		local ev, t = use(c, "mag_kindle", 0, { mode = "light" })
 		T.eq(effect(ev, "light").duration, 12)
-		T.eq(#ev.effects, 2, "no snuffing")
-		ev = use(c, "mag_kindle", t + 8000, { mode = "snuff" })
-		T.eq(#ev.effects, 1)
-		T.eq(effect(ev, "snuff").radius, 6)
-		T.eq(c.fighter.stamina, 4)
+		T.eq(#ev.effects, 2, "harms nobody")
+		near(T, c.power, 5, "one point")
+		ev = use(c, "mag_kindle", t + 8000, { mode = "burst" })
+		T.eq(effect(ev, "knockback").value, 3)
+		T.eq(effect(ev, "fire").target, "enemies")
+		T.eq(effect(ev, "snuff").value, 1, "the light it burst is gone")
 	end)
 
-	T.test("mage: Resonance does not come back on its own and runs out", function()
+	T.test("mage: Resonance runs out, comes back slowly, and faster by hitting", function()
 		local c = caster("mage", { "mag_firebolt" })
-		local t = 0
-		for _ = 1, 6 do
-			use(c, "mag_firebolt", t)
-			t += 60000
-		end
-		T.eq(c.fighter.stamina, 0)
+		c.power = 1
+		local _, t = use(c, "mag_firebolt", 0)
+		t += 3000
+		Abilities.update(c, rules, t)
 		T.eq((select(2, Abilities.start(c, rules, "mag_firebolt", t))), "no resonance")
+		for _ = 1, 3 do
+			Abilities.hitLanded(c, {})
+		end
+		T.eq((Abilities.start(c, rules, "mag_firebolt", t)), true, "three hits pay for a spell")
+		c = caster("mage", {})
+		c.power = 0
+		Abilities.update(c, rules, 30000)
+		near(T, c.power, class("mage").resource_regen * 30)
 	end)
 
 	T.test("mage: Firebolt, Flame Wall, Frost Lance and Chain Lightning carry their numbers", function()
@@ -459,6 +477,7 @@ return function(T)
 		ev = use(c, "mag_frost_lance", t)
 		T.eq(effect(ev, "frost").value, 24)
 		T.eq(effect(ev, "slow_pct").value, 40)
+		T.eq(effect(ev, "root").duration, 1)
 		c = caster("mage", { "mag_chain_lightning" })
 		ev = use(c, "mag_chain_lightning", 0)
 		T.eq(effect(ev, "lightning").value, 34)
@@ -470,8 +489,8 @@ return function(T)
 		local spells = { "mag_firebolt", "mag_frost_lance", "mag_chain_lightning" }
 		local c =
 			caster("mage", spells, { "mag_kindling", "mag_permafrost", "mag_conductor", "mag_deep_reserves" })
-		T.eq(c.fighter.stamina, 7)
-		T.eq(c.fighter.maxStamina, 7)
+		T.eq(c.power, 7)
+		T.eq(c.maxPower, 7)
 		local ev, t = use(c, "mag_firebolt", 0)
 		near(T, effect(ev, "burn_per_s").value, 5.6)
 		ev, t = use(c, "mag_frost_lance", t)
@@ -510,14 +529,14 @@ return function(T)
 		Abilities.update(c, rules, 0, LIT)
 		T.eq((select(2, Abilities.start(c, rules, "rog_unlit", 0))), "in light")
 		Abilities.update(c, rules, 1, DARK)
-		c.fighter.stamina = 0
+		c.power, c.powerRegen = 0, 0
 		local _, t = use(c, "rog_unlit", 1)
 		T.eq(Abilities.hidden(c), true)
 		Abilities.update(c, rules, t + 2000)
-		near(T, c.fighter.stamina, 2 * rules.p.unlit_focus_per_s)
+		near(T, c.power, 2 * rules.p.unlit_focus_per_s)
 		Abilities.update(c, rules, t + 3000, { dark = true, slow = false })
 		T.eq(Abilities.hidden(c), false, "running")
-		near(T, c.fighter.stamina, 2 * rules.p.unlit_focus_per_s)
+		near(T, c.power, 2 * rules.p.unlit_focus_per_s)
 		Abilities.update(c, rules, t + 3100, DARK)
 		T.eq(Abilities.hidden(c), true, "slows down again")
 	end)
@@ -540,69 +559,101 @@ return function(T)
 		T.eq(Abilities.update(c, rules, t + 300, LIT)[1].kind, "interrupted")
 	end)
 
-	T.test("rogue: Ambush adds 150% from Unlit or behind, on one attack within 4 s", function()
+	T.test("rogue: Ambush drops whoever it takes from behind or out of hiding", function()
 		local c = caster("rogue", { "rog_unlit", "rog_ambush" })
 		Abilities.update(c, rules, 0, DARK)
 		local _, t = use(c, "rog_unlit", 0)
-		use(c, "rog_ambush", t)
-		T.eq(Abilities.hidden(c), true, "Ambush does not break Unlit")
-		local swing = Abilities.attackStarted(c, rules, t + 100)
-		near(T, Abilities.damageMult(c, swing, {}), 2.5)
-		near(T, Abilities.damageMult(c, Abilities.attackStarted(c, rules, t + 200), { behind = true }), 1)
-
-		t += 20000
-		use(c, "rog_ambush", t)
-		swing = Abilities.attackStarted(c, rules, t + 100)
-		near(T, Abilities.damageMult(c, swing, {}), 1, "seen, from the front")
-		near(T, Abilities.damageMult(c, swing, { behind = true }), 2.5)
-		t += 20000
-		c.fighter.stamina = 100
-		use(c, "rog_ambush", t)
-		swing = Abilities.attackStarted(c, rules, t + 4000)
-		near(T, Abilities.damageMult(c, swing, { behind = true }), 1, "too late")
+		assert(Abilities.start(c, rules, "rog_ambush", t))
+		local events = Abilities.update(c, rules, t + rules.abilities.rog_ambush.cast_ms)
+		T.eq(events[1].kind, "release")
+		T.eq(events[1].hidden, true, "still hidden as it goes in")
+		T.eq(events[2].kind, "stance_end", "and seen after it")
+		T.eq(Abilities.hidden(c), false)
+		local behind = {}
+		for _, e in events[1].effects do
+			if e.when == "backstab" then
+				behind[e.stat] = e
+			end
+		end
+		T.eq(behind.knockdown.duration, 1.2)
+		T.ok(behind.weapon_pct.value > 0)
+		c.power = 100
+		T.eq((use(c, "rog_ambush", t + 30000)).hidden, false, "in the open")
 	end)
 
-	T.test("rogue: an Ambush from Unlit leaves a Mage above 30% health", function()
-		local c = caster("rogue", { "rog_unlit", "rog_ambush" })
-		Abilities.update(c, rules, 0, DARK)
-		local _, t = use(c, "rog_unlit", 0)
-		use(c, "rog_ambush", t)
-		local mult = Abilities.damageMult(c, Abilities.attackStarted(c, rules, t), { behind = true })
-		local dagger = 0
+	T.test("rogue: an Ambush from hiding with the best dagger leaves a Mage above 40% health", function()
+		local pct, dagger = 0, 0
+		for _, e in rules.effects.rog_ambush do
+			pct += if e.stat == "weapon_pct" then e.value else 0
+		end
 		for _, item in require(G .. "Items/ItemTemplates") do
 			if item.family == "dagger" then
 				dagger = math.max(dagger, item.damage)
 			end
 		end
-		T.ok(dagger > 0 and dagger * mult <= class("mage").base_health * 0.7, dagger * mult .. " damage")
+		local most = dagger * pct / 100 * (1 + rules.perks.rog_vital_strikes.value / 100)
+		T.ok(dagger > 0 and most <= class("mage").base_health * 0.6, most .. " damage")
 	end)
 
-	T.test("rogue: Snuff, Smoke Vial, Caltrops and Decoy describe their effects", function()
-		local c = caster("rogue", { "rog_snuff", "rog_smoke_vial", "rog_caltrops" })
-		local ev, t = use(c, "rog_snuff", 0)
-		T.eq(effect(ev, "snuff").radius, 8)
-		T.eq(effect(ev, "snuff").duration, 6)
-		ev, t = use(c, "rog_smoke_vial", t)
-		T.eq(effect(ev, "sight_block").radius, 6)
+	T.test("rogue: Slip Through cuts everyone on the way, and a held Rogue can't dash", function()
+		local c = caster("rogue", { "rog_slip" })
+		local ev, t = use(c, "rog_slip", 0)
+		T.eq(effect(ev, "pierce").value, 1)
+		T.eq(effect(ev, "weapon_pct").when, "hit")
+		Abilities.receive(c, rules, {
+			ability = "rng_snare",
+			when = "trap",
+			target = "enemy",
+			kind = "control",
+			stat = "root",
+			value = 1,
+			duration = 2,
+			radius = 1,
+		}, t + 20000)
+		T.eq((select(2, Abilities.start(c, rules, "rog_slip", t + 20001))), "rooted")
+		T.eq((Abilities.start(c, rules, "rog_slip", t + 22000)), true)
+	end)
+
+	T.test("rogue: Smoke Vial, Nightfall, Caltrops and Decoy describe their effects", function()
+		local c = caster("rogue", { "rog_smoke_vial", "rog_caltrops" })
+		local ev, t = use(c, "rog_smoke_vial", 0)
+		T.eq(effect(ev, "sight_block").radius, 5)
+		c.power = 100
 		ev = use(c, "rog_caltrops", t)
 		T.eq(effect(ev, "slow_pct").value, 50)
 		T.ok(ev.trap)
 		c = caster("rogue", { "rog_decoy" })
 		T.eq(effect(use(c, "rog_decoy", 0), "decoy").duration, 3)
+		c = charged("rogue", "rog_nightfall")
+		Abilities.update(c, rules, 0, LIT)
+		ev, t = use(c, "rog_nightfall", 0)
+		T.eq(effect(ev, "snuff").radius, 20)
+		T.eq(Abilities.hidden(c), true, "even in light")
+		Abilities.addStatus(c.statuses, {
+			ability = "cle_hallow",
+			when = "cast",
+			target = "enemies",
+			kind = "debuff",
+			stat = "revealed",
+			value = 1,
+			duration = 1,
+			radius = 5,
+		}, t)
+		T.eq(Abilities.hidden(c), false, "holy light shows them")
 	end)
 
 	T.test("rogue: Vanish, Opportunist and Vital Strikes", function()
 		local c = caster("rogue", { "rog_unlit" }, { "rog_vanish", "rog_opportunist", "rog_vital_strikes" })
-		c.fighter.stamina = 10
+		c.power, c.powerRegen = 10, 0
 		Abilities.update(c, rules, 0, LIT)
 		T.eq(#Abilities.killed(c, rules, 0), 0, "not in light")
 		Abilities.update(c, rules, 1, DARK)
 		local swing = Abilities.attackStarted(c, rules, 1)
 		near(T, Abilities.damageMult(c, swing, { behind = true }), 1.25)
 		Abilities.hitLanded(c, {})
-		T.eq(c.fighter.stamina, 10)
+		T.eq(c.power, 10 + c.powerPerHit)
 		Abilities.hitLanded(c, { slowed = true })
-		T.eq(c.fighter.stamina, 18)
+		T.eq(c.power, 18 + 2 * c.powerPerHit)
 		T.eq(Abilities.killed(c, rules, 1)[1].kind, "stance_start")
 		T.eq(Abilities.hidden(c), true)
 	end)
@@ -623,34 +674,28 @@ return function(T)
 		T.eq(effect(ev, "rope").duration, 90)
 	end)
 
-	T.test("ranger: Pinning Shot slows and interrupts with the next arrow only", function()
-		local c, mage = caster("ranger", { "rng_pinning_shot" }), caster("mage", { "mag_firebolt" })
-		local _, t = use(c, "rng_pinning_shot", 0)
-		T.eq(#Abilities.attackStarted(c, rules, t).effects, 0, "a melee swing does not use it")
-		local swing = Abilities.attackStarted(c, rules, t, { shot = true })
-		T.eq(#swing.effects, 2)
-		assert(Abilities.start(mage, rules, "mag_firebolt", t))
-		local broke = 0
-		for _, e in swing.effects do
-			broke += #Abilities.receive(mage, rules, e, t + 100)
-		end
-		T.eq(broke, 1)
-		T.eq(Abilities.stat(mage, "slow_pct", t + 200), 50)
-		T.eq(#Abilities.attackStarted(c, rules, t, { shot = true }).effects, 0)
-		_, t = use(c, "rng_pinning_shot", t + 20000)
-		local late = t + rules.p.armed_shot_s * 1000
-		T.eq(#Abilities.attackStarted(c, rules, late, { shot = true }).effects, 0, "waited too long")
+	T.test("ranger: Pinning Shot carries its target back and nails them to a wall", function()
+		local c = caster("ranger", { "rng_pinning_shot" })
+		local ev = use(c, "rng_pinning_shot", 0)
+		T.eq(effect(ev, "knockback").value, 3)
+		T.eq(effect(ev, "pin").duration, 1.5)
+		T.eq(effect(ev, "weapon_pct").when, "hit")
+		near(T, c.fighter.stamina, 70)
 	end)
 
-	T.test("ranger: Steady Aim drains while held and adds 20% to arrows", function()
-		local c = caster("ranger", { "rng_steady_aim" }, { "rng_keen_eye" })
-		local _, t = use(c, "rng_steady_aim", 0)
-		Abilities.update(c, rules, t + 500)
-		near(T, c.fighter.stamina, 97)
-		local shot = Abilities.attackStarted(c, rules, t + 500, { shot = true })
-		near(T, Abilities.damageMult(c, shot, {}), 1.2)
-		near(T, Abilities.damageMult(c, shot, { head = true }), 1.4)
-		near(T, Abilities.damageMult(c, Abilities.attackStarted(c, rules, t + 500), {}), 1)
+	T.test("ranger: Break Away kicks and leaps back at once", function()
+		local c = caster("ranger", { "rng_break_away" })
+		local ev, t = use(c, "rng_break_away", 0)
+		T.eq(t, 0)
+		T.eq(effect(ev, "backward").value, 1)
+		T.eq(effect(ev, "knockback").target, "enemies")
+	end)
+
+	T.test("ranger: Keen Eye counts for arrows to the head", function()
+		local c = caster("ranger", {}, { "rng_keen_eye" })
+		local shot = Abilities.attackStarted(c, rules, 0, { shot = true })
+		near(T, Abilities.damageMult(c, shot, { head = true }), 1.2)
+		near(T, Abilities.damageMult(c, shot, {}), 1)
 	end)
 
 	T.test("ranger: one snare at a time, two with Trap Expert; they spring once and expire", function()
@@ -669,7 +714,7 @@ return function(T)
 		first, t = use(c, "rng_snare", 0)
 		use(c, "rng_snare", t + 20000)
 		T.eq(#c.traps, 2)
-		T.eq(Abilities.update(c, rules, t + 120000)[1].reason, "expired")
+		T.eq(Abilities.update(c, rules, t + 100000)[1].reason, "expired")
 		T.eq(#c.traps, 1)
 	end)
 
@@ -679,4 +724,89 @@ return function(T)
 		c = caster("ranger", { "rng_read_signs" }, { "rng_long_memory" })
 		T.eq(effect(use(c, "rng_read_signs", 0), "tracks").value, 120)
 	end)
+
+	-- Cleric ---------------------------------------------------------------------------------------
+
+	T.test("cleric: Lifeline heals and pulls a teammate, or heals the Cleric for less", function()
+		local c, ally = caster("cleric", { "cle_lifeline" }), caster("rogue", {})
+		T.eq((select(2, Abilities.start(c, rules, "cle_lifeline", 0))), "unknown mode")
+		c.fighter.health, ally.fighter.health = 50, 50
+		local ev, t = use(c, "cle_lifeline", 0, { mode = "ally" })
+		T.eq(c.fighter.health, 50)
+		T.eq(effect(ev, "pull").target, "ally")
+		Abilities.receive(ally, rules, effect(ev, "health"), t)
+		T.eq(ally.fighter.health, 85)
+		Abilities.receive(ally, rules, effect(ev, "health"), t)
+		T.eq(ally.fighter.health, 95, "never above full")
+		c.power = 100
+		use(c, "cle_lifeline", t + 20000, { mode = "self" })
+		T.eq(c.fighter.health, 75)
+	end)
+
+	T.test("cleric: Last Light keeps everyone near alive for 5 s, and then no longer", function()
+		local c, ally = charged("cleric", "cle_last_light"), caster("mage", {})
+		local ev, t = use(c, "cle_last_light", 0)
+		for _, e in ev.effects do
+			if e.target == "allies" then
+				Abilities.receive(ally, rules, e, t)
+			end
+		end
+		for _, f in { c.fighter, ally.fighter } do
+			T.eq(Combat.hurt(combat, f, 500, t + 4900).kind, "hit")
+			T.eq(f.health, 1)
+			T.eq(Combat.hurt(combat, f, 500, t + 5100).kind, "killed")
+		end
+	end)
+
+	T.test("cleric: Devotion comes from blows that land, more with Zeal", function()
+		local c = caster("cleric", {})
+		c.power, c.powerRegen = 0, 0
+		Abilities.hitLanded(c, {})
+		T.eq(c.power, class("cleric").resource_per_hit)
+		local zeal = caster("cleric", {}, { "cle_zeal" })
+		zeal.power = 0
+		Abilities.hitLanded(zeal, {})
+		T.eq(zeal.power, class("cleric").resource_per_hit + rules.perks.cle_zeal.value)
+	end)
+
+	T.test("cleric: perks strengthen healing and Hallowed Ground", function()
+		local plain = use(caster("cleric", { "cle_hallow" }), "cle_hallow", 0)
+		local better =
+			use(caster("cleric", { "cle_hallow" }, { "cle_open_hand", "cle_wide_circle" }), "cle_hallow", 0)
+		near(T, effect(better, "health_per_s").value, effect(plain, "health_per_s").value * 1.2)
+		near(T, effect(better, "knockback").radius, effect(plain, "knockback").radius * 1.2)
+	end)
+
+	-- Every class ----------------------------------------------------------------------------------
+
+	T.test(
+		"starting kits: every class can put control on an enemy, and none holds a player over 2 s",
+		function()
+			local control = { knockback = true, stagger = true, knockdown = true, root = true }
+			for _, u in require(G .. "Classes/Unlocks") do
+				local a = rules.abilities[u.unlock]
+				if u.level == 1 and a then
+					for _, e in rules.effects[a.id] do
+						if control[e.stat] and e.stat ~= "knockback" then
+							T.ok(e.duration_s <= 2, a.id)
+						end
+					end
+				end
+			end
+			for _, row in classRows do
+				local n = 0
+				for _, u in require(G .. "Classes/Unlocks") do
+					if u.class == row.id and u.level == 1 and rules.abilities[u.unlock] then
+						for _, e in rules.effects[u.unlock] do
+							if control[e.stat] and e.target ~= "ally" then
+								n += 1
+								break
+							end
+						end
+					end
+				end
+				T.ok(n >= 2, row.id .. " has " .. n)
+			end
+		end
+	)
 end

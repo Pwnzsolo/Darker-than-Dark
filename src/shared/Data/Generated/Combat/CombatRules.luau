@@ -36,4 +36,8 @@ return table.freeze({
 	table.freeze({ param = "dodge_distance_mult_heavy", value = 0.7, unit = "mult", notes = "Plate chest armour" }),
 	table.freeze({ param = "dodge_duration_mult_medium", value = 1.1, unit = "mult", notes = "Mail chest armour" }),
 	table.freeze({ param = "dodge_duration_mult_heavy", value = 1.25, unit = "mult", notes = "Plate chest armour" }),
+	table.freeze({ param = "bow_draw_ms", value = 700, unit = "ms", notes = "Hold a Short Bow this long for a full shot" }),
+	table.freeze({ param = "bow_heavy_draw_ms", value = 1100, unit = "ms", notes = "The same for a War Bow" }),
+	table.freeze({ param = "shot_min_power", value = 0.35, unit = "mult", notes = "Damage of an arrow loosed without drawing; it grows evenly to a full draw" }),
+	table.freeze({ param = "draw_speed_mult", value = 0.6, unit = "mult", notes = "Walking speed while a bow is drawn" }),
 })

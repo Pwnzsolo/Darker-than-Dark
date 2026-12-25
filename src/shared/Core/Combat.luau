@@ -46,6 +46,7 @@ export type Fighter = {
 	casting: boolean, -- no attacks or guard until the cast ends; a stagger or death clears it
 	shield: number, -- damage a Ward still absorbs
 	shieldUntil: number,
+	undyingUntil: number, -- Last Light: health can't fall below 1 before this
 
 	lastSpend: number,
 	lastUpdate: number,
@@ -76,9 +77,10 @@ function Combat.newFighter(classRow: any, opts: FighterOpts?): Fighter
 	return {
 		health = classRow.base_health,
 		maxHealth = classRow.base_health,
-		stamina = classRow.resource_max,
-		maxStamina = classRow.resource_max,
-		regenPerS = classRow.resource_regen,
+		-- classes have both stamina and a resource (Core/Abilities); monsters only name the one
+		stamina = classRow.stamina_max or classRow.resource_max,
+		maxStamina = classRow.stamina_max or classRow.resource_max,
+		regenPerS = classRow.stamina_regen or classRow.resource_regen,
 		armor = o.armor or 0,
 		plate = o.plate or false,
 		team = o.team,
@@ -99,6 +101,7 @@ function Combat.newFighter(classRow: any, opts: FighterOpts?): Fighter
 		casting = false,
 		shield = 0,
 		shieldUntil = 0,
+		undyingUntil = 0,
 		lastSpend = -math.huge,
 		lastUpdate = now,
 	}
@@ -275,6 +278,9 @@ local function wound(f: Fighter, damage: number, now: number): HitResult
 		damage -= soaked
 	end
 	f.health -= damage
+	if f.health < 1 and now < f.undyingUntil then
+		f.health = 1
+	end
 	if f.health <= 0 then
 		f.health = 0
 		f.dead = true

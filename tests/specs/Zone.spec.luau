@@ -1,0 +1,26 @@
+local Zone = require("../../src/shared/Core/Zone")
+
+return function(T)
+	T.test("zone: a circle holds what is inside it and hides what is behind it", function()
+		local smoke = Zone.circle(10, 0, 5)
+		T.eq(Zone.contains(smoke, 14, 0), true)
+		T.eq(Zone.contains(smoke, 14, 4), false)
+		T.eq(Zone.hides(smoke, 0, 0, 20, 0), true, "right through")
+		T.eq(Zone.hides(smoke, 0, 0, 10, 0), true, "someone in it")
+		T.eq(Zone.hides(smoke, 10, 0, 0, 0), true, "looking out of it")
+		T.eq(Zone.hides(smoke, 0, 0, 4, 0), false, "in front of it")
+		T.eq(Zone.hides(smoke, 0, 0, 20, 14), false, "past it")
+		T.eq(Zone.hides(smoke, 10, 0, 11, 0), false, "at arm's length")
+	end)
+
+	T.test("zone: a wall stands across the way its caster looks", function()
+		local fire = Zone.across(0, 10, 0, 2, 3) -- looking along +z, so it runs along x
+		T.eq(Zone.contains(fire, 2.9, 10.5), true)
+		T.eq(Zone.contains(fire, 3.1, 10), false)
+		T.eq(Zone.contains(fire, 0, 11), false)
+		T.eq(Zone.hides(fire, 0, 0, 0, 20), true)
+		T.eq(Zone.hides(fire, 0, 0, 0, 9), false, "this side of it")
+		T.eq(Zone.hides(fire, 5, 0, 5, 20), false, "round the end")
+		T.eq(Zone.hides(fire, -10, 0, 10, 20), true, "at an angle")
+	end)
+end

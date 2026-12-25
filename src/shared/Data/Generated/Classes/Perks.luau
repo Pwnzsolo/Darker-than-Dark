@@ -34,4 +34,12 @@ return table.freeze({
 	table.freeze({ id = "rng_long_memory", class = "ranger", name = "Long Memory", path = "trapper", stat = "track_age_s", value = 60, unit = "flat", description = "Read the Signs shows tracks up to 120 s old." }),
 	table.freeze({ id = "rng_wayfinder", class = "ranger", name = "Wayfinder", path = "trapper", stat = "team_extraction_reveal", value = 1, unit = "flat", description = "Your team sees the nearest open extraction on the map." }),
 	table.freeze({ id = "rng_light_step", class = "ranger", name = "Light Step", path = "any", stat = "mail_noise_pct", value = -30, unit = "pct", description = "Mail armour is 30% quieter on you." }),
+	table.freeze({ id = "cle_open_hand", class = "cleric", name = "Open Hand", path = "mercy", stat = "healing_done_pct", value = 20, unit = "pct", description = "Your healing is 20% stronger." }),
+	table.freeze({ id = "cle_wide_circle", class = "cleric", name = "Wide Circle", path = "mercy", stat = "hallow_radius_pct", value = 20, unit = "pct", description = "Hallowed Ground is 20% wider." }),
+	table.freeze({ id = "cle_sturdy_faith", class = "cleric", name = "Sturdy Faith", path = "any", stat = "armor_phys_pct", value = 8, unit = "pct", description = "8% more physical armour from all gear." }),
+	table.freeze({ id = "cle_zeal", class = "cleric", name = "Zeal", path = "wrath", stat = "resource_on_hit", value = 4, unit = "flat", description = "Blows that land give 4 more Devotion." }),
+	table.freeze({ id = "cle_shared_light", class = "cleric", name = "Shared Light", path = "mercy", stat = "heal_echo_pct", value = 30, unit = "pct", description = "Healing a teammate also heals you for 30% as much." }),
+	table.freeze({ id = "cle_undaunted", class = "cleric", name = "Undaunted", path = "any", stat = "low_health_damage_reduction_pct", value = 15, unit = "pct", description = "Below 25% health you take 15% less damage." }),
+	table.freeze({ id = "cle_heavy_bell", class = "cleric", name = "Heavy Bell", path = "wrath", stat = "heavy_attack_damage_pct", value = 10, unit = "pct", description = "Heavy attacks deal 10% more damage." }),
+	table.freeze({ id = "cle_long_vigil", class = "cleric", name = "Long Vigil", path = "mercy", stat = "hallow_duration_pct", value = 40, unit = "pct", description = "Hallowed Ground lasts 40% longer." }),
 })

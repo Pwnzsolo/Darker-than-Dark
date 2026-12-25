@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Abilities = require(Shared.Core.Abilities)
 local Projectile = require(Shared.Core.Projectile)
 local Dodge = require(Shared.Core.Dodge)
 local Db = require(Shared.Data.Db)
@@ -29,7 +30,10 @@ type Flight = {
 	damage: number,
 	part: BasePart?, -- made in the first step, outside the simulation callback
 	skip: { Instance }, -- models the arrow passes through (the shooter, and its allies for monsters)
+	swing: Abilities.Swing?, -- a player's shot: what the attack carried when it was loosed
+	onHit: OnHit?, -- an ability's missile: this settles the hit instead of the weapon rules
 }
+type OnHit = (Combatants.Combatant, number) -> ()
 
 local flights: { Flight } = {}
 local folder: Folder? = nil
@@ -53,6 +57,24 @@ local LOOKS: { [string]: { size: Vector3, color: Color3, ball: boolean?, light: 
 		light = 12,
 	},
 	crystal_shard = { size = Vector3.new(0.35, 0.35, 1.3), color = Color3.fromRGB(110, 226, 255) },
+	spark = {
+		size = Vector3.new(0.5, 0.5, 0.5),
+		color = Color3.fromRGB(150, 180, 255),
+		ball = true,
+		light = 8,
+	},
+	mag_firebolt = {
+		size = Vector3.new(1.5, 1.5, 1.5),
+		color = Color3.fromRGB(255, 120, 36),
+		ball = true,
+		light = 18,
+	},
+	mag_frost_lance = { size = Vector3.new(0.5, 0.5, 4), color = Color3.fromRGB(150, 226, 255), light = 12 },
+	cle_binding_chain = {
+		size = Vector3.new(0.4, 0.4, 2.6),
+		color = Color3.fromRGB(255, 226, 140),
+		light = 10,
+	},
 }
 
 local function plainPart(look: any): BasePart
@@ -120,14 +142,17 @@ local function place(part: BasePart, at: Vector3, dir: Vector3)
 	end
 end
 
--- Fire `rowId` from `from` (studs) along `dir` (any length). `skip` lists models it passes through.
+-- Fire `rowId` from `from` (studs) along `dir` (any length). `skip` lists models it passes through. `swing` comes
+-- with a player's shot, `onHit` (target, now in ms) with an ability's missile.
 function ProjectileService.fire(
 	shooter: Combatants.Combatant,
 	rowId: string,
 	from: Vector3,
 	dir: Vector3,
 	damage: number,
-	skip: { Instance }?
+	skip: { Instance }?,
+	swing: Abilities.Swing?,
+	onHit: OnHit?
 )
 	local row = rows[rowId]
 	if not row then
@@ -136,7 +161,15 @@ function ProjectileService.fire(
 	local p = Projectile.launch(row, toMetres(from), { x = dir.X, y = dir.Y, z = dir.Z })
 	local list = table.clone(skip or {})
 	table.insert(list, shooter.model)
-	table.insert(flights, { p = p, shooter = shooter, damage = damage, part = nil, skip = list })
+	table.insert(flights, {
+		p = p,
+		shooter = shooter,
+		damage = damage,
+		part = nil,
+		skip = list,
+		swing = swing,
+		onHit = onHit,
+	})
 end
 
 -- Launch direction (studs) from `from` that lands on `to`, allowing for the drop; straight if out of reach.
@@ -194,16 +227,30 @@ function ProjectileService.step(now: number, dt: number)
 				local rolling = target and target.dodge and Dodge.invulnerable(target.dodge, Db.combat, now)
 				if target and rolling then
 					place(part, b, b - a) -- it flies on past a rolling target
+				elseif target and not target.fighter.dead and f.onHit then
+					f.onHit(target, now)
+					finish(f, false)
 				elseif target and not target.fighter.dead then
 					local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 					local look = if tRoot then tRoot.CFrame.LookVector else Vector3.zAxis
 					local mult = if target.takenFrom then target.takenFrom(target, a) else 1
+					local caster, info = f.shooter.caster, nil
+					if caster and f.swing then
+						info = Combatants.hitInfo(a, target, Combatants.zoneOf(hit.Instance), now)
+						mult *= Abilities.damageMult(caster, f.swing, info)
+					end
+					if target.caster then
+						mult *= Abilities.takenMult(target.caster, now)
+					end
 					local result = Projectile.resolveHit(Db.combat, f.p, f.shooter.fighter, target.fighter, {
 						weaponDamage = f.damage * mult,
 						zone = Combatants.zoneOf(hit.Instance),
 						inFront = Projectile.inFront(Db.combat, f.p, { x = look.X, y = look.Y, z = look.Z }),
 						now = now,
 					})
+					if caster and info and (result.kind == "hit" or result.kind == "killed") then
+						Abilities.hitLanded(caster, info)
+					end
 					Combatants.report(f.shooter, target, result)
 					finish(f, false)
 				else

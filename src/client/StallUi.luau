@@ -477,9 +477,19 @@ function StallUi.start()
 			end),
 			0,
 			0,
-			100,
+			78,
 			32
 		)
+		for i, c in v.classes do
+			local b = button(tabs, c.name, if c.selected then Style.ACCENT else nil, function()
+				act("class", c.id)
+			end)
+			b.TextSize = 15
+			place(b, 84 + (i - 1) * 70, 0, 66, 32)
+			Tooltip.attach(b, function()
+				return `{c.name}, level {c.level}\n{c.role}`
+			end)
+		end
 		local over = #v.overflow
 		hint = if over > 0
 			then `{over} things don't fit in your stash. Sell something at the market before your next raid.`

@@ -370,7 +370,7 @@ return function(T)
 		T.eq(stuck.inRaid, true)
 		T.ok(string.find(stuck.tooltip, "Still in a raid"))
 		T.eq(v.equipped.primary.uid, sword.uid)
-		T.eq(#v.classes, 4)
+		T.eq(#v.classes, 5)
 		T.eq(v.classes[1].selected, true)
 		T.eq(v.classes[1].progress, 175 / v.classes[1].xpToNext)
 		for _, c in v.classes do

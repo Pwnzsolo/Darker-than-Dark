@@ -28,6 +28,7 @@ type Rig = {
 	lastPhase: string,
 	flinchAt: number?, -- when this character was last hit, for a short recoil
 	slung: boolean?, -- weapon hidden while climbing
+	bow: boolean?, -- held in the left hand, always the same way
 	fall: number, -- studs the hips drop when the body lies on the floor
 }
 
@@ -74,10 +75,34 @@ local GRIP: { [string]: CFrame } = {
 	active_cleave = CFrame.new(0, 0, -0.3) * A(rad(-169), rad(-2), rad(-17)),
 	windup_crush = CFrame.new(0, 0, 0) * A(rad(-150), 0, 0),
 	active_crush = CFrame.new(0, 0, -0.3) * A(rad(-150), 0, 0),
+	windup_stab = CFrame.new(0, 0, 0) * A(rad(-160), 0, 0),
+	active_stab = CFrame.new(0, 0, -0.3) * A(rad(-172), 0, 0),
+	windup_cast = CFrame.new(0, 0, 0) * A(rad(-165), 0, 0),
+	active_cast = CFrame.new(0, 0, -0.3) * A(rad(-160), 0, 0),
+	windup_raise = CFrame.new(0, 0, 0) * A(rad(-165), 0, 0),
+	active_raise = CFrame.new(0, 0, 0) * A(rad(-172), 0, 0),
+	windup_shove = CFrame.new(0, 0, 0) * A(rad(-60), 0, 0),
+	active_shove = CFrame.new(0, 0, 0) * A(rad(-60), 0, 0),
 	brace = CFrame.new(0, 0, -0.4) * A(rad(-172), rad(3), rad(45)),
 	recovery = CFrame.new(0, -0.2, -0.2) * A(rad(-140), 0, 0),
 	stagger = CFrame.new(0, -0.1, -0.1) * A(rad(-140), 0, 0),
 }
+
+-- A bow is held in the left hand, upright once the arm is raised (Poses "draw"), with its string to the archer.
+local BOW_GRIP = CFrame.fromMatrix(
+	Vector3.new(0, 0.15, 0),
+	Vector3.new(0, -1, 0),
+	Vector3.new(0, 0, 1),
+	Vector3.new(-1, 0, 0)
+)
+local SHOOTS: { [string]: string } =
+	{ bow = "bow", bow_heavy = "bow", crossbow = "cast", staff = "cast", focus = "cast" }
+
+local function shoots(m: Model): string?
+	local id = m:GetAttribute("WeaponTemplate") :: string?
+	local t = id and Db.items.templates[id]
+	return t and SHOOTS[t.family]
+end
 
 -- How quickly each pose is reached (higher = snappier). Strikes snap, wind-ups ease in.
 local SPEED: { [string]: number } =
@@ -91,6 +116,8 @@ local function poseKey(m: Model): (string, string)
 		return "climb", "idle"
 	elseif m:GetAttribute("Downed") then
 		return "downed", "down"
+	elseif m:GetAttribute("Casting") == "rng_pinning_shot" then
+		return "draw", "recovery"
 	elseif move and GRIP[move] then
 		return move, moving
 	elseif m:GetAttribute("Charging") then
@@ -108,8 +135,10 @@ local function poseKey(m: Model): (string, string)
 		return "draw", phase
 	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") then
 		return "idle", phase -- monsters use the slash animation (Feel.luau); don't fight it
+	elseif shoots(m) == "bow" and (m:GetAttribute("Drawing") or phase == "windup" or phase == "active") then
+		return "draw", "recovery"
 	elseif phase == "windup" or phase == "active" then
-		local key = phase .. "_" .. dir
+		local key = phase .. "_" .. (shoots(m) or dir)
 		return if GRIP[key] then key else phase, phase
 	end
 	return if GRIP[phase] then phase else "idle", phase
@@ -148,8 +177,10 @@ local function equipWeapon(rig: Rig, templateId: string?)
 		end
 	end
 	local grip = Instance.new("Weld")
-	grip.Part0, grip.Part1 = rig.hand, main
-	grip.C0 = GRIP.idle
+	local left = rig.character:FindFirstChild("LeftHand")
+	rig.bow = SHOOTS[t.family] == "bow" and left ~= nil
+	grip.Part0, grip.Part1 = if rig.bow then left :: BasePart else rig.hand, main
+	grip.C0 = if rig.bow then BOW_GRIP else GRIP.idle
 	grip.C1 = main.PivotOffset -- asset models orient themselves with the pivot, not the part frame
 	grip.Parent = main
 	-- trail along the blade, shown only during strikes
@@ -286,7 +317,7 @@ function WeaponVisuals.start()
 					alpha = 1
 				end
 			end
-			if rig.grip then
+			if rig.grip and not rig.bow then
 				rig.grip.C0 = rig.grip.C0:Lerp(grip, alpha)
 			end
 			-- recoil when hit: the torso snaps back and recovers over a quarter second
@@ -308,7 +339,7 @@ function WeaponVisuals.start()
 					else flinch > 0 or not (key == "idle" and settled)
 			end
 			if rig.trail then
-				rig.trail.Enabled = phase == "active"
+				rig.trail.Enabled = phase == "active" and shoots(m) == nil
 			end
 		end
 	end)
