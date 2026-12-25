@@ -90,3 +90,11 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 
 The Warrior's abilities get a rework after these changes; Michael will describe how they should feel. Supersedes the tone and setting of D-016 (Vael, the Murk, the Abbey) and the art direction in the design document. Interpretation by the Lead, open to change: enemies are defeated without blood, monsters are built from code in the default Roblox body style, and light stays a game rule but rooms are readable without a torch.
 **Status:** Accepted (Creative Director, 2026-12-24: "Modern clean crisp aesthetics with a fantasy vibe")
+
+## D-038 · The models are original, made by us (2026-12-24)
+
+**Asked by Michael:** the first D-037 pass looked too much like stock Roblox; they want more detailed, more believable models and floors, both charming and menacing. Store assets are for inspiration only, and the game's models should be unique ones made by us.
+
+**Decision:** monsters, furniture and patterns are sculpted in code with Blender (`tools/models`, run `blender -b --factory-startup -P tools/models/<name>.py`; pictures go to `build/models`). No Creator Store or Roblox catalog models in the game. Look test: `docs/screens/originals` (werewolf, vampire, drawing room). These are Blender renders, not the game yet.
+
+**Open:** getting them into Roblox means uploading meshes and textures, which D-023 puts off until the group exists. Michael decides. The blocky monsters stay as placeholders until then. Floors 2 and 3 wait for Michael's OK on this look.
