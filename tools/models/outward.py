@@ -47,7 +47,7 @@ def fix(name):
             n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0])
             net, area = n.sum(0), np.linalg.norm(n, axis=1).sum()
             if np.linalg.norm(net) > 0.25 * area:  # an open sheet, such as a curtain: its face looks into the room
-                flip[m] = net[2] > 0
+                flip[m] = net[1] < 0 if name.startswith("t_") and abs(net[1]) > 0.3 * np.linalg.norm(net) else net[2] > 0  # tiles and water look up
             else:
                 flip[m] = np.einsum("ij,ij->", a[:, 0], n) < 0
         vi[flip], no[flip], uv[flip] = vi[flip][:, ::-1], -no[flip][:, ::-1], uv[flip][:, ::-1]

@@ -69,3 +69,4 @@ M0 tasks T-005, T-007, T-008, T-009 and T-012 were Unreal-specific and are close
 | T-049 | Floor 2, the goblin dungeon: look and models | Lead | look, props and four monster models done; waits for K-30 (monster rules) and K-27 (linked layers). See it with Config.Layer = 2 | K-27, K-30, T-048 | Playable floor |
 | T-050 | Floor 3, demons and crystal creatures: look and models | Lead | look, props and four monster models done; waits for K-30 (monster rules) and K-27 (linked layers). See it with Config.Layer = 3 | K-27, K-30, T-049 | Playable floor |
 | T-051 | Rework the Warrior's abilities | Lead | blocked: Michael describes the feel first | T-048 | Michael likes how they feel |
+| T-052 | Rebuild the Town Square in the same original style | Lead | in the game, waiting for Michael to see it | T-048 | Michael likes the town |

@@ -5,11 +5,11 @@ blender -b --factory-startup -P tools/models/props.py -- clock bookcase ...   (o
 import base64, json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from house import *
-import depths, dungeon, pieces
+import depths, dungeon, market, pieces, town
 from kit import OUT
 
 T0 = time.time()
-PIECES = {**pieces.PIECES, **dungeon.PIECES, **depths.PIECES}
+PIECES = {**pieces.PIECES, **dungeon.PIECES, **depths.PIECES, **town.PIECES, **market.PIECES}
 REACH = dict(c_arch=(0.14, 0.32), c_fall=(0.14, 0.32))  # rough stones: their faces are not flat, so look further for the sculpt
 
 
@@ -43,6 +43,37 @@ def reroute(slot):
     return lambda: [(l.new(b.outputs[0], o.inputs[0]), n.remove(e)) for n, l, e, b, o in back]
 
 
+def merge(objs):
+    """One object from many, so the bake has one thing to look at. Each point keeps the place it had in its own
+    part ("oco"), which is what the wood grain follows."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    out = []
+    for o in objs:
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+        co = np.empty(len(me.vertices) * 3, np.float32)
+        me.vertices.foreach_get("co", co)
+        me.attributes.new("oco", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", co)
+        me.transform(o.matrix_world)
+        q = bpy.data.objects.new("m", me)
+        bpy.context.scene.collection.objects.link(q)
+        out.append(q)
+    for o in objs:
+        bpy.data.objects.remove(o)
+    for m in bpy.data.materials:
+        if not m.node_tree:
+            continue
+        n, l = m.node_tree.nodes, m.node_tree.links
+        for t in [x for x in n if x.type == "TEX_COORD"]:
+            a = n.new("ShaderNodeAttribute")
+            a.attribute_name = "oco"
+            for k in list(t.outputs["Object"].links):
+                l.new(a.outputs["Vector"], k.to_socket)
+    pick(out, out[0])
+    if len(out) > 1:
+        bpy.ops.object.join()
+    return [bpy.context.view_layer.objects.active]
+
+
 def bake(name, size=1024):
     fn, budget = PIECES[name]
     sc = bpy.context.scene
@@ -62,10 +93,14 @@ def bake(name, size=1024):
         q = o.copy()
         q.data = o.data.copy()
         sc.collection.objects.link(q)
-        for m in q.modifiers:
-            if m.type == "BEVEL":
+        for m in list(q.modifiers):
+            if m.type == "BEVEL" and name.startswith("t_"):
+                q.modifiers.remove(m)  # hundreds of timbers and tiles: the bake draws their soft edges
+            elif m.type == "BEVEL":
                 m.segments = 1
         low.append(q)
+    if name.startswith("t_"):
+        high = merge(high)
     for o in low:
         pick([o], o)
         for m in list(o.modifiers):
@@ -111,7 +146,7 @@ def bake(name, size=1024):
         sc.world = bpy.data.worlds.new("w")
     sc.world.light_settings.distance = 1.2
     bk = sc.render.bake
-    bk.use_selected_to_active, bk.margin, bk.cage_extrusion, bk.max_ray_distance = True, 5, *REACH.get(name, (0.04, 0.1))
+    bk.use_selected_to_active, bk.margin, bk.cage_extrusion, bk.max_ray_distance = True, 5, *REACH.get(name, (0.1, 0.24) if name.startswith("t_") else (0.04, 0.1))
     px = {}
     out = os.path.abspath(os.path.join(OUT, name))
     os.makedirs(out, exist_ok=True)
@@ -181,7 +216,7 @@ def patterns():
     out = os.path.abspath(os.path.join(OUT, "patterns"))
     os.makedirs(out, exist_ok=True)
     x, y = grid2(1024, 1024)
-    for name, a in (("wallpaper", damask()), ("parquet", parquet()), ("rug", rug()), *((k, f()) for k, f in {**dungeon.PATTERNS, **depths.PATTERNS}.items())):
+    for name, a in (("wallpaper", damask()), ("parquet", parquet()), ("rug", rug()), *((k, f()) for k, f in {**dungeon.PATTERNS, **depths.PATTERNS, **market.PATTERNS}.items())):
         im = image(name + "_out", a)
         im.filepath_raw, im.file_format = os.path.join(out, name + ".png"), "PNG"
         im.save()

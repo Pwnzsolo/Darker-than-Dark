@@ -5,7 +5,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Props = {}
 
-export type Options = { centred: boolean?, solid: boolean?, stretch: Vector3?, shadow: boolean? }
+export type Options = {
+	centred: boolean?,
+	solid: boolean?,
+	stretch: Vector3?,
+	shadow: boolean?,
+	origin: boolean?,
+}
 
 local folder: Instance? = nil
 do
@@ -18,7 +24,7 @@ function Props.has(name: string): boolean
 end
 
 -- Places a piece. `at` is the middle of its back edge on the floor, facing into the room; with `centred` it is
--- the middle of its base. `stretch` scales it along its own axes. Returns nil if the piece does not exist.
+-- the middle of its base, and with `origin` the point it was sculpted around. `stretch` scales it along its own axes. Returns nil if the piece does not exist.
 function Props.place(parent: Instance, name: string, at: CFrame, options: Options?): BasePart?
 	local source = folder and folder:FindFirstChild(name)
 	if not (source and source:IsA("BasePart")) then
@@ -31,7 +37,12 @@ function Props.place(parent: Instance, name: string, at: CFrame, options: Option
 		p.Size *= stretch
 	end
 	p.Anchored = true
-	p.CFrame = at * CFrame.new(0, p.Size.Y / 2, if o.centred then 0 else -p.Size.Z / 2)
+	local mid = p:GetAttribute("Mid")
+	if o.origin and typeof(mid) == "Vector3" then
+		p.CFrame = at * CFrame.new(if stretch then mid * stretch else mid)
+	else
+		p.CFrame = at * CFrame.new(0, p.Size.Y / 2, if o.centred then 0 else -p.Size.Z / 2)
+	end
 	local solid = o.solid == true
 	p.CanCollide, p.CanQuery, p.CanTouch = solid, solid, false
 	p.CastShadow = o.shadow ~= false

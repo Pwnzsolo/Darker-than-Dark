@@ -47,5 +47,8 @@ Made by us in Blender from the scripts in `tools/models`; no outside art used. A
 | Imp, demon brute, stone golem, walking geode | Depths monsters | `assets/models/ids.json` |
 | Basalt footing, ceiling edge, arch and columns, blue and violet crystals, lava well, lava fall, carved demon face, giant skull, smith's anvil | Crystal depths rooms (`tools/models/depths.py`) | `assets/models/ids.json` |
 | Basalt, lava crust | Depths walls and floors | `assets/models/ids.json` |
+| Village houses and inn (ground floors, upper floors, roofs) | Town Square (`tools/models/town.py`) | `assets/models/ids.json` |
+| Market stalls, awnings and goods, party board, frog wizard fountain, trees, bush, lamp, bench, well, hay cart, fence, the Cursed Mansion's front and tower | Town Square (`tools/models/market.py`) | `assets/models/ids.json` |
+| Cobbles, meadow, lane | Town ground | `assets/models/ids.json` |
 
 The first upload of 12 of these was inside out; those ids are in `assets/models/replaced_ids.json`. Nothing uses them, and only the account owner can delete them.

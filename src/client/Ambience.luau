@@ -23,18 +23,18 @@ type Look = {
 local TOWN: Look = {
 	ClockTime = 15.5,
 	Brightness = 2.4,
-	Ambient = Color3.fromRGB(92, 86, 80),
-	OutdoorAmbient = Color3.fromRGB(128, 122, 114),
+	Ambient = Color3.fromRGB(108, 106, 114),
+	OutdoorAmbient = Color3.fromRGB(140, 142, 152),
 	EnvironmentDiffuseScale = 1,
 	EnvironmentSpecularScale = 1,
 	atmosphere = {
-		Density = 0.28,
-		Color = Color3.fromRGB(200, 190, 170),
-		Decay = Color3.fromRGB(110, 120, 140),
-		Haze = 1.2,
-		Glare = 0.3,
+		Density = 0.24,
+		Color = Color3.fromRGB(206, 224, 240),
+		Decay = Color3.fromRGB(140, 164, 200),
+		Haze = 0.6,
+		Glare = 0.1,
 	},
-	grade = { Contrast = 0.06, Saturation = 0.18, TintColor = Color3.fromRGB(255, 246, 232) },
+	grade = { Contrast = 0.06, Saturation = 0.08, TintColor = Color3.fromRGB(255, 250, 242) },
 	bloom = { Intensity = 0.4, Threshold = 2 },
 }
 
