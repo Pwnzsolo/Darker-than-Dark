@@ -17,7 +17,7 @@ local RaidLedger = require("./RaidLedger")
 
 local Profile = {}
 
-Profile.VERSION = 2
+Profile.VERSION = 3
 Profile.MAX_KEYS = 20 -- keys a loadout can take along
 
 export type Spot = { x: number, y: number, rotated: boolean }
@@ -29,7 +29,7 @@ export type Loadout = {
 	belt: { [string]: string }, -- "1" to "5" -> uid (string keys: a list with gaps doesn't survive JSON)
 	keys: { string }, -- uids for the keyring
 	abilities: { string },
-	perks: { string },
+	talents: { string }, -- the points put in for this class
 	ultimate: string?,
 }
 
@@ -41,7 +41,7 @@ export type Profile = {
 	stash: { [string]: Spot }, -- by uid
 	overflow: { string }, -- uids that did not fit in the stash; nothing is thrown away
 	gold: number,
-	classes: { [string]: { level: number, xp: number } },
+	classes: { [string]: { level: number, xp: number, learned: { string } } }, -- learned: abilities chosen
 	classId: string?, -- the class last picked
 	loadouts: { [string]: Loadout }, -- by class
 	lineage: string, -- Ancestry.encode; read it with Ancestry.decode
@@ -118,7 +118,7 @@ function Profile.new(userId: number, db: Db): Profile
 		settings = {},
 	}
 	for id in db.classes do
-		p.classes[id] = { level = 1, xp = 0 }
+		p.classes[id] = { level = 1, xp = 0, learned = {} }
 	end
 	return p
 end
@@ -136,6 +136,17 @@ local MIGRATIONS: { [number]: Step } = {
 		p.looks = {}
 		p.bought = { period = -1, count = {} }
 		p.contracts = { day = -1, offers = {}, held = {}, rep = {} }
+		return p
+	end,
+	-- Perks became talents, and new abilities are chosen (D-045).
+	[2] = function(p: any): any
+		for _, l in p.loadouts do
+			l.perks = nil
+			l.talents = {}
+		end
+		for _, c in p.classes do
+			c.learned = {}
+		end
 		return p
 	end,
 }
@@ -287,6 +298,7 @@ local function isInt(v: any, lo: number, hi: number): boolean
 end
 
 local MAX_TEXT = 64 -- longest id or uid
+local MAX_PICKS = 20 -- more abilities or talents than a class can ever have
 
 local function isText(v: any): boolean
 	return type(v) == "string" and v ~= "" and #v <= MAX_TEXT
@@ -340,7 +352,7 @@ local function isLoadout(l: any, class: any): boolean
 	end
 	return isList(l.keys, Profile.MAX_KEYS)
 		and isList(l.abilities, class.ability_slots)
-		and isList(l.perks, class.perk_slots)
+		and isList(l.talents, MAX_PICKS)
 		and (l.ultimate == nil or isText(l.ultimate))
 end
 
@@ -438,7 +450,11 @@ function Profile.validate(profile: any, db: Db): (boolean, string?)
 		if db.classes[id] == nil or type(c) ~= "table" then
 			return false, "unknown class: " .. tostring(id)
 		end
-		if not isInt(c.level, 1, db.p.max_level) or not isInt(c.xp, 0, 2 ^ 53) then
+		if
+			not isInt(c.level, 1, db.p.max_level)
+			or not isInt(c.xp, 0, 2 ^ 53)
+			or not isList(c.learned, MAX_PICKS)
+		then
 			return false, "bad progress for " .. id
 		end
 	end

@@ -239,8 +239,9 @@ local function spawnOne(
 		swingDir = "overhead",
 		checkedWall = true,
 		weight = Impact.weight(row.tier, Db.abilities.p),
-		onDeath = function()
+		onDeath = function(_self, by)
 			monsters[model] = nil
+			RaidPlayers.credit(by, row.id)
 			local pos = root.Position
 			LootService.dropBody(
 				row.name,

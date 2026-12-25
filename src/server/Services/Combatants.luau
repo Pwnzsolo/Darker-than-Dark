@@ -57,6 +57,11 @@ type Burn = { damage: number, since: number }
 local Combatants = {}
 -- Set by AbilityService: carries out ability events (a broken cast, a stance that ended).
 Combatants.onAbilityEvents = nil :: ((Combatant, { Abilities.Event }, number) -> ())?
+-- Set by AbilityService: how a blow ended (Combat.HitResult kinds, or "dodged"), and a kill, for talents that answer to
+-- them. `weapon` comes with a swing or a shot.
+export type Weapon = { heavy: boolean, shot: boolean, head: boolean, power: number }
+Combatants.onBlow = nil :: ((Combatant, Combatant, string, Weapon?, number) -> ())?
+Combatants.onKill = nil :: ((Combatant, Combatant, number) -> ())?
 -- Set by AbilityService: a melee blow stopped dead on someone holding the line (attacker, holder, now).
 Combatants.onBraced = nil :: ((Combatant, Combatant, number) -> ())?
 local byModel: { [Model]: Combatant } = {}
@@ -144,7 +149,7 @@ function Combatants.releaseAttack(c: Combatant, now: number)
 	end
 	local draw = DRAW[c.weaponFamily]
 	if draw then
-		draw /= 1 + (if c.caster then Abilities.perk(c.caster, "draw_speed_pct") else 0) / 100
+		draw /= 1 + (if c.caster then Abilities.talent(c.caster, "draw_speed_pct") else 0) / 100
 	end
 	c.shotPower = if draw then math.clamp((now - since) / draw, rules.p.shot_min_power, 1) else 1
 	local heavy = now - since >= rules.p.heavy_hold_ms and MISSILE[c.weaponFamily] == nil
@@ -260,12 +265,10 @@ function Combatants.behind(from: Vector3, target: Combatant): boolean
 end
 
 -- What abilities want to know about a hit.
-local function hitInfo(from: Vector3, target: Combatant, zone: string, now: number): Abilities.Hit
+local function hitInfo(target: Combatant, zone: string, now: number): Abilities.Hit
 	local f = target.fighter
 	return {
-		behind = Combatants.behind(from, target),
 		head = zone == "head",
-		healthFrac = f.health / f.maxHealth,
 		slowed = Effects.has(target.statuses or {}, "slow_pct", now),
 		staggered = f.phase == "stagger",
 	}
@@ -288,10 +291,7 @@ local function judge(
 	if not (root and tRoot) then
 		return
 	end
-	local info = hitInfo(root.Position, target, zone, now)
-	if c.caster then
-		damage *= Abilities.damageMult(c.caster, swing, info)
-	end
+	local info = hitInfo(target, zone, now)
 	if target.caster then
 		damage *= Abilities.takenMult(target.caster, now)
 	end
@@ -310,7 +310,12 @@ local function judge(
 		Abilities.hitLanded(c.caster, info)
 	end
 	local braced = target.fighter.braced
-	Combatants.report(c, target, result)
+	Combatants.report(
+		c,
+		target,
+		result,
+		if swing then { heavy = swing.heavy, shot = false, head = zone == "head", power = 1 } else nil
+	)
 	if braced and result.kind == "blocked" and Combatants.onBraced then
 		Combatants.onBraced(c, target, now)
 	end
@@ -320,8 +325,18 @@ end
 -- emptied by then.
 Combatants.onResolved = nil :: ((Combatant, Combatant, string) -> ())?
 
+-- `by`, a player, has killed an enemy.
+local function killed(by: Combatant, target: Combatant, now: number)
+	if by.caster then
+		abilityEvents(by, Abilities.killed(by.caster, Db.abilities, now), now)
+	end
+	if Combatants.onKill then
+		Combatants.onKill(by, target, now)
+	end
+end
+
 -- Feedback, noise, death and hooks for a resolved hit (melee here, projectiles in ProjectileService).
-function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitResult)
+function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitResult, weapon: Weapon?)
 	if result.kind == "ignored" then
 		return
 	end
@@ -340,7 +355,7 @@ function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitRe
 	if c.caster and not friendly then
 		Abilities.gainCharge(c.caster, Db.abilities, result.damage, 0)
 		if result.kind == "killed" then
-			abilityEvents(c, Abilities.killed(c.caster, Db.abilities, now), now)
+			killed(c, target, now)
 		end
 	end
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -358,11 +373,17 @@ function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitRe
 	if Combatants.onResolved and (kind == "hit" or kind == "blocked" or kind == "guard_broken") then
 		Combatants.onResolved(c, target, kind)
 	end
+	if Combatants.onBlow and not friendly then
+		Combatants.onBlow(c, target, kind, weapon, now)
+	end
 end
 
 -- Tell every client about something that happened to `target` (client/Impact, Hud, Feel).
 function Combatants.tell(kind: string, target: Combatant, by: Combatant, damage: number?)
 	table.insert(pendingFeedback, { kind, damage or 0, target.model, by.model })
+	if kind == "dodged" and Combatants.onBlow then
+		Combatants.onBlow(by, target, kind, nil, target.fighter.lastUpdate)
+	end
 end
 
 -- An ability's blow: a guard in front counts, and so does a roll's safe part. Returns what became of it
@@ -381,10 +402,6 @@ function Combatants.strike(
 	elseif target.dodge and Dodge.invulnerable(target.dodge, rules, now) then
 		Combatants.tell("dodged", target, c)
 		return "dodged"
-	end
-	if c.caster then
-		local info = hitInfo(root.Position, target, "torso", now)
-		amount *= Abilities.damageMult(c.caster, nil, info)
 	end
 	if target.caster then
 		amount *= Abilities.takenMult(target.caster, now)
@@ -433,7 +450,7 @@ function Combatants.scorch(target: Combatant, by: Combatant?, amount: number, no
 	Combatants.tell("burned", target, by or target, result.damage)
 	if result.kind == "killed" then
 		if by and by.caster and not friendly then
-			abilityEvents(by, Abilities.killed(by.caster, Db.abilities, now), now)
+			killed(by, target, now)
 		end
 		kill(target, by)
 	end
@@ -568,7 +585,7 @@ local function swing(c: Combatant, now: number)
 			c.dodgedBy = told
 			if not told.targets[target] then
 				told.targets[target] = true
-				table.insert(pendingFeedback, { "dodged", 0, target.model, c.model })
+				Combatants.tell("dodged", target, c)
 			end
 		end
 	end

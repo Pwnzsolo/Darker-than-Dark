@@ -55,6 +55,26 @@ local function crosses(zone: Zone, ax: number, az: number, bx: number, bz: numbe
 	return Zone.contains(zone, ax + dx * t, az + dz * t)
 end
 
+-- Does a dome or a wall of light stop something flying from a to b? A dome lets out what is loosed inside it.
+function Zone.stops(zone: Zone, ax: number, az: number, bx: number, bz: number): boolean
+	return (zone.wall ~= nil or not Zone.contains(zone, ax, az)) and crosses(zone, ax, az, bx, bz)
+end
+
+-- The way out of it from (x, z), of length 1: from the middle of a circle, or straight off a wall.
+function Zone.outward(zone: Zone, x: number, z: number): (number, number)
+	local dx, dz = x - zone.x, z - zone.z
+	local w = zone.wall
+	if w then
+		local side = if dx * w.z - dz * w.x >= 0 then 1 else -1
+		return w.z * side, -w.x * side
+	end
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len < 1e-6 then
+		return 1, 0
+	end
+	return dx / len, dz / len
+end
+
 -- Does it hide someone at b from eyes at a?
 function Zone.hides(zone: Zone, ax: number, az: number, bx: number, bz: number): boolean
 	local dx, dz = bx - ax, bz - az

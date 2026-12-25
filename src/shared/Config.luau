@@ -41,6 +41,7 @@ return table.freeze({
 			{ template = "use_bandage", quantity = 2 },
 		},
 	}),
+	StartLevel = 1, -- in Studio only: the level every class starts at, to try abilities and talents
 	-- New players start in the Town Square and enter the dungeon through the raid gate.
 	StartInTown = true,
 	RespawnDelayS = 8,

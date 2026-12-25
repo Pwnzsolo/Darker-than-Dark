@@ -1,7 +1,7 @@
 # Spec: Classes v0.1
 
 Version 0.1 · 2026-12-20 · Owner: Lead
-Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`. Validated in CI by `backend/gamedata/classes.go`.
+Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `effects.csv`, `talents.csv`, `talent_effects.csv`. Validated in CI by `tools/datacheck/gamedata`.
 
 ## 1. Rules that keep classes distinct and fair
 - **Same attribute budget** (75 points across Might, Agility, Will, Vigor, Wits). Classes differ in *how* they spend it, not how much they have.
@@ -13,7 +13,7 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
   - Cleric: **Devotion**, built by landing hits, spent on healing and holding ground. A Cleric who hangs back runs dry.
 - **Everyone has stamina** (100, 25 a second) for blocks, rolls and sprinting. The class resource is a separate bar (D-044).
 - **4 abilities and 1 ultimate equipped (Q E R Z + X), D-031.** Superseded the earlier "6 abilities per class, 3 equipped". One of the 4 is the *signature* ability that ties the class to the Light & Dark system.
-- **8 perks per class, 4 equipped**, all sidegrades. No perk is strictly better than another.
+- **Talents** (§6) are sidegrades: they change how an ability plays, not how hard it hits.
 - **Equipment rules** come from armour and weapon families: Mage wears cloth only, Rogue cloth/leather, Ranger and Cleric up to mail, Warrior up to plate. Heavier armour means more noise and slower movement.
 
 ## 2. Class identities
@@ -35,7 +35,7 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
 3. **Locked vault:** Rogue opens a Sealed Gate cache (*Light Fingers*); Warrior *Braces* the only door while the team loots.
 4. **The hunt:** Ranger *Reads the Signs* to find a team; Rogue scouts Unlit; Rogue *Ambush* plus Ranger *Pinning Shot* to start the fight.
 5. **Frozen crossing:** Mage *Frost Lance* freezes a flooded crypt into a shortcut; Ranger's *Rope Arrow* opens a private climb that nobody else knows about.
-6. **Monster bait:** Warrior *War Cry* (level 5) holds the Bulwark's attention while the Rogue flanks it (it can only be hurt from the side or back).
+6. **Monster bait:** Warrior *War Cry* holds the Bulwark's attention while the Rogue flanks it (it can only be hurt from the side or back).
 
 ## 4. Counter-play guarantees
 - Every stealth tool has a light counter (torch, Kindle, Flare Arrow).
@@ -52,14 +52,15 @@ Data (source of truth): `Data/Classes/classes.csv`, `abilities.csv`, `perks.csv`
 
 Rule: no class should win more than 55% of even 1v1s across all matchups, and each class should beat at least one other class more than 50% of the time.
 
-## 6. Progression (unlock order)
-Level 1: 4 abilities (including the signature) + 1 ultimate + 4 perks, which fills every slot (D-031, see SPEC_R2_PLAYTEST_ADDITIONS §4). One more ability or perk every 2 levels up to level 15, when everything is unlocked. All unlocks are sidegrades, so a level-15 character has **more options**, not more power.
-
-Rules in `Core/Progression.luau`; numbers in `Data/Classes/xp_curve.csv`, `xp_rules.csv` and `unlocks.csv`:
-- **XP** comes from extracting, from kills (the enemy's `xp`, whether or not the player gets out) and, in a small amount, from dying after a long raid. A crashed raid gives none (D-007).
-- **Slots never grow with level:** 4 abilities, 1 ultimate and 4 perks, always. A new class can fill them all (D-027, D-031).
-- **After level 1** the unlocks are 2 abilities (levels 5 and 13), 1 ultimate (level 9) and 4 perks.
-- **A loadout** holds unlocked abilities and perks of its own class, each once, and one ultimate, from at most 2 paths.
+## 6. Progression: levels, abilities and talents (D-045)
+A higher level gives **more options**, not bigger numbers. Rules in `Core/Progression.luau` and `Core/HubModel.luau`; numbers in `xp_curve.csv`, `xp_rules.csv`, `class_rules.csv` and `Town/town_rules.csv`.
+- **XP** comes from extracting, from time spent alive in a raid and from monsters. Kills count whether or not the player gets out, and party mates within 40 m share them. Killing players gives none. A crashed raid gives none (D-007).
+- **Abilities:** each class has 8 and 2 ultimates. It starts with 4 + 1 (`start` in `abilities.csv`) and chooses one of the other 5 at levels 3, 6, 9, 12 and 15 (`ability_every_levels`), in any order, for good.
+- **Slots never grow:** 4 abilities and 1 ultimate. Swapping them is free.
+- **Talents:** one point a level (`talent_points_per_level`), 26 talents per class. Each ability has 2, of which one can be active, and only once the ability is known. 6 passives per class are always on. A talent changes what an ability does, and usually takes something in return.
+- **Taking a talent back** costs 3 gold x the class's level (`talent_change_gold`) from the stash. Spending a free point costs nothing.
+- **Only in the village.** The server refuses every change during a raid. The window (`client/BuildUi`) opens from the Training Board and from the stash window.
+- **Testing:** `Config.StartLevel` starts every class at a higher level, in Studio only.
 
 ## 7. Ability rules (`Core/Abilities.luau`)
 What each ability does, as numbers, is in `Data/Classes/effects.csv`. Shared rules are in `class_rules.csv`.
@@ -72,7 +73,7 @@ What each ability does, as numbers, is in `Data/Classes/effects.csv`. Shared rul
 - **Unlit:** hidden only in darkness while moving slowly. Attacking or standing in light ends it. Other abilities don't.
 
 ### Blows with weight (D-043)
-The Warrior sets the pattern for every class: **an ability must visibly do something to an enemy or to the space.** Plain damage or armour bonuses belong on perks and gear. Rules in `Core/Impact.luau`, `Core/Combat.luau` and `Core/Abilities.luau`; numbers in `effects.csv` and `class_rules.csv`.
+The Warrior sets the pattern for every class: **an ability must visibly do something to an enemy or to the space.** Plain damage or armour bonuses belong on gear. Rules in `Core/Impact.luau`, `Core/Combat.luau` and `Core/Abilities.luau`; numbers in `effects.csv` and `class_rules.csv`.
 
 | Key | Warrior ability | What it does | Tell |
 |---|---|---|---|
@@ -101,13 +102,28 @@ The Warrior sets the pattern for every class: **an ability must visibly do somet
 - **Teammates:** ability missiles pass through them and area spells don't hurt them. Weapon hits still do half damage.
 - **Fire** never breaks a cast. A roll gets through a Flame Wall unhurt.
 - **Smoke and Flame Wall** block monsters' sight as well.
-- **Hallowed Ground and Last Light** cast in 450 ms, so only a stagger stops them: a Cleric stands where the blows land.
+- **Hallowed Ground, Last Light, Binding Chain, Ward, Bar the Door, Standfast and Caltrops** cast in 450 ms, so only a stagger stops them: they are used where the blows land.
 - **No starting ability holds a player over 2 s**, and the 2.5 s of safety after a hold counts here too.
 - Zones, traps and marks live in `Services/AbilityService`, shapes in `Core/Zone`, looks in `client/Spells`.
 
+### Abilities to choose (D-045)
+
+| Class | |
+|---|---|
+| Warrior | **Bar the Door**: Slam the nearest door and bar it. **War Cry**: Monsters within 10 m switch their attention to you for 6 s; allies in range regain 20 stamina. **Hook Chain**: Throw a hooked chain. **Crashing Leap**: Jump up to 9 m to where you aim. |
+| Mage | **Chain Lightning**: Lightning for 28 damage that jumps to 2 more enemies within 8 m. **Ward**: Wrap a teammate in a shield that soaks up 60 damage for 8 s. **Blink**: Vanish and step out of the air up to 8 m ahead, straight through anyone in the way. **Undertow**: The air folds in on a point: enemies within 5 m of it are dragged to the middle. |
+| Rogue | **Caltrops**: Scatter spikes over 2.5 m of floor for 30 s. **Decoy Whistle**: Throw a whistle that clatters where it lands for 3 s. **Trade Places**: Throw a marked knife. **Vault**: Spring over the enemy in front of you and land behind their back. |
+| Ranger | **Rope Arrow**: Shoot a line to where you aim, up to 18 m away, and haul yourself along it. **Flare Arrow**: An arrow that burns bright for 20 s. **Split Shot**: Five arrows in a fan. **Powder Arrow**: An arrow with a short fuse. |
+| Cleric | **Kindred Ward**: Wrap a teammate, or yourself, in light that soaks up 50 damage for 6 s. **Binding Chain**: A flying chain that holds the first enemy it meets for 1.2 s. **Intercede**: Rush to a teammate's side and throw back the enemies around them. **Wall of Light**: Raise a 6 m wall of light for 6 s. |
+
+- **Places** a talent or ability leaves behind (domes, walls of light, broken ground, smoke) are zones in `Services/AbilityService`; domes and walls stop enemy missiles (`Zone.stops`).
+- **A barred door** (Bar the Door) opens for nobody, from either side, until the time is up (`Door.bar`).
+- **Nothing is wasted:** an ability with no target or no door in reach refuses to start and costs nothing.
+- Looks are in `client/SpellsMore`.
+
 ### Ultimates
 
-| Class | From level 1 | From level 9 |
+| Class | From level 1 | To choose later |
 |---|---|---|
 | Warrior | **Ground Breaker**: throws everyone around and floors them | **Standfast**: shields the team and draws monsters |
 | Mage | **Winter's Hold**: holds, then slows everyone in a circle | **False Dawn**: a small sun that cannot be snuffed |

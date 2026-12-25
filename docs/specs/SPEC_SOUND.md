@@ -112,6 +112,29 @@ Four cues each: `voice_<name>_idle` (2 takes, 2 s), `_attack` (2, 0.8 s: the war
 | `cle_judgement_land` | 1 | 2.0 | giant hammer of light hitting stone, boom and bell |
 | `cle_last_light` | 1 | 3.0 | great protective light opening, long choir-like glow without voices |
 | `cle_great_bell` | 1 | 4.0 | gigantic church bell struck once beside you |
+| `aftershock` | 2 | 1.2 | second shock running through a stone floor, dull boom and grit |
+| `aftershock_ice` | 1 | 1.0 | ice cracking outwards in a ring |
+| `aftershock_holy` | 1 | 1.2 | low bell and a wash of holy light |
+| `war_brace` | 1 | 1.2 | heavy beam dropped across a wooden door |
+| `war_hook` | 1 | 0.9 | iron chain and hook thrown, links running out |
+| `mag_ward` | 1 | 0.6 | quick magical charge, glassy |
+| `mag_ward_rise` | 1 | 1.2 | protective dome of energy rising, deep shimmer |
+| `mag_blink` | 1 | 0.6 | short teleport, air snapping shut |
+| `mag_undertow` | 1 | 1.3 | heavy pull of air towards one point |
+| `mag_chain_lightning` | 1 | 1.0 | lightning cast from a staff, sharp crackle |
+| `mag_chain_lightning_hit` | 2 | 0.6 | lightning arc striking, electric snap |
+| `rog_swap` | 1 | 0.6 | cloak whipped round, vanishing |
+| `rog_swap_arrive` | 1 | 0.6 | person appearing out of thin air, soft pop and chime |
+| `rog_caltrops_land` | 1 | 0.8 | handful of iron spikes scattering on stone |
+| `rog_decoy_rattle` | 2 | 0.4 | small metal trinket rattling |
+| `rog_mirrorwalk` | 1 | 1.2 | mirror surface splitting into copies, glassy sweep |
+| `rng_flare_arrow_burn` | 1 | 6, loop | bright flare hissing and spitting |
+| `rng_powder_fuse` | 1 | 1.0 | short gunpowder fuse sizzling |
+| `rng_long_hunt` | 1 | 2.0 | distant hunting horn, low and calling |
+| `cle_intercede` | 1 | 0.8 | rush of holy light, short bright chime |
+| `cle_kindred_ward` | 1 | 1.0 | two soft bells ringing together, protective |
+| `cle_light_wall` | 1 | 0.7 | mace struck on stone, calling something up |
+| `cle_light_wall_rise` | 1 | 1.5 | wall of light rising, warm steady glow |
 | `ability` | 1 | 0.6 | short magical activation, neutral |
 | `ability_loud` | 1 | 0.8 | forceful activation, low thump |
 | `ability_ultimate` | 1 | 1.5 | great power released |

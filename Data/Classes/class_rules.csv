@@ -1,8 +1,7 @@
 param,value,unit,notes
-hit_interrupt_cast_ms,500,ms,"Casts at least this long are interrupted by any damaging hit; shorter ones only by a stagger. Burning never interrupts"
+hit_interrupt_cast_ms,500,ms,Casts at least this long are interrupted by any damaging hit; shorter ones only by a stagger. Burning never interrupts
 unlit_focus_per_s,5,focus,Focus gained per second while hidden by Unlit
-max_traps,1,traps,Traps one player can have placed at a time (Trap Expert adds one)
-max_paths,2,paths,Most paths one loadout may mix (Mage: pick 2 of 3 per raid). Path 'any' doesn't count
+max_traps,1,traps,Traps one player can have placed at a time (the talent Trap Expert adds one)
 ult_charge_per_s,0.15,pct,Ultimate charge gained each second alive; time alone fills it in about 11 minutes
 ult_charge_per_damage_dealt,0.15,pct,Ultimate charge per point of damage dealt to an enemy; a Hollowed gives about 9%
 ult_charge_per_damage_taken,0.2,pct,Ultimate charge per point of health lost to an enemy
@@ -23,3 +22,11 @@ judgement_delay_s,0.8,s,From the mark on the floor to the hammer
 wall_burn_every_s,1,s,Flame Wall burns the same enemy at most this often
 lamp_light_m,5,m,A lit lamp or flame within this and in view is too bright to hide in
 kindle_burst_reach_m,3,m,How near Kindle has to be aimed to a light to burst it
+ability_every_levels,3,levels,Levels between choices of a new ability; a class has 5 to choose from
+talent_points_per_level,1,points,"Talent points for every level, the first one included"
+echo_delay_s,1,s,From an ability going off to the second blow some talents add
+blink_ms_per_m,12,ms,How long Blink takes for every metre
+fan_deg,9,deg,Angle between the arrows of Split Shot
+talent_haste_s,3,s,How long rolling through a blow makes you faster; a kill gives a second more
+low_shove_every_s,60,s,Last Stand and its kin happen at most this often
+mercy_radius_m,8,m,How near teammates have to be for Mercy

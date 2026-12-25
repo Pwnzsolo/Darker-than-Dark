@@ -8,9 +8,10 @@ import (
 // MaxLockdown is the longest one player may hold another in place, in seconds (SPEC_CLASSES section 4).
 const MaxLockdown = 2.0
 
-var effectWhen = set("cast", "active", "hit", "zone", "trap", "backstab", "contact")
+var effectWhen = set("cast", "active", "hit", "zone", "trap", "backstab", "contact", "land", "splash", "echo", "after")
 var effectKinds = set("damage", "heal", "buff", "debuff", "control", "resource", "world")
-var requiredClassRules = []string{"hit_interrupt_cast_ms", "unlit_focus_per_s", "max_traps", "max_paths",
+var requiredClassRules = []string{"hit_interrupt_cast_ms", "unlit_focus_per_s", "max_traps", "ability_every_levels", "talent_points_per_level",
+	"echo_delay_s", "blink_ms_per_m", "fan_deg", "talent_haste_s", "low_shove_every_s", "mercy_radius_m",
 	"ult_charge_per_s", "ult_charge_per_damage_dealt", "ult_charge_per_damage_taken",
 	"strike_recovery_ms", "throw_guard_mult", "weight_elite", "slam_damage", "slam_stagger_s", "bowl_stagger_s",
 	"control_immunity_s", "contact_every_ms", "judgement_delay_s", "wall_burn_every_s", "lamp_light_m",

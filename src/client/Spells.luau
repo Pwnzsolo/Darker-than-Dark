@@ -13,6 +13,7 @@ local Net = require(Shared.Net)
 local Audio = require(Shared.Audio)
 local Cues = require(Shared.Cues)
 local Impact = require(script.Parent:WaitForChild("Impact"))
+local SpellsMore = require(script.Parent:WaitForChild("SpellsMore"))
 local Style = require(script.Parent:WaitForChild("Style"))
 
 local Spells = {}
@@ -386,7 +387,7 @@ local function showPlace(
 	local f = Instance.new("Folder")
 	f.Name = id
 	f.Parent = folder
-	local look = PLACE[id]
+	local look: Look? = PLACE[id] or SpellsMore.PLACE[id]
 	local step = nil
 	if look then
 		step = look(f, at, metres * S, seconds, facing)
@@ -693,6 +694,9 @@ local RELEASE: { [string]: (Model, BasePart, Vector3) -> () } = {
 
 -- An ability event (AbilityFx). True if this shows it, so nobody else needs to.
 function Spells.event(m: Model?, id: string, kind: string, ...: any): boolean
+	if SpellsMore.event(m, id, kind, ...) then
+		return true
+	end
 	local a, b, c, d, e = ...
 	if kind == "zone" then
 		showPlace(id, a, b, c, d, e)
@@ -864,6 +868,20 @@ function Spells.start()
 	folder = Instance.new("Folder")
 	folder.Name = "SpellFx"
 	folder.Parent = workspace
+	SpellsMore.start({
+		folder = folder,
+		part = part,
+		fade = fade,
+		light = light,
+		shell = shell,
+		wave = wave,
+		motes = motes,
+		sparks = sparks,
+		spikes = spikes,
+		disc = disc,
+		rim = rim,
+		smoke = PLACE.rog_smoke_vial,
+	})
 	Net.get("Tracks").OnClientEvent:Connect(showTracks)
 
 	local gui = Instance.new("ScreenGui")

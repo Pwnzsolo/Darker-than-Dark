@@ -9,18 +9,13 @@ local curve = require(G .. "Classes/XpCurve")
 local rules = Abilities.rules(
 	require(G .. "Classes/Abilities"),
 	require(G .. "Classes/Effects"),
-	require(G .. "Classes/Perks"),
+	require(G .. "Classes/Talents"),
+	require(G .. "Classes/TalentEffects"),
 	require(G .. "Classes/ClassRules"),
 	Combat.rules(require(G .. "Combat/CombatRules"), require(G .. "Combat/Attacks"))
 )
-local db = Progression.db(
-	require(G .. "Classes/XpRules"),
-	curve,
-	require(G .. "Classes/Unlocks"),
-	classRows,
-	require(G .. "Enemies/Enemies"),
-	rules
-)
+local db =
+	Progression.db(require(G .. "Classes/XpRules"), curve, classRows, require(G .. "Enemies/Enemies"), rules)
 local profileDb = Profile.db(
 	Inventory.db(
 		require(G .. "Items/ItemTemplates"),
@@ -65,7 +60,7 @@ return function(T)
 		end
 	)
 
-	T.test("playing typical raids takes a new class to 15, one unlock every 2 levels", function()
+	T.test("playing typical raids takes a new class to 15, one new ability every 3 levels", function()
 		local p = Profile.new(1, profileDb)
 		local raids, levels = 0, {}
 		while p.classes.rogue.level < MAX do
@@ -75,7 +70,7 @@ return function(T)
 			assert(raids < 200, "never reaches the cap")
 			for _, e in events do
 				table.insert(levels, e.level)
-				T.eq(#e.unlocked, e.level % 2, "unlocks at level " .. e.level)
+				T.eq(e.choice, e.level % 3 == 0, "a choice at level " .. e.level)
 			end
 			assert(Profile.validate(p, profileDb))
 		end
@@ -99,7 +94,8 @@ return function(T)
 		T.eq(#events, 2)
 		T.eq(events[1].level, 2)
 		T.eq(events[2].level, 3)
-		T.eq(events[2].unlocked[1], "mag_wildfire")
+		T.eq(events[1].choice, false)
+		T.eq(events[2].choice, true)
 		T.eq(out.classes.mage.xp, 1600 - curve[1].xp_to_next - curve[2].xp_to_next)
 		T.eq(p.classes.mage.level, 1, "the original is left alone")
 		T.eq(p.classes.mage.xp, 0)
@@ -133,58 +129,48 @@ return function(T)
 		T.ok((select(3, Progression.gain(p, "bard", TYPICAL, db))))
 	end)
 
-	T.test("unlock counts match the spec for every class at every level", function()
+	T.test("every class starts with a full bar and can have everything by the cap", function()
 		for _, class in classRows do
-			local before = 0
-			for level = 1, MAX do
-				local have = Progression.unlocked(class.id, level, db)
-				local total = #have.abilities + #have.ultimates + #have.perks
-				T.eq(total, 9 + (level - 1) // 2, class.id .. " at level " .. level)
-				T.ok(total >= before, "nothing is taken away")
-				before = total
-				if level == 1 then
-					T.eq(#have.abilities, 4, "signature and 3 abilities")
-					T.eq(#have.ultimates, 1)
-					T.eq(#have.perks, 4)
-					T.eq(rules.abilities[have.abilities[1]].class, class.id)
-				end
-			end
-			local all = Progression.unlocked(class.id, MAX, db)
-			T.eq(#all.abilities, 6, "every ability is open by the cap")
-			T.eq(#all.perks, 8, "and every perk")
-			T.eq(#all.ultimates, 2, "and both ultimates")
-			local signatures = 0
-			for _, id in Progression.unlocked(class.id, 1, db).abilities do
-				signatures += rules.abilities[id].signature
-			end
-			T.eq(signatures, 1)
+			local first = Progression.known(class.id, {}, db)
+			T.eq(#first.abilities, class.ability_slots, "a new class is never weaker (D-027)")
+			T.eq(#first.ultimates, 1)
+			T.eq(rules.abilities[first.abilities[1]].signature, 1, "the signature is on Q")
+			local pool = db.pool[class.id]
+			T.eq(#pool, Progression.choices(MAX, db), "as many choices as there are abilities to choose")
+			local all = Progression.known(class.id, pool, db)
+			T.eq(#all.abilities, 8)
+			T.eq(#all.ultimates, 2)
 		end
 	end)
 
+	T.test("choices come at levels 3, 6, 9, 12 and 15, for abilities of the class it doesn't have", function()
+		local function why(level: number, learned: { string }, id: string): string?
+			return Progression.cannotLearn("mage", level, learned, id, db)
+		end
+		T.eq(why(1, {}, "mag_ward"), "no_choice_left")
+		T.eq(why(3, {}, "mag_ward"), nil)
+		T.eq(why(3, {}, "mag_false_dawn"), nil, "an ultimate can be chosen as early")
+		T.eq(why(5, { "mag_ward" }, "mag_blink"), "no_choice_left")
+		T.eq(why(6, { "mag_ward" }, "mag_blink"), nil)
+		T.eq(why(6, { "mag_ward" }, "mag_ward"), "already_known")
+		T.eq(why(15, {}, "mag_firebolt"), "unknown_ability", "it starts with that one")
+		T.eq(why(15, {}, "war_hook"), "unknown_ability")
+		T.eq(why(15, {}, "nonsense"), "unknown_ability")
+	end)
+
 	T.test("sidegrades only: level 15 has no more slots than level 1", function()
-		local L1 = { "war_hold_the_line", "war_shield_charge", "war_cleave", "war_crush" }
-		local perks = { "war_plate_trained", "war_heavy_hands" }
-		T.ok(Progression.validLoadout("warrior", 1, L1, perks, "war_groundbreaker", db))
-		T.ok(
-			Progression.validLoadout("warrior", 15, L1, perks, "war_groundbreaker", db),
-			"a level-1 loadout stays valid"
-		)
 		for _, class in classRows do
+			local all = Progression.known(class.id, db.pool[class.id], db)
 			for _, level in { 1, 15 } do
-				-- One more than the slots allow is refused at both levels, for the same reason.
-				local have = Progression.unlocked(class.id, 15, db)
-				local tooMany = table.move(have.abilities, 1, class.ability_slots + 1, 1, {})
-				T.eq((select(2, Progression.validLoadout(class.id, level, tooMany, {}, nil, db))), "too many")
-				tooMany = table.move(have.perks, 1, class.perk_slots + 1, 1, {})
-				T.eq((select(2, Progression.validLoadout(class.id, level, {}, tooMany, nil, db))), "too many")
+				local learned = db.pool[class.id]
+				local five = table.move(all.abilities, 1, class.ability_slots + 1, 1, {})
+				T.eq(
+					(select(2, Progression.validLoadout(class.id, level, learned, five, {}, nil, db))),
+					"too many"
+				)
+				local first = db.starters[class.id]
+				T.ok(Progression.validLoadout(class.id, level, {}, first.abilities, {}, first.ultimate, db))
 			end
-			-- A new class can fill every slot, so it is never weaker (D-027).
-			local new = Progression.unlocked(class.id, 1, db)
-			T.eq(#new.abilities, class.ability_slots)
-			T.eq(#new.perks, class.perk_slots)
-			local ok, err =
-				Progression.validLoadout(class.id, 1, new.abilities, new.perks, new.ultimates[1], db)
-			T.ok(ok, err)
 		end
 	end)
 
@@ -192,37 +178,39 @@ return function(T)
 		local function why(
 			class: string,
 			level: number,
+			learned: { string },
 			abilities: { string },
-			perks: { string },
+			talents: { string }?,
 			ultimate: string?
 		): string?
-			local ok, err = Progression.validLoadout(class, level, abilities, perks, ultimate, db)
+			local ok, err =
+				Progression.validLoadout(class, level, learned, abilities, talents or {}, ultimate, db)
 			T.eq(ok, err == nil)
 			return err
 		end
 		T.eq(why("warrior", 1, {}, {}), nil, "empty slots are allowed")
-		T.eq(why("warrior", 12, { "war_brace" }, {}), "locked war_brace")
-		T.eq(why("warrior", 13, { "war_brace" }, {}), nil)
-		T.eq(why("warrior", 2, {}, { "war_unbreakable" }), "locked war_unbreakable")
-		T.eq(why("warrior", 15, { "mag_ward" }, {}), "mag_ward belongs to another class")
-		T.eq(why("warrior", 15, { "war_iron_skin" }, {}), "unknown war_iron_skin", "a perk is not an ability")
-		T.eq(why("warrior", 15, { "war_cleave", "war_cleave" }, {}), "duplicate war_cleave")
+		T.eq(why("warrior", 15, {}, { "war_hook" }), "locked war_hook", "a level alone doesn't give it")
+		T.eq(why("warrior", 3, { "war_hook" }, { "war_hook" }), nil)
+		T.eq(why("warrior", 15, { "mag_ward" }, { "mag_ward" }), "mag_ward belongs to another class")
+		T.eq(why("warrior", 15, {}, { "war_iron_skin" }), "unknown war_iron_skin")
+		T.eq(why("warrior", 15, {}, { "war_cleave", "war_cleave" }), "duplicate war_cleave")
 		T.eq(why("bard", 1, {}, {}), "unknown class: bard")
-		T.eq(why("warrior", 15, { "war_standfast" }, {}), "war_standfast is an ultimate")
-		T.eq(why("warrior", 1, {}, {}, "war_groundbreaker"), nil)
-		T.eq(why("warrior", 8, {}, {}, "war_standfast"), "locked war_standfast")
-		T.eq(why("warrior", 9, {}, {}, "war_standfast"), nil)
-		T.eq(why("warrior", 15, {}, {}, "war_cleave"), "war_cleave is not an ultimate")
-		T.eq(why("warrior", 15, {}, {}, "mag_false_dawn"), "mag_false_dawn belongs to another class")
+		T.eq(why("warrior", 15, {}, { "war_groundbreaker" }), "war_groundbreaker is an ultimate")
+		T.eq(why("warrior", 1, {}, {}, {}, "war_groundbreaker"), nil)
+		T.eq(why("warrior", 15, {}, {}, {}, "war_standfast"), "locked war_standfast")
+		T.eq(why("warrior", 3, { "war_standfast" }, {}, {}, "war_standfast"), nil)
+		T.eq(why("warrior", 15, {}, {}, {}, "war_cleave"), "war_cleave is not an ultimate")
+		T.eq(why("warrior", 15, {}, {}, {}, "mag_false_dawn"), "mag_false_dawn belongs to another class")
+		-- talents: a point for every level
+		T.eq(why("warrior", 1, {}, {}, { "war_blood_rush" }), nil)
+		T.eq(why("warrior", 1, {}, {}, { "war_blood_rush", "war_cleave_reap" }), "too many talents")
+		T.eq(why("warrior", 2, {}, {}, { "war_blood_rush", "war_cleave_reap" }), nil)
 		T.eq(
-			why("mage", 15, { "mag_firebolt", "mag_chain_lightning" }, {}, "mag_winters_hold"),
-			"too many paths"
+			why("warrior", 2, {}, {}, { "war_cleave_whirl", "war_cleave_reap" }),
+			"two talents on war_cleave"
 		)
-		T.eq(why("mage", 15, { "mag_firebolt", "mag_frost_lance", "mag_ward" }, {}), nil, "2 of 3 paths")
-		T.eq(
-			why("mage", 15, { "mag_firebolt", "mag_frost_lance", "mag_chain_lightning" }, {}),
-			"too many paths"
-		)
-		T.eq(why("mage", 15, { "mag_firebolt", "mag_frost_lance" }, { "mag_conductor" }), "too many paths")
+		T.eq(why("warrior", 9, {}, {}, { "war_hook_long" }), "locked war_hook_long", "not before the ability")
+		T.eq(why("warrior", 9, { "war_hook" }, {}, { "war_hook_long" }), nil)
+		T.eq(why("warrior", 9, {}, {}, { "mag_wildfire" }), "mag_wildfire belongs to another class")
 	end)
 end

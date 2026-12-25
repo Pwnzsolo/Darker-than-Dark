@@ -16,7 +16,7 @@ local RaidPlayers = require(script.Parent.RaidPlayers)
 
 local TownService = {}
 
-local STALLS = { stash = true, merchant = true, smith = true, crafter = true }
+local STALLS = { stash = true, merchant = true, smith = true, crafter = true, build = true }
 local db = Db.stalls
 local stateEvent = Net.get("TownState")
 local random = Random.new()
@@ -30,6 +30,9 @@ local WHY = {
 	keyring_full = "Your keyring is full.",
 	wrong_slot = "That can't be worn.",
 	not_a_belt_item = "That doesn't go on your belt.",
+	no_choice_left = "You have no new ability to choose yet.",
+	already_known = "You know that one already.",
+	["too many talents"] = "You don't have that many talent points.",
 }
 
 local function town(rp: RaidPlayers.RaidPlayer): TownModel.Town
@@ -71,6 +74,8 @@ local function push(player: Player, rp: RaidPlayers.RaidPlayer, show: boolean?)
 	local state: any = { stall = at.stall, gold = rp.hub.profile.gold, show = show }
 	if at.stall == "stash" then
 		state.view = stashView(rp)
+	elseif at.stall == "build" then
+		state.view = HubModel.build(rp.hub, db.hub)
 	elseif at.stall == "merchant" then
 		state.view = TownModel.merchantView(town(rp), at.merchant, os.time(), inUse(rp), db)
 		state.merchants = {}
@@ -162,6 +167,21 @@ local function use(rp: RaidPlayers.RaidPlayer, uid: string): string?
 	return keepHub(rp, HubModel.equip(hub, uid, nil, db.hub))
 end
 
+-- A short list of ids from a client.
+local function ids(v: any): { string }
+	local out = {}
+	if type(v) == "table" then
+		for i = 1, 40 do
+			local id = str(v[i])
+			if not id then
+				break
+			end
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
 type Action = (RaidPlayers.RaidPlayer, Open, any, any, any, any, any) -> string?
 local ACTIONS: { [string]: Action } = {
 	merchant = function(_rp, at, id)
@@ -217,6 +237,16 @@ local ACTIONS: { [string]: Action } = {
 	class = function(rp, _at, id)
 		return RaidPlayers.pickClass(rp, str(id) or "")
 	end,
+	-- the build window: a new ability, what is on the bar, and talents
+	learn = function(rp, _at, id)
+		return keepHub(rp, HubModel.learn(rp.hub, str(id) or "", db.hub))
+	end,
+	abilities = function(rp, _at, list, ultimate)
+		return keepHub(rp, HubModel.pick(rp.hub, ids(list), str(ultimate), db.hub))
+	end,
+	talents = function(rp, _at, list, expect)
+		return keepHub(rp, HubModel.setTalents(rp.hub, ids(list), num(expect), db.hub))
+	end,
 	refresh = function()
 		return nil
 	end,
@@ -241,8 +271,8 @@ function TownService.start()
 		if not rp or not inTown(rp) then
 			return
 		end
-		if action == "stash" then -- the bag key, anywhere in the village
-			TownService.open(player, "stash")
+		if action == "stash" or action == "build" then -- the bag key or a button, anywhere in the village
+			TownService.open(player, action)
 			return
 		end
 		local at, run = open[player], ACTIONS[action]

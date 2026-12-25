@@ -60,7 +60,7 @@ Extraction is a strategic decision: weight, noise, time, and team state all matt
 - Sound: footsteps differ by armour weight and surface; doors creak; lifts clang. Sound is information.
 
 ## 7. Classes
-Design goal: five different *verbs*, not five damage types. The kits as built are in SPEC_CLASSES §7. Every class has 1 class resource, ~6 abilities to choose from (4 and an ultimate equipped), ~8 perks (4 equipped), and a weapon/armour family.
+Design goal: five different *verbs*, not five damage types. The kits as built are in SPEC_CLASSES §7. Every class has 1 class resource, 8 abilities and 2 ultimates to choose from (4 and one equipped), 26 talents, and a weapon/armour family.
 
 ### Warrior ("Vanguard")
 - **Fantasy:** the wall. Protects allies, controls space, wins close fights.
@@ -126,7 +126,7 @@ Design goal: five different *verbs*, not five damage types. The kits as built ar
 - **Economy guardrails:** items exit through death and durability; currency exits through repairs, crafting fees, contracts; trading is in-person at the Lanternhold first (no global market at launch ⚑).
 
 ## 10. Progression
-- **Character level** unlocks perks and ability options (sidegrades, not raw power).
+- **Class level** gives a talent point every level and a new ability to choose every 3 (sidegrades, not raw power; D-045).
 - **Guild reputation** (3 guilds) unlocks merchants, contracts and crafting recipes.
 - **Contracts:** pre-raid objectives ("recover the Abbess's reliquary", "extract with 3 lantern oils") give a goal beyond loot.
 - **Seasons with wipes** (D-009): proposed to keep the economy fresh; cosmetics and account titles persist.

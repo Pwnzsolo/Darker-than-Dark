@@ -14,6 +14,7 @@ local Config = require(Shared.Config)
 local Audio = require(Shared.Audio)
 local Combatants = require(script.Parent.Combatants)
 local Noise = require(script.Parent.Noise)
+local AbilityService = require(script.Parent.AbilityService)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 
 type Leaf = { slab: BasePart, hinge: CFrame, side: number, wide: number }
@@ -144,8 +145,9 @@ local function label(site: Site)
 	site.use.ActionText = if d.open then "Close" else "Open"
 	site.use.Enabled = not d.locked
 	site.lock.ActionText = if d.locked then "Unlock" else "Lock"
-	site.lock.Enabled = not d.open
+	site.lock.Enabled = not d.open and not d.barred
 	site.bar.Transparency = if d.locked then 0 else 1
+	site.bar.Color = if d.barred then Color3.fromRGB(255, 176, 72) else Color3.fromRGB(150, 156, 170)
 	site.model:SetAttribute("Open", d.open)
 	site.model:SetAttribute("Locked", d.locked)
 end
@@ -210,7 +212,7 @@ local function useDoor(player: Player, site: Site)
 		return
 	end
 	if not Door.use(site.door) then
-		RaidPlayers.notify(player, "It's locked.")
+		RaidPlayers.notify(player, if site.door.barred then "It's barred." else "It's locked.")
 		return
 	end
 	swing(site, root.Position)
@@ -222,6 +224,44 @@ local function turnLock(player: Player, site: Site)
 		Audio.play("door_lock", site.spot)
 		label(site)
 	end
+end
+
+-- Bar the Door: the nearest one within some studs, for some seconds. Without `seconds` it only asks. Returns why not.
+local function bar(at: Vector3, studs: number, seconds: number?): string?
+	local best: Site?, bestD = nil, studs
+	for _, site in sites do
+		local p = site.spot.CFrame:PointToObjectSpace(at)
+		local half = (site.spot:GetAttribute("Width") :: number) / 2
+		local d = Vector3.new(math.max(0, math.abs(p.X) - half), 0, p.Z).Magnitude
+		if d <= bestD and math.abs(p.Y) < 12 then
+			best, bestD = site, d
+		end
+	end
+	local site = best
+	if not site then
+		return "There is no door here to bar."
+	elseif site.door.barred then
+		return "It's barred already."
+	elseif site.door.open and blocked(site) then
+		return "Something is in the doorway."
+	elseif seconds then
+		local wasOpen = site.door.open
+		Door.bar(site.door)
+		if wasOpen then
+			swing(site)
+		else
+			label(site)
+		end
+		Audio.play("door_lock", site.spot, 1.2, 0.8)
+		task.delay(seconds, function()
+			if sites[site.spot] == site then
+				Door.unbar(site.door)
+				Audio.play("door_lock", site.spot)
+				label(site)
+			end
+		end)
+	end
+	return nil
 end
 
 local function prompt(
@@ -309,6 +349,7 @@ function DoorService.tapped(player: Player, inst: Instance): boolean
 end
 
 function DoorService.start()
+	AbilityService.barDoor = bar
 	for _, inst in CollectionService:GetTagged("Doorway") do
 		add(inst)
 	end

@@ -157,8 +157,14 @@ decides; `AbilityBar` (client) shows names, cooldowns, ultimate charge and the c
   charge and starts a 10 s wait.
 - Using War Cry or Standfast ends the 5 s of peace after arriving.
 - Not played: help for allies, the reworked abilities against a second player or in first person, the touch buttons.
-- Not wired: the perks Plate Trained and Momentum. Normal swings already hit everyone in reach, so
-  Cleave's "hits all targets" adds nothing yet (its extra damage works).
+
+**Choosing abilities and talents (D-045, T-058), built in the cloud on 2026-12-25, checked solo in Studio (gaps in T-058):**
+raids give XP, every third level gives a new ability to choose, every level a talent point. Perks are gone.
+- `Core/Progression` and `Core/HubModel` (`learn`, `pick`, `setTalents`, `build`) hold the rules, `TownService` sends
+  the "build" window (`client/BuildUi`), `RaidPlayers.credit` and `learnFrom` give XP.
+- `Core/Abilities` works out what a talent changes when an ability is let go; `AbilityService` carries it out;
+  `client/SpellsMore` draws what is new.
+- To try it: `Config.StartLevel = 15` (Studio only), then the Training Board or "Abilities" in the stash window.
 
 **The other classes, played solo on 2026-12-25 (D-044, T-056):** starting kits for Mage, Rogue, Ranger and
 Cleric, picked with the buttons in the stash window. `Config.Class` is what a new player starts as; to test a
@@ -166,7 +172,7 @@ class quickly set it and `StartInTown = false`.
 - `AbilityService` runs places (`Core/Zone`), traps, marks and missiles, and tells clients through `AbilityFx`
   (events listed in `shared/Net`). `client/Spells` draws them, `client/Aim` sends the crosshair point,
   `Services/Tracks` keeps footprints.
-- Not played: a second player, touch, how it sounds. Level 5 and up is data only.
+- Not played: a second player, touch, how it sounds. Abilities chosen at higher levels came later (D-045, below).
 
 **Open problem, found 2026-12-24 (T-046):** after the gate takes you into the dungeon, everything but the
 flames is black for about 10 to 12 s, longer than the 5 s of peace. Seen on every entry timed in Studio on
@@ -180,7 +186,7 @@ the peace when it ends, or move town and dungeon closer together.
 2. A roll looks slightly choppy (about 20 steps a second), and the hotbar may touch the health bar
    on windows narrower than about 1160 px.
 
-**Not built yet:** abilities from level 5 up (levels aren't earned in play), ancestry in character setup, saving (needs publishing) and
+**Not built yet:** ancestry in character setup, saving (needs publishing) and
 elite monsters in layouts.
 
 ## 7. Next work, in order
@@ -189,7 +195,7 @@ elite monsters in layouts.
 |---|---|---|
 | 1 | Play the rest of section 6's "not yet played" list | Solo; fix what you find |
 | 2 | ~~Abilities and kits for the other classes~~ (T-056) | Built (D-044); change them after Michael has played |
-| 3 | XP, levels and choosing a loadout | Then build the level 5 to 13 abilities |
+| 3 | XP, levels and choosing a loadout | Built (D-045), waits for a Studio check |
 | 4 | ~~Town stalls working (T-044)~~ | Done (D-042): `Core/Carry`, `Services/TownService`, `client/StallUi` |
 | 5 | Ancestry in character setup (T-045) | `Core/Ancestry` |
 | 6 | Raid session (K-24); matching across servers once the game is published | Floors, parties and a one-server queue are done (D-041) |

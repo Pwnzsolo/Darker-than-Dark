@@ -24,7 +24,8 @@ local pdb = Profile.db(items, require(G .. "Profile/Rules") :: any, classRows, r
 local rules = Abilities.rules(
 	require(G .. "Classes/Abilities") :: any,
 	require(G .. "Classes/Effects") :: any,
-	require(G .. "Classes/Perks") :: any,
+	require(G .. "Classes/Talents") :: any,
+	require(G .. "Classes/TalentEffects") :: any,
 	require(G .. "Classes/ClassRules") :: any,
 	Combat.rules(require(G .. "Combat/CombatRules") :: any, require(G .. "Combat/Attacks") :: any)
 )
@@ -33,14 +34,14 @@ local db: any = Hub.db(
 	Progression.db(
 		require(G .. "Classes/XpRules") :: any,
 		require(G .. "Classes/XpCurve") :: any,
-		require(G .. "Classes/Unlocks") :: any,
 		classRows,
 		require(G .. "Enemies/Enemies") :: any,
 		rules
 	),
 	classRows,
 	rarityRows,
-	affixRows
+	affixRows,
+	require(G .. "Town/TownRules") :: any
 )
 local shop = Merchant.db(
 	pdb,

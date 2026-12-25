@@ -483,6 +483,11 @@ function StallUi.start()
 			78,
 			32
 		)
+		local build = button(tabs, "Abilities", GREEN, function()
+			act("build")
+		end)
+		build.TextSize = 15
+		place(build, 440, 0, 80, 32)
 		for i, c in v.classes do
 			local b = button(tabs, c.name, if c.selected then Style.ACCENT else nil, function()
 				act("class", c.id)
@@ -570,6 +575,12 @@ function StallUi.start()
 	end
 
 	Net.get("TownState").OnClientEvent:Connect(function(s: any)
+		if s.stall == "build" then
+			if s.show then
+				show(false) -- client/BuildUi takes over
+			end
+			return
+		end
 		if s.show then
 			picked, scrolled = nil, {}
 			noteUntil = 0

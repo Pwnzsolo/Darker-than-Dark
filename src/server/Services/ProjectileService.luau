@@ -31,9 +31,15 @@ type Flight = {
 	part: BasePart?, -- made in the first step, outside the simulation callback
 	skip: { Instance }, -- models the arrow passes through (the shooter, and its allies for monsters)
 	swing: Abilities.Swing?, -- a player's shot: what the attack carried when it was loosed
+	power: number, -- how far the bow was drawn, up to 1
 	onHit: OnHit?, -- an ability's missile: this settles the hit instead of the weapon rules
+	onStop: OnStop?, -- and this what happens where it strikes the world
 }
 type OnHit = (Combatants.Combatant, number) -> ()
+type OnStop = (Vector3, number) -> ()
+
+-- Set by AbilityService: does a dome or wall of light stop this shooter's missile between two points?
+ProjectileService.blocked = nil :: ((Combatants.Combatant, Vector3, Vector3) -> boolean)?
 
 local flights: { Flight } = {}
 local folder: Folder? = nil
@@ -70,6 +76,8 @@ local LOOKS: { [string]: { size: Vector3, color: Color3, ball: boolean?, light: 
 		light = 18,
 	},
 	mag_frost_lance = { size = Vector3.new(0.5, 0.5, 4), color = Color3.fromRGB(150, 226, 255), light = 12 },
+	war_hook = { size = Vector3.new(0.7, 0.7, 2.2), color = Color3.fromRGB(196, 206, 222) },
+	rog_swap = { size = Vector3.new(0.3, 0.3, 1.8), color = Color3.fromRGB(176, 120, 255), light = 8 },
 	cle_binding_chain = {
 		size = Vector3.new(0.4, 0.4, 2.6),
 		color = Color3.fromRGB(255, 226, 140),
@@ -143,7 +151,8 @@ local function place(part: BasePart, at: Vector3, dir: Vector3)
 end
 
 -- Fire `rowId` from `from` (studs) along `dir` (any length). `skip` lists models it passes through. `swing` comes
--- with a player's shot, `onHit` (target, now in ms) with an ability's missile.
+-- with a player's shot, `onHit` (target, now in ms), `onStop` (where, now) and a range in metres with an ability's
+-- missile.
 function ProjectileService.fire(
 	shooter: Combatants.Combatant,
 	rowId: string,
@@ -152,13 +161,15 @@ function ProjectileService.fire(
 	damage: number,
 	skip: { Instance }?,
 	swing: Abilities.Swing?,
-	onHit: OnHit?
+	onHit: OnHit?,
+	onStop: OnStop?,
+	rangeM: number?
 )
 	local row = rows[rowId]
 	if not row then
 		return
 	end
-	local p = Projectile.launch(row, toMetres(from), { x = dir.X, y = dir.Y, z = dir.Z })
+	local p = Projectile.launch(row, toMetres(from), { x = dir.X, y = dir.Y, z = dir.Z }, rangeM)
 	local list = table.clone(skip or {})
 	table.insert(list, shooter.model)
 	table.insert(flights, {
@@ -168,7 +179,9 @@ function ProjectileService.fire(
 		part = nil,
 		skip = list,
 		swing = swing,
+		power = if swing then shooter.shotPower or 1 else 1,
 		onHit = onHit,
+		onStop = onStop,
 	})
 end
 
@@ -220,13 +233,19 @@ function ProjectileService.step(now: number, dt: number)
 			end
 			ray.FilterDescendantsInstances = filter
 			local hit = workspace:Raycast(a, b - a, ray)
-			if hit then
+			local stops = ProjectileService.blocked
+			if stops and stops(f.shooter, a, if hit then hit.Position else b) then
+				finish(f, false)
+				done = true
+			elseif hit then
 				place(part, hit.Position - (b - a).Unit * 0.9, b - a)
 				local model = hit.Instance:FindFirstAncestorOfClass("Model")
 				local target = model and Combatants.get(model)
 				local rolling = target and target.dodge and Dodge.invulnerable(target.dodge, Db.combat, now)
 				if target and rolling then
 					place(part, b, b - a) -- it flies on past a rolling target
+					table.insert(f.skip, target.model)
+					Combatants.tell("dodged", target, f.shooter)
 				elseif target and not target.fighter.dead and f.onHit then
 					f.onHit(target, now)
 					finish(f, false)
@@ -236,8 +255,7 @@ function ProjectileService.step(now: number, dt: number)
 					local mult = if target.takenFrom then target.takenFrom(target, a) else 1
 					local caster, info = f.shooter.caster, nil
 					if caster and f.swing then
-						info = Combatants.hitInfo(a, target, Combatants.zoneOf(hit.Instance), now)
-						mult *= Abilities.damageMult(caster, f.swing, info)
+						info = Combatants.hitInfo(target, Combatants.zoneOf(hit.Instance), now)
 					end
 					if target.caster then
 						mult *= Abilities.takenMult(target.caster, now)
@@ -251,9 +269,19 @@ function ProjectileService.step(now: number, dt: number)
 					if caster and info and (result.kind == "hit" or result.kind == "killed") then
 						Abilities.hitLanded(caster, info)
 					end
-					Combatants.report(f.shooter, target, result)
+					Combatants.report(
+						f.shooter,
+						target,
+						result,
+						if info
+							then { heavy = false, shot = true, head = info.head == true, power = f.power }
+							else nil
+					)
 					finish(f, false)
 				else
+					if f.onStop then
+						f.onStop(hit.Position + hit.Normal, now)
+					end
 					finish(f, true) -- stuck in a wall or the floor
 				end
 				done = not rolling

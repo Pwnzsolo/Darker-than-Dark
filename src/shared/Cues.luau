@@ -111,6 +111,31 @@ add(
 add("cle_last_light", 1, 130, { { "liftBell", 0.6, 1 } }, { cut = 7 })
 add("cle_great_bell", 1.6, 200, { { "liftBell", 0.45, 1.6 } }, { cut = 7 })
 
+-- Abilities chosen while levelling, and what talents add (client/SpellsMore). The rest of these borrow a cue from above.
+add("aftershock", 1.1, 110, { { "door", 0.6, 1.1 }, { "block", 0.45, 1 } })
+add("aftershock_ice", 0.9, 110, { { "parry", 0.6, 0.9 } })
+add("aftershock_holy", 0.8, 110, { { "liftBell", 0.8, 0.8 } })
+add("war_brace", 1.1, 110, { { "door", 0.7, 1.2 } })
+add("war_hook", 0.6, 110, { { "liftChains", 1.5, 0.6 } })
+add("mag_ward", 0.5, 110, { { "parry", 1.1, 0.5 } })
+add("mag_ward_rise", 0.8, 110, { { "parry", 0.8, 0.8 } })
+add("mag_blink", 0.6, 110, { { "parry", 1.7, 0.6 } })
+add("mag_undertow", 0.8, 110, { { "door", 0.5, 0.8 } })
+add("mag_chain_lightning", 0.9, 110, { { "parry", 1.3, 0.8 }, { "door", 1.2, 0.5 } })
+add("mag_chain_lightning_hit", 0.7, 110, { { "parry", 1.9, 0.7 } })
+add("rog_swap", 0.7, 110, { { "swingLight", 1.3, 0.7 } })
+add("rog_swap_arrive", 0.7, 110, { { "parry", 1.4, 0.7 } })
+add("rog_caltrops_land", 0.7, 110, { { "lock", 1.5, 0.7 } })
+add("rog_decoy_rattle", 0.3, 110, { { "door", 1.4, 0.3 } })
+add("rog_mirrorwalk", 0.8, 110, { { "parry", 0.7, 0.8 } })
+add("rng_flare_arrow_burn", 0.6, 80, { { "fire", 1.6, 0.8 } }, { loop = true })
+add("rng_powder_fuse", 0.7, 110, { { "fire", 2, 0.7 } })
+add("rng_long_hunt", 0.7, 110, { { "liftBell", 0.7, 0.6 } })
+add("cle_intercede", 0.5, 110, { { "liftBell", 1.5, 0.4 } })
+add("cle_kindred_ward", 0.6, 110, { { "liftBell", 1.7, 0.5 } })
+add("cle_light_wall", 0.7, 110, { { "block", 0.6, 0.7 } })
+add("cle_light_wall_rise", 0.7, 110, { { "liftBell", 1.4, 0.6 } })
+
 -- An ability's missile landing, when it has no sound of its own
 add("missile_hit", 0.8, 110, { { "block", 1.2, 0.8 } })
 

@@ -1,6 +1,6 @@
 # Sound list for Lewter
 
-Made from `docs/specs/SPEC_SOUND.md` on 2026-12-25: 132 sounds, 227 files counting variations.
+Made from `docs/specs/SPEC_SOUND.md` on 2026-12-25: 155 sounds, 253 files counting variations.
 
 - **Order:** work from the top and stop when the credits run out. The free ElevenLabs plan has 10,000 credits a month; check the real cost of the first sound before making more. Buy or upgrade nothing.
 - **If one generation returns several variations,** use those as the takes instead of generating again.
@@ -134,36 +134,59 @@ Made from `docs/specs/SPEC_SOUND.md` on 2026-12-25: 132 sounds, 227 files counti
 | 107 | `cle_judgement_land_1.mp3` | Cleric, Judgement: the blow or effect lands | 2.0 | no | 1 | giant hammer of light hitting stone, boom and bell |
 | 108 | `cle_last_light_1.mp3` | Cleric, Last light: used | 3.0 | no | 1 | great protective light opening, long choir-like glow without voices |
 | 109 | `cle_great_bell_1.mp3` | Cleric, Great bell: used | 4.0 | no | 1 | gigantic church bell struck once beside you |
-| 110 | `ability_1.mp3` | Any ability without its own sound | 0.6 | no | 1 | short magical activation, neutral |
-| 111 | `ability_loud_1.mp3` | Any noisy ability without its own sound | 0.8 | no | 1 | forceful activation, low thump |
-| 112 | `ability_ultimate_1.mp3` | Any ultimate without its own sound | 1.5 | no | 1 | great power released |
-| 113 | `missile_hit_1.mp3` | An ability missile without its own hit sound lands | 0.7 | no | 1 | magical missile striking |
+| 110 | `aftershock_1.mp3` to `aftershock_2.mp3` | A talent adds a second blow or shock | 1.2 | no | 2 | second shock running through a stone floor, dull boom and grit |
+| 111 | `aftershock_ice_1.mp3` | The same, from an ice spell | 1.0 | no | 1 | ice cracking outwards in a ring |
+| 112 | `aftershock_holy_1.mp3` | The same, from the Cleric | 1.2 | no | 1 | low bell and a wash of holy light |
+| 113 | `war_brace_1.mp3` | Warrior, Brace: used | 1.2 | no | 1 | heavy beam dropped across a wooden door |
+| 114 | `war_hook_1.mp3` | Warrior, Hook: used | 0.9 | no | 1 | iron chain and hook thrown, links running out |
+| 115 | `mag_ward_1.mp3` | Mage, Ward: used | 0.6 | no | 1 | quick magical charge, glassy |
+| 116 | `mag_ward_rise_1.mp3` | Mage, Ward: the dome rises | 1.2 | no | 1 | protective dome of energy rising, deep shimmer |
+| 117 | `mag_blink_1.mp3` | Mage, Blink: used | 0.6 | no | 1 | short teleport, air snapping shut |
+| 118 | `mag_undertow_1.mp3` | Mage, Undertow: used | 1.3 | no | 1 | heavy pull of air towards one point |
+| 119 | `mag_chain_lightning_1.mp3` | Mage, Chain lightning: used | 1.0 | no | 1 | lightning cast from a staff, sharp crackle |
+| 120 | `mag_chain_lightning_hit_1.mp3` to `mag_chain_lightning_hit_2.mp3` | Mage, Chain lightning: it strikes | 0.6 | no | 2 | lightning arc striking, electric snap |
+| 121 | `rog_swap_1.mp3` | Rogue, Swap: used | 0.6 | no | 1 | cloak whipped round, vanishing |
+| 122 | `rog_swap_arrive_1.mp3` | Rogue, Trade Places: both arrive | 0.6 | no | 1 | person appearing out of thin air, soft pop and chime |
+| 123 | `rog_caltrops_land_1.mp3` | Rogue, Caltrops: the blow or effect lands | 0.8 | no | 1 | handful of iron spikes scattering on stone |
+| 124 | `rog_decoy_rattle_1.mp3` to `rog_decoy_rattle_2.mp3` | Rogue, Decoy Whistle: now and then while it runs | 0.4 | no | 2 | small metal trinket rattling |
+| 125 | `rog_mirrorwalk_1.mp3` | Rogue, Mirrorwalk: used | 1.2 | no | 1 | mirror surface splitting into copies, glassy sweep |
+| 126 | `rng_flare_arrow_burn_1.mp3` | Ranger, Flare arrow: for as long as it burns | 6 | yes | 1 | bright flare hissing and spitting |
+| 127 | `rng_powder_fuse_1.mp3` | Ranger, Powder Arrow: before it goes off | 1.0 | no | 1 | short gunpowder fuse sizzling |
+| 128 | `rng_long_hunt_1.mp3` | Ranger, Long hunt: used | 2.0 | no | 1 | distant hunting horn, low and calling |
+| 129 | `cle_intercede_1.mp3` | Cleric, Intercede: used | 0.8 | no | 1 | rush of holy light, short bright chime |
+| 130 | `cle_kindred_ward_1.mp3` | Cleric, Kindred ward: used | 1.0 | no | 1 | two soft bells ringing together, protective |
+| 131 | `cle_light_wall_1.mp3` | Cleric, Light wall: used | 0.7 | no | 1 | mace struck on stone, calling something up |
+| 132 | `cle_light_wall_rise_1.mp3` | Cleric, Wall of Light: the wall rises | 1.5 | no | 1 | wall of light rising, warm steady glow |
+| 133 | `ability_1.mp3` | Any ability without its own sound | 0.6 | no | 1 | short magical activation, neutral |
+| 134 | `ability_loud_1.mp3` | Any noisy ability without its own sound | 0.8 | no | 1 | forceful activation, low thump |
+| 135 | `ability_ultimate_1.mp3` | Any ultimate without its own sound | 1.5 | no | 1 | great power released |
+| 136 | `missile_hit_1.mp3` | An ability missile without its own hit sound lands | 0.7 | no | 1 | magical missile striking |
 
 ## Priority 4: places
 
 | # | File name | What triggers it | Seconds | Loops | Variations | Draft prompt |
 |---|---|---|---|---|---|---|
-| 114 | `amb_town_1.mp3` | Background in the village | 22 | yes | 1 | quiet village afternoon, birds, light wind, distant smithy |
-| 115 | `amb_mansion_1.mp3` | Background on floor 1 | 22 | yes | 1 | old cursed mansion at night, wind in the walls, floorboards settling |
-| 116 | `amb_dungeon_1.mp3` | Background on floor 2 | 22 | yes | 1 | damp stone dungeon, water drips, far-off drums |
-| 117 | `amb_depths_1.mp3` | Background on floor 3 | 22 | yes | 1 | deep volcanic cavern, low rumble, faint crystal hum |
-| 118 | `door_open_1.mp3` to `door_open_2.mp3` | A door opens | 1.0 | no | 2 | heavy wooden door creaking open, iron latch |
-| 119 | `door_close_1.mp3` to `door_close_2.mp3` | A door closes | 0.9 | no | 2 | heavy wooden door shutting |
-| 120 | `door_lock_1.mp3` | A door is locked or unlocked | 0.8 | no | 1 | iron bolt sliding into place |
-| 121 | `lift_bell_1.mp3` | A lift is called, heard very far away | 5 | no | 1 | large iron bell tolling twice |
-| 122 | `lift_arrive_1.mp3` | A lift arrives | 6 | no | 1 | chain-driven platform clanking to a stop |
-| 123 | `lamp_out_1.mp3` | A player puts out a lamp | 0.5 | no | 1 | flame snuffed out |
-| 124 | `lamp_light_1.mp3` | A player lights a lamp | 0.7 | no | 1 | torch catching fire |
-| 125 | `chest_open_1.mp3` to `chest_open_2.mp3` | A chest or body is opened | 0.9 | no | 2 | old wooden chest opening |
+| 137 | `amb_town_1.mp3` | Background in the village | 22 | yes | 1 | quiet village afternoon, birds, light wind, distant smithy |
+| 138 | `amb_mansion_1.mp3` | Background on floor 1 | 22 | yes | 1 | old cursed mansion at night, wind in the walls, floorboards settling |
+| 139 | `amb_dungeon_1.mp3` | Background on floor 2 | 22 | yes | 1 | damp stone dungeon, water drips, far-off drums |
+| 140 | `amb_depths_1.mp3` | Background on floor 3 | 22 | yes | 1 | deep volcanic cavern, low rumble, faint crystal hum |
+| 141 | `door_open_1.mp3` to `door_open_2.mp3` | A door opens | 1.0 | no | 2 | heavy wooden door creaking open, iron latch |
+| 142 | `door_close_1.mp3` to `door_close_2.mp3` | A door closes | 0.9 | no | 2 | heavy wooden door shutting |
+| 143 | `door_lock_1.mp3` | A door is locked or unlocked | 0.8 | no | 1 | iron bolt sliding into place |
+| 144 | `lift_bell_1.mp3` | A lift is called, heard very far away | 5 | no | 1 | large iron bell tolling twice |
+| 145 | `lift_arrive_1.mp3` | A lift arrives | 6 | no | 1 | chain-driven platform clanking to a stop |
+| 146 | `lamp_out_1.mp3` | A player puts out a lamp | 0.5 | no | 1 | flame snuffed out |
+| 147 | `lamp_light_1.mp3` | A player lights a lamp | 0.7 | no | 1 | torch catching fire |
+| 148 | `chest_open_1.mp3` to `chest_open_2.mp3` | A chest or body is opened | 0.9 | no | 2 | old wooden chest opening |
 
 ## Priority 5: menus and news
 
 | # | File name | What triggers it | Seconds | Loops | Variations | Draft prompt |
 |---|---|---|---|---|---|---|
-| 126 | `ui_click_1.mp3` | A menu button is pressed | 0.5 | no | 1 | soft wooden tap |
-| 127 | `bag_open_1.mp3` | The bag or a stall window opens | 0.6 | no | 1 | leather bag unbuckled |
-| 128 | `bag_close_1.mp3` | The bag or a stall window closes | 0.5 | no | 1 | leather bag closed |
-| 129 | `coins_1.mp3` to `coins_2.mp3` | Gold changes hands at a stall | 0.7 | no | 2 | handful of gold coins |
-| 130 | `floor_arrive_1.mp3` | Arriving on a dungeon floor | 3.0 | no | 1 | low ominous orchestral hit, dark fantasy |
-| 131 | `you_died_1.mp3` | You die | 3.0 | no | 1 | sad low bell and fading strings |
-| 132 | `back_in_town_1.mp3` | You get back to the village alive | 3.0 | no | 1 | warm short horn phrase, safe at home |
+| 149 | `ui_click_1.mp3` | A menu button is pressed | 0.5 | no | 1 | soft wooden tap |
+| 150 | `bag_open_1.mp3` | The bag or a stall window opens | 0.6 | no | 1 | leather bag unbuckled |
+| 151 | `bag_close_1.mp3` | The bag or a stall window closes | 0.5 | no | 1 | leather bag closed |
+| 152 | `coins_1.mp3` to `coins_2.mp3` | Gold changes hands at a stall | 0.7 | no | 2 | handful of gold coins |
+| 153 | `floor_arrive_1.mp3` | Arriving on a dungeon floor | 3.0 | no | 1 | low ominous orchestral hit, dark fantasy |
+| 154 | `you_died_1.mp3` | You die | 3.0 | no | 1 | sad low bell and fading strings |
+| 155 | `back_in_town_1.mp3` | You get back to the village alive | 3.0 | no | 1 | warm short horn phrase, safe at home |
