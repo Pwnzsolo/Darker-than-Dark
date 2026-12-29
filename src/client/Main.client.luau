@@ -20,6 +20,7 @@ local PartyUi = require(script.Parent:WaitForChild("PartyUi"))
 local BuildUi = require(script.Parent:WaitForChild("BuildUi"))
 local StallUi = require(script.Parent:WaitForChild("StallUi"))
 local Coach = require(script.Parent:WaitForChild("Coach"))
+local EmoteUi = require(script.Parent:WaitForChild("EmoteUi"))
 
 Keys.start()
 Hud.start()
@@ -40,6 +41,7 @@ PartyUi.start()
 StallUi.start()
 BuildUi.start()
 Coach.start()
+EmoteUi.start()
 -- belt slots use a potion or bandage, ability slots their ability
 local Net = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net)
 Hotbar.pressed = function(kind: string, index: number)
@@ -49,5 +51,5 @@ Hotbar.pressed = function(kind: string, index: number)
 		Net.get("AbilityUse"):FireServer(index)
 	end
 end
-TouchControls.start({ inventory = Hud.toggleBag, view = Camera.toggle })
+TouchControls.start({ inventory = Hud.toggleBag, view = Camera.toggle, emote = EmoteUi.toggle })
 print("[Lewter] client started")

@@ -8,13 +8,14 @@ local player = Players.LocalPlayer
 local Keys = require(script.Parent.Keys)
 local CameraView = {}
 local firstPerson = false
+local watching = false -- an emote is on: seen from outside, or first person would show nothing
 
 local SHOULDER = Vector3.new(1.8, 0.4, 0)
 
 local function apply()
 	local character = player.Character
 	local hum = character and character:FindFirstChildOfClass("Humanoid")
-	if firstPerson then
+	if firstPerson and not watching then
 		player.CameraMode = Enum.CameraMode.LockFirstPerson
 		if hum then
 			hum.CameraOffset = Vector3.zero
@@ -49,6 +50,11 @@ function CameraView.start()
 	setRotation(Enum.RotationType.CameraRelative)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Humanoid", 10)
+		character:GetAttributeChangedSignal("Emote"):Connect(function()
+			watching = character:GetAttribute("Emote") ~= nil
+			apply()
+		end)
+		watching = false
 		apply()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)

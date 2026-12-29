@@ -25,6 +25,7 @@ local NAMES = {
 	"TownAction", -- C->S (action, ...) the stalls and the stash; see TownService
 	"TownState", -- S->C (what the open stall shows)
 	"PartyAction", -- C->S (action, user id | party id | yes or no)
+	"Emote", -- C->S (emote id)
 	"PartyState", -- S->C (Core/TownModel.partyView with names, people in town and the queue; see MatchService)
 }
 

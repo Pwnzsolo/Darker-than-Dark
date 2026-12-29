@@ -20,6 +20,11 @@ Poses.JOINTS = table.freeze({
 	{ key = "lShoulder", part = "LeftUpperArm", name = "LeftShoulder" },
 	{ key = "lElbow", part = "LeftLowerArm", name = "LeftElbow" },
 	{ key = "root", part = "LowerTorso", name = "Root" }, -- the whole body
+	-- only emotes move the legs (EmotePoses); every other pose leaves them to the walk
+	{ key = "rHip", part = "RightUpperLeg", name = "RightHip" },
+	{ key = "rKnee", part = "RightLowerLeg", name = "RightKnee" },
+	{ key = "lHip", part = "LeftUpperLeg", name = "LeftHip" },
+	{ key = "lKnee", part = "LeftLowerLeg", name = "LeftKnee" },
 })
 
 export type Pose = { [string]: CFrame }
@@ -31,6 +36,7 @@ local function P(t: { [string]: { number } }): Pose
 	end
 	return table.freeze(out)
 end
+Poses.make = P
 
 Poses.POSE = (
 	table.freeze({

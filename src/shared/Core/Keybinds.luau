@@ -32,6 +32,7 @@ Keybinds.ACTIONS = {
 	{ id = "extract", name = "Extract", pc = "G", gamepad = "DPadDown" },
 	{ id = "inventory", name = "Inventory", pc = "Tab", gamepad = "ButtonSelect" },
 	{ id = "camera", name = "Change camera", pc = "V" },
+	{ id = "emote", name = "Emotes", pc = "B" },
 } :: { Action }
 
 local DEVICES: { Device } = { "pc", "gamepad" }

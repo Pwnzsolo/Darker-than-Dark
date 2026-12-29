@@ -14,6 +14,7 @@ local Net = require(Shared.Net)
 local SwingTiming = require(script.Parent:WaitForChild("SwingTiming"))
 local Poses = require(script.Parent:WaitForChild("Poses"))
 local Moves = require(script.Parent:WaitForChild("Moves"))
+local EmotePoses = require(script.Parent:WaitForChild("EmotePoses"))
 
 local WeaponVisuals = {}
 
@@ -27,7 +28,8 @@ type Rig = {
 	joints: { [string]: Joint }, -- by Poses.JOINTS key
 	lastPhase: string,
 	flinchAt: number?, -- when this character was last hit, for a short recoil
-	slung: boolean?, -- weapon hidden while climbing
+	slung: boolean?, -- weapon hidden while climbing or during an emote
+	emote: { id: string, at: number }?,
 	bow: boolean?, -- held in the left hand, always the same way
 	fall: number, -- studs the hips drop when the body lies on the floor
 }
@@ -102,6 +104,25 @@ local function shoots(m: Model): string?
 	local id = m:GetAttribute("WeaponTemplate") :: string?
 	local t = id and Db.items.templates[id]
 	return t and SHOOTS[t.family]
+end
+
+-- Joints that carry the walk: taken over only by poses that say something about them.
+local WALKS = { root = true, rHip = true, rKnee = true, lHip = true, lKnee = true }
+
+-- The emote this character is doing and for how long, if any. It stops on this screen as soon as they walk.
+local function emoteOf(rig: Rig, now: number): (string?, number)
+	local id = rig.character:GetAttribute("Emote") :: string?
+	local hum = rig.character:FindFirstChildOfClass("Humanoid")
+	if id == nil or (hum and hum.MoveDirection.Magnitude > 0.1) then
+		rig.emote = nil
+		return nil, 0
+	end
+	local on = rig.emote
+	if on == nil or on.id ~= id then
+		on = { id = id, at = now }
+		rig.emote = on
+	end
+	return id, now - (on :: any).at
 end
 
 -- How quickly each pose is reached (higher = snappier). Strikes snap, wind-ups ease in.
@@ -294,7 +315,13 @@ function WeaponVisuals.start()
 				body = Poses.blend(body, Poses.POSE.climb_other, 0.5 + 0.5 * math.sin(now * 4))
 			end
 			-- the weapon is slung (hidden) while both hands are on the rope
-			local slung = key == "climb"
+			local emote, since = nil :: string?, 0
+			if key == "idle" and not m:GetAttribute("Monster") then
+				emote, since = emoteOf(rig, now)
+				body = emote and EmotePoses.at(emote, since) or body
+				alpha = if emote then math.min(1, dt * 14) else alpha
+			end
+			local slung = key == "climb" or emote ~= nil
 			if rig.weapon and rig.slung ~= slung then
 				rig.slung = slung
 				for _, d in rig.weapon:GetDescendants() do
@@ -327,15 +354,16 @@ function WeaponVisuals.start()
 				local goal = body[k] or CFrame.identity
 				if k == "root" and key == "downed" then
 					goal = CFrame.new(0, -rig.fall, 0) * goal
+				elseif k == "root" and emote then
+					goal = CFrame.new(0, -rig.fall * EmotePoses.lies(emote, since), 0) * goal
 				end
 				j.current = j.current:Lerp(goal, alpha)
 				j.extra = if overlay and overlay[k] then overlay[k] else CFrame.identity
 				-- hand the joint back to animations once the pose has eased out to idle
 				local _, angle = j.current:ToAxisAngle()
 				local settled = math.abs(angle) < 0.02 and j.current.Position.Magnitude < 0.02
-				-- the root joint carries the walk's sway: only take it for poses that move the whole body
-				j.active = if k == "root"
-					then not settled or body.root ~= nil
+				j.active = if WALKS[k]
+					then not settled or body[k] ~= nil
 					else flinch > 0 or not (key == "idle" and settled)
 			end
 			if rig.trail then

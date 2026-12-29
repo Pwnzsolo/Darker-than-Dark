@@ -24,6 +24,7 @@ local DoorService = require(Services.DoorService)
 local LightService = require(Services.LightService)
 local MatchService = require(Services.MatchService)
 local TownService = require(Services.TownService)
+local EmoteService = require(Services.EmoteService)
 
 Greybox.light()
 if workspace:GetAttribute("BuildGreybox") ~= false and not workspace:FindFirstChild("Map") then
@@ -58,6 +59,7 @@ MonsterService.start()
 InventoryService.start()
 MatchService.start()
 TownService.start()
+EmoteService.start()
 
 -- a tap on a touch screen, straight on a door or a lamp
 Net.get("Tapped").OnServerEvent:Connect(function(player, inst)
