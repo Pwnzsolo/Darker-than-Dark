@@ -181,3 +181,24 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Later versions:** the save has a version (`Profile.VERSION`) with a step for each change. An item the game no longer knows is set aside in the save and returns if it comes back. An older server refuses a newer save.
 **Not used:** RaidLedger's mint budget. It guarded against raid servers we couldn't trust; here the server that rolls the loot is the one that saves it.
 **Status:** The Lead's proposal. Losing the gear for leaving, and turning players away when loading fails, are open to change. Not tried on real DataStores yet: SPEC_ITEM_LEDGER §8
+
+## D-056 · A gentle first dungeon, The Old Cellars (2026-12-29)
+**Decision:** the feature list Michael approved has a beginner dungeon with lent gear. It is a second dungeon beside the mansion, reached through the cellar hatch by the inn or the "The Old Cellars" button in the party window.
+- **One small floor** of 5 by 5 rooms, at most 16 monsters, never more than two together. Skeletons, ghosts and small oozes with less health (x0.65) and lighter hits (x0.6). Up to four parties, and it starts after 8 seconds.
+- **No fighting between players:** everyone in the cellars is on one team, and hits and arrows pass friends by.
+- **Lent gear:** each player goes in with a plain kit for their class. Their own gear stays at home and can't be lost. The kit goes back at the end. Anything found is theirs, and found gear goes straight into empty slots.
+- **For beginners only:** a party gets in when someone in it is level 5 or lower, so a friend can show them round.
+- **First steps:** a short list on screen: beat a monster (with the keys to hit and block), search a chest, climb out by a rope.
+**How:** `Data/Raid/dungeons.csv` holds every number. The server can now run both dungeons at once (`MatchService`, `Greybox.build(dungeon)`). `Core/Dungeons`, `Core/Carry`, `client/Coach`.
+**Status:** Accepted (Creative Director asked for it; the details are ours and open to change)
+
+## D-057 · Emotes and the trophy wall (2026-12-29)
+**Decision:** eight free emotes on a wheel (B, or the Emote button on touch): wave, chicken dance, laugh, flex, faint, tiny violin, noodle dance and a grand bow. Everybody sees them, moving or fighting ends them, and the camera steps back so you see yourself. They hide nothing and give nothing, so they also work in a raid.
+**The trophy wall** stands in the village with 12 trophies for deeds: getting out of each dungeon and floor, beating the big monsters, carrying out 500 gold of loot, escaping with a tenth of your health, and one for Halloween. A deed only counts if you get out. Each player sees their own wall, and F shows the walls of the others in the village. Trophies are looks only and are kept in the save.
+**How:** `shared/Emotes`, `EmoteService`, `client/EmoteUi`; `Data/Town/trophies.csv`, `Core/Trophies`, `client/TrophyWall`.
+**Status:** Accepted (Creative Director asked for them; the details are ours and open to change)
+
+## D-058 · Seasons change a floor (2026-12-29)
+**Decision:** a season replaces the look, name and monster mix of a floor between two dates. The first is Halloween, 15 October to 3 November: the mansion becomes **The Haunted Mansion**, with purple light and fog, jack-o'-lanterns, gravestones, cobwebs and more ghosts, and pumpkins stand in the village. Rooms, loot and rules stay the same, so nobody who misses it falls behind.
+**How:** `Data/World/seasons.csv` (dates in UTC, any year), `Core/Season`, `shared/SeasonFloors`, `server/Seasonal`. A running raid keeps the season it started with. `Config.Season = "halloween"` shows it on any date.
+**Status:** Accepted (Creative Director asked for it; the details are ours and open to change)

@@ -43,7 +43,11 @@ local FIRE = C(255, 150, 50)
 
 -- A grinning jack-o'-lantern about 2.6 studs wide, lit from inside.
 function Seasonal.pumpkin(parent: Instance, at: CFrame, scale: number, lit: boolean?)
-	if not Props.place(parent, "h_pumpkin", at, { centred = true, stretch = Vector3.one * scale }) then
+	if Props.place(parent, "h_pumpkin", at, { centred = true, stretch = Vector3.one * scale }) then
+		-- the model is hollow: this shows through its carved face
+		local ember = at * CFrame.new(0, 1.0 * scale, 0)
+		shape(parent, Vector3.new(1.8, 1.4, 1.8) * scale, ember, FIRE, M.Neon, Enum.MeshType.Sphere)
+	else
 		local s = scale
 		for i = 0, 2 do -- three squashed balls make the ribs
 			local turn = at * CFrame.new(0, 1.05 * s, 0) * CFrame.Angles(0, i * math.pi / 3, 0)
