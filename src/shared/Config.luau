@@ -53,6 +53,7 @@ return table.freeze({
 	LayoutSize = 8, -- cells per side; a cell is 40 studs, so 8 is 320 by 320 studs (minimum 4)
 	DoorLockS = 3, -- seconds to lock or unlock a door
 	DoorReach = 10, -- studs from a doorway to use its door
+	ChestCheckS = 3, -- seconds to look a chest over for traps before opening it
 	LightReach = 18, -- studs to a lamp or fire that a player can put out or light
 	LightRelightS = 1, -- lighting one takes this long; putting it out is quick
 })

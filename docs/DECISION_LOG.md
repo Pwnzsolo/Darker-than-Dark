@@ -181,3 +181,14 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Later versions:** the save has a version (`Profile.VERSION`) with a step for each change. An item the game no longer knows is set aside in the save and returns if it comes back. An older server refuses a newer save.
 **Not used:** RaidLedger's mint budget. It guarded against raid servers we couldn't trust; here the server that rolls the loot is the one that saves it.
 **Status:** The Lead's proposal. Losing the gear for leaving, and turning players away when loading fails, are open to change. Not tried on real DataStores yet: SPEC_ITEM_LEDGER §8
+
+## D-050 · Shrines, bringing a teammate back, and chests that bite (2026-12-29)
+**Asked by Michael:** shrines that heal, bless or revive a fallen teammate; trapped and mimic chests that make looting a gamble.
+**Decision:**
+- **Shrines** are rare, shared and run dry: seven on a floor, four uses each, once per player. Blessings are things you can see (D-043): speed, a shell of light, blows that burn.
+- **Coming back is a journey.** A fallen player's soul has to be carried to a Shrine of Return, as a light every rival can see. They come back with half their health and nothing in their hands; the gear stays on the body. So death still costs something, and a rescue is a risk for the team.
+- **Every danger can be seen, answered or avoided.** Each trap has a mark, clicks before it goes off, and can be taken apart with three quiet seconds. The server never tells clients which chest is which.
+- **Traps pay:** the loot in them is from one floor deeper.
+- **Never for sale:** shrines and revives have nothing to do with money.
+**How:** specs/SPEC_SHRINES_AND_CHESTS.md
+**Status:** The Lead's proposal; every number is open to change. Not tried in Studio yet. The downed state of D-020 stays planned

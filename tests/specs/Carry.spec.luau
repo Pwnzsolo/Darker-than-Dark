@@ -173,6 +173,31 @@ return function(T)
 		end
 	end)
 
+	T.test(
+		"carry: brought back from the dead, they keep only what they or a teammate pick up again",
+		function()
+			for _, who in { "self", "mate", "nobody" } do
+				local a: any, invA: any =
+					Carry.enter(wear(owning(1, { "wpn_longsword" }), "wpn_longsword"), "r1", KIT, db, uid)
+				local b: any, invB: any = Carry.enter(Carry.new(2, "warrior", db), "r1", KIT, db, uid)
+				local body = Inventory.toBody(invA)
+				local sword = body.items[1]
+				local back = Inventory.new(items, pdb.classes.warrior) -- they stand up with empty hands
+				if who == "self" then
+					T.ok(Inventory.lootFrom(back, body, sword.uid))
+				elseif who == "mate" then
+					T.ok(Inventory.lootFrom(invB, body, sword.uid))
+				end
+				local homeA: any = Carry.leave(a, back, db, shop)
+				local homeB: any = Carry.leave(b, invB, db, shop)
+				T.eq(find(homeA, "wpn_longsword") ~= nil, who == "self")
+				T.eq(find(homeB, "wpn_longsword") ~= nil, who == "mate")
+				valid(T, homeA)
+				valid(T, homeB)
+			end
+		end
+	)
+
 	T.test("carry: what doesn't fit in the stash waits in the overflow, nothing is lost", function()
 		local hub = Carry.new(1, "warrior", db)
 		local full = {}

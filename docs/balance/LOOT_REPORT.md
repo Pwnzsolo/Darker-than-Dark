@@ -36,6 +36,7 @@ Rarity columns are gear pieces per full clear (consumables, valuables and curren
 | Geode | 38 |
 | Stone Golem | 230 |
 | Demon Brute | 284 |
+| Mimic | 445 |
 | Small container | 81 |
 | Large container | 367 |
 | Sealed cache | 1123 |

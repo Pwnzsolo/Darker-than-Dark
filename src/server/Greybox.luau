@@ -12,9 +12,11 @@ local Floors = require(Shared:WaitForChild("Floors"))
 local Layout = require(Shared:WaitForChild("Core"):WaitForChild("Layout"))
 local Art = require(Shared:WaitForChild("Art"))
 local Props = require(script.Parent:WaitForChild("Props"))
-local function gen(name: string): any
+local Perils = require(Shared:WaitForChild("Core"):WaitForChild("Perils"))
+local ShrineModels = require(script.Parent:WaitForChild("ShrineModels"))
+local function gen(name: string, from: string?): any
 	return (require :: any)(
-		Shared:WaitForChild("Data"):WaitForChild("Generated"):WaitForChild("World"):WaitForChild(name)
+		Shared:WaitForChild("Data"):WaitForChild("Generated"):WaitForChild(from or "World"):WaitForChild(name)
 	)
 end
 
@@ -309,12 +311,21 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 	end
 end
 
--- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container.
-local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number?, layer: number?)
+-- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container. A `safe` one is
+-- never trapped or a mimic (ChestService decides about the others, so nothing here gives it away).
+local function chest(
+	parent: Instance,
+	pos: Vector3,
+	large: boolean,
+	yaw: number?,
+	layer: number?,
+	safe: boolean?
+)
 	local w, h, d = if large then 4.6 else 3.4, if large then 2.4 else 1.9, if large then 2.8 else 2.2
 	local model = Instance.new("Model")
 	model.Name = if large then "LargeChest" else "Chest"
 	model:SetAttribute("Layer", layer) -- deeper floors hold better loot
+	model:SetAttribute("Safe", safe)
 	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
 	local wood = if large then Color3.fromRGB(150, 74, 150) else Color3.fromRGB(176, 112, 62)
 	local iron = Color3.fromRGB(240, 190, 84)
@@ -1174,7 +1185,8 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 		end
 		local usedCorners: { [string]: boolean } = {}
 		for _, ch in room.chests do
-			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large, ch.yaw, layer)
+			local safe = spawnRooms[room.id] ~= nil
+			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large, ch.yaw, layer, safe)
 			-- chests half-way along a hall's wall leave the corners free
 			if math.abs(ch.x) > room.w * half - 8 and math.abs(ch.z) > room.d * half - 8 then
 				usedCorners[(if ch.x < 0 then "w" else "e") .. (if ch.z < 0 then "n" else "s")] = true
@@ -1322,6 +1334,11 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 				end
 			end
 		end
+	end
+	for _, placed in Perils.shrines(seed, layout, gen("Shrines", "Raid")) do
+		breathe()
+		local x, z = Layout.centre(layout, layout.rooms[placed.room])
+		ShrineModels.build(map, placed.shrine, world(x, z), layer)
 	end
 	for _, l in map:GetDescendants() do
 		if l:IsA("Light") then

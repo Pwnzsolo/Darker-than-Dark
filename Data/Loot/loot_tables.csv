@@ -96,3 +96,9 @@ lt_demon,item_family,weapons,34,1,1,1,1
 lt_demon,item_family,jewelry,20,1,1,1,1
 lt_demon,item,val_gold_coins,36,12,40,1,1
 lt_demon,item_family,bags,10,1,1,1,1
+lt_mimic,item_family,valuables,25,1,1,2,2
+lt_mimic,item_family,armor,24,1,1,2,2
+lt_mimic,item_family,weapons,22,1,1,2,2
+lt_mimic,item_family,jewelry,12,1,1,2,2
+lt_mimic,item,val_gold_coins,30,20,60,2,2
+lt_mimic,item_family,bags,8,1,1,2,2

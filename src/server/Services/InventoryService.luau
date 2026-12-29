@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Inventory = require(Shared.Core.Inventory)
 local Belt = require(Shared.Core.Belt)
+local Effects = require(Shared.Core.Effects)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local RaidPlayers = require(script.Parent.RaidPlayers)
@@ -119,7 +120,9 @@ local function apply(rp: RaidPlayers.RaidPlayer, row: any)
 		-- until the effects runtime (K-22) is wired: an instant top-up of the same size
 		f.stamina = math.min(f.maxStamina, f.stamina + f.maxStamina * row.value / 100)
 	end
-	-- cures (antidote) need poison, which nothing deals yet
+	if row.kind == "cure" and c.statuses then
+		Effects.cure(c.statuses, row.stat)
+	end
 end
 
 -- Can this item be used now? Returns its consumables row, or nil with a message.

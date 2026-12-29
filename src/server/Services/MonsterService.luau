@@ -58,6 +58,7 @@ local KIND = {
 	en_demon_brute = "creature",
 	en_stone_golem = "creature",
 	en_geode = "creature",
+	en_mimic = "creature",
 }
 -- Which of Core/Creature's habits each one has.
 local HABIT: { [string]: Creature.Kind } = {
@@ -84,6 +85,7 @@ local ATTACK: { [string]: string } = {
 	en_demon_brute = "demon_fists",
 	en_stone_golem = "golem_pound",
 	en_geode = "geode_bite",
+	en_mimic = "mimic_bite",
 }
 -- Shooters: the attack and the projectile (projectiles.csv) for one shot and for a volley.
 type Shots = { shot: string, volley: string, missile: string, volleyMissile: string }
@@ -208,7 +210,7 @@ local function spawnOne(
 	roomHalf: Vector3?,
 	layer: number,
 	second: boolean?
-)
+): Combatants.Combatant
 	local model = buildModel(row)
 	model:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
 	model.Parent = workspace
@@ -365,6 +367,17 @@ local function spawnOne(
 	}
 	monsters[model] = m
 	Combatants.add(c)
+	return c
+end
+
+-- One monster that isn't part of a pack, with its feet at `at` and facing the way that does (ChestService: a mimic).
+-- Its floor must be awake.
+function MonsterService.place(enemyId: string, at: CFrame, layer: number): Combatants.Combatant
+	local c = spawnOne(Db.enemies[enemyId], at.Position, nil, nil, layer)
+	local hum = c.model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart
+	c.model:PivotTo(at + Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0))
+	return c
 end
 
 -- A floor's monsters appear when its first visitor does; until then their spawn points wait here.

@@ -64,6 +64,8 @@ Combatants.onBlow = nil :: ((Combatant, Combatant, string, Weapon?, number) -> (
 Combatants.onKill = nil :: ((Combatant, Combatant, number) -> ())?
 -- Set by AbilityService: a melee blow stopped dead on someone holding the line (attacker, holder, now).
 Combatants.onBraced = nil :: ((Combatant, Combatant, number) -> ())?
+-- Set by ChestService: a player's blade is out. Called inside the simulation step, once per swing.
+Combatants.onSwing = nil :: ((Combatant) -> ())?
 local byModel: { [Model]: Combatant } = {}
 -- Work that is not allowed inside simulation callbacks (Humanoid.Health, remotes, death handling)
 -- is queued during the step and done in Combatants.post(), which runs after the simulation.
@@ -709,6 +711,9 @@ function Combatants.step(now: number)
 			local active = f.phase == "active"
 			if active and not c.wasActive and c.onActive then
 				c.onActive(c, now)
+			end
+			if active and not c.wasActive and c.player and not c.ranged and Combatants.onSwing then
+				Combatants.onSwing(c)
 			end
 			c.wasActive = active
 			if active and not c.ranged then

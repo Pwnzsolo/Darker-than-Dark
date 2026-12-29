@@ -99,4 +99,10 @@ return table.freeze({
 	table.freeze({ table_id = "lt_demon", entry_type = "item_family", ref = "jewelry", weight = 20, qty_min = 1, qty_max = 1, rolls_min = 1, rolls_max = 1 }),
 	table.freeze({ table_id = "lt_demon", entry_type = "item", ref = "val_gold_coins", weight = 36, qty_min = 12, qty_max = 40, rolls_min = 1, rolls_max = 1 }),
 	table.freeze({ table_id = "lt_demon", entry_type = "item_family", ref = "bags", weight = 10, qty_min = 1, qty_max = 1, rolls_min = 1, rolls_max = 1 }),
+	table.freeze({ table_id = "lt_mimic", entry_type = "item_family", ref = "valuables", weight = 25, qty_min = 1, qty_max = 1, rolls_min = 2, rolls_max = 2 }),
+	table.freeze({ table_id = "lt_mimic", entry_type = "item_family", ref = "armor", weight = 24, qty_min = 1, qty_max = 1, rolls_min = 2, rolls_max = 2 }),
+	table.freeze({ table_id = "lt_mimic", entry_type = "item_family", ref = "weapons", weight = 22, qty_min = 1, qty_max = 1, rolls_min = 2, rolls_max = 2 }),
+	table.freeze({ table_id = "lt_mimic", entry_type = "item_family", ref = "jewelry", weight = 12, qty_min = 1, qty_max = 1, rolls_min = 2, rolls_max = 2 }),
+	table.freeze({ table_id = "lt_mimic", entry_type = "item", ref = "val_gold_coins", weight = 30, qty_min = 20, qty_max = 60, rolls_min = 2, rolls_max = 2 }),
+	table.freeze({ table_id = "lt_mimic", entry_type = "item_family", ref = "bags", weight = 8, qty_min = 1, qty_max = 1, rolls_min = 2, rolls_max = 2 }),
 })

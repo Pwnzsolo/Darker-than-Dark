@@ -111,6 +111,8 @@ return table.freeze({
 	affixes = affixes,
 	stalls = stalls,
 	extractions = Extraction.rows(g("Raid", "Extractions")),
+	shrines = g("Raid", "Shrines"), -- Core/Perils
+	chestPerils = g("Raid", "ChestPerils"),
 	classes = classes,
 	enemies = enemies,
 	ai = Hollowed.rules(g("Enemies", "AiRules")),

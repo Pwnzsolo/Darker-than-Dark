@@ -45,3 +45,4 @@ bow_heavy_light,bow_heavy,light,60,100,360,0,11,1.00,0
 crossbow_light,crossbow,light,250,100,900,0,8,1.00,0
 staff_light,staff,light,260,100,340,0,6,1.00,0
 focus_light,focus,light,200,100,280,0,5,1.00,0
+mimic_bite,mimic,heavy,450,180,650,0,0,1.00,0
