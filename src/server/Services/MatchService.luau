@@ -1,9 +1,11 @@
 --!strict
 -- From the village into the dungeon: parties, the queue and the raids. Rules are in Core/Party and Core/Matchmaker.
---   * The party board opens the party window; the raid gate queues the leader's party (after a ready check).
+--   * The party board opens the party window; a dungeon's door queues the leader's party (after a ready check).
 --   * A raid takes up to four parties, one for each corner of the map, and everyone goes in at the same moment.
 --   * Once the last player is out, the old dungeon is cleared away and a new one is built.
--- For now everything happens in this one server, so there is one raid at a time and the next match waits for it. When the
+--   * Every dungeon (Data/Raid/dungeons.csv) has its own line and its own raids, side by side, so a beginner never waits
+--     for the mansion. In the cellars all parties are one team.
+-- For now everything happens in this one server, so each has one raid at a time and the next match waits for it. When the
 -- game is published (D-023), `start` is the place to reserve a raid server and teleport the match there instead, with
 -- the line kept in a MemoryStore queue so parties from different villages meet.
 local Players = game:GetService("Players")
@@ -11,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Party = require(Shared.Core.Party)
+local Dungeons = require(Shared.Core.Dungeons)
 local Matchmaker = require(Shared.Core.Matchmaker)
 local TownModel = require(Shared.Core.TownModel)
 local Db = require(Shared.Data.Db)
@@ -19,12 +22,20 @@ local RaidPlayers = require(script.Parent.RaidPlayers)
 
 local MatchService = {}
 -- Set by Main: clears the last raid away and builds a new dungeon. May yield.
-MatchService.onNewDungeon = nil :: (() -> ())?
+MatchService.onNewDungeon = nil :: ((Dungeons.Dungeon) -> ())?
 
 local parties = Party.new(Db.town)
-local line = Matchmaker.new(Db.town)
-local dungeon: "ready" | "raid" | "building" = "ready"
-local raids = 0
+type Run = {
+	dungeon: Dungeons.Dungeon,
+	line: Matchmaker.State,
+	state: "ready" | "raid" | "building",
+	raids: number,
+}
+local runs: { [string]: Run } = {}
+for _, dungeon in Db.dungeonRows do
+	runs[dungeon.id] = { dungeon = dungeon, line = Matchmaker.new(dungeon), state = "ready", raids = 0 }
+end
+local wanted: { [string]: string } = {} -- party id -> the dungeon its ready check is for
 
 local stateEvent = Net.get("PartyState")
 
@@ -48,6 +59,16 @@ local function membersOf(userId: number): { number }
 	return if party then party.members else { userId }
 end
 
+-- The line this player stands in, if any.
+local function runOf(userId: number): Run?
+	for _, run in runs do
+		if Matchmaker.groupOf(run.line, userId) then
+			return run
+		end
+	end
+	return nil
+end
+
 -- What one player's screen needs. Ids go out as strings where they are keys: a remote drops gaps in number keys.
 local function view(player: Player, open: boolean?): any
 	local now = time()
@@ -65,14 +86,18 @@ local function view(player: Player, open: boolean?): any
 		end
 	end
 	local queue = nil
-	if Matchmaker.groupOf(line, player.UserId) then
+	local run = runOf(player.UserId)
+	if run then
+		local line = run.line
 		queue = {
+			name = run.dungeon.name,
 			parties = math.min(#line.line, line.parties),
 			max = line.parties,
 			left = math.ceil(Matchmaker.left(line, now) or 0),
-			dungeon = dungeon,
+			dungeon = run.state,
 		}
 	end
+	local asked = mine.mine and wanted[mine.mine.id]
 	return {
 		mine = mine.mine,
 		leading = mine.leading,
@@ -85,6 +110,7 @@ local function view(player: Player, open: boolean?): any
 		names = names,
 		people = people,
 		queue = queue,
+		going = if asked then Db.dungeons[asked].name else nil,
 		open = open,
 	}
 end
@@ -98,7 +124,7 @@ local function push()
 end
 
 -- A group in line must still be a whole party standing in the village.
-local function checkLine()
+local function checkLine(line: Matchmaker.State)
 	for _, g in table.clone(line.line) do
 		local party = membersOf(g.members[1])
 		local ok = #party == #g.members
@@ -112,7 +138,9 @@ local function checkLine()
 	end
 end
 
-local function enqueue(members: { number })
+local function enqueue(members: { number }, id: string)
+	local run = runs[id]
+	local levels = {}
 	for _, m in members do
 		if not inTown(m) then
 			local player = Players:GetPlayerByUserId(m)
@@ -126,23 +154,32 @@ local function enqueue(members: { number })
 	for _, m in members do
 		local player = Players:GetPlayerByUserId(m)
 		local rp = player and RaidPlayers.get(player)
-		if player and rp and not RaidPlayers.ready(rp) then
-			tell(members, player.DisplayName .. "'s stash is too full. Sell something first.")
-			return
+		if player and rp then
+			if not RaidPlayers.ready(rp) then
+				tell(members, player.DisplayName .. "'s stash is too full. Sell something first.")
+				return
+			end
+			table.insert(levels, RaidPlayers.level(rp))
 		end
 	end
-	if Matchmaker.join(line, members, time()) == nil then
-		tell(members, "Looking for a dungeon. Use the mansion door again to stop.")
+	if not Dungeons.mayEnter(run.dungeon, levels) then
+		tell(
+			members,
+			`{run.dungeon.name} are for beginners up to level {run.dungeon.level_max}. Bring one along, or try the mansion!`
+		)
+	elseif not runOf(members[1]) and Matchmaker.join(run.line, members, time()) == nil then
+		tell(members, `Going to {run.dungeon.name}. Use the door again to stop.`)
 	end
 end
 
--- The raid gate, or the button in the party window.
-function MatchService.gate(player: Player)
+-- A dungeon's door, or its button in the party window. Someone already in a line steps out of it.
+function MatchService.gate(player: Player, dungeon: string)
 	local id = player.UserId
-	if not inTown(id) then
+	if not inTown(id) or not runs[dungeon] then
 		return
 	end
-	local left = Matchmaker.leave(line, id)
+	local run = runOf(id)
+	local left = run and Matchmaker.leave(run.line, id)
 	if left then
 		tell(left, player.DisplayName .. " left the queue.")
 		push()
@@ -150,7 +187,7 @@ function MatchService.gate(player: Player)
 	end
 	local party = Party.get(parties, id)
 	if party == nil or #party.members == 1 then
-		enqueue({ id })
+		enqueue({ id }, dungeon)
 	else
 		for _, m in party.members do
 			if not inTown(m) then
@@ -159,7 +196,9 @@ function MatchService.gate(player: Player)
 			end
 		end
 		local why = Party.startCheck(parties, id, time())
-		if why then
+		if why == nil then
+			wanted[party.id] = dungeon
+		else
 			RaidPlayers.notify(player, TownModel.explain(why))
 		end
 	end
@@ -178,7 +217,7 @@ local function launchReady()
 			if state == "ready" then
 				local members = Party.launch(parties, party.leader, time())
 				if members then
-					enqueue(members)
+					enqueue(members, wanted[party.id] or "mansion")
 				end
 			elseif state == "expired" then
 				party.check = nil
@@ -229,49 +268,64 @@ local ACTIONS: { [string]: (Player, any) -> string? } = {
 		end
 		return Party.answer(parties, player.UserId, yes == true, time())
 	end,
-	queue = function(player)
-		MatchService.gate(player)
+	queue = function(player, dungeon)
+		MatchService.gate(player, if type(dungeon) == "string" then dungeon else "mansion")
 		return nil
 	end,
 }
 
-local function start(groups: { Matchmaker.Group })
-	dungeon = "raid"
-	raids += 1
-	RaidPlayers.newRaid()
+local function start(run: Run, groups: { Matchmaker.Group })
+	local id = run.dungeon.id
+	run.state = "raid"
+	run.raids += 1
+	RaidPlayers.newRaid(id)
+	local team = `{id}{run.raids}`
 	for corner, g in groups do
-		for _, id in g.members do
-			local player = Players:GetPlayerByUserId(id)
+		local party = if run.dungeon.friendly_fire == 0 then team else team .. "party" .. corner
+		for _, m in g.members do
+			local player = Players:GetPlayerByUserId(m)
 			if player then
-				task.spawn(RaidPlayers.enterRaid, player, "raid" .. raids .. "party" .. corner, corner)
+				task.spawn(RaidPlayers.enterRaid, player, id, party, corner)
 			end
 		end
 	end
-	print(string.format("[Lewter] raid %d starts with %d parties", raids, #groups))
+	print(string.format("[Lewter] %s raid %d starts with %d parties", id, run.raids, #groups))
 end
 
-local function tick()
-	checkLine()
-	launchReady()
-	if dungeon == "ready" then
-		local groups = Matchmaker.take(line, time())
+local function runOn(run: Run)
+	if run.state == "ready" then
+		local groups = Matchmaker.take(run.line, time())
 		if groups then
-			start(groups)
+			start(run, groups)
 		end
-	elseif dungeon == "raid" and not RaidPlayers.inRaid() then
-		dungeon = "building"
-		RaidPlayers.endRaid()
+	elseif run.state == "raid" and not RaidPlayers.inRaid(run.dungeon.id) then
+		run.state = "building"
+		RaidPlayers.endRaid(run.dungeon.id)
 		task.spawn(function()
 			local ok, why = pcall(function()
 				if MatchService.onNewDungeon then
-					MatchService.onNewDungeon()
+					MatchService.onNewDungeon(run.dungeon)
 				end
 			end)
 			if not ok then
 				warn("[Lewter] building the next dungeon failed:", why)
 			end
-			dungeon = "ready"
+			run.state = "ready"
 		end)
+	end
+end
+
+local function checkLines()
+	for _, run in runs do
+		checkLine(run.line)
+	end
+	launchReady()
+end
+
+local function tick()
+	checkLines()
+	for _, run in runs do
+		runOn(run)
 	end
 	push()
 end
@@ -289,8 +343,7 @@ function MatchService.start()
 		if why then
 			RaidPlayers.notify(player, TownModel.explain(why))
 		end
-		checkLine()
-		launchReady()
+		checkLines()
 		push()
 	end)
 	Players.PlayerRemoving:Connect(function(player)

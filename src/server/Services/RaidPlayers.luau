@@ -40,6 +40,7 @@ export type RaidPlayer = {
 	state: "alive" | "dead" | "extracted" | "town" | "closed", -- closed: the server is closing
 	place: "town" | "raid", -- where the next character spawns
 	party: string?, -- who they are in the raid with: no harm between them (MatchService)
+	dungeon: string?, -- the dungeon they are in, or in which they just died (Data/Raid/dungeons.csv)
 	corner: number, -- which corner entrance their party uses, on every floor
 	hub: HubModel.Hub, -- stash, gold and what they wear (Core/HubModel); saved by SaveService
 	visit: Saves.Visit,
@@ -93,6 +94,7 @@ function RaidPlayers.itemView(it: Inventory.Item): any
 		quantity = it.quantity,
 		affixes = it.affixes,
 		wear = it.wear,
+		lent = it.lent,
 	}
 end
 local itemView = RaidPlayers.itemView
@@ -260,8 +262,24 @@ function RaidPlayers.credit(by: Combatants.Combatant?, enemyId: string)
 		local mRoot = rp.combatant and rp.combatant.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if rp == killer or (mate and mRoot and (mRoot.Position - root.Position).Magnitude <= reach) then
 			rp.kills[enemyId] = (rp.kills[enemyId] or 0) + 1
+			RaidPlayers.lesson(rp, "fight")
 		end
 	end
+end
+
+-- The first steps, ticked off on a beginner's screen (client/Coach): the player attribute Lessons is their list so far.
+local LESSONS = { fight = 1, chest = 2 }
+function RaidPlayers.lesson(rp: RaidPlayer, what: string)
+	local done = rp.player:GetAttribute("Lessons") :: number?
+	local bit = LESSONS[what]
+	if done and bit32.band(done, bit) == 0 then
+		rp.player:SetAttribute("Lessons", bit32.bor(done, bit))
+	end
+end
+
+-- Are they in a dungeon that lends them their gear?
+local function onLoan(rp: RaidPlayer): boolean
+	return rp.dungeon ~= nil and Db.dungeons[rp.dungeon].lent_gear == 1
 end
 
 -- What the raid taught the class they played (Core/Progression).
@@ -313,7 +331,7 @@ end
 
 -- The raid is over for this player: with what they carry, or with nothing. Returns the gold banked.
 local function settle(rp: RaidPlayer, inv: Inventory.Inventory?): number
-	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant)
+	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant, onLoan(rp))
 	if hub then
 		rp.hub = hub
 		learnFrom(rp, inv ~= nil)
@@ -337,6 +355,14 @@ local function sendToTown(rp: RaidPlayer, delay: number)
 	end)
 end
 
+local function welcome(rp: RaidPlayer): string
+	local name = Db.classes[rp.hub.classId].name
+	if Carry.needsKit(rp.hub) and RaidPlayers.level(rp) == 1 then
+		return `Welcome! You are a {name}. New here? Try The Old Cellars by the inn: the gear is lent and nothing is lost.`
+	end
+	return `You are a {name}. Open your things to play another class.`
+end
+
 -- A character in town: no fighting, no kit; it stands by the fountain.
 local function inTown(rp: RaidPlayer, character: Model)
 	rp.state = "town"
@@ -347,16 +373,15 @@ local function inTown(rp: RaidPlayer, character: Model)
 	if rp.hub.profile.activeRaid ~= nil then
 		settle(rp, nil) -- back without extracting: what they took is gone
 	end
+	rp.dungeon = nil
+	rp.player:SetAttribute("Lessons", nil)
 	rp.inventory = Inventory.new(Db.items, Db.classes[rp.hub.classId])
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if root then
 		character:PivotTo(TownSquare.arrival())
 	end
 	RaidPlayers.refresh(rp)
-	RaidPlayers.notify(
-		rp.player,
-		rp.news or `You are a {Db.classes[rp.hub.classId].name}. Open your things to play another class.`
-	)
+	RaidPlayers.notify(rp.player, rp.news or welcome(rp))
 	rp.news = nil
 end
 
@@ -375,29 +400,43 @@ function RaidPlayers.pickClass(rp: RaidPlayer, classId: string): string?
 	return nil
 end
 
-local claimsNow: RaidClaims.Claims? = nil
-
--- A new raid begins (MatchService).
-function RaidPlayers.newRaid()
-	claimsNow = RaidClaims.new(RaidPlayers.newUid())
+-- The level of the class they play now.
+function RaidPlayers.level(rp: RaidPlayer): number
+	local class = rp.hub.profile.classes[rp.hub.classId]
+	return if class then class.level else 1
 end
 
-function RaidPlayers.endRaid()
-	if claimsNow then
-		SaveService.raidOver(claimsNow)
-		claimsNow = nil
+local claimsNow: { [string]: RaidClaims.Claims } = {} -- by dungeon
+
+-- A new raid begins in this dungeon (MatchService).
+function RaidPlayers.newRaid(dungeon: string)
+	claimsNow[dungeon] = RaidClaims.new(RaidPlayers.newUid())
+end
+
+function RaidPlayers.endRaid(dungeon: string)
+	local claims = claimsNow[dungeon]
+	if claims then
+		SaveService.raidOver(claims)
+		claimsNow[dungeon] = nil
 	end
 end
 
 -- Pack what they take into the raid. Their saved progress has to say so before they go: if the server then crashes
 -- while someone else walks out with their sword, the save must not bring it back. Waits; false if it can't be saved.
 local function pack(rp: RaidPlayer): boolean
-	local claims = claimsNow or RaidClaims.new(RaidPlayers.newUid())
-	claimsNow = claims
+	local dungeon = rp.dungeon or "mansion"
+	local claims = claimsNow[dungeon] or RaidClaims.new(RaidPlayers.newUid())
+	claimsNow[dungeon] = claims
 	if rp.hub.profile.activeRaid ~= nil then
 		settle(rp, nil)
 	end
-	if Carry.needsKit(rp.hub) then
+	local lent = onLoan(rp)
+	if lent then
+		RaidPlayers.notify(
+			rp.player,
+			"This gear is lent to you. Your own things are safe at home, and what you find is yours to keep."
+		)
+	elseif Carry.needsKit(rp.hub) then
 		RaidPlayers.notify(
 			rp.player,
 			"You have no weapon, so you are lent a worn kit. Bring it back and it's yours."
@@ -405,7 +444,7 @@ local function pack(rp: RaidPlayer): boolean
 	end
 	local before, classId = rp.hub, rp.hub.classId
 	local kit = (Config.Kits :: any)[classId]
-	local hub, inv, why = Carry.enter(before, claims.raidId, kit, Db.stalls.hub, RaidPlayers.newUid)
+	local hub, inv, why = Carry.enter(before, claims.raidId, kit, Db.stalls.hub, RaidPlayers.newUid, lent)
 	if not (hub and inv) then
 		warn("[Lewter] can't take gear along for", rp.player.Name, why)
 		rp.entering = Inventory.new(Db.items, Db.classes[classId])
@@ -421,19 +460,29 @@ local function pack(rp: RaidPlayer): boolean
 	return true
 end
 
+-- Their next character stands at their corner of their dungeon.
+local function toEntrance(rp: RaidPlayer)
+	local floor = Db.dungeons[rp.dungeon or "mansion"].first_floor
+	for _, sp in CollectionService:GetTagged("RaidEntrance") do
+		if
+			sp:IsA("SpawnLocation")
+			and sp:GetAttribute("Corner") == rp.corner
+			and sp:GetAttribute("Layer") == floor
+		then
+			rp.player.RespawnLocation = sp
+		end
+	end
+end
+
 -- Into the dungeon with what they wear, at the party's corner (MatchService).
-function RaidPlayers.enterRaid(player: Player, party: string, corner: number)
+function RaidPlayers.enterRaid(player: Player, dungeon: string, party: string, corner: number)
 	local rp = byPlayer[player]
 	if rp and rp.state == "town" then
-		rp.place, rp.party, rp.corner = "raid", party, corner
+		rp.place, rp.party, rp.corner, rp.dungeon = "raid", party, corner, dungeon
 		player:SetAttribute("Party", party) -- teammates see each other's names (client/PartyUi)
-		for _, sp in CollectionService:GetTagged("RaidEntrance") do
-			if sp:IsA("SpawnLocation") and sp:GetAttribute("Corner") == corner then
-				player.RespawnLocation = sp
-			end
-		end
+		toEntrance(rp)
 		if not pack(rp) then
-			rp.place, rp.party = "town", nil
+			rp.place, rp.party, rp.dungeon = "town", nil, nil
 			player:SetAttribute("Party", nil)
 			RaidPlayers.notify(
 				player,
@@ -445,10 +494,10 @@ function RaidPlayers.enterRaid(player: Player, party: string, corner: number)
 	end
 end
 
--- Anyone still in the dungeon, or lying dead in it?
-function RaidPlayers.inRaid(): boolean
+-- Anyone still in this dungeon, or lying dead in it?
+function RaidPlayers.inRaid(dungeon: string): boolean
 	for player, rp in byPlayer do
-		if rp.place == "raid" or player:GetAttribute("Place") == "raid" then
+		if rp.dungeon == dungeon and (rp.place == "raid" or player:GetAttribute("Place") == "raid") then
 			return true
 		end
 	end
@@ -466,6 +515,7 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	if RaidPlayers.onEnter then
 		RaidPlayers.onEnter(rp)
 	end
+	rp.player:SetAttribute("Lessons", if onLoan(rp) then 0 else nil)
 	rp.player:SetAttribute("Place", "raid") -- monsters give a fresh arrival a moment (MonsterService)
 	if rp.entering == nil then
 		pack(rp) -- starting in the dungeon (Config.StartInTown)
@@ -487,13 +537,19 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		wantBlock = false,
 		swingDir = "left",
 		checkedWall = false,
+		truce = Db.dungeons[rp.dungeon or "mansion"].friendly_fire == 0,
 		onDeath = function(_self, _by)
 			rp.state = "dead"
 			if RaidPlayers.onDeath then
 				RaidPlayers.onDeath(rp, character)
 			end
 			settle(rp, nil)
-			RaidPlayers.notify(rp.player, "You died. Everything you carried stays on your body.")
+			RaidPlayers.notify(
+				rp.player,
+				if onLoan(rp)
+					then "You fell. Your own things are safe at home, so dust yourself off and try again!"
+					else "You died. Everything you carried stays on your body."
+			)
 			sendToTown(rp, Config.RespawnDelayS)
 		end,
 	}
@@ -534,7 +590,12 @@ function RaidPlayers.extract(rp: RaidPlayer): ({ Inventory.Item }, number)
 	if claims and SaveService.claim(claims, rp.visit.userId, rp.inventory) then
 		RaidPlayers.notify(rp.player, "Some things that belonged to others could not be saved and are gone.")
 	end
-	local items = Inventory.allItems(rp.inventory)
+	local items = {}
+	for _, item in Inventory.allItems(rp.inventory) do
+		if not item.lent then
+			table.insert(items, item)
+		end
+	end
 	local gold = settle(rp, rp.inventory)
 	rp.settling = nil
 	sendToTown(rp, 1.5)
@@ -813,6 +874,7 @@ function RaidPlayers.start()
 			state = "alive",
 			place = if Config.StartInTown then "town" else "raid",
 			party = nil,
+			dungeon = if Config.StartInTown then nil else "mansion",
 			corner = 1,
 			hub = hub,
 			visit = visit,
@@ -835,6 +897,9 @@ function RaidPlayers.start()
 		player.CharacterAdded:Connect(function(character)
 			onCharacter(rp, character)
 		end)
+		if rp.place == "raid" then
+			toEntrance(rp)
+		end
 		player:LoadCharacter()
 	end
 	Players.PlayerAdded:Connect(added)

@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Affixes = require(Shared.Core.Affixes)
+local Dungeons = require(Shared.Core.Dungeons)
 local Inventory = require(Shared.Core.Inventory)
 local Loot = require(Shared.Core.Loot)
 local Rng = require(Shared.Core.Rng)
@@ -140,6 +141,9 @@ local function register(anchor: BasePart, title: string, prompt: string, contain
 		if rp and rp.state == "alive" and inRange(player, box) then
 			contents(box)
 			show(box, player)
+			if box.tableId then
+				RaidPlayers.lesson(rp, "chest")
+			end
 		end
 	end)
 	anchor.Destroying:Connect(function()
@@ -317,10 +321,13 @@ function LootService.dropBody(name: string, position: Vector3, container: Invent
 	register(part, name, "Loot", container)
 end
 
--- Before a new dungeon is built: bodies and dropped things go (chests go with the map).
-function LootService.reset()
+-- Before a dungeon is built anew: the bodies and dropped things on its floors go (chests go with the map).
+function LootService.reset(dungeon: Dungeons.Dungeon)
 	for _, inst in CollectionService:GetTagged(LEFT) do
-		inst:Destroy()
+		local at = if inst:IsA("PVInstance") then inst:GetPivot().Position else nil
+		if at and Dungeons.has(dungeon, Dungeons.floorAt(at.X, Config.FloorApart)) then
+			inst:Destroy()
+		end
 	end
 end
 

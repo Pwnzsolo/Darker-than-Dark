@@ -109,8 +109,10 @@ local function add(part: Instance)
 		elseif kind == "lift" then
 			-- The lift is loud on purpose: everyone hears it coming.
 			sound(part, Sounds.liftBell, 400)
-			for other in RaidPlayers.all() do
-				RaidPlayers.notify(other, "Somewhere, a lift has been called…")
+			for other, them in RaidPlayers.all() do
+				if them.dungeon == rp.dungeon then
+					RaidPlayers.notify(other, "Somewhere, a lift has been called…")
+				end
 			end
 		end
 	end)

@@ -188,6 +188,39 @@ return function(T)
 		valid(T, home)
 	end)
 
+	T.test("carry: in the beginners' dungeon nothing of your own is at risk", function()
+		local hub = wear(owning(1, { "wpn_longsword" }, { "use_bandage", 5 }), "wpn_longsword")
+		local inside: any, inv: any = Carry.enter(hub, "r1", KIT, db, uid, true)
+		T.eq(inv.equipped.primary.templateId, "wpn_arming_sword", "lent, whatever they own")
+		T.eq(inv.equipped.primary.rarity, 1)
+		T.eq(find(inside, "wpn_longsword").raid, nil, "stays at home")
+		local dead: any = Carry.leave(inside, nil, db, shop, true)
+		T.eq(dead.loadouts.warrior.equipped.primary, find(dead, "wpn_longsword").uid, "still worn")
+		valid(T, dead)
+
+		-- found things come home, lent ones don't, and they never share a stack
+		T.ok(Inventory.addToBag(inv, item("use_bandage", 2)))
+		T.eq(Belt.fromBag(inv, inv.bag.placed[next(inv.bag.placed)].item.uid, 1, uid()), false)
+		T.ok(Belt.toBag(inv, 1))
+		T.eq(#Inventory.bagItems(inv), 2)
+		local cap = item("arm_leather_cap", 1, 2)
+		Inventory.equip(inv, cap, "head")
+		T.ok(Inventory.addToBag(inv, item("val_gold_coins", 12)))
+		local home: any, gold = Carry.leave(inside, inv, db, shop, true)
+		T.eq(gold, 12)
+		T.eq(find(home, "wpn_arming_sword"), nil)
+		T.eq(find(home, "arm_gambeson"), nil)
+		T.eq(home.loadouts.warrior.equipped.primary, find(home, "wpn_longsword").uid)
+		T.eq(home.loadouts.warrior.equipped.head, cap.uid, "an empty place at home is filled")
+		local bandages = 0
+		for _, it in home.profile.items do
+			T.eq(it.lent, nil)
+			bandages += if it.templateId == "use_bandage" then it.quantity else 0
+		end
+		T.eq(bandages, 7)
+		valid(T, home)
+	end)
+
 	T.test("gear: rarity, affixes and wear change what an item does", function()
 		local sword = item("wpn_arming_sword")
 		T.eq((Inventory.power(items, sword)), 18)

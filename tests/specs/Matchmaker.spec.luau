@@ -1,5 +1,5 @@
 local Matchmaker = require("../../src/shared/Core/Matchmaker")
-local RULES = { raid_parties = 4, queue_wait_s = 25 }
+local RULES = { parties = 4, queue_wait_s = 25 }
 
 return function(T)
 	T.test("queue: four parties start at once, the fifth waits for the next raid", function()

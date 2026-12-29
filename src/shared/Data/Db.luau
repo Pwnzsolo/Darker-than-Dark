@@ -11,6 +11,7 @@ local Hollowed = require(Core:WaitForChild("Hollowed"))
 local Abilities = require(Core:WaitForChild("Abilities"))
 local Affixes = require(Core:WaitForChild("Affixes"))
 local Crafting = require(Core:WaitForChild("Crafting"))
+local Dungeons = require(Core:WaitForChild("Dungeons"))
 local HubModel = require(Core:WaitForChild("HubModel"))
 local Merchant = require(Core:WaitForChild("Merchant"))
 local Profile = require(Core:WaitForChild("Profile"))
@@ -115,6 +116,8 @@ return table.freeze({
 	enemies = enemies,
 	ai = Hollowed.rules(g("Enemies", "AiRules")),
 	rarities = rarityByIndex,
-	town = townRules, -- town_rules.csv: parties and the queue
+	town = townRules, -- town_rules.csv: parties and prices
+	dungeons = Dungeons.byId(g("Raid", "Dungeons")),
+	dungeonRows = g("Raid", "Dungeons") :: { Dungeons.Dungeon }, -- in floor order
 	consumables = consumables, -- by item template id (consumables.csv)
 })

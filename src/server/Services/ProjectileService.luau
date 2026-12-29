@@ -172,6 +172,11 @@ function ProjectileService.fire(
 	local p = Projectile.launch(row, toMetres(from), { x = dir.X, y = dir.Y, z = dir.Z }, rangeM)
 	local list = table.clone(skip or {})
 	table.insert(list, shooter.model)
+	for _, other in if shooter.truce then Combatants.all() else {} do
+		if other.player then
+			table.insert(list, other.model) -- it flies on past friends
+		end
+	end
 	table.insert(flights, {
 		p = p,
 		shooter = shooter,

@@ -38,6 +38,7 @@ export type Combatant = {
 	ranged: boolean?, -- attacks are projectiles (ProjectileService); no melee sweep in the active phase
 	takenFrom: ((Combatant, Vector3) -> number)?, -- (self, attacker position) damage multiplier: a golem's stone front
 	onActive: ((Combatant, number) -> ())?, -- (self, now ms) once when an attack turns active
+	truce: boolean?, -- a player who can't hurt other players, nor they them (Combatants.truce)
 	dodge: any?, -- Core/Dodge state (players): hits pass through during a roll's safe part
 	wasActive: boolean?,
 	caster: Abilities.Caster?, -- class abilities (players; AbilityService)
@@ -276,6 +277,11 @@ end
 
 Combatants.hitInfo = hitInfo
 
+-- In the beginners' dungeon players can't hurt each other at all (dungeons.csv friendly_fire).
+function Combatants.truce(a: Combatant, b: Combatant): boolean
+	return a.truce == true and a ~= b and a.player ~= nil and b.player ~= nil
+end
+
 local function judge(
 	c: Combatant,
 	target: Combatant,
@@ -288,7 +294,7 @@ local function judge(
 )
 	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (root and tRoot) then
+	if not (root and tRoot) or Combatants.truce(c, target) then
 		return
 	end
 	local info = hitInfo(target, zone, now)
@@ -397,7 +403,7 @@ function Combatants.strike(
 ): string
 	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (root and tRoot) then
+	if not (root and tRoot) or Combatants.truce(c, target) then
 		return "ignored"
 	elseif target.dodge and Dodge.invulnerable(target.dodge, rules, now) then
 		Combatants.tell("dodged", target, c)
@@ -424,6 +430,9 @@ Combatants.inFront = inFront
 
 -- Damage from an ability that no guard stops (a wall at the end of a throw), but armour and shields count.
 function Combatants.hurt(c: Combatant, target: Combatant, amount: number, now: number)
+	if Combatants.truce(c, target) then
+		return
+	end
 	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1
 	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if target.takenFrom and root then
@@ -435,6 +444,9 @@ end
 -- Fire, holy ground and arrows from above: a little at a time, for as long as it lasts. Unlike `hurt` it breaks no
 -- cast or roll and wears no gear, or a burn would be worth more than the blow that lit it.
 function Combatants.scorch(target: Combatant, by: Combatant?, amount: number, now: number)
+	if by and Combatants.truce(by, target) then
+		return
+	end
 	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1
 	local result = Combat.hurt(rules, target.fighter, amount * mult, now)
 	if result.kind == "ignored" then

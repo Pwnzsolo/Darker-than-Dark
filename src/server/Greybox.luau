@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Floors = require(Shared:WaitForChild("Floors"))
 local Layout = require(Shared:WaitForChild("Core"):WaitForChild("Layout"))
+local Dungeons = require(Shared:WaitForChild("Core"):WaitForChild("Dungeons"))
 local Art = require(Shared:WaitForChild("Art"))
 local Props = require(script.Parent:WaitForChild("Props"))
 local function gen(name: string): any
@@ -904,34 +905,44 @@ local function groundSlab(map: Instance, low: Vector3, size: Vector3, hole: Vect
 	piece(x1, z0, size.X, z1)
 end
 
--- Floors lie side by side, far enough apart that one never streams in with another.
-local APART = 1600
-
 -- `breathe` is called between pieces of work, so a map built while people play can spread over many frames.
-local function buildFloor(parent: Instance, layer: number, seed: number, breathe: () -> ())
+local function buildFloor(
+	parent: Instance,
+	dungeon: Dungeons.Dungeon,
+	layer: number,
+	seed: number,
+	breathe: () -> ()
+)
 	use(Floors[layer])
+	local depth = Dungeons.depth(dungeon, layer)
 	local map = Instance.new("Folder")
 	map.Name = "Floor" .. layer
 	map.Parent = parent
 	-- only the monsters that live on this floor
 	local packs = {}
-	for _, row in gen("LayoutPacks") do
+	for _, row in Dungeons.packs(dungeon, gen("LayoutPacks")) do
 		if look.enemies[row.enemy] then
 			table.insert(packs, row)
 		end
 	end
 	local rules = Layout.rules(gen("LayoutRules"), gen("LayoutKinds"), packs)
+	rules.p.max_monsters = dungeon.max_monsters
+	for param, value in look.rules or {} do
+		rules.p[param] = value
+	end
+	local side = if Config.LayoutSize > 0 then Config.LayoutSize else dungeon.cells
 	local layout = Layout.generate(seed, {
-		width = Config.LayoutSize,
-		height = Config.LayoutSize,
+		width = side,
+		height = side,
 		parties = 4,
 		rules = rules,
 		noLift = layer > 1,
-		stairs = layer < #Floors,
+		stairs = depth < dungeon.floors,
+		weights = look.weights,
 	})
 	local cell = layout.cell
 	local W, H = layout.width * cell, layout.height * cell
-	local origin = Vector3.new((layer - 1) * APART - W / 2, 0, -H / 2) -- layout (0, 0) in world space
+	local origin = Vector3.new((layer - 1) * Config.FloorApart - W / 2, 0, -H / 2) -- layout (0, 0) in world space
 	local function world(x: number, z: number, y: number?): Vector3
 		return origin + Vector3.new(x, y or 0, z)
 	end
@@ -1086,7 +1097,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			end
 		end
 
-		if spawnRooms[room.id] and layer > 1 then
+		if spawnRooms[room.id] and depth > 1 then
 			-- the stairs from above come out here
 			local a = part(map, "Arrival", Vector3.new(1, 1, 1), CFrame.new(centre + Vector3.new(0, 0.5, 0)))
 			a.Transparency = 1
@@ -1104,6 +1115,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			sp.Transparency = 1
 			sp.Color = FLOOR
 			sp:SetAttribute("Corner", spawnRooms[room.id])
+			sp:SetAttribute("Layer", layer)
 			CollectionService:AddTag(sp, "RaidEntrance")
 			sp.Parent = map
 		elseif room.kind == "lift" then
@@ -1174,7 +1186,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 		end
 		local usedCorners: { [string]: boolean } = {}
 		for _, ch in room.chests do
-			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large, ch.yaw, layer)
+			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large and not look.smallChests, ch.yaw, depth)
 			-- chests half-way along a hall's wall leave the corners free
 			if math.abs(ch.x) > room.w * half - 8 and math.abs(ch.z) > room.d * half - 8 then
 				usedCorners[(if ch.x < 0 then "w" else "e") .. (if ch.z < 0 then "n" else "s")] = true
@@ -1331,29 +1343,33 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 	end
 end
 
--- All three floors, freshly laid out. With `gently` the work is spread over frames (the caller waits for it), so
--- people in the village don't notice a new dungeon being made.
-function Greybox.build(gently: boolean?): Folder
-	local old = workspace:FindFirstChild("Map")
+-- One dungeon's floors, freshly laid out; the other dungeons stay as they are. With `gently` the work is spread over
+-- frames (the caller waits for it), so people in the village don't notice a new dungeon being made.
+function Greybox.build(dungeon: Dungeons.Dungeon, gently: boolean?)
+	local all = workspace:FindFirstChild("Map") or Instance.new("Folder")
+	all.Name = "Map"
+	all.Parent = workspace
+	local old = all:FindFirstChild(dungeon.id)
 	if old then
 		old:Destroy()
 	end
 	local map = Instance.new("Folder")
-	map.Name = "Map"
-	map.Parent = workspace
+	map.Name = dungeon.id
+	map.Parent = all
 	local seed = if Config.LayoutSeed ~= 0 then Config.LayoutSeed else math.random(1, 1e6)
 	map:SetAttribute("Seed", seed)
 	local since = os.clock()
 	local function breathe()
 		if gently and os.clock() - since > 0.006 then
+			local mine = look
 			task.wait()
+			use(mine) -- another dungeon may have been building meanwhile
 			since = os.clock()
 		end
 	end
-	for layer = 1, #Floors do
-		buildFloor(map, layer, seed + (layer - 1) * 7919, breathe)
+	for i = 1, dungeon.floors do
+		buildFloor(map, dungeon, dungeon.first_floor + i - 1, seed + (i - 1) * 7919, breathe)
 	end
-	return map
 end
 
 -- The dungeon's light. Each client changes it for the floor it is on (client/Ambience).

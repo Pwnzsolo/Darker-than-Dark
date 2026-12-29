@@ -6,7 +6,9 @@
 local RunService = game:GetService("RunService")
 
 local Services = script.Parent:WaitForChild("Services")
-local Net = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Net = require(Shared.Net)
+local Db = require(Shared.Data.Db)
 local Greybox = require(script.Parent:WaitForChild("Greybox"))
 local TownSquare = require(script.Parent:WaitForChild("TownSquare"))
 local Combatants = require(Services.Combatants)
@@ -25,7 +27,9 @@ local TownService = require(Services.TownService)
 
 Greybox.light()
 if workspace:GetAttribute("BuildGreybox") ~= false and not workspace:FindFirstChild("Map") then
-	Greybox.build()
+	for _, dungeon in Db.dungeonRows do
+		Greybox.build(dungeon)
+	end
 end
 
 TownSquare.build()
@@ -37,10 +41,10 @@ TownSquare.onStall = function(player, id)
 		TownService.open(player, id)
 	end
 end
-MatchService.onNewDungeon = function()
-	MonsterService.reset()
-	LootService.reset()
-	Greybox.build(true)
+MatchService.onNewDungeon = function(dungeon)
+	MonsterService.reset(dungeon)
+	LootService.reset(dungeon)
+	Greybox.build(dungeon, true)
 end
 
 LootService.start()

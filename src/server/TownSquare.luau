@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Art = require(Shared.Art)
+local Db = require(Shared.Data.Db)
 local Props = require(script.Parent.Props)
 
 local TownSquare = {}
@@ -19,8 +20,8 @@ local GROUND_H, UPPER_H = 11.1, 10.1 -- storey heights (GH and UH in town.py, le
 local town: Model? = nil
 local spawnAt = CFrame.new(ORIGIN + Vector3.new(0, 3, 20))
 
--- Called when a player uses the raid gate.
-TownSquare.onEnterRaid = nil :: ((Player) -> ())?
+-- Called when a player uses a dungeon's door: (player, dungeon id).
+TownSquare.onEnterRaid = nil :: ((Player, string) -> ())?
 -- Called for a stall: (player, stall id).
 TownSquare.onStall = nil :: ((Player, string) -> ())?
 
@@ -217,7 +218,7 @@ local function mansion(parent: Instance, at: Vector3, facing: Vector3)
 	sign(door, "The Cursed Mansion", 37, 3.4, 170)
 	prompt(door, "Enter the mansion", "Raid Gate", Enum.KeyCode.G, function(player)
 		if TownSquare.onEnterRaid then
-			TownSquare.onEnterRaid(player)
+			TownSquare.onEnterRaid(player, "mansion")
 		end
 	end)
 	-- a dark little garden
@@ -227,6 +228,54 @@ local function mansion(parent: Instance, at: Vector3, facing: Vector3)
 		local spot = (cf * CFrame.new(t[1], 0, t[2])).Position
 		tree(parent, "t_pine", spot, 1.05 + (i % 3) * 0.2, i)
 	end
+end
+
+-- The way down to the beginners' dungeon: a cellar hatch against the inn's wall, one leaf thrown open on warm light.
+-- `cf` is the middle of its back edge, on the ground; the front faces -Z.
+local function cellar(parent: Instance, cf: CFrame)
+	local TALL, DEEP, HALF = 3.2, 6, 3.3
+	if not put(parent, "t_hatch", cf) then
+		local stone, wood = Color3.fromRGB(150, 146, 150), Color3.fromRGB(132, 86, 52)
+		for _, side in { -1, 1 } do
+			local w = Instance.new("WedgePart") -- tall end at the wall
+			w.Name = "HatchSide"
+			w.Anchored = true
+			w.Size = Vector3.new(0.9, TALL, DEEP)
+			w.CFrame = cf * CFrame.new(side * HALF, TALL / 2, -DEEP / 2)
+			w.Color, w.Material = stone, Enum.Material.Cobblestone
+			w.Parent = parent
+		end
+		local slope = cf * CFrame.new(0, TALL / 2, -DEEP / 2) * CFrame.Angles(-math.atan(TALL / DEEP), 0, 0)
+		local long = math.sqrt(TALL * TALL + DEEP * DEEP)
+		part(parent, "HatchLeaf", Vector3.new(HALF, 0.3, long), slope * CFrame.new(-HALF / 2, 0.1, 0), wood)
+		local open = slope * CFrame.new(HALF + 0.3, 0, 0) * CFrame.Angles(0, 0, math.rad(68))
+		part(parent, "HatchLeaf", Vector3.new(HALF, 0.3, long), open * CFrame.new(HALF / 2, 0.1, 0), wood)
+		local hole = slope * CFrame.new(HALF / 2, -0.1, 0)
+		part(parent, "HatchHole", Vector3.new(HALF, 0.1, long), hole, Color3.fromRGB(46, 28, 22))
+	end
+	local door =
+		blocker(parent, Vector3.new(HALF * 2, TALL * 0.7, DEEP), cf * CFrame.new(0, TALL * 0.35, -DEEP / 2))
+	door.Name = "CellarDoor"
+	local lamp = blocker(parent, Vector3.one * 0.2, cf * CFrame.new(HALF / 2, 2.6, -DEEP * 0.6))
+	lamp.CanCollide = false
+	local light = Instance.new("PointLight")
+	light.Color, light.Brightness, light.Range, light.Shadows = Color3.fromRGB(255, 176, 90), 3, 12, false
+	light.Parent = lamp
+	sign(door, Db.dungeons.cellar.name, 4.4, 1.9, 120)
+	prompt(door, "Go down (for beginners)", Db.dungeons.cellar.name, Enum.KeyCode.G, function(player)
+		if TownSquare.onEnterRaid then
+			TownSquare.onEnterRaid(player, "cellar")
+		end
+	end)
+	-- a chalked board for newcomers
+	local board = part(
+		parent,
+		"CellarBoard",
+		Vector3.new(3.6, 2.4, 0.3),
+		cf * CFrame.new(-HALF - 2.6, 1.5, -DEEP - 0.6) * CFrame.Angles(math.rad(12), math.rad(-14), 0),
+		Color3.fromRGB(58, 52, 60)
+	)
+	painted(board, "New here? Start below!")
 end
 
 function TownSquare.build(): Model
@@ -319,6 +368,7 @@ function TownSquare.build(): Model
 	)
 	innSign.Material = Enum.Material.WoodPlanks
 	painted(innSign, "The Lantern's Rest")
+	cellar(m, innCf * CFrame.new(9.6, 0, -9.1))
 
 	-- market stalls around the fountain, facing it
 	local stalls = {

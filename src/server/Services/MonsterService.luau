@@ -12,6 +12,7 @@ local Hollowed = require(Shared.Core.Hollowed)
 local Lampwraith = require(Shared.Core.Lampwraith)
 local Bonewright = require(Shared.Core.Bonewright)
 local Creature = require(Shared.Core.Creature)
+local Dungeons = require(Shared.Core.Dungeons)
 local Impact = require(Shared.Core.Impact)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
@@ -113,7 +114,7 @@ local MonsterService = {}
 local monsters: { [Model]: Monster } = {}
 local S = Config.StudsPerMetre
 local seed = 1
-local raid = 0 -- counts the dungeons built, so nothing from the last one turns up in the next
+local built: { [number]: number } = {} -- floor -> how often it was built anew, so nothing old turns up on it
 
 local function toMetres(p: Vector3): Hollowed.Vec
 	return { x = p.X / S, y = p.Y / S, z = p.Z / S }
@@ -209,6 +210,11 @@ local function spawnOne(
 	layer: number,
 	second: boolean?
 )
+	local dungeon = Dungeons.ofFloor(Db.dungeonRows, layer)
+	local depth = 1
+	if dungeon then
+		row, depth = Dungeons.enemy(dungeon, row), Dungeons.depth(dungeon, layer)
+	end
 	local model = buildModel(row)
 	model:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
 	model.Parent = workspace
@@ -246,16 +252,16 @@ local function spawnOne(
 			LootService.dropBody(
 				row.name,
 				pos,
-				LootService.rollContainer(row.loot_table, row.source_tier, layer),
+				LootService.rollContainer(row.loot_table, row.source_tier, depth),
 				model
 			)
 			local room, half = roomCentre, roomHalf
 			model:Destroy() -- the corpse copy replaces it
 			if row.id == "en_ooze_cube" then
 				-- a moment later, or the swing that split it would beat both halves too
-				local mine = raid
+				local mine = built[layer]
 				task.delay(0.5, function()
-					for _, x in if mine == raid then { -2, 2 } else {} do
+					for _, x in if mine == built[layer] then { -2, 2 } else {} do
 						spawnOne(Db.enemies.en_ooze_small, pos + Vector3.new(x, -2.5, 0), room, half, layer)
 					end
 				end)
@@ -402,15 +408,21 @@ function MonsterService.wake(layer: number)
 		return
 	end
 	awake[layer] = true
-	local waiting = asleep
-	asleep = {}
-	local mine = raid
+	local here, elsewhere = {}, {}
+	for _, inst in asleep do
+		table.insert(
+			if ((inst:GetAttribute("Layer") :: number?) or 1) == layer then here else elsewhere,
+			inst
+		)
+	end
+	asleep = elsewhere
+	local mine = built[layer]
 	task.spawn(function()
-		for i, inst in waiting do
-			if mine ~= raid then
+		for i, inst in here do
+			if mine ~= built[layer] then
 				return
 			end
-			addSpawn(inst) -- those of floors still asleep go back to waiting
+			addSpawn(inst)
 			if i % 6 == 0 then
 				task.wait() -- a whole floor in one frame would be felt
 			end
@@ -418,14 +430,25 @@ function MonsterService.wake(layer: number)
 	end)
 end
 
--- Before a new dungeon is built: every monster goes, and all floors sleep again.
-function MonsterService.reset()
-	raid += 1
-	awake, asleep = {}, {}
-	for model in table.clone(monsters) do
-		model:Destroy()
+-- Before a dungeon is built anew: its monsters go, and its floors sleep again.
+function MonsterService.reset(dungeon: Dungeons.Dungeon)
+	for floor = dungeon.first_floor, dungeon.first_floor + dungeon.floors - 1 do
+		built[floor] = (built[floor] or 0) + 1
+		awake[floor] = nil
 	end
-	monsters = {}
+	local waiting = asleep
+	asleep = {}
+	for _, inst in waiting do
+		if not Dungeons.has(dungeon, (inst:GetAttribute("Layer") :: number?) or 1) then
+			table.insert(asleep, inst)
+		end
+	end
+	for model, m in table.clone(monsters) do
+		if Dungeons.has(dungeon, m.layer) then
+			monsters[model] = nil
+			model:Destroy()
+		end
+	end
 end
 
 local ARMS_LENGTH = 5 -- studs at which even someone hidden is noticed
