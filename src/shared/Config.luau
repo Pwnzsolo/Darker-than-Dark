@@ -52,6 +52,7 @@ return table.freeze({
 	-- Raid map (Core/Layout): 0 = a new seed every server; set a number to replay one map.
 	LayoutSeed = 0,
 	LayoutSize = 0, -- cells per side (minimum 4; a cell is 40 studs); 0 = as dungeons.csv says
+	Season = "", -- "" = by the calendar (seasons.csv), "halloween" to try it now, "none" for no season
 	DoorLockS = 3, -- seconds to lock or unlock a door
 	DoorReach = 10, -- studs from a doorway to use its door
 	LightReach = 18, -- studs to a lamp or fire that a player can put out or light

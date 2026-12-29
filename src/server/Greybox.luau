@@ -12,6 +12,10 @@ local Floors = require(Shared:WaitForChild("Floors"))
 local Layout = require(Shared:WaitForChild("Core"):WaitForChild("Layout"))
 local Dungeons = require(Shared:WaitForChild("Core"):WaitForChild("Dungeons"))
 local Art = require(Shared:WaitForChild("Art"))
+local Db = require(Shared:WaitForChild("Data"):WaitForChild("Db"))
+local Season = require(Shared:WaitForChild("Core"):WaitForChild("Season"))
+local SeasonFloors = require(Shared:WaitForChild("SeasonFloors"))
+local Seasonal = require(script.Parent:WaitForChild("Seasonal"))
 local Props = require(script.Parent:WaitForChild("Props"))
 local function gen(name: string): any
 	return (require :: any)(
@@ -665,7 +669,7 @@ end
 local WELL = Vector3.new(10, 12, 16) -- the hole: width, depth, length
 
 local function stairwell(parent: Instance, centre: Vector3, layer: number)
-	local below = Floors[layer + 1]
+	local below = SeasonFloors.now(layer + 1)
 	local w, depth, long = WELL.X, WELL.Y, WELL.Z
 	local wood = (look.panel or Color3.fromRGB(104, 70, 46)):Lerp(Color3.new(0, 0, 0), 0.15)
 	-- old cellar stone below the floor, whatever the rooms above look like
@@ -913,7 +917,7 @@ local function buildFloor(
 	seed: number,
 	breathe: () -> ()
 )
-	use(Floors[layer])
+	use(SeasonFloors.now(layer))
 	local depth = Dungeons.depth(dungeon, layer)
 	local map = Instance.new("Folder")
 	map.Name = "Floor" .. layer
@@ -922,6 +926,11 @@ local function buildFloor(
 	local packs = {}
 	for _, row in Dungeons.packs(dungeon, gen("LayoutPacks")) do
 		if look.enemies[row.enemy] then
+			local weight = (look.packs or {} :: { [string]: number })[row.enemy]
+			if weight then
+				row = table.clone(row)
+				row.weight = weight
+			end
 			table.insert(packs, row)
 		end
 	end
@@ -1030,7 +1039,7 @@ local function buildFloor(
 		breathe()
 		local cx, cz = Layout.centre(layout, room)
 		local centre = world(cx, cz)
-		local theme = room.theme
+		local theme = look.themes and look.themes[room.theme] or room.theme
 		local x0, z0 = room.x * cell, room.z * cell -- low corner, layout space
 
 		if room.kind == "stairs" then
@@ -1250,6 +1259,28 @@ local function buildFloor(
 			end
 		end
 
+		if workspace:GetAttribute("Season") == "halloween" and layer == 1 then
+			for _, c in { { -1, 1 }, { 1, -1 } } do
+				local at = world(
+					cx + c[1] * (room.w * half - WALL_T / 2),
+					cz + c[2] * (room.d * half - WALL_T / 2),
+					WALL_H
+				)
+				Seasonal.cobweb(map, CFrame.lookAt(at, Vector3.new(centre.X, at.Y, centre.Z)))
+			end
+			local gx, gz = freeCorner()
+			if gx and gz and room.kind ~= "lift" then
+				local spot = world(cx + gx * (room.w * half - 4), cz + gz * (room.d * half - 4))
+				local at = CFrame.lookAt(spot, centre)
+				if room.id % 3 == 0 then
+					Seasonal.gravestone(map, at)
+					Seasonal.pumpkin(map, at * CFrame.new(2.4, 0, -1), 0.7)
+				else
+					Seasonal.pile(map, at)
+				end
+			end
+		end
+
 		-- dressing: a banner on the east wall, barrels with candles in a corner no chest uses
 		local east = world(x0 + room.w * cell - WALL_T / 2, z0 + half - 13, 7)
 		banner(map, east, Vector3.new(-1, 0, 0))
@@ -1346,6 +1377,10 @@ end
 -- One dungeon's floors, freshly laid out; the other dungeons stay as they are. With `gently` the work is spread over
 -- frames (the caller waits for it), so people in the village don't notice a new dungeon being made.
 function Greybox.build(dungeon: Dungeons.Dungeon, gently: boolean?)
+	if Dungeons.has(dungeon, 1) then -- a season arrives with a new mansion, never in the middle of a raid
+		local today = os.date("!*t") :: any
+		workspace:SetAttribute("Season", Season.pick(Db.seasons, Config.Season, today.month, today.day))
+	end
 	local all = workspace:FindFirstChild("Map") or Instance.new("Folder")
 	all.Name = "Map"
 	all.Parent = workspace

@@ -25,6 +25,9 @@ export type Floor = {
 	weights: { [string]: number }?, -- room kinds that are more or less common here than layout_kinds.csv says
 	rules: { [string]: number }?, -- the same for layout_rules.csv
 	smallChests: boolean?, -- no large ones
+	-- what a season may change (SeasonFloors)
+	themes: { [string]: string }?, -- light palettes to use instead of others
+	packs: { [string]: number }?, -- enemy -> weight, instead of layout_packs.csv
 }
 
 local Floors: { Floor } = {

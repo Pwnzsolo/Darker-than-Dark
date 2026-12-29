@@ -4,12 +4,15 @@
 -- Outdoors in daylight (the client switches lighting, client/Ambience.luau). Built from our own models
 -- (tools/models/town.py and market.py) in the same place as the raid floors, far from them, so it works
 -- unpublished.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Art = require(Shared.Art)
 local Db = require(Shared.Data.Db)
+local SeasonFloors = require(Shared.SeasonFloors)
 local Props = require(script.Parent.Props)
+local Seasonal = require(script.Parent.Seasonal)
 
 local TownSquare = {}
 
@@ -215,7 +218,7 @@ local function mansion(parent: Instance, at: Vector3, facing: Vector3)
 	light.Color, light.Brightness, light.Range = Color3.fromRGB(176, 96, 255), 3, 20
 	light.Shadows = false
 	light.Parent = door
-	sign(door, "The Cursed Mansion", 37, 3.4, 170)
+	sign(door, SeasonFloors.now(1).name, 37, 3.4, 170)
 	prompt(door, "Enter the mansion", "Raid Gate", Enum.KeyCode.G, function(player)
 		if TownSquare.onEnterRaid then
 			TownSquare.onEnterRaid(player, "mansion")
@@ -276,6 +279,73 @@ local function cellar(parent: Instance, cf: CFrame)
 		Color3.fromRGB(58, 52, 60)
 	)
 	painted(board, "New here? Start below!")
+end
+
+-- The trophy wall: a long panelled board with a shelf for every trophy (Data/Town/trophies.csv). It is the same for
+-- everyone here; each client fills it with the trophies of whoever it is looking at (client/TrophyWall), from the
+-- attributes on the shelves.
+local function trophyWall(parent: Instance, cf: CFrame)
+	local COLS, WIDE, TALL = 6, 3.5, 4.6
+	local rows = math.ceil(#Db.trophies / COLS)
+	local w, h = COLS * WIDE + 1, rows * TALL + 1.2
+	local dark, light, gold =
+		Color3.fromRGB(70, 44, 40), Color3.fromRGB(112, 72, 52), Color3.fromRGB(226, 184, 96)
+	local wall =
+		part(parent, "TrophyWall", Vector3.new(w, h, 0.8), cf * CFrame.new(0, h / 2 + 0.4, 0.6), dark)
+	wall.Material = Enum.Material.WoodPlanks
+	for _, x in { -w / 2, w / 2 } do
+		part(
+			parent,
+			"TrophyPost",
+			Vector3.new(0.9, h + 1.8, 1.3),
+			cf * CFrame.new(x, (h + 1.8) / 2, 0.5),
+			light
+		)
+		part(
+			parent,
+			"TrophyKnob",
+			Vector3.one * 1.3,
+			cf * CFrame.new(x, h + 2.2, 0.5),
+			gold,
+			Enum.PartType.Ball
+		)
+	end
+	-- a little roof, so nobody's trophies get wet
+	for _, side in { -1, 1 } do
+		part(
+			parent,
+			"TrophyRoof",
+			Vector3.new(w + 2.6, 0.35, 2.4),
+			cf * CFrame.new(0, h + 1.5, 0.3 + side * 0.95) * CFrame.Angles(side * 0.6, 0, 0),
+			Color3.fromRGB(122, 62, 112)
+		)
+	end
+	for i, row in Db.trophies do
+		local col, line = (i - 1) % COLS, (i - 1) // COLS
+		local at = cf * CFrame.new((COLS / 2 - 0.5 - col) * WIDE, h - 0.3 - (line + 1) * TALL + 1.1, 0)
+		part(
+			parent,
+			"TrophyBack",
+			Vector3.new(WIDE - 0.4, TALL - 1.4, 0.2),
+			at * CFrame.new(0, 1.6, 0.12),
+			light
+		)
+		local shelf =
+			part(parent, "TrophyShelf", Vector3.new(WIDE - 0.4, 0.25, 1.9), at * CFrame.new(0, 0, -0.7), gold)
+		shelf:SetAttribute("Index", i)
+		shelf:SetAttribute("Trophy", row.id)
+		CollectionService:AddTag(shelf, "TrophyShelf")
+	end
+	local title =
+		part(parent, "TrophyTitle", Vector3.new(13, 1.5, 0.3), cf * CFrame.new(0, h + 0.9, -0.2), dark)
+	CollectionService:AddTag(title, "TrophyTitle")
+	painted(title, "Trophy Wall")
+	local stand = blocker(parent, Vector3.new(w, h, 1.4), cf * CFrame.new(0, h / 2, 0.4))
+	stand.Name = "Trophy Wall"
+	sign(stand, "Trophy Wall", h / 2 + 3.4, 1.9, 90)
+	local reach = blocker(parent, Vector3.one, cf * CFrame.new(0, 3, -1.5))
+	reach.CanCollide = false
+	CollectionService:AddTag(reach, "TrophyReach") -- its prompt works on each client by itself
 end
 
 function TownSquare.build(): Model
@@ -397,6 +467,33 @@ function TownSquare.build(): Model
 		local board = blocker(m, Vector3.new(8, 8, 1.2), cf * CFrame.new(0, 4, 0))
 		board.Name = "Training Board"
 		trade(board, "build", "Training Board", 7.4)
+	end
+
+	do
+		local at = ORIGIN + Vector3.new(-32, 0, 46)
+		trophyWall(m, CFrame.lookAt(at, at - Vector3.zAxis))
+	end
+	if workspace:GetAttribute("Season") == "halloween" then
+		for i, p in
+			{
+				{ -10, 52 },
+				{ 10, 52 },
+				{ -20, -30 },
+				{ 20, -30 },
+				{ -8, -50 },
+				{ 8, -50 },
+				{ -10, 98 },
+				{ 10, 98 },
+			}
+		do
+			local at = ORIGIN + Vector3.new(p[1], 0, p[2])
+			local cf = CFrame.lookAt(at, ORIGIN + Vector3.new(0, 0, math.clamp(p[2], -20, 30)))
+			if i % 2 == 0 then
+				Seasonal.pile(m, cf)
+			else
+				Seasonal.pumpkin(m, cf, 1.2)
+			end
+		end
 	end
 
 	-- trees: round ones in the village, firs further out

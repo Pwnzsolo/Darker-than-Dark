@@ -29,6 +29,7 @@ local HubModel = require(Shared.Core.HubModel)
 local Profile = require(Shared.Core.Profile)
 local Progression = require(Shared.Core.Progression)
 local RaidClaims = require(Shared.Core.RaidClaims)
+local Trophies = require(Shared.Core.Trophies)
 local Saves = require(Shared.Core.Saves)
 local Upgrade = require(Shared.Core.Upgrade)
 local TownSquare = require(script.Parent.Parent.TownSquare)
@@ -57,6 +58,7 @@ export type RaidPlayer = {
 	enteredAt: number, -- when this raid began for them
 	kills: { [string]: number }, -- enemy id -> how many they or a teammate beside them killed
 	news: string?, -- what the raid was worth, told in town
+	trophyNews: string?,
 }
 
 local RaidPlayers = {}
@@ -282,6 +284,59 @@ local function onLoan(rp: RaidPlayer): boolean
 	return rp.dungeon ~= nil and Db.dungeons[rp.dungeon].lent_gear == 1
 end
 
+-- What these are worth in gold.
+function RaidPlayers.worth(items: { any }): number
+	local value = 0
+	for _, it in items do
+		local t = Db.items.templates[it.templateId]
+		local r = Db.rarities[it.rarity]
+		value += (if t then t.base_value else 0) * it.quantity * (if r then r.value_mult else 1)
+	end
+	return math.floor(value)
+end
+
+local function ownItems(inv: Inventory.Inventory): { Inventory.Item }
+	local out = {}
+	for _, item in Inventory.allItems(inv) do
+		if not item.lent then
+			table.insert(out, item)
+		end
+	end
+	return out
+end
+
+-- Everyone may see what is on a player's trophy wall (client/TrophyWall).
+local function showTrophies(rp: RaidPlayer)
+	rp.player:SetAttribute("Trophies", Trophies.mask(Db.trophies, rp.hub.profile.cosmetics))
+end
+
+-- They got out alive: what goes on their wall for it?
+local function award(rp: RaidPlayer, inv: Inventory.Inventory, healthPct: number)
+	local dungeon = rp.dungeon or "mansion"
+	local won = Trophies.earned(Db.trophies, rp.hub.profile.cosmetics, {
+		dungeon = dungeon,
+		floor = (rp.player:GetAttribute("Floor") :: number?) or 1,
+		kills = rp.kills,
+		value = RaidPlayers.worth(ownItems(inv)),
+		healthPct = healthPct,
+		season = if dungeon == "mansion" then workspace:GetAttribute("Season") :: string? else nil,
+	})
+	if #won == 0 then
+		return
+	end
+	local profile = table.clone(rp.hub.profile)
+	profile.cosmetics = table.clone(profile.cosmetics)
+	local names = {}
+	for _, row in won do
+		profile.cosmetics[row.id] = true
+		table.insert(names, row.name)
+	end
+	rp.hub = table.clone(rp.hub)
+	rp.hub.profile = profile
+	showTrophies(rp)
+	rp.trophyNews = `New on your trophy wall: {table.concat(names, ", ")}!`
+end
+
 -- What the raid taught the class they played (Core/Progression).
 local function learnFrom(rp: RaidPlayer, extracted: boolean)
 	local classId = rp.hub.classId
@@ -330,10 +385,13 @@ local function giveBack(rp: RaidPlayer)
 end
 
 -- The raid is over for this player: with what they carry, or with nothing. Returns the gold banked.
-local function settle(rp: RaidPlayer, inv: Inventory.Inventory?): number
+local function settle(rp: RaidPlayer, inv: Inventory.Inventory?, healthPct: number?): number
 	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant, onLoan(rp))
 	if hub then
 		rp.hub = hub
+		if inv then
+			award(rp, inv, healthPct or 100)
+		end
 		learnFrom(rp, inv ~= nil)
 	else
 		warn("[Lewter] raid result refused for", rp.player.Name, why)
@@ -381,8 +439,11 @@ local function inTown(rp: RaidPlayer, character: Model)
 		character:PivotTo(TownSquare.arrival())
 	end
 	RaidPlayers.refresh(rp)
-	RaidPlayers.notify(rp.player, rp.news or welcome(rp))
-	rp.news = nil
+	RaidPlayers.notify(
+		rp.player,
+		if rp.trophyNews then rp.trophyNews .. " " .. (rp.news or "") else rp.news or welcome(rp)
+	)
+	rp.news, rp.trophyNews = nil, nil
 end
 
 -- Another class, in the village only. Each class keeps its own loadout.
@@ -581,6 +642,7 @@ end
 function RaidPlayers.extract(rp: RaidPlayer): ({ Inventory.Item }, number)
 	rp.state, rp.settling = "extracted", true
 	local c = rp.combatant
+	local healthPct = if c then c.fighter.health / c.fighter.maxHealth * 100 else 100
 	rp.combatant = nil
 	if c then
 		Combatants.remove(c.model)
@@ -590,13 +652,8 @@ function RaidPlayers.extract(rp: RaidPlayer): ({ Inventory.Item }, number)
 	if claims and SaveService.claim(claims, rp.visit.userId, rp.inventory) then
 		RaidPlayers.notify(rp.player, "Some things that belonged to others could not be saved and are gone.")
 	end
-	local items = {}
-	for _, item in Inventory.allItems(rp.inventory) do
-		if not item.lent then
-			table.insert(items, item)
-		end
-	end
-	local gold = settle(rp, rp.inventory)
+	local items = ownItems(rp.inventory)
+	local gold = settle(rp, rp.inventory, healthPct)
 	rp.settling = nil
 	sendToTown(rp, 1.5)
 	return items, gold
@@ -885,6 +942,7 @@ function RaidPlayers.start()
 			kills = {},
 		}
 		byPlayer[player] = rp
+		showTrophies(rp)
 		if away then
 			left(player) -- or their save would stay locked to this server
 			return
