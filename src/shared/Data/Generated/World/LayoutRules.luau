@@ -21,4 +21,5 @@ return table.freeze({
 	table.freeze({ param = "chests_per_extra_cell", value = 0.5, unit = "chests", notes = "Extra chests per cell beyond the first in halls that have chests" }),
 	table.freeze({ param = "wall_inset", value = 4, unit = "studs", notes = "Distance of chests from the walls" }),
 	table.freeze({ param = "monster_offset", value = 9, unit = "studs", notes = "Distance of monster packs from the middle of their cell; clears the 14 stud Lift platform" }),
+	table.freeze({ param = "boss_hops_from_spawn", value = 2, unit = "rooms", notes = "Keep the boss's hall this far from every entrance where the map allows it" }),
 })

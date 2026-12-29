@@ -349,4 +349,36 @@ return function(T)
 		T.eq((pcall(make, 1, 4, 4, 5)), false)
 		T.eq((pcall(make, 1, 4, 4, 0)), false)
 	end)
+
+	T.test(
+		"layout: the boss gets a big hall away from the entrances, and nothing else changes place",
+		function()
+			for seed = 1, 200 do
+				local with = make(seed, 8, 8, 4, { stairs = true, boss = true })
+				local without = make(seed, 8, 8, 4, { stairs = true })
+				local at = "seed " .. seed
+				T.eq(without.boss, nil)
+				local id = with.boss
+				T.ok(id, at .. ": no boss")
+				local room = with.rooms[id]
+				T.eq(room.kind, "boss")
+				T.eq(room.w * room.d, 4, at .. ": the hall is too small")
+				T.eq(#room.packs + #room.chests, 0, at)
+				for _, s in with.spawns do
+					T.ok(Layout.hops(with, s)[id] >= 2, at .. ": beside an entrance")
+				end
+				local bosses = 0
+				for i, r in with.rooms do
+					bosses += if r.kind == "boss" then 1 else 0
+					T.eq(r.w * r.d, without.rooms[i].w * without.rooms[i].d)
+				end
+				T.eq(bosses, 1, at)
+				T.eq(
+					table.concat(with.exits, ","),
+					table.concat(without.exits, ","),
+					at .. ": the exits moved"
+				)
+			end
+		end
+	)
 end

@@ -37,6 +37,7 @@ export type Combatant = {
 	onHit: ((Combatant, Combatant, string) -> ())?, -- (self, target, result kind) after a landed blow
 	ranged: boolean?, -- attacks are projectiles (ProjectileService); no melee sweep in the active phase
 	takenFrom: ((Combatant, Vector3) -> number)?, -- (self, attacker position) damage multiplier: a golem's stone front
+	outOfReach: ((Combatant, Vector3) -> boolean)?, -- a boss: burns and rains from this spot do nothing to it either
 	onActive: ((Combatant, number) -> ())?, -- (self, now ms) once when an attack turns active
 	dodge: any?, -- Core/Dodge state (players): hits pass through during a roll's safe part
 	wasActive: boolean?,
@@ -435,6 +436,12 @@ end
 -- Fire, holy ground and arrows from above: a little at a time, for as long as it lasts. Unlike `hurt` it breaks no
 -- cast or roll and wears no gear, or a burn would be worth more than the blow that lit it.
 function Combatants.scorch(target: Combatant, by: Combatant?, amount: number, now: number)
+	if target.outOfReach and by then
+		local root = by.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and target.outOfReach(target, root.Position) then
+			return
+		end
+	end
 	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1
 	local result = Combat.hurt(rules, target.fighter, amount * mult, now)
 	if result.kind == "ignored" then

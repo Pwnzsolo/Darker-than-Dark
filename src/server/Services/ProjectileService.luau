@@ -28,6 +28,7 @@ type Flight = {
 	p: Projectile.Projectile,
 	shooter: Combatants.Combatant,
 	damage: number,
+	from: Vector3, -- where it was loosed
 	part: BasePart?, -- made in the first step, outside the simulation callback
 	skip: { Instance }, -- models the arrow passes through (the shooter, and its allies for monsters)
 	swing: Abilities.Swing?, -- a player's shot: what the attack carried when it was loosed
@@ -176,6 +177,7 @@ function ProjectileService.fire(
 		p = p,
 		shooter = shooter,
 		damage = damage,
+		from = from,
 		part = nil,
 		skip = list,
 		swing = swing,
@@ -252,7 +254,7 @@ function ProjectileService.step(now: number, dt: number)
 				elseif target and not target.fighter.dead then
 					local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 					local look = if tRoot then tRoot.CFrame.LookVector else Vector3.zAxis
-					local mult = if target.takenFrom then target.takenFrom(target, a) else 1
+					local mult = if target.takenFrom then target.takenFrom(target, f.from) else 1
 					local caster, info = f.shooter.caster, nil
 					if caster and f.swing then
 						info = Combatants.hitInfo(target, Combatants.zoneOf(hit.Instance), now)

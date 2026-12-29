@@ -4,6 +4,8 @@ Version 0.1 · 2026-12-20 · Owner: Lead
 Data: `Data/Raid/raid_timeline.csv`, `extractions.csv`, `raid_rules.csv` (validated in CI).
 Depends on: GDD §5 (D-015), SPEC_ITEM_LEDGER (commit on extraction)
 
+> **Replaced by D-049 (2026-12-29):** the timeline in §1 and the order in §2. The floors now close from the top down, each on its own ways out; the times are in `Data/Raid/darkness.csv`. What the dark does to people (§2, `raid_rules.csv`) still holds. Last Light and Sealed Gates are not built.
+
 ## 1. The shape of a raid (28 minutes)
 ```
 min  0      6        10      14            18   20      22   24   26     28
@@ -56,3 +58,30 @@ min  0      6        10      14            18   20      22   24   26     28
 | R4 | Sealed Gate consumes exactly one key from the user's raid inventory | Ledger shows key destroyed at close |
 | R5 | Last Light extracts everyone inside the circle at completion and nobody outside | Functional test, 4 clients |
 | R6 | Disconnecting during a Lift ride does not extract the player | Player's gear stays in raid |
+
+## 7. To try in Studio (D-049)
+Set `Config.DarknessSpeed = 10` to see a whole floor close in about a minute, and `Config.Layer` to start on floor 2 or 3. Put both back to 1 afterwards.
+
+**The darkness**
+| # | Try | Pass |
+|---|---|---|
+| C1 | Stand in the light and watch the edge come | A wall of shadow with a violet line on the floor, moving smoothly; the clock at the top counts down |
+| C2 | Let it pass over you | The view dims, health falls slowly and then faster, and the arrow and distance lead back to the light |
+| C3 | Look at the lamps behind the edge | They go out a few at a time; crystals and lava keep glowing |
+| C4 | Climb a rope in the dark | You lose health but stay on the rope; a monster's hit still knocks you off |
+| C5 | Take the stairs at the last moment on floors 1 and 2 | You arrive on the next floor in full light |
+| C6 | Stay on a floor until it is gone | You die within about half a minute |
+| C7 | Start a second raid | It begins in full light with a fresh clock |
+| C8 | Frame rate near the edge, on a phone-sized screen too | No visible drop; the clock doesn't cover the health bars |
+
+**The bosses** (once on each floor)
+| # | Try | Pass |
+|---|---|---|
+| B1 | Open the hall door, then step in | It sleeps until you are inside; then the bell, the message and the health bar |
+| B2 | Every special move in turn | The circle fills and strikes when it is full; walking out in time always works; a guard and a roll work |
+| B3 | Look at the body: size, crown, feet, attack animation | Stands on the floor, fits under the ceiling, the crown sits on the head |
+| B4 | Shoot and cast from the doorway | It takes no damage |
+| B5 | Leave for 15 s and come back | Full health, its helpers are gone, and it wakes again |
+| B6 | Try the hoard before and after | Sealed before; opens with a golden glow after, and the body has 3 or 4 good items |
+| B7 | Fight it alone and as a party | About 1, 2 and 3 minutes alone on floors 1, 2 and 3 with good gear; hard but fair |
+| B8 | Two parties at once | Circles, shards and claws hurt both; either can take the loot |

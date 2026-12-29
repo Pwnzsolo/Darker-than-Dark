@@ -14,6 +14,7 @@ local AbilityService = require(Services.AbilityService)
 local RaidPlayers = require(Services.RaidPlayers)
 local LootService = require(Services.LootService)
 local ExtractionService = require(Services.ExtractionService)
+local DarknessService = require(Services.DarknessService)
 local MonsterService = require(Services.MonsterService)
 local FloorService = require(Services.FloorService)
 local InventoryService = require(Services.InventoryService)
@@ -38,6 +39,7 @@ TownSquare.onStall = function(player, id)
 	end
 end
 MatchService.onNewDungeon = function()
+	DarknessService.reset()
 	MonsterService.reset()
 	LootService.reset()
 	Greybox.build(true)
@@ -84,6 +86,7 @@ local function after()
 		lastExtractionStep = now
 		ExtractionService.step(now)
 		FloorService.step()
+		DarknessService.step(now)
 	end
 	if now - lastThink >= 0.2 then
 		lastThink = now

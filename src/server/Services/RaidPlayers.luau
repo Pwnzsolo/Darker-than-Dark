@@ -84,6 +84,15 @@ function RaidPlayers.notify(player: Player, text: string)
 	notice:FireClient(player, text)
 end
 
+-- Everyone alive on one floor of the dungeon.
+function RaidPlayers.tellFloor(layer: number, text: string)
+	for player, rp in byPlayer do
+		if rp.state == "alive" and ((player:GetAttribute("Floor") :: number?) or 1) == layer then
+			RaidPlayers.notify(player, text)
+		end
+	end
+end
+
 -- What a client may know about an item.
 function RaidPlayers.itemView(it: Inventory.Item): any
 	return {

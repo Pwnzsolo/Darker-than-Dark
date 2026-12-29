@@ -180,6 +180,14 @@ local function letGo(model: Model?)
 	end
 end
 
+-- This harm (the darkness) doesn't shake a climber off the rope.
+function ExtractionService.excuse(rp: RaidPlayers.RaidPlayer, damage: number)
+	local before = lastHp[rp]
+	if before then
+		lastHp[rp] = before - damage
+	end
+end
+
 -- Every frame, so the climb is smooth (step runs a few times a second).
 function ExtractionService.hold(now: number)
 	for _, site in sites do

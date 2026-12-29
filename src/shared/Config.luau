@@ -51,6 +51,7 @@ return table.freeze({
 	-- Raid map (Core/Layout): 0 = a new seed every server; set a number to replay one map.
 	LayoutSeed = 0,
 	LayoutSize = 8, -- cells per side; a cell is 40 studs, so 8 is 320 by 320 studs (minimum 4)
+	DarknessSpeed = 1, -- for tests: 10 closes the floors ten times as fast (Data/Raid/darkness.csv has the times)
 	DoorLockS = 3, -- seconds to lock or unlock a door
 	DoorReach = 10, -- studs from a doorway to use its door
 	LightReach = 18, -- studs to a lamp or fire that a player can put out or light

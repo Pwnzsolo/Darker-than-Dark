@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local RaidPlayers = require(script.Parent.RaidPlayers)
+local DarknessService = require(script.Parent.DarknessService)
 local MonsterService = require(script.Parent.MonsterService)
 
 local FloorService = {}
@@ -72,6 +73,7 @@ function FloorService.start()
 	RaidPlayers.onEnter = function(rp)
 		moving[rp] = nil
 		rp.player:SetAttribute("Floor", 1)
+		DarknessService.begin()
 		MonsterService.wake(1)
 		if Config.Layer > 1 then -- testing a lower floor
 			task.delay(1, FloorService.travel, rp, Config.Layer)

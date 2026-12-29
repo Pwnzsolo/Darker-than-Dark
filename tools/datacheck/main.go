@@ -53,6 +53,22 @@ func main() {
 		}
 		os.Exit(1)
 	}
+	darkness, err := gamedata.LoadDarkness(*dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	moves, err := gamedata.LoadBossMoves(*dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if errs := append(gamedata.ValidateDarkness(darkness), d.ValidateBosses(moves)...); len(errs) > 0 {
+		for _, e := range errs {
+			fmt.Fprintln(os.Stderr, "ERROR:", e)
+		}
+		os.Exit(1)
+	}
 	fmt.Println("data OK")
 	if *luauOut != "" {
 		stale, err := gamedata.WriteLuau(*dir, *luauOut, *luauCheck)

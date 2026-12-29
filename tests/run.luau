@@ -27,6 +27,8 @@ local SPECS = {
 	"LootBalance",
 	"Effects",
 	"Abbess",
+	"Boss",
+	"Darkness",
 	"RaidTimeline",
 	"Keybinds",
 	"Ancestry",

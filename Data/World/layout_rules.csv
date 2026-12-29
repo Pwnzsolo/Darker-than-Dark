@@ -18,3 +18,4 @@ packs_per_extra_cell,1,packs,Extra monster packs per cell beyond the first in ha
 chests_per_extra_cell,0.5,chests,Extra chests per cell beyond the first in halls that have chests
 wall_inset,4,studs,Distance of chests from the walls
 monster_offset,9,studs,Distance of monster packs from the middle of their cell; clears the 14 stud Lift platform
+boss_hops_from_spawn,2,rooms,Keep the boss's hall this far from every entrance where the map allows it

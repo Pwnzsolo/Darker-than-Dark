@@ -137,7 +137,10 @@ local function register(anchor: BasePart, title: string, prompt: string, contain
 	pp.Parent = anchor
 	pp.Triggered:Connect(function(player)
 		local rp = RaidPlayers.get(player)
-		if rp and rp.state == "alive" and inRange(player, box) then
+		local owner = anchor.Parent
+		if rp and owner and owner:GetAttribute("Sealed") then
+			RaidPlayers.notify(player, "Sealed. It opens when its owner falls.") -- a boss's hoard (BossService)
+		elseif rp and rp.state == "alive" and inRange(player, box) then
 			contents(box)
 			show(box, player)
 		end
