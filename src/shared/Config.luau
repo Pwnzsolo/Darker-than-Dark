@@ -44,6 +44,9 @@ return table.freeze({
 	StartLevel = 1, -- in Studio only: the level every class starts at, to try abilities and talents
 	-- New players start in the Town Square and enter the dungeon through the raid gate.
 	StartInTown = true,
+	-- Trading between players in the village (Services/TradeService). Off until the game is published and the checks in
+	-- SPEC_ITEM_LEDGER section 8 have passed: only then does a trade outlive the server. Set it to true to try it in Studio.
+	Trading = false,
 	RespawnDelayS = 8,
 	StudsPerMetre = 3.5,
 	LootRange = 10, -- studs; server rejects loot requests from further away

@@ -1,6 +1,7 @@
 local serde = require("@lune/serde")
 local FakeStore = require("../FakeStore")
 local Abilities = require("../../src/shared/Core/Abilities")
+local Contracts = require("../../src/shared/Core/Contracts")
 local Affixes = require("../../src/shared/Core/Affixes")
 local Belt = require("../../src/shared/Core/Belt")
 local Carry = require("../../src/shared/Core/Carry")
@@ -53,7 +54,13 @@ local shop = Merchant.db(
 	require(G .. "Loot/Families") :: any,
 	require(G .. "Town/Merchants") :: any,
 	require(G .. "Town/Stock") :: any,
-	townRows
+	townRows,
+	Contracts.db(
+		require(G .. "Town/Contracts") :: any,
+		require(G .. "Town/Guilds") :: any,
+		require(G .. "Town/GuildRanks") :: any,
+		require(G .. "Town/Quests") :: any
+	)
 )
 
 local made = 0
@@ -71,6 +78,7 @@ local function newServer(sim: any): any
 	local env: Saves.Env = {
 		players = sim:store("p/"),
 		raids = sim:store("r/"),
+		deals = sim:store("d/"),
 		now = function()
 			return math.floor(sim.t)
 		end,

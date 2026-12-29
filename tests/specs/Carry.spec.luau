@@ -1,3 +1,4 @@
+local Contracts = require("../../src/shared/Core/Contracts")
 local Affixes = require("../../src/shared/Core/Affixes")
 local Belt = require("../../src/shared/Core/Belt")
 local Carry = require("../../src/shared/Core/Carry")
@@ -50,7 +51,13 @@ local shop = Merchant.db(
 	require(G .. "Loot/Families") :: any,
 	require(G .. "Town/Merchants") :: any,
 	require(G .. "Town/Stock") :: any,
-	require(G .. "Town/TownRules") :: any
+	require(G .. "Town/TownRules") :: any,
+	Contracts.db(
+		require(G .. "Town/Contracts") :: any,
+		require(G .. "Town/Guilds") :: any,
+		require(G .. "Town/GuildRanks") :: any,
+		require(G .. "Town/Quests") :: any
+	)
 )
 local KIT = {
 	{ slot = "chest", template = "arm_gambeson" },

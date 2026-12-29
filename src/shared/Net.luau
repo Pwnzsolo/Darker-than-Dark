@@ -26,6 +26,9 @@ local NAMES = {
 	"TownState", -- S->C (what the open stall shows)
 	"PartyAction", -- C->S (action, user id | party id | yes or no)
 	"PartyState", -- S->C (Core/TownModel.partyView with names, people in town and the queue; see MatchService)
+	"QuestTasks", -- S->C (Core/QuestModel.tasks): the quest list on screen in a raid; empty outside one
+	"TradeAction", -- C->S (action, ...) asking for and making a trade; see TradeService
+	"TradeState", -- S->C (a question, the table, or nothing)
 }
 
 local Net = {}

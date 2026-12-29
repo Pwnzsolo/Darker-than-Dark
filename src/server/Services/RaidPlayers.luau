@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = require(Shared.Core.Combat)
+local Contracts = require(Shared.Core.Contracts)
 local Inventory = require(Shared.Core.Inventory)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
@@ -28,6 +29,7 @@ local Carry = require(Shared.Core.Carry)
 local HubModel = require(Shared.Core.HubModel)
 local Profile = require(Shared.Core.Profile)
 local Progression = require(Shared.Core.Progression)
+local QuestModel = require(Shared.Core.QuestModel)
 local RaidClaims = require(Shared.Core.RaidClaims)
 local Saves = require(Shared.Core.Saves)
 local Upgrade = require(Shared.Core.Upgrade)
@@ -55,6 +57,9 @@ export type RaidPlayer = {
 	speed: number?,
 	enteredAt: number, -- when this raid began for them
 	kills: { [string]: number }, -- enemy id -> how many they or a teammate beside them killed
+	quests: QuestModel.Raid?, -- what this raid did for their quests so far
+	questsSent: string?, -- the list their screen has
+	trading: boolean?, -- at a table with someone (TradeService): nothing else may change their things
 	news: string?, -- what the raid was worth, told in town
 }
 
@@ -67,6 +72,8 @@ local notice = Net.get("Notice")
 
 -- Hooks set by other services (avoids require cycles).
 RaidPlayers.onDeath = nil :: ((RaidPlayer, Model) -> ())?
+-- Set by TradeService: they are leaving for the dungeon, so get up from the table. May wait.
+RaidPlayers.beforeRaid = nil :: ((RaidPlayer) -> ())?
 
 function RaidPlayers.newUid(): string
 	return HttpService:GenerateGUID(false)
@@ -210,6 +217,32 @@ local function shoot(c: Combatants.Combatant, _now: number)
 	)
 end
 
+-- The quest list on this player's screen, when it changed (client/QuestUi). Empty outside a raid.
+local questEvent = Net.get("QuestTasks")
+local function showQuests(rp: RaidPlayer)
+	local tasks = if rp.quests and rp.state == "alive"
+		then QuestModel.tasks(rp.quests, rp.inventory, Db.stalls)
+		else {}
+	local bits = {}
+	for _, t in tasks do
+		table.insert(bits, `{t.id} {t.have}`)
+	end
+	local now = table.concat(bits, " ")
+	if now ~= rp.questsSent then
+		rp.questsSent = now
+		questEvent:FireClient(rp.player, tasks)
+	end
+end
+
+-- Something a quest may count: a monster beaten, a chest opened.
+function RaidPlayers.quest(rp: RaidPlayer, event: Contracts.Event)
+	if rp.quests and rp.state == "alive" then
+		if #Contracts.event(rp.quests.tracker, event, Db.stalls.merchant.contracts) > 0 then
+			showQuests(rp)
+		end
+	end
+end
+
 -- Push inventory to the owner and refresh everything gear affects (armour, weapon, speed).
 function RaidPlayers.refresh(rp: RaidPlayer)
 	local s = Inventory.stats(rp.inventory)
@@ -244,6 +277,7 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 		WornGear.apply(c.model, rp.inventory.equipped)
 	end
 	invChanged:FireClient(rp.player, snapshot(rp.inventory))
+	showQuests(rp)
 end
 
 -- A monster died: it counts for whoever killed it and for teammates close by. PvP gives nothing.
@@ -260,6 +294,7 @@ function RaidPlayers.credit(by: Combatants.Combatant?, enemyId: string)
 		local mRoot = rp.combatant and rp.combatant.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if rp == killer or (mate and mRoot and (mRoot.Position - root.Position).Magnitude <= reach) then
 			rp.kills[enemyId] = (rp.kills[enemyId] or 0) + 1
+			RaidPlayers.quest(rp, { kind = "kill", enemy = enemyId })
 		end
 	end
 end
@@ -292,7 +327,7 @@ end
 
 -- Save this player now. Waits; true once it has arrived. Then what they brought into their raid is settled, if they are
 -- out of it.
-local function save(rp: RaidPlayer): boolean
+function RaidPlayers.save(rp: RaidPlayer): boolean
 	local claims, out = rp.claims, rp.hub.profile.activeRaid == nil
 	local ok = SaveService.save(rp.visit, HubModel.save(rp.hub))
 	if ok and claims and out then
@@ -300,6 +335,7 @@ local function save(rp: RaidPlayer): boolean
 	end
 	return ok
 end
+local save = RaidPlayers.save
 
 -- The raid ended without them doing anything wrong: they get back what they brought, and nothing else (D-007).
 local function giveBack(rp: RaidPlayer)
@@ -308,18 +344,28 @@ local function giveBack(rp: RaidPlayer)
 		local left = if rp.claims then rp.claims.left else {}
 		local profile = Profile.returnFromRaid(rp.hub.profile, Db.stalls.hub.profile, raidId, left)
 		rp.hub = HubModel.withProfile(rp.hub, profile, Db.stalls.hub)
+		rp.quests = nil
 	end
 end
 
--- The raid is over for this player: with what they carry, or with nothing. Returns the gold banked.
-local function settle(rp: RaidPlayer, inv: Inventory.Inventory?): number
+-- The raid is over for this player: with what they carry and the way they got out, or with nothing. Returns the gold
+-- banked.
+local function settle(rp: RaidPlayer, inv: Inventory.Inventory?, how: string?): number
 	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant)
 	if hub then
 		rp.hub = hub
 		learnFrom(rp, inv ~= nil)
+		if inv and how and rp.quests then
+			local profile, text = QuestModel.leave(rp.hub.profile, rp.quests, inv, how, Db.stalls)
+			rp.hub = HubModel.withProfile(rp.hub, profile, Db.stalls.hub)
+			if text then
+				rp.news = if rp.news then `{text} {rp.news}` else text
+			end
+		end
 	else
 		warn("[Lewter] raid result refused for", rp.player.Name, why)
 	end
+	rp.quests = nil
 	task.spawn(save, rp)
 	return gold
 end
@@ -417,6 +463,7 @@ local function pack(rp: RaidPlayer): boolean
 		return false
 	end
 	RaidClaims.enter(claims, rp.visit.userId, hub.profile.items, inv)
+	rp.quests = QuestModel.enter(hub.profile, inv, Db.stalls)
 	rp.entering = inv
 	return true
 end
@@ -431,6 +478,9 @@ function RaidPlayers.enterRaid(player: Player, party: string, corner: number)
 			if sp:IsA("SpawnLocation") and sp:GetAttribute("Corner") == corner then
 				player.RespawnLocation = sp
 			end
+		end
+		if rp.trading and RaidPlayers.beforeRaid then
+			RaidPlayers.beforeRaid(rp)
 		end
 		if not pack(rp) then
 			rp.place, rp.party = "town", nil
@@ -520,9 +570,10 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	c.fighter.health, c.fighter.stamina = c.fighter.maxHealth, c.fighter.maxStamina -- with what the gear adds
 end
 
--- End this character's raid without dying (extraction). Returns what came out and the gold among it. May wait for
+-- End this character's raid without dying (extraction). `how`: a type in extractions.csv. Returns what came
+-- out and the gold among it. May wait for
 -- SaveService.claim, but the character is out of the raid at once.
-function RaidPlayers.extract(rp: RaidPlayer): ({ Inventory.Item }, number)
+function RaidPlayers.extract(rp: RaidPlayer, how: string): ({ Inventory.Item }, number)
 	rp.state, rp.settling = "extracted", true
 	local c = rp.combatant
 	rp.combatant = nil
@@ -535,7 +586,7 @@ function RaidPlayers.extract(rp: RaidPlayer): ({ Inventory.Item }, number)
 		RaidPlayers.notify(rp.player, "Some things that belonged to others could not be saved and are gone.")
 	end
 	local items = Inventory.allItems(rp.inventory)
-	local gold = settle(rp, rp.inventory)
+	local gold = settle(rp, rp.inventory, how)
 	rp.settling = nil
 	sendToTown(rp, 1.5)
 	return items, gold

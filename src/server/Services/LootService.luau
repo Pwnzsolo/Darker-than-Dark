@@ -140,6 +140,10 @@ local function register(anchor: BasePart, title: string, prompt: string, contain
 		if rp and rp.state == "alive" and inRange(player, box) then
 			contents(box)
 			show(box, player)
+			if box.tableId and box.tier then -- a chest, not a body
+				local what = string.gsub(box.tier, "^container_", "chest_")
+				RaidPlayers.quest(rp, { kind = "open", id = box.id, what = what })
+			end
 		end
 	end)
 	anchor.Destroying:Connect(function()

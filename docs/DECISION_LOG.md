@@ -181,3 +181,24 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Later versions:** the save has a version (`Profile.VERSION`) with a step for each change. An item the game no longer knows is set aside in the save and returns if it comes back. An older server refuses a newer save.
 **Not used:** RaidLedger's mint budget. It guarded against raid servers we couldn't trust; here the server that rolls the loot is the one that saves it.
 **Status:** The Lead's proposal. Losing the gear for leaving, and turning players away when loading fails, are open to change. Not tried on real DataStores yet: SPEC_ITEM_LEDGER §8
+
+## D-053 · Quests from the merchants, and daily quests (2026-12-29)
+**Asked by Michael:** quests from the town merchants that unlock better stock, and daily quests.
+**Decision:**
+- **The contracts of K-21 are now in the game**, with the merchants as the ones who ask. Each speaks for one guild, and reputation is shown as that merchant's trust.
+- **Each merchant has six quests of their own**, one after the other, that add up over many raids. Daily quests: five offers a day, two at a time, done in one raid. Nothing counts from a raid the player dies in.
+- **Trust opens stock** at four levels: potions, bags, keys and more Fine gear. Nothing better than Fine is sold, as before.
+- **Goals fit the current floors.** The Abbey's monsters, Sealed Gates and the Last Light aren't in the game, so nobody is asked for them.
+**How:** SPEC_CONTRACTS, `Core/QuestModel`, `client/QuestUi`, `Data/Town/quests.csv`. The save is at version 4.
+**Status:** Quests, pay and stock are the Lead's proposal and open to change. Not tried in Studio yet: T-066
+
+## D-054 · Trading between players, switched off for now (2026-12-29)
+**Asked by Michael:** player trading in town, once saving is live.
+**Decision:**
+- **Walk up to someone and press Trade.** They are asked, then both put items and gold on a table and agree. Up to 12 stacks each; nothing that is worn or on the belt.
+- **Against tricks:** any change takes back both players' yes, and nobody can agree for 3 seconds after it.
+- **A crash can't double or lose anything:** a third record decides each trade in one write, and both saves follow it (SPEC_ITEM_LEDGER §7).
+- **Off until the game is published** and saving has passed its checks: `Config.Trading`.
+- **Roblox decides who may trade:** we ask its `IsPaidItemTradingAllowed` for both players and refuse if either may not. Our gold can't be bought, so this may be stricter than needed. Cosmetics aren't items and can't be traded.
+**How:** `Core/Trade`, `Core/Saves`, `Services/TradeService`, `client/TradeUi`.
+**Status:** The Lead's proposal. Tested on the stand-in store only: T-067

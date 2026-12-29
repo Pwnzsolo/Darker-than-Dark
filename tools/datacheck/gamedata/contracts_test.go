@@ -16,6 +16,11 @@ func TestContractValidatorCatchesBadData(t *testing.T) {
 		{func(d *Data) *Table { return d.Contracts }, "gold", "0", "needs a count"},
 		{func(d *Data) *Table { return d.Contracts }, "min_rank", "9", "a rank that exists"},
 		{func(d *Data) *Table { return d.Contracts }, "needs_layer", "2", "at least 3 contracts"},
+		{func(d *Data) *Table { return d.Guilds }, "merchant", "baker", "a merchant of its own"},
+		{func(d *Data) *Table { return d.Quests }, "step", "2", "the next step"},
+		{func(d *Data) *Table { return d.Quests }, "target", "use_nothing", "bad kind, target"},
+		{func(d *Data) *Table { return d.Stock }, "min_rank", "3", "need less trust"},
+		{func(d *Data) *Table { return d.GuildRanks }, "recipe", "craft_cake", "unknown recipe"},
 		{func(d *Data) *Table { return d.GuildRanks }, "title", "title_lamplit", "cos_title_"},
 		{func(d *Data) *Table { return d.GuildRanks }, "rep", "500", "need more reputation"},
 	} {

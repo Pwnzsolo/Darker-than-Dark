@@ -81,7 +81,7 @@ Items carried out of the raid that originally belonged to **another** player (lo
 | L6 | Forged raid token | Rejected |
 
 ## 6. Saved profile (Roblox, `Core/Profile.luau`)
-- **Contents:** items, stash places, overflow, gold, level and XP per class, the last class and one loadout per class, lineage and looks, today's purchases and contracts, owned cosmetics, and settings with their keybinds. Limits are in `Data/Profile/rules.csv`.
+- **Contents:** items, stash places, overflow, gold, level and XP per class, the last class and one loadout per class, lineage and looks, today's purchases, quests (version 4), a trade being signed (version 4), owned cosmetics, and settings with their keybinds. Limits are in `Data/Profile/rules.csv`.
 - **Stash:** a grid with the same rules as the raid bag. Items in a raid keep their place, so they always fit when a crashed raid gives them back. Loot that doesn't fit goes to the overflow, which must be empty before the next raid.
 - **After a raid:** `Core/Carry` works out one result per player and applies it with `Profile.applyRaidResult`. How it is saved is in §7. (`RaidLedger.extract` and its giver-first order are kept with their tests, but the game doesn't use them: D-046.)
 - **No duplication:** items are gained only while the profile is still in that raid, and lost only while still marked for it. A repeated or late result is refused or changes nothing.
@@ -110,7 +110,19 @@ Two DataStores. Every change is one `UpdateAsync`, and running it twice does no 
 | Crash | Nothing to do: the save still has the marks, so the next join gives things back |
 | Lock lost | The old server can't write any more and sends the player away |
 
+**Trades between players** (D-054: `Core/Trade`, `Saves.deal`, `Services/TradeService`). A third store, `Deals`, key `deal_<id>`, holds `how`: `done` or `off`.
+
+| Step | What is saved | If everything breaks right after |
+|---|---|---|
+| 1 | Both saves get their half of the deal: what they give, get and pay. Nothing has moved | No record: the next one to join calls it off, and it can't happen any more |
+| 2 | The record says `done`. This one write is the trade | Both saves find `done` when they are opened next, and carry out their half |
+| 3 | Both saves without the deal, with the new things. Then the record goes | The same |
+
+The record is decided once and never changes, so the two saves can't disagree. While a deal is in a profile, `Profile.trade`, `Profile.split` and `Carry.enter` refuse. If the store stops answering at step 2, both players are sent away with the deal in their saves. A record stays behind when a player was gone before step 3; it is a few bytes and harmless.
+
 **Separate raid servers later:** save with the marks, let go, teleport; the raid server calls `Saves.open` with its raid id and the marks stay. A player who never arrives gets everything back in the village. Still to build: the teleport itself, and packing the inventory from a marked profile on the other side.
+
+**Tests for trades** (`tests/specs/Trade.spec`): 800 random stories of trades with crashes, failing requests and players leaving halfway. Every item, unit and gold coin is still there exactly once.
 
 **Tests** (`tests/specs/Saves.spec`, on `tests/FakeStore`): each row above, and 600 random stories with three players on two servers, crashes, closing servers, servers cut off, and requests that fail or arrive without an answer.
 
@@ -124,6 +136,7 @@ These can't be tried on an unpublished place. Use a private test with two accoun
 6. Watch the DataStore dashboard for errors and request use during a full raid.
 7. Players can ask Roblox to have their data erased. Saves carry the user id so Roblox can tell us which key; the owner of the game has to act on those messages.
 
+8. **Before switching trading on** (`Config.Trading`): trade between two accounts, both leave and come back, and each has what was agreed. Then shut the server down in the middle of a trade and check again.
+
 ## 9. Open questions
-- Trading between players at the Lanternhold: direct trade with both-confirm window is planned; it uses the same move + idempotency path.
 - Item ID minting inside raids vs requesting ranges from backend: pre-registration chosen for M2; revisit if allocation latency hurts.

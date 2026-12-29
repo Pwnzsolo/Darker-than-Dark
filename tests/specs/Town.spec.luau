@@ -1,3 +1,4 @@
+local Contracts = require("../../src/shared/Core/Contracts")
 local Affixes = require("../../src/shared/Core/Affixes")
 local Crafting = require("../../src/shared/Core/Crafting")
 local Inventory = require("../../src/shared/Core/Inventory")
@@ -26,7 +27,13 @@ local db = Merchant.db(
 	require("../../src/shared/Data/Generated/Loot/Families") :: any,
 	require("../../src/shared/Data/Generated/Town/Merchants") :: any,
 	require("../../src/shared/Data/Generated/Town/Stock") :: any,
-	require("../../src/shared/Data/Generated/Town/TownRules") :: any
+	require("../../src/shared/Data/Generated/Town/TownRules") :: any,
+	Contracts.db(
+		require("../../src/shared/Data/Generated/Town/Contracts") :: any,
+		require("../../src/shared/Data/Generated/Town/Guilds") :: any,
+		require("../../src/shared/Data/Generated/Town/GuildRanks") :: any,
+		require("../../src/shared/Data/Generated/Town/Quests") :: any
+	)
 )
 local cdb = Crafting.db(pdb, require("../../src/shared/Data/Generated/Town/Recipes") :: any)
 local T0 = 1000 * db.rules.restock_s

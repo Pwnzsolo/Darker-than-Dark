@@ -16,6 +16,17 @@ An item's value is its base value times its rarity's multiplier. Affixes don't c
 - **Merchants never sell better than Fine gear.** Rare and up only comes from the dungeon.
 - **Stock** changes every 30 minutes and is each player's own.
 
+## Trust levels
+
+Quests make a merchant trust a player (SPEC_CONTRACTS). Levels need 40, 120, 300 and 650 trust.
+
+| Level | Oda | Harl | Tamsin |
+|---|---|---|---|
+| 1 | Stamina Draughts, Antidotes | A Fine weapon and a Fine piece of armour, always | Door keys |
+| 2 | More Healing Draughts; recipe: Stamina Draught | Fine Satchel; recipe: Expedition Frame | Chest keys; recipe: Antidote |
+| 3 | Fine Lantern | Fine Delver's Pack, two more Fine pieces of armour | Another Fine jewel |
+| 4 | Many Healing Draughts | Two more Fine weapons | Two more Fine jewels |
+
 ## Crafting
 
 | Makes | Uses | Gold | All bought | Bought ready-made |
@@ -25,6 +36,9 @@ An item's value is its base value times its rarity's multiplier. Affixes don't c
 | 10 Arrows | 1 iron | 3 | 10 | 20 |
 | Satchel | 1 linen, 1 leather | 3 | 12 | 13 |
 | Delver's Pack | 4 leather, 3 linen, 1 iron | 10 | 48 | Not sold |
+| Stamina Draught (trust 2) | 2 gravewort, 1 vial | 3 | 21 | 25 |
+| Antidote (trust 2) | 1 gravewort, 1 vial, 1 linen | 3 | 19 | 23 |
+| Expedition Frame (trust 2) | 10 leather, 6 linen, 6 iron | 10 | 124 | Not sold |
 
 Crafting always beats buying, most of all with materials found in the dungeon. It never pays to craft something just to sell it.
 

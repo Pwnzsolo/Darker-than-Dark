@@ -6,6 +6,7 @@
 -- the same shelves, and players never race each other for one. Only what they already bought from
 -- this stock has to be remembered (Bought).
 local Affixes = require("./Affixes")
+local Contracts = require("./Contracts")
 local Profile = require("./Profile")
 local RaidLedger = require("./RaidLedger")
 local Rng = require("./Rng")
@@ -22,6 +23,8 @@ export type Db = {
 	stock: { [string]: { any } },
 	members: { [string]: { any } }, -- family group -> templates
 	bestCut: { [string]: number }, -- template family -> the best sell cut in town
+	contracts: Contracts.Db,
+	guildOf: { [string]: string }, -- merchant -> the guild whose reputation is their trust
 }
 
 export type Offer = {
@@ -31,6 +34,7 @@ export type Offer = {
 	affixes: Affixes.Set?,
 	quantity: number, -- left to buy
 	price: number, -- for one
+	rank: number, -- how far the merchant must trust the player before they sell it (Merchant.rank)
 }
 
 -- What a player bought from the current stock. Starts as Merchant.nothingBought().
@@ -43,7 +47,8 @@ function Merchant.db(
 	familyRows: { any },
 	merchantRows: { any },
 	stockRows: { any },
-	ruleRows: { any }
+	ruleRows: { any },
+	contracts: Contracts.Db
 ): Db
 	local db: Db = {
 		profile = profile,
@@ -55,7 +60,12 @@ function Merchant.db(
 		stock = {},
 		members = {},
 		bestCut = {},
+		contracts = contracts,
+		guildOf = {},
 	}
+	for _, g in contracts.guilds do
+		db.guildOf[g.merchant] = g.id
+	end
 	local groups: { [string]: { string } } = {}
 	for _, r in familyRows do
 		groups[r.family_group] = r.template_families
@@ -151,7 +161,12 @@ local function key(merchantId: string, index: number): string
 	return merchantId .. ":" .. index
 end
 
--- What a merchant has for this player now. `now` is the wall clock (os.time()), the same on all servers.
+-- How far a merchant trusts this player: 0 to 4, from quests (Core/Contracts).
+function Merchant.rank(merchantId: string, profile: Profile.Profile, db: Db): number
+	return Contracts.rank(profile.contracts, db.guildOf[merchantId], db.contracts)
+end
+
+-- What a merchant has for this player now, with what they don't sell to them yet: see `rank`. `now` is the wall clock (os.time()), the same on all servers.
 function Merchant.offers(merchantId: string, userId: number, bought: Bought, now: number, db: Db): { Offer }
 	local period = Merchant.period(now, db)
 	local rng = Rng.new(hash(`{merchantId}/{period}/{userId}`))
@@ -177,6 +192,7 @@ function Merchant.offers(merchantId: string, userId: number, bought: Bought, now
 				affixes = Affixes.roll(rng, t, row.rarity, db.affixes),
 				quantity = math.max(0, quantity),
 				price = Merchant.buyPrice(merchantId, t.id, row.rarity, db),
+				rank = row.min_rank,
 			})
 		end
 	end
@@ -206,6 +222,8 @@ function Merchant.buy(
 	local offer = Merchant.offers(merchantId, profile.userId, bought, now, db)[index]
 	if offer == nil then
 		return nil, nil, "unknown_offer"
+	elseif offer.rank > Merchant.rank(merchantId, profile, db) then
+		return nil, nil, "not_trusted"
 	elseif not (quantity >= 1) or quantity % 1 ~= 0 then
 		return nil, nil, "bad_quantity"
 	elseif quantity > offer.quantity then

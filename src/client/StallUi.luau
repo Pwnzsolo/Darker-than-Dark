@@ -268,6 +268,10 @@ function StallUi.start()
 
 	local function drawMerchant()
 		local v = state.view
+		local quests = button(tabs, "Quests", GREEN, function()
+			act("quests")
+		end)
+		place(quests, -100, 0, 90, 32)
 		for i, m in state.merchants do
 			local here = m.id == v.id
 			local b = button(tabs, m.title, if here then Style.ACCENT else nil, function()
@@ -282,7 +286,10 @@ function StallUi.start()
 		local buys = list("buy", "For sale", 18, LIST_W)
 		for _, o in v.offers do
 			local key = "buy" .. o.index
-			local line = if o.quantity == 0 then "Sold out" else `{o.quantity} left  ·  {o.stats}`
+			local line = if o.rank
+				then `Unlocks at trust level {o.rank}`
+				elseif o.quantity == 0 then "Sold out"
+				else `{o.quantity} left  ·  {o.stats}`
 			row(buys, key, o, line, tostring(o.price), o.blocked ~= nil)
 			if isPicked(key) then
 				chosen = o
@@ -572,9 +579,9 @@ function StallUi.start()
 	end
 
 	Net.get("TownState").OnClientEvent:Connect(function(s: any)
-		if s.stall == "build" then
+		if s.stall == "build" or s.stall == "quests" then
 			if s.show then
-				show(false) -- client/BuildUi takes over
+				show(false) -- client/BuildUi or QuestUi takes over
 			end
 			return
 		end

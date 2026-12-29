@@ -5,3 +5,6 @@ craft_arrows,use_arrows,10,3,mat_iron:1
 craft_pouch,bag_pouch,1,2,mat_leather:1
 craft_satchel,bag_satchel,1,3,mat_linen:1|mat_leather:1
 craft_pack,bag_pack,1,10,mat_leather:4|mat_linen:3|mat_iron:1
+craft_stamina_draught,use_stamina_draught,1,3,mat_herbs:2|mat_vial:1
+craft_antidote,use_antidote,1,3,mat_herbs:1|mat_vial:1|mat_linen:1
+craft_frame,bag_frame,1,10,mat_leather:10|mat_linen:6|mat_iron:6
