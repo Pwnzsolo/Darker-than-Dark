@@ -164,6 +164,8 @@ raids give XP, every third level gives a new ability to choose, every level a ta
   the "build" window (`client/BuildUi`), `RaidPlayers.credit` and `learnFrom` give XP.
 - `Core/Abilities` works out what a talent changes when an ability is let go; `AbilityService` carries it out;
   `client/SpellsMore` draws what is new.
+- **Necromancer, Paladin, Shadow Knight** (D-048): looks in `client/SpellsOaths`; the raised dead in `Core/Servant` (what
+  one does next) and `Services/ServantService` (making and moving them). `AbilityService.servants` is how abilities reach them.
 - To try it: `Config.StartLevel = 15` (Studio only), then the Training Board or "Abilities" in the stash window.
 
 **The other classes, played solo on 2026-12-25 (D-044, T-056):** starting kits for Mage, Rogue, Ranger and

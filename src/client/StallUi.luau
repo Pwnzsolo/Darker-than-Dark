@@ -480,20 +480,20 @@ function StallUi.start()
 			end),
 			0,
 			0,
-			78,
+			70,
 			32
 		)
 		local build = button(tabs, "Abilities", GREEN, function()
 			act("build")
 		end)
 		build.TextSize = 15
-		place(build, 440, 0, 80, 32)
-		for i, c in v.classes do
+		place(build, 448, 0, 80, 32)
+		for i, c in v.classes do -- two rows of four
 			local b = button(tabs, c.name, if c.selected then Style.ACCENT else nil, function()
 				act("class", c.id)
 			end)
-			b.TextSize = 15
-			place(b, 84 + (i - 1) * 70, 0, 66, 32)
+			b.TextSize = 13
+			place(b, 76 + (i - 1) % 4 * 92, if i <= 4 then -8 else 16, 90, 22)
 			Tooltip.attach(b, function()
 				return `{c.name}, level {c.level}\n{c.role}`
 			end)

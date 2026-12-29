@@ -78,6 +78,15 @@ local LOOKS: { [string]: { size: Vector3, color: Color3, ball: boolean?, light: 
 	mag_frost_lance = { size = Vector3.new(0.5, 0.5, 4), color = Color3.fromRGB(150, 226, 255), light = 12 },
 	war_hook = { size = Vector3.new(0.7, 0.7, 2.2), color = Color3.fromRGB(196, 206, 222) },
 	rog_swap = { size = Vector3.new(0.3, 0.3, 1.8), color = Color3.fromRGB(176, 120, 255), light = 8 },
+	nec_spear = { size = Vector3.new(0.5, 0.5, 4.4), color = Color3.fromRGB(236, 230, 208), light = 8 },
+	nec_siphon = {
+		size = Vector3.new(1.1, 1.1, 1.1),
+		color = Color3.fromRGB(110, 236, 150),
+		ball = true,
+		light = 14,
+	},
+	pal_hammer = { size = Vector3.new(1.8, 1.1, 1.1), color = Color3.fromRGB(255, 226, 140), light = 16 },
+	shk_lance = { size = Vector3.new(0.6, 0.6, 4.6), color = Color3.fromRGB(134, 40, 70), light = 8 },
 	cle_binding_chain = {
 		size = Vector3.new(0.4, 0.4, 2.6),
 		color = Color3.fromRGB(255, 226, 140),
@@ -172,6 +181,11 @@ function ProjectileService.fire(
 	local p = Projectile.launch(row, toMetres(from), { x = dir.X, y = dir.Y, z = dir.Z }, rangeM)
 	local list = table.clone(skip or {})
 	table.insert(list, shooter.model)
+	for model, other in Combatants.all() do
+		if other.master and shooter.fighter.team == other.fighter.team then
+			table.insert(list, model) -- it flies past its own side's servants
+		end
+	end
 	table.insert(flights, {
 		p = p,
 		shooter = shooter,

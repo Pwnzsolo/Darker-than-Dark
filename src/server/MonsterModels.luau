@@ -133,9 +133,48 @@ local function skeleton(glow: Color3): Model
 	return m
 end
 
+local function servant(): Model
+	local glow = C(110, 255, 140)
+	local m = skeleton(glow)
+	add(
+		m,
+		"UpperTorso",
+		Vector3.new(0.5, 0.5, 0.5),
+		CFrame.new(0, 0.1, -0.1) * A(0, 45, 45),
+		glow,
+		"Part",
+		Enum.Material.Neon
+	)
+	return m
+end
+
 local BUILD: { [string]: () -> Model } = {
 	en_hollowed = function()
 		return skeleton(C(255, 176, 72))
+	end,
+	-- a Necromancer's dead: a green glow in the eyes and between the ribs, so nobody takes one for a Hollowed
+	en_servant = function()
+		return servant()
+	end,
+	-- the same, broader: slabs of bone on its shoulders and fists, and horns (ServantService makes it tall)
+	en_colossus = function()
+		local m = servant()
+		local old = C(214, 206, 180)
+		for _, x in { -1, 1 } do
+			add(
+				m,
+				"UpperTorso",
+				Vector3.new(1.3, 0.7, 1.3),
+				CFrame.new(x * 1.35, 0.75, 0) * A(0, 0, -x * 16),
+				old
+			)
+			add(m, "Head", Vector3.new(0.26, 0.9, 0.26), CFrame.new(x * 0.6, 0.75, 0) * A(0, 0, -x * 28), old)
+		end
+		add(m, "UpperTorso", Vector3.new(1.9, 0.5, 1.2), CFrame.new(0, 0.3, 0.1), old)
+		for _, hand in { "LeftHand", "RightHand" } do
+			add(m, hand, Vector3.new(1.2, 0.95, 1.2), CFrame.new(0, -0.1, 0), old)
+		end
+		return m
 	end,
 	-- the archer wears a green hood and quiver, so it reads from across a hall (MonsterService adds the bow)
 	en_bonewright = function()

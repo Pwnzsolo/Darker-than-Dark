@@ -76,6 +76,9 @@ local POWER: { [string]: { name: string, color: Color3 } } = {
 	mage = { name = "Resonance", color = Color3.fromRGB(96, 150, 255) },
 	rogue = { name = "Focus", color = Color3.fromRGB(170, 116, 245) },
 	cleric = { name = "Devotion", color = Color3.fromRGB(240, 186, 70) },
+	necromancer = { name = "Essence", color = Color3.fromRGB(76, 190, 104) },
+	paladin = { name = "Conviction", color = Color3.fromRGB(246, 206, 96) },
+	shadow_knight = { name = "Malice", color = Color3.fromRGB(190, 44, 72) },
 }
 
 local function rarityColor(r: number): Color3

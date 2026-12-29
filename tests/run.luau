@@ -22,6 +22,7 @@ local SPECS = {
 	"Extraction",
 	"Hollowed",
 	"Bonewright",
+	"Servant",
 	"Lampwraith",
 	"Elites",
 	"Creature",

@@ -31,6 +31,7 @@ local COLORS: { [string]: Color3 } = {
 	mag_firebolt = FIRE,
 	mag_kindle = FIRE,
 	fire_spread = FIRE,
+	servant_burst = Color3.fromRGB(110, 236, 140),
 	rng_powder = FIRE,
 	mag_winters_hold = ICE,
 	mag_frost_lance = ICE,
@@ -39,7 +40,16 @@ local COLORS: { [string]: Color3 } = {
 	mag_ward = BOLT,
 	mag_chain_lightning = BOLT,
 }
-local BY_CLASS: { [string]: Color3 } = { war = EMBER, mag = BOLT, rog = VIOLET, rng = ROPE, cle = HOLY }
+local BY_CLASS: { [string]: Color3 } = {
+	war = EMBER,
+	mag = BOLT,
+	rog = VIOLET,
+	rng = ROPE,
+	cle = HOLY,
+	nec = Color3.fromRGB(110, 236, 140),
+	pal = HOLY,
+	shk = Color3.fromRGB(150, 60, 150),
+}
 
 local function colorOf(id: string): Color3
 	return COLORS[id] or BY_CLASS[string.sub(id, 1, 3)] or WHITE
@@ -301,7 +311,8 @@ local function pulse(id: string, at: Vector3, metres: number)
 		Impact.rubble(at, { folder }, studs * 0.7, 12, 1.8)
 	end
 	local from = hear(at)
-	if string.sub(id, 1, 3) == "cle" then
+	local class = string.sub(id, 1, 3)
+	if class == "cle" or class == "pal" then
 		Audio.play("aftershock_holy", from)
 	elseif color == ICE then
 		Audio.play("aftershock_ice", from)

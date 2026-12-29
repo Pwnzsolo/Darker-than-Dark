@@ -33,6 +33,7 @@ type Box = {
 
 local LEFT = "RaidLeftover" -- tag on what lies outside the map folder
 local LootService = {}
+LootService.BODY = "Body" -- the tag on every body that nobody has raised yet
 local boxes: { [string]: Box } = {}
 local rng = Rng.new(math.floor(os.clock() * 1e6) % 2 ^ 31)
 local opened = Net.get("LootOpened")
@@ -309,6 +310,7 @@ function LootService.dropBody(name: string, position: Vector3, container: Invent
 	part.CanCollide = false
 	part.CFrame = CFrame.new(position.X, floorY + part.Size.Y / 2, position.Z)
 	CollectionService:AddTag(corpse or part, LEFT)
+	CollectionService:AddTag(part, LootService.BODY)
 	if corpse then
 		part.Transparency = 1 -- invisible holder for the loot prompt; the corpse is the visual
 		part.Parent = corpse
@@ -316,6 +318,20 @@ function LootService.dropBody(name: string, position: Vector3, container: Invent
 		part.Parent = workspace
 	end
 	register(part, name, "Loot", container)
+end
+
+-- A Necromancer has used this body (ServantService): it is gone, and what it carried lies there in its shroud.
+function LootService.useBody(part: BasePart)
+	CollectionService:RemoveTag(part, LootService.BODY)
+	local corpse = part.Parent
+	if corpse and corpse:IsA("Model") then
+		for _, d in corpse:GetChildren() do
+			if d ~= part then
+				d:Destroy()
+			end
+		end
+	end
+	part.Transparency = 0
 end
 
 -- Before a new dungeon is built: bodies and dropped things go (chests go with the map).

@@ -4,3 +4,6 @@ mage,Mage,Battlefield control / utility,resonance,6,0.12,0.34,100,25,6,12,25,12,
 rogue,Rogue,Infiltration / burst,focus,100,2,12,100,25,12,25,8,12,18,95,320,cloth|leather,dagger|sword|crossbow|shield_light,4
 ranger,Ranger,Information / ranged pressure,stamina,100,25,0,100,25,14,20,9,14,18,105,310,cloth|leather|mail,bow|bow_heavy|crossbow|dagger,4
 cleric,Cleric,Front-line healer / holding ground,devotion,100,2,12,100,25,16,10,20,18,11,115,300,cloth|leather|mail,mace|mace_2h|shield|shield_light|tome,4
+necromancer,Necromancer,Raises the dead / crowds the fight,essence,100,1.5,10,100,25,8,10,23,16,18,95,295,cloth,staff|focus|tome|dagger,4
+paladin,Paladin,Protector / punishes attackers,conviction,100,1.5,10,100,25,17,8,16,22,12,125,295,cloth|leather|mail|plate,sword|sword_2h|mace|mace_2h|shield|shield_light,4
+shadow_knight,Shadow Knight,Lives off its enemies / brings the dark,malice,100,0,12,100,25,21,11,15,18,10,120,300,cloth|leather|mail|plate,sword|sword_2h|axe|mace_2h,4

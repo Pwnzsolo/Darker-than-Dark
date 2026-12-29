@@ -162,7 +162,7 @@ var requiredCombatRules = []string{
 
 var (
 	validSlots   = set("head", "chest", "hands", "legs", "feet", "primary", "secondary", "offhand", "neck", "ring", "utility", "back", "loot")
-	validClasses = set("any", "warrior", "mage", "rogue", "ranger", "cleric")
+	validClasses = set("any", "warrior", "mage", "rogue", "ranger", "cleric", "necromancer", "paladin", "shadow_knight")
 	armorSlots   = set("head", "chest", "hands", "legs", "feet")
 )
 
@@ -386,6 +386,7 @@ func (d *Data) Validate() []string {
 	for _, r := range d.Enemies.Rows {
 		monsters[strings.TrimPrefix(r["id"], "en_")] = true
 	}
+	monsters["servant"] = true // the dead a Necromancer raises (ServantService)
 	for _, r := range d.Attacks.Rows {
 		if r["family"] != "any" && !families[r["family"]] && !monsters[r["family"]] {
 			bad("attacks: %s references unknown family %q", r["id"], r["family"])

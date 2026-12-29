@@ -15,7 +15,8 @@ var requiredClassRules = []string{"hit_interrupt_cast_ms", "unlit_focus_per_s", 
 	"ult_charge_per_s", "ult_charge_per_damage_dealt", "ult_charge_per_damage_taken",
 	"strike_recovery_ms", "throw_guard_mult", "weight_elite", "slam_damage", "slam_stagger_s", "bowl_stagger_s",
 	"control_immunity_s", "contact_every_ms", "judgement_delay_s", "wall_burn_every_s", "lamp_light_m",
-	"kindle_burst_reach_m"}
+	"kindle_burst_reach_m", "max_servants", "servant_health", "servant_damage", "servant_speed_m", "servant_sight_m",
+	"servant_leash_m", "servant_lost_m", "servant_rest_s", "servant_charge_mult", "body_reach_m", "guard_resource", "malice_per_damage_taken"}
 
 // validateEffects checks that every ability does something and that its effects suit its kind.
 func (d *Data) validateEffects() []string {

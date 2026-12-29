@@ -126,7 +126,7 @@ local function arc(root: BasePart, metres: number, degrees: number, color: Color
 end
 
 -- Client/Spells uses these too.
-Impact.dust, Impact.rubble, Impact.floorAt = dust, rubble, floorAt
+Impact.dust, Impact.rubble, Impact.floorAt, Impact.arc = dust, rubble, floorAt, arc
 
 local punch = 0 -- the view jumps in a little and eases back
 
@@ -176,6 +176,9 @@ local GLOW: { [string]: Color3 } = {
 	rogue = Color3.fromRGB(170, 130, 230),
 	ranger = Color3.fromRGB(170, 220, 120),
 	cleric = Color3.fromRGB(255, 222, 130),
+	necromancer = Color3.fromRGB(110, 236, 140),
+	paladin = Color3.fromRGB(255, 232, 160),
+	shadow_knight = Color3.fromRGB(190, 40, 70),
 }
 local glows: { [Model]: Highlight } = {}
 local function unglow(m: Model)

@@ -136,6 +136,55 @@ add("cle_kindred_ward", 0.6, 110, { { "liftBell", 1.7, 0.5 } })
 add("cle_light_wall", 0.7, 110, { { "block", 0.6, 0.7 } })
 add("cle_light_wall_rise", 0.7, 110, { { "liftBell", 1.4, 0.6 } })
 
+-- Necromancer (client/SpellsOaths)
+add("nec_raise", 0.8, 110, { { "door", 0.55, 0.7 }, { "parry", 0.5, 0.4 } })
+add("servant_rise", 0.8, 110, { { "door", 1.2, 0.7 }, { "hit", 0.8, 0.4 } })
+add("servant_crumble", 0.6, 110, { { "lock", 0.7, 0.5 }, { "hit", 1.3, 0.4 } })
+add("nec_grasp", 0.7, 110, { { "swingHeavy", 0.6, 0.7 } })
+add("nec_grasp_land", 0.9, 110, { { "door", 0.7, 0.9 } })
+add("nec_spear", 0.8, 110, { { "swingLight", 0.7, 0.8 } })
+add("nec_spear_hit", 0.9, 110, { { "hit", 0.7, 0.9 }, { "lock", 1.4, 0.4 } })
+add("nec_burst", 0.6, 110, { { "parry", 0.6, 0.5 } })
+add("nec_burst_land", 1.2, 110, { { "hit", 0.45, 1.1 }, { "door", 0.6, 1 } })
+add("nec_army", 1.1, 110, { { "liftBell", 0.4, 0.9 }, { "door", 0.4, 1 } })
+add("nec_giant_rise", 1.4, 140, { { "door", 0.35, 1.4 }, { "block", 0.3, 1 } })
+add("nec_upon", 0.7, 110, { { "swingLight", 0.6, 0.7 } })
+add("nec_step", 0.7, 110, { { "parry", 0.8, 0.6 } })
+add("nec_miasma", 0.6, 110, { { "swingLight", 0.6, 0.5 } })
+add("nec_miasma_rise", 0.7, 110, { { "fire", 0.5, 0.6 } })
+add("nec_siphon", 0.7, 110, { { "parry", 0.6, 0.6 } })
+add("drain", 0.4, 110, { { "parry", 0.7, 0.3 } })
+
+-- Paladin (client/SpellsOaths)
+add("pal_radiance", 0.8, 110, { { "liftBell", 1.3, 0.6 } })
+add("pal_smite", 0.9, 110, { { "swingHeavy", 0.7, 0.9 } })
+add("pal_smite_land", 1, 110, { { "liftBell", 1, 0.7 }, { "block", 0.5, 0.7 } })
+add("pal_shield", 0.8, 110, { { "swingHeavy", 1.1, 0.7 } })
+add("pal_shield_hit", 0.9, 110, { { "block", 1.1, 0.9 }, { "liftBell", 2, 0.3 } })
+add("pal_banner_land", 1, 110, { { "block", 0.5, 0.9 }, { "liftBell", 1.2, 0.5 } })
+add("pal_wings", 0.9, 110, { { "swingLight", 0.5, 0.8 }, { "liftBell", 1.6, 0.4 } })
+add("pal_wings_land", 1.4, 140, { { "block", 0.35, 1.2 }, { "liftBell", 0.8, 0.8 } })
+add("pal_lay", 0.6, 110, { { "liftBell", 1.8, 0.5 } })
+add("pal_lance", 0.9, 110, { { "swingHeavy", 0.8, 0.8 }, { "liftBell", 1.7, 0.3 } })
+add("pal_blind", 0.9, 110, { { "parry", 1.5, 0.9 } })
+add("pal_hammer", 0.8, 110, { { "swingHeavy", 0.75, 0.8 } })
+add("pal_hammer_hit", 1.1, 110, { { "block", 0.5, 1 }, { "liftBell", 1.3, 0.4 } })
+add("pal_sanctum", 0.6, 110, { { "liftBell", 0.9, 0.5 } })
+add("pal_sanctum_rise", 1.1, 110, { { "liftBell", 0.7, 1 } })
+
+-- Shadow Knight (client/SpellsOaths)
+add("shk_dusk", 0.8, 110, { { "door", 0.45, 0.8 } })
+add("shk_reap", 1, 110, { { "swingHeavy", 0.6, 1 } })
+add("shk_step", 0.7, 110, { { "swingLight", 0.5, 0.7 } })
+add("shk_spikes", 0.7, 110, { { "door", 0.8, 0.5 } })
+add("shk_spikes_land", 1.1, 110, { { "hit", 0.5, 0.9 }, { "block", 0.6, 0.8 } })
+add("shk_eclipse", 1.4, 140, { { "liftBell", 0.35, 1.2 }, { "door", 0.35, 1.2 } })
+add("shk_price", 0.9, 110, { { "hit", 0.55, 1 } })
+add("shk_lance", 0.8, 110, { { "swingLight", 0.6, 0.8 } })
+add("shk_chains", 0.9, 110, { { "liftChains", 1.3, 0.9 } })
+add("shk_terror", 1, 110, { { "door", 0.4, 1 }, { "swingHeavy", 0.4, 0.7 } })
+add("shk_blade", 1, 110, { { "parry", 0.5, 0.9 }, { "swingHeavy", 0.5, 0.7 } })
+
 -- An ability's missile landing, when it has no sound of its own
 add("missile_hit", 0.8, 110, { { "block", 1.2, 0.8 } })
 
@@ -174,6 +223,8 @@ end
 local monsters: { [string]: Monster } = {
 	en_hollowed = m("skeleton", "bone"),
 	en_bonewright = m("skeleton", "bone"),
+	en_servant = m("skeleton", "bone"),
+	en_colossus = m("skeleton", "bone"),
 	en_bulwark = m("skeleton", "bone"),
 	en_lampwraith = m("ghost", "ghost"),
 	en_choir_sister = m("ghost", "ghost"),

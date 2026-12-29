@@ -30,6 +30,9 @@ local COLORS: { [string]: Color3 } = {
 	rogue = Color3.fromRGB(170, 140, 220),
 	ranger = Color3.fromRGB(150, 210, 120),
 	cleric = Color3.fromRGB(255, 222, 130),
+	necromancer = Color3.fromRGB(110, 236, 140),
+	paladin = Color3.fromRGB(255, 232, 160),
+	shadow_knight = Color3.fromRGB(190, 40, 70),
 }
 
 local function castBar(gui: Instance): (Frame, Frame, TextLabel)

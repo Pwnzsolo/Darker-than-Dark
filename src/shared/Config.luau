@@ -40,6 +40,28 @@ return table.freeze({
 			{ slot = "utility1", template = "use_torch" },
 			{ template = "use_bandage", quantity = 2 },
 		},
+		necromancer = {
+			{ slot = "chest", template = "arm_robe" },
+			{ slot = "head", template = "arm_cloth_hood" },
+			{ slot = "primary", template = "wpn_ash_staff" },
+			{ slot = "utility1", template = "use_torch" },
+			{ template = "use_bandage", quantity = 3 },
+		},
+		paladin = {
+			{ slot = "chest", template = "arm_gambeson" },
+			{ slot = "head", template = "arm_mail_coif" },
+			{ slot = "primary", template = "wpn_arming_sword" },
+			{ slot = "offhand", template = "off_heater_shield" },
+			{ slot = "utility1", template = "use_torch" },
+			{ template = "use_bandage", quantity = 2 },
+		},
+		shadow_knight = {
+			{ slot = "chest", template = "arm_gambeson" },
+			{ slot = "head", template = "arm_mail_coif" },
+			{ slot = "primary", template = "wpn_longsword" },
+			{ slot = "utility1", template = "use_torch" },
+			{ template = "use_bandage", quantity = 2 },
+		},
 	}),
 	StartLevel = 1, -- in Studio only: the level every class starts at, to try abilities and talents
 	-- New players start in the Town Square and enter the dungeon through the raid gate.

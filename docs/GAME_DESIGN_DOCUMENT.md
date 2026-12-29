@@ -102,6 +102,27 @@ Design goal: five different *verbs*, not five damage types. The kits as built ar
 - **Weakness:** has to stand in the fight, short reach, bright and easy to find.
 - **Paths:** Mercy (healing) · Wrath (blows).
 
+### Necromancer (added 2026-12-29, D-048)
+- **Fantasy:** the dead of the dungeon fight for you.
+- **Resource:** Essence (comes back slowly, faster by landing hits).
+- **Verbs:** raise bodies, send servants, burst bones, change places with the dead.
+- **Signature:** *Raise Dead*: a body gets up and fights for them.
+- **Weakness:** frail, slow to start, helpless once the servants are gone.
+
+### Paladin (added 2026-12-29, D-048)
+- **Fantasy:** the knight whose light nobody can hide from.
+- **Resource:** Conviction (built by landing hits and by blocking).
+- **Verbs:** stand in front, throw back, call down light, heal by touch.
+- **Signature:** *Radiance*: light that goes where they go, shows the hidden and burns whoever stays close.
+- **Weakness:** short reach, loud, easy to find.
+
+### Shadow Knight (added 2026-12-29, D-048)
+- **Fantasy:** the knight who pays in blood and takes it back.
+- **Resource:** Malice (built by landing hits and by losing health; never returns by itself).
+- **Verbs:** drain, drag closer, step through shadow, frighten away.
+- **Signature:** *Shroud of Dusk*: darkness that goes where they go and that nobody sees into.
+- **Weakness:** nothing to live off when enemies keep away.
+
 ### Synergies (examples)
 - Ranger's flare lights a room → Mage's Kindle detonates it; Rogue snuffs it after to escape.
 - Rogue opens a Sealed Gate cache → Warrior holds the corridor while the team loots.

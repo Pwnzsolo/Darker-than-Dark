@@ -615,7 +615,7 @@ return function(T)
 		T.ok(crashes > 50 and trades > 500, crashes .. " crashes, " .. trades .. " trades")
 	end)
 
-	T.test("profile: the largest possible stash and overflow stay under 110 KB as JSON", function()
+	T.test("profile: the largest possible stash and overflow stay under 120 KB as JSON", function()
 		-- 1x1 Legendary jewellery with four long affix names and full-length ids in every cell, plus a
 		-- full pack and every equipment slot waiting in the overflow
 		local names = {}
@@ -691,7 +691,7 @@ return function(T)
 		valid(p)
 		T.eq(#p.overflow, 51)
 		local bytes = #serde.encode("json", p)
-		T.ok(bytes < 110 * 1024, bytes .. " bytes")
+		T.ok(bytes < 120 * 1024, bytes .. " bytes")
 		print(string.format("      largest profile: %.1f KB", bytes / 1024))
 	end)
 end

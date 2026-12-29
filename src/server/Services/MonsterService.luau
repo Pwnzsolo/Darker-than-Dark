@@ -430,11 +430,11 @@ end
 
 local ARMS_LENGTH = 5 -- studs at which even someone hidden is noticed
 
--- Living player characters (metres), for the brain's "sight_close" check.
+-- Living player characters and their servants (metres), for the brain's "sight_close" check.
 local function nearbyPlayers(): { Hollowed.Target }
 	local out = {}
 	for _, c in Combatants.all() do
-		if c.player and not c.fighter.dead then
+		if (c.player or c.master) and not c.fighter.dead then
 			local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				local look = root.CFrame.LookVector

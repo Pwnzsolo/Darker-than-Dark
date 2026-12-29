@@ -129,3 +129,81 @@ cle_answered,cleric,,Answered,parry_shove,3,A perfect block throws the attacker 
 cle_mercy,cleric,,Mercy,kill_heal,15,A kill heals you and teammates within 8 m for 15.
 cle_undaunted,cleric,,Undaunted,low_shove,4,The first blow that leaves you under a quarter of your health throws back everyone near. Once a minute.
 cle_steadfast,cleric,,Steadfast,dodge_resource,15,Roll through a blow and you gain 15 Devotion.
+nec_raise_three,necromancer,nec_raise,Crowded Grave,max_servants,1,You can have three servants at once.
+nec_raise_strong,necromancer,nec_raise,Heavy Bones,,0,"Servants are half again as strong, with a longer wait."
+nec_grasp_drag,necromancer,nec_grasp,Drag Under,,0,The hands drag everyone to the middle and stagger them. They no longer hold.
+nec_grasp_field,necromancer,nec_grasp,Field of Hands,,0,"They cover a much wider patch, but hold for less."
+nec_spear_nail,necromancer,nec_spear,Nailed,,0,A wall behind the target nails them to it for 1.2 s. Longer wait.
+nec_spear_splinters,necromancer,nec_spear,Splinters,,0,Whoever the splinters cut bleeds for 4 s.
+nec_burst_rot,necromancer,nec_burst,Rot,,0,Poison hangs over the spot for 4 s.
+nec_burst_second,necromancer,nec_burst,Rattling Bones,,0,A second later the bones burst again and throw everyone still near.
+nec_upon_tear,necromancer,nec_upon,Tear Apart,,0,Whoever they land on bleeds for 4 s.
+nec_upon_far,necromancer,nec_upon,Long Leap,,0,"They leap half again as far, with a longer wait."
+nec_step_shock,necromancer,nec_step,Cold Farewell,,0,Enemies within 3 m of the spot you leave stagger.
+nec_step_unseen,necromancer,nec_step,One of the Dead,,0,You are unseen for 1.5 s after the change. Longer wait.
+nec_miasma_thick,necromancer,nec_miasma,Thick Mist,,0,Nobody sees through the mist. It clears sooner.
+nec_miasma_wide,necromancer,nec_miasma,Creeping Mist,,0,It covers a much wider patch and poisons less.
+nec_siphon_deep,necromancer,nec_siphon,Deep Draught,,0,"It heals you for half as much again, with a longer wait."
+nec_siphon_numb,necromancer,nec_siphon,Hollowed Out,,0,Whoever you rip at is slowed for 2.5 s. They are no longer dragged.
+nec_army_dread,necromancer,nec_army,Graves Burst Open,,0,Enemies within 5 m are thrown back as they rise.
+nec_army_long,necromancer,nec_army,Long Night,,0,"They fight for 32 s, but only three rise."
+nec_giant_quake,necromancer,nec_giant,Earthbreaker,,0,Enemies within 4 m of where it rises are knocked flat.
+nec_giant_old,necromancer,nec_giant,Old Bones,,0,"It fights for 40 s, but is weaker."
+nec_deep_well,necromancer,,Deep Well,max_resonance,25,You hold 25 more Essence.
+nec_hunger,necromancer,,Hunger,resource_on_hit,5,Hits with your staff give more Essence.
+nec_grave_chill,necromancer,,Grave Chill,spark_slow,25,Your staff's sparks slow for 1.5 s.
+nec_last_gasp,necromancer,,Last Gasp,servant_burst,2.5,A servant that falls bursts and throws back enemies near it.
+nec_harvest,necromancer,,Harvest,kill_cooldown,4,"A kill, yours or a servant's, takes 4 s off all your waits."
+nec_refusal,necromancer,,Refusal,low_shove,4,The first blow that leaves you under a quarter of your health throws back everyone near. Once a minute.
+pal_radiance_far,paladin,pal_radiance,High Sun,,0,"The light reaches much further, for less time."
+pal_radiance_push,paladin,pal_radiance,Halo,,0,Enemies who come close are thrown back once a second. It no longer burns.
+pal_smite_pillar,paladin,pal_smite,Pillar of Light,,0,The light knocks people flat and doesn't throw them.
+pal_smite_mark,paladin,pal_smite,Marked,,0,Whoever you strike burns for 4 s and can't hide.
+pal_shield_many,paladin,pal_shield,Ricochet,,0,"It flies on to 4 more, but hits each one softer."
+pal_shield_heavy,paladin,pal_shield,Heavy Aegis,,0,It throws them much further. Longer wait.
+pal_banner_mend,paladin,pal_banner,Banner of Mercy,,0,It heals your team and no longer makes them faster.
+pal_banner_mire,paladin,pal_banner,Hold This Ground,,0,Enemies near the banner are slowed.
+pal_lay_shield,paladin,pal_lay,Safe in My Hands,,0,The teammate is also shielded from 30 damage for 5 s.
+pal_lay_shared,paladin,pal_lay,Shared Grace,heal_echo_pct,50,Healing a teammate heals you for half as much.
+pal_lance_far,paladin,pal_lance,Long Charge,,0,"Run half again as far, with a longer wait."
+pal_lance_burn,paladin,pal_lance,Burning Lance,,0,Everyone you run through burns for 4 s. They are thrown less far.
+pal_blind_round,paladin,pal_blind,Sunburst,,0,"It flashes in every direction, but not as far."
+pal_blind_force,paladin,pal_blind,Force of Light,,0,The flash also throws them back 3 m.
+pal_hammer_burst,paladin,pal_hammer,Breaking Hammer,,0,It bursts: those near the one it hits stagger. Longer wait.
+pal_hammer_heavy,paladin,pal_hammer,Carried Off,,0,It carries its target 4 m back and no longer knocks them flat.
+pal_wings_ground,paladin,pal_wings,Hallowed Landing,,0,The ground where you land burns enemies for 5 s.
+pal_wings_second,paladin,pal_wings,Second Dawn,,0,A second later the spot you left bursts with light and throws back enemies near it.
+pal_sanctum_mend,paladin,pal_sanctum,House of Mercy,,0,Your team heals inside the dome. It stands for less time.
+pal_sanctum_wide,paladin,pal_sanctum,Cathedral,,0,"The dome is much wider, and stands for less time."
+pal_answered,paladin,,Answered,parry_shove,3,A perfect block throws the attacker 3 m back.
+pal_weight,paladin,,Weight of Duty,heavy_shove,1.5,Your heavy attacks drive enemies 1.5 m back.
+pal_unbowed,paladin,,Unbowed,guard_resource,8,Every blow you block gives more Conviction.
+pal_fervour,paladin,,Fervour,resource_on_hit,4,Blows that land give more Conviction.
+pal_mercy,paladin,,Mercy,kill_heal,15,A kill heals you and teammates within 8 m for 15.
+pal_refuse,paladin,,Not Today,low_shove,4,The first blow that leaves you under a quarter of your health throws back everyone near. Once a minute.
+shk_dusk_long,shadow_knight,shk_dusk,Endless Dusk,,0,The dark lasts 11 s over a smaller circle.
+shk_dusk_choke,shadow_knight,shk_dusk,Choking Dark,,0,The dark poisons enemies and no longer slows them.
+shk_reap_round,shadow_knight,shk_reap,Full Circle,,0,Cut all the way round. Each enemy heals you for less.
+shk_reap_deep,shadow_knight,shk_reap,Deep Cut,,0,Everyone you cut bleeds for 4 s and is no longer dragged.
+shk_step_dread,shadow_knight,shk_step,Out of the Dark,,0,Enemies where you step out stagger.
+shk_step_far,shadow_knight,shk_step,Long Shadow,,0,"Step half again as far, with a longer wait."
+shk_spikes_field,shadow_knight,shk_spikes,Field of Spikes,,0,"They burst over a much wider circle, but stagger and don't fell."
+shk_spikes_mire,shadow_knight,shk_spikes,Clinging Shadow,,0,"The shadow slows enemies from the moment it gathers, for 3 s."
+shk_price_more,shadow_knight,shk_price,Open Wound,,0,You cut deeper: 25 health for 75 Malice.
+shk_price_rush,shadow_knight,shk_price,Bloodlust,,0,You run a quarter faster for 4 s. It throws less far.
+shk_lance_burst,shadow_knight,shk_lance,Bursting Shadow,,0,The lance bursts and throws back those near its target. Longer wait.
+shk_lance_drain,shadow_knight,shk_lance,Thirsting Lance,,0,It heals you for 10 and no longer slows.
+shk_chains_reel,shadow_knight,shk_chains,Hauled In,,0,The chains drag everyone to you and don't hold them.
+shk_chains_wide,shadow_knight,shk_chains,Long Chains,,0,"They reach much further, but hold for less."
+shk_terror_round,shadow_knight,shk_terror,Nowhere Safe,,0,"It drives them off in every direction, but less far."
+shk_terror_fell,shadow_knight,shk_terror,Paralysing Fear,,0,They are knocked flat and driven off less far.
+shk_eclipse_long,shadow_knight,shk_eclipse,Total Eclipse,,0,The lights stay out for 18 s.
+shk_eclipse_hold,shadow_knight,shk_eclipse,Black Sun,,0,Enemies are held for 1.2 s and not staggered.
+shk_blade_long,shadow_knight,shk_blade,Unsated,,0,"It lasts 12 s, but throws less far."
+shk_blade_swift,shadow_knight,shk_blade,Hunt Them Down,,0,You also run a quarter faster while it lasts.
+shk_feast,shadow_knight,,Feast,leech_on_hit,3,Every hit with your weapon heals you for 3.
+shk_heavy,shadow_knight,,Crushing Weight,heavy_shove,1.5,Your heavy attacks drive enemies 1.5 m back.
+shk_slaughter,shadow_knight,,Slaughter,kill_haste,25,After a kill you run a quarter faster for 4 s.
+shk_breaker,shadow_knight,,Bone Breaker,slam_floor,0.9,Enemies you throw into a wall fall flat.
+shk_depths,shadow_knight,,Black Depths,max_resonance,25,You hold 25 more Malice.
+shk_spite,shadow_knight,,Spite,low_shove,4,The first blow that leaves you under a quarter of your health throws back everyone near. Once a minute.

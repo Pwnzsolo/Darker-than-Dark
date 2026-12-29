@@ -16,4 +16,8 @@ return table.freeze({
 	table.freeze({ id = "war_hook", speed_mps = 34, gravity_mps2 = 0, max_range_m = 20, damage_mult = 1.0, stagger_ms = 0, notes = "Hook Chain" }),
 	table.freeze({ id = "rog_swap", speed_mps = 40, gravity_mps2 = 0, max_range_m = 18, damage_mult = 1.0, stagger_ms = 0, notes = "Trade Places" }),
 	table.freeze({ id = "rng_fan", speed_mps = 42, gravity_mps2 = 4, max_range_m = 18, damage_mult = 1.0, stagger_ms = 0, notes = "Split Shot" }),
+	table.freeze({ id = "nec_spear", speed_mps = 36, gravity_mps2 = 2, max_range_m = 30, damage_mult = 1.00, stagger_ms = 0, notes = "Bone Spear" }),
+	table.freeze({ id = "nec_siphon", speed_mps = 30, gravity_mps2 = 0, max_range_m = 18, damage_mult = 1.00, stagger_ms = 0, notes = "Soul Siphon" }),
+	table.freeze({ id = "pal_hammer", speed_mps = 26, gravity_mps2 = 3, max_range_m = 20, damage_mult = 1.00, stagger_ms = 0, notes = "Hurled Hammer" }),
+	table.freeze({ id = "shk_lance", speed_mps = 34, gravity_mps2 = 0, max_range_m = 28, damage_mult = 1.00, stagger_ms = 0, notes = "Shadow Lance" }),
 })

@@ -27,6 +27,7 @@ export type Combatant = {
 	weaponDamage: number,
 	reachStuds: number,
 	player: Player?,
+	master: Combatant?, -- a servant raised from the dead: whose (ServantService)
 	-- input edge tracking (players) or AI intents
 	attackHeldSince: number?,
 	wantBlock: boolean, -- block button state last step; a new block needs a fresh press
@@ -352,10 +353,14 @@ function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitRe
 			Abilities.gainCharge(target.caster, Db.abilities, 0, result.damage)
 		end
 	end
-	if c.caster and not friendly then
-		Abilities.gainCharge(c.caster, Db.abilities, result.damage, 0)
+	local who, share = c, 1 -- a servant's blows count for its Necromancer, but not in full
+	if c.master then
+		who, share = c.master, Db.abilities.p.servant_charge_mult
+	end
+	if who.caster and not friendly then
+		Abilities.gainCharge(who.caster, Db.abilities, result.damage * share, 0)
 		if result.kind == "killed" then
-			killed(c, target, now)
+			killed(who, target, now)
 		end
 	end
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -532,9 +537,12 @@ local function swing(c: Combatant, now: number)
 	local half = Vector3.new(4.5, 6, c.reachStuds) / 2
 	local best: { [Combatant]: string } = {}
 	for _, target in byModel do
-		local sameMonsters = c.player == nil and target.player == nil
+		-- monsters don't hurt each other, and nobody's blade catches on their own side's servants
+		local spared = (c.player == nil or target.master ~= nil)
+			and c.fighter.team ~= nil
+			and c.fighter.team == target.fighter.team
 		local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if target ~= c and not target.fighter.dead and not sameMonsters and tRoot then
+		if target ~= c and not target.fighter.dead and not spared and tRoot then
 			-- where the attacker saw this target: shift its body by (then * now^-1)
 			local shift = CFrame.identity
 			if rewind > 0 and target.history then
@@ -682,7 +690,7 @@ function Combatants.post()
 		end
 		k.c.model:SetAttribute("Health", 0)
 		if k.c.onDeath then
-			k.c.onDeath(k.c, k.by)
+			k.c.onDeath(k.c, k.by and (k.by.master or k.by))
 		end
 	end
 end

@@ -5,7 +5,7 @@
 -- What each ability does is data: Data/Classes/effects.csv, and talent_effects.csv for what talents change about it.
 -- Times are in milliseconds on the server clock, as in Core/Combat; CSV durations are in seconds.
 --
--- A Warrior or Ranger pays with the Fighter's stamina. Resonance, Focus and Devotion are a pool of their own
+-- A Warrior or Ranger pays with the Fighter's stamina. Every other class's resource is a pool of its own
 -- (`power`), because everybody needs stamina to swing, block, sprint and roll. Ammo stays in the inventory: the
 -- caller says how much there is and spends it when the release event arrives. An ultimate costs charge instead,
 -- which only this module holds.
@@ -426,9 +426,15 @@ function Abilities.charge(c: Caster): number
 end
 
 -- Add charge for a fight: damage dealt to enemies and health lost to them. Leave out friendly fire and
--- anything a player does to themselves. Time adds its share in Abilities.update.
+-- anything a player does to themselves. Time adds its share in Abilities.update. Health lost feeds Malice too.
 function Abilities.gainCharge(c: Caster, rules: Rules, dealt: number, taken: number)
-	if c.ultimate and not c.fighter.dead then
+	if c.fighter.dead then
+		return
+	end
+	if c.resource == "malice" then
+		gain(c, taken * rules.p.malice_per_damage_taken) -- a Shadow Knight's anger feeds on what is done to them
+	end
+	if c.ultimate then
 		local more = dealt * rules.p.ult_charge_per_damage_dealt + taken * rules.p.ult_charge_per_damage_taken
 		c.charge = math.min(FULL, c.charge + more)
 	end
@@ -694,6 +700,10 @@ local function release(c: Caster, rules: Rules, cast: Cast, now: number, out: { 
 	for _, e in ev.effects do
 		if e.when == "cast" and e.target == "self" and (e.kind == "buff" or e.kind == "heal") then
 			grant(c, e, now)
+		elseif e.stat == "blood_price" then
+			c.fighter.health = math.max(math.min(c.fighter.health, 1), c.fighter.health - e.value)
+		elseif e.when == "cast" and e.target == "self" and e.kind == "resource" and e.stat == c.resource then
+			gain(c, e.value)
 		end
 		hurts = hurts or (e.kind == "damage" and a.kind ~= "trap")
 	end

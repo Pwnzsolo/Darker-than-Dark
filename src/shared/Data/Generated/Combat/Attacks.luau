@@ -48,4 +48,6 @@ return table.freeze({
 	table.freeze({ id = "crossbow_light", family = "crossbow", kind = "light", windup_ms = 250, active_ms = 100, recovery_ms = 900, chain_window_ms = 0, stamina = 8, damage_mult = 1.00, stagger_ms = 0 }),
 	table.freeze({ id = "staff_light", family = "staff", kind = "light", windup_ms = 260, active_ms = 100, recovery_ms = 340, chain_window_ms = 0, stamina = 6, damage_mult = 1.00, stagger_ms = 0 }),
 	table.freeze({ id = "focus_light", family = "focus", kind = "light", windup_ms = 200, active_ms = 100, recovery_ms = 280, chain_window_ms = 0, stamina = 5, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "servant_claw", family = "servant", kind = "heavy", windup_ms = 420, active_ms = 180, recovery_ms = 520, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
+	table.freeze({ id = "colossus_fists", family = "servant", kind = "heavy", windup_ms = 750, active_ms = 220, recovery_ms = 800, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 600 }),
 })

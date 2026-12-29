@@ -14,6 +14,7 @@ local Audio = require(Shared.Audio)
 local Cues = require(Shared.Cues)
 local Impact = require(script.Parent:WaitForChild("Impact"))
 local SpellsMore = require(script.Parent:WaitForChild("SpellsMore"))
+local SpellsOaths = require(script.Parent:WaitForChild("SpellsOaths"))
 local Style = require(script.Parent:WaitForChild("Style"))
 
 local Spells = {}
@@ -169,7 +170,14 @@ end
 
 -- Places -------------------------------------------------------------------------------------------
 
-type Look = (parent: Folder, at: Vector3, studs: number, seconds: number, facing: Vector3) -> (() -> ())?
+type Look = (
+	parent: Folder,
+	at: Vector3,
+	studs: number,
+	seconds: number,
+	facing: Vector3,
+	m: Model?
+) -> ((Vector3) -> ())?
 local PLACE: { [string]: Look } = {
 	mag_kindle = function(parent, at)
 		local p = part(parent, Vector3.one * 1.3, CFrame.new(at + Vector3.new(0, 5, 0)), FIRE, 0.1)
@@ -354,7 +362,8 @@ local PLACE: { [string]: Look } = {
 	end,
 }
 
-type Shown = { folder: Folder, step: (() -> ())?, until_: number }
+-- `at` moves along with `owner` for a place that follows its caster.
+type Shown = { folder: Folder, step: ((Vector3) -> ())?, until_: number, at: Vector3, owner: Model? }
 local shown: { [number]: Shown } = {}
 
 local function clearPlace(id: number)
@@ -382,19 +391,45 @@ local function showPlace(
 	metres: number,
 	seconds: number,
 	key: number,
-	facing: Vector3
+	facing: Vector3,
+	m: Model?
 )
 	local f = Instance.new("Folder")
 	f.Name = id
 	f.Parent = folder
-	local look: Look? = PLACE[id] or SpellsMore.PLACE[id]
+	local look: Look? = PLACE[id] or SpellsMore.PLACE[id] or SpellsOaths.PLACE[id]
 	local step = nil
 	if look then
-		step = look(f, at, metres * S, seconds, facing)
+		step = look(f, at, metres * S, seconds, facing, m)
 	else
 		rim(f, at, metres * S, WHITE)
 	end
-	shown[key] = { folder = f, step = step, until_ = os.clock() + seconds + 1 }
+	shown[key] = {
+		folder = f,
+		step = step,
+		until_ = os.clock() + seconds + 1,
+		at = at,
+		owner = if SpellsOaths.FOLLOWS[id] then m else nil,
+	}
+end
+
+-- Move a place to the floor its caster stands on.
+local function follow(s: Shown, owner: Model)
+	local root = owner:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local floor = Impact.floorAt(root.Position, { owner, folder })
+	local at = if floor then floor.Position else root.Position - Vector3.new(0, 2.8, 0)
+	local way = at - s.at
+	if way.Magnitude > 0.01 then
+		s.at = at
+		for _, d in s.folder:GetChildren() do
+			if d:IsA("BasePart") then
+				d.CFrame += way
+			end
+		end
+	end
 end
 
 -- Traps --------------------------------------------------------------------------------------------
@@ -429,7 +464,7 @@ local function showTrap(m: Model?, at: Vector3, key: number)
 		tooth.Name = "Tooth"
 		tooth.Material = Enum.Material.Metal
 	end
-	shown[key] = { folder = f, step = nil, until_ = math.huge }
+	shown[key] = { folder = f, step = nil, until_ = math.huge, at = at, owner = nil }
 end
 
 local function springTrap(key: number)
@@ -694,12 +729,12 @@ local RELEASE: { [string]: (Model, BasePart, Vector3) -> () } = {
 
 -- An ability event (AbilityFx). True if this shows it, so nobody else needs to.
 function Spells.event(m: Model?, id: string, kind: string, ...: any): boolean
-	if SpellsMore.event(m, id, kind, ...) then
+	if SpellsOaths.event(m, id, kind, ...) or SpellsMore.event(m, id, kind, ...) then
 		return true
 	end
 	local a, b, c, d, e = ...
 	if kind == "zone" then
-		showPlace(id, a, b, c, d, e)
+		showPlace(id, a, b, c, d, e, m)
 		return true
 	elseif kind == "zone_end" or kind == "trap_end" then
 		clearPlace(a)
@@ -878,7 +913,7 @@ function Spells.start()
 	folder = Instance.new("Folder")
 	folder.Name = "SpellFx"
 	folder.Parent = workspace
-	SpellsMore.start({
+	local blocks = {
 		folder = folder,
 		part = part,
 		fade = fade,
@@ -891,7 +926,9 @@ function Spells.start()
 		disc = disc,
 		rim = rim,
 		smoke = PLACE.rog_smoke_vial,
-	})
+	}
+	SpellsMore.start(blocks)
+	SpellsOaths.start(blocks)
 	Net.get("Tracks").OnClientEvent:Connect(showTracks)
 
 	local gui = Instance.new("ScreenGui")
@@ -918,8 +955,13 @@ function Spells.start()
 		for key, s in shown do
 			if now >= s.until_ then
 				clearPlace(key) -- its end never arrived
-			elseif s.step then
-				s.step()
+			else
+				if s.owner then
+					follow(s, s.owner)
+				end
+				if s.step then
+					s.step(s.at)
+				end
 			end
 		end
 		for _, p in Players:GetPlayers() do

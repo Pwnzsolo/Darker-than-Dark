@@ -193,3 +193,15 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Quick loot clicks count.** The server took one thing per 0.1 s and dropped the rest without a word, which lost clicks when it was busy. The same went for the bag, the stalls and the party board. All four still allow 10 to 12 a second, but those may come at once (`Core/RateLimit`).
 - **Builds are numbered** (`docs/BUILDS.md`).
 **Status:** Tested with two players on one PC (T-060). The Lead's proposal, waiting for Michael to play it
+
+## D-048 · Necromancer, Paladin and Shadow Knight (2026-12-29)
+**Asked by Michael:** three more classes with their talents and abilities: Necromancer, Paladin and Shadow Knight.
+**Decision:** eight classes. Each new one has what the others have: 8 abilities, 2 ultimates, 26 talents, starting gear and a resource of its own.
+- **Necromancer:** the dead fight for them. Bodies in the dungeon become servants; the rest of the kit throws, holds and moves them. First class with creatures of its own.
+- **Paladin and Shadow Knight are opposites:** one carries light that shows the hidden, the other darkness that hides. One gains its resource by blocking, the other by being hurt.
+- **Every ability moves, holds, throws, hides or raises something** (D-043). None is only a damage or armour number.
+- **Servants are limited:** two at a time, 25 to 45 s, no doors, half the ultimate charge. They walk through their own Necromancer, so nobody is stuck in a corridor behind their dead.
+- **Their own kind only:** servants never hurt teammates, and teammates' weapons pass through them.
+- **The five earlier classes are unchanged.**
+**How:** SPEC_CLASSES §7, `Core/Servant`, `Services/ServantService`, `Services/AbilityService`, `client/SpellsOaths`.
+**Status:** Michael chose the classes; everything they do is the Lead's proposal and open to change. Not played yet: T-061

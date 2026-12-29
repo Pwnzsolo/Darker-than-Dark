@@ -30,3 +30,19 @@ fan_deg,9,deg,Angle between the arrows of Split Shot
 talent_haste_s,3,s,How long rolling through a blow makes you faster; a kill gives a second more
 low_shove_every_s,60,s,Last Stand and its kin happen at most this often
 mercy_radius_m,8,m,How near teammates have to be for Mercy
+max_servants,2,servants,Servants a Necromancer can have at a time from Raise Dead (the talent Crowded Grave adds one); the ultimates come on top
+servant_health,70,health,Health of a servant of full strength
+servant_damage,11,health,Damage of its blow; half of any extra strength counts here
+servant_speed_m,4.6,m/s,How fast it runs; a Necromancer walks 2.95
+servant_sight_m,11,m,Enemies this near a servant and in view are attacked
+servant_leash_m,15,m,It gives up a chase this far from its Necromancer
+servant_lost_m,22,m,Further away than this it comes out of the floor beside its Necromancer
+servant_rest_s,0.9,s,How long a servant waits after one blow before the next
+servant_charge_mult,0.5,mult,Share of the ultimate charge a servant's blows give
+body_reach_m,3,m,How near a body the aim has to be
+guard_resource,10,conviction,What a Paladin gains for each blow they block; a perfect block counts too
+malice_per_damage_taken,0.6,malice,What a Shadow Knight gains for each point of health lost to an enemy
+pal_smite_arc_deg,90,deg,How wide Smite reaches
+pal_blind_arc_deg,100,deg,How wide Blinding Light reaches
+shk_reap_arc_deg,160,deg,How wide Reaping Cut sweeps
+shk_terror_arc_deg,90,deg,How wide Terror reaches

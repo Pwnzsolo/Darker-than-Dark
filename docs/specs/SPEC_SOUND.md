@@ -135,6 +135,49 @@ Four cues each: `voice_<name>_idle` (2 takes, 2 s), `_attack` (2, 0.8 s: the war
 | `cle_kindred_ward` | 1 | 1.0 | two soft bells ringing together, protective |
 | `cle_light_wall` | 1 | 0.7 | mace struck on stone, calling something up |
 | `cle_light_wall_rise` | 1 | 1.5 | wall of light rising, warm steady glow |
+| `nec_raise` | 1 | 1.2 | whispered call to the dead, low hollow magic, no words |
+| `servant_rise` | 1 | 1.2 | skeleton clawing up through earth and stone, bones clicking together |
+| `servant_crumble` | 1 | 1.0 | skeleton falling apart, bones scattering on stone |
+| `nec_grasp` | 1 | 0.8 | staff struck on the floor, dull hollow thump |
+| `nec_grasp_land` | 1 | 1.4 | many bony hands bursting out of the ground |
+| `nec_spear` | 1 | 0.7 | long spear of bone launched, dry and sharp |
+| `nec_spear_hit` | 1 | 0.9 | bone spear hitting and splintering |
+| `nec_burst` | 1 | 0.6 | short rising hum before a blast |
+| `nec_burst_land` | 1 | 1.4 | pile of bones exploding, wet crack and rattling shards |
+| `nec_army` | 1 | 3.0 | graves opening all around, deep rumble and hollow wind |
+| `nec_giant_rise` | 1 | 2.5 | enormous skeleton rising out of the floor, stone cracking |
+| `nec_upon` | 1 | 0.7 | sharp command and a rush of bones leaping |
+| `nec_step` | 1 | 0.7 | cold air snapping, two bodies changing places |
+| `nec_miasma` | 1 | 0.6 | breath of foul air pushed out |
+| `nec_miasma_rise` | 1 | 2.0 | thick poisonous mist hissing out of the ground |
+| `nec_siphon` | 1 | 0.9 | soul torn loose, thin ghostly rush |
+| `drain` | 1 | 0.7 | life being drawn out, soft inward whoosh |
+| `pal_radiance` | 1 | 1.6 | warm light bursting from armour, bright choir-like chime without voices |
+| `pal_smite` | 1 | 0.8 | heavy blessed blow, steel with a ring of light |
+| `pal_smite_land` | 1 | 1.2 | pillar of light striking the floor |
+| `pal_shield` | 1 | 0.8 | heavy shield thrown spinning through the air |
+| `pal_shield_hit` | 1 | 0.7 | metal shield striking and bouncing off, bright ring |
+| `pal_banner_land` | 1 | 1.4 | banner pole rammed into stone, cloth snapping, warm chime |
+| `pal_wings` | 1 | 1.4 | great wings of light unfolding, powerful upward rush |
+| `pal_wings_land` | 1 | 1.8 | armoured knight crashing down in light, boom and bell |
+| `pal_lay` | 1 | 1.5 | gentle healing light, soft high bells |
+| `pal_lance` | 1 | 1.0 | charge behind a lance of light, rushing hum |
+| `pal_blind` | 1 | 1.0 | blinding flash of light, sharp bright burst |
+| `pal_hammer` | 1 | 0.7 | war hammer hurled, heavy whoosh |
+| `pal_hammer_hit` | 1 | 1.0 | hammer of light knocking someone down, deep clang |
+| `pal_sanctum` | 1 | 0.8 | holy power gathering, rising hum |
+| `pal_sanctum_rise` | 1 | 2.5 | great dome of light closing, cathedral bell shimmer |
+| `shk_dusk` | 1 | 1.6 | darkness pouring out and swallowing the light, low reversed swell |
+| `shk_reap` | 1 | 0.9 | huge blade sweeping wide, hungry low howl |
+| `shk_step` | 1 | 0.7 | melting into shadow, muffled rush |
+| `shk_spikes` | 1 | 1.0 | shadow gathering under the floor, low growl of stone |
+| `shk_spikes_land` | 1 | 1.0 | black spikes bursting out of the ground, sharp stabs |
+| `shk_eclipse` | 1 | 3.0 | sun going out, all sound sucked in, then a huge dark boom |
+| `shk_price` | 1 | 0.9 | blade drawn across a palm, blood bursting outwards |
+| `shk_lance` | 1 | 0.8 | dark lance thrown, tearing whisper |
+| `shk_chains` | 1 | 1.2 | black iron chains whipping out of the floor and snapping tight |
+| `shk_terror` | 1 | 1.4 | monstrous shadow rearing up, dreadful low roar, no words |
+| `shk_blade` | 1 | 1.8 | sword drinking in darkness, ringing low steel |
 | `ability` | 1 | 0.6 | short magical activation, neutral |
 | `ability_loud` | 1 | 0.8 | forceful activation, low thump |
 | `ability_ultimate` | 1 | 1.5 | great power released |

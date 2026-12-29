@@ -461,7 +461,7 @@ return function(T)
 		T.eq(stuck.inRaid, true)
 		T.ok(string.find(stuck.tooltip, "Still in a raid"))
 		T.eq(v.equipped.primary.uid, sword.uid)
-		T.eq(#v.classes, 5)
+		T.eq(#v.classes, 8)
 		T.eq(v.classes[1].selected, true)
 		T.eq(v.classes[1].progress, 175 / v.classes[1].xpToNext)
 		for _, c in v.classes do
@@ -511,7 +511,7 @@ return function(T)
 		table.sort(picks)
 		local function some(class: string, rows: any, most: number): { string }
 			local out = {}
-			for _ = 1, rng:int(0, most) do
+			for _ = 1, rng:int(0, most * 2) do -- most of what it picks belongs to another class
 				local id = any(picks)
 				-- Mostly plausible picks, or nothing would ever be accepted.
 				if rng:int(1, 20) == 1 or (rows[id] and rows[id].class == class) then
@@ -679,7 +679,9 @@ return function(T)
 			{ "move", "equip", "unequip", "class", "pick", "learn", "talents", "profile", "belt", "key" }
 		do
 			assert((done[name] or 0) > 100, `{name} hardly ever worked: {done[name]}`)
-			assert(name == "profile" or (refused[name] or 0) > 200, name .. " was hardly ever refused")
+			-- a class is refused only when it is an unknown one, or theirs already
+			local least = if name == "class" then 100 else 200
+			assert(name == "profile" or (refused[name] or 0) > least, name .. " was hardly ever refused")
 		end
 		print(string.format("      fuzz: ready to queue in %d of %d looks", ready, 2000))
 		assert(ready > 200, "hardly ever ready to queue")
