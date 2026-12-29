@@ -61,7 +61,7 @@ function EmoteUi.start()
 		local l = Instance.new("TextLabel")
 		l.BackgroundTransparency = 1
 		l.Font, l.TextSize, l.TextColor3, l.Text = Style.FONT, size, Style.INK, text
-		l.Position, l.Size = UDim2.new(0, 2, 0, y), UDim2.new(1, -4, 0, tall)
+		l.Position, l.Size = UDim2.fromOffset(2, y), UDim2.new(1, -4, 0, tall)
 		l.TextWrapped = true
 		l.Parent = parent
 		return l
