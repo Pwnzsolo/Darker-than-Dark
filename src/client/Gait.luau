@@ -310,7 +310,8 @@ local function reach(leg: Leg, pivot: Vector3, hips: CFrame, to: Vector3): (numb
 	local v = hips:PointToObjectSpace(to) - (leg.hip - pivot)
 	-- a foot pulled up as high as the hip is as good as beside it: the leg must not swing out sideways for that
 	local out = math.atan2(v.X, max(-v.Y, (leg.thigh + leg.shin) * 0.5))
-	local down = v.Y * math.cos(out) - v.X * sin(out)
+	-- and never much higher than the knee: short legs would fold up past the belly
+	local down = min(v.Y * math.cos(out) - v.X * sin(out), -(leg.thigh + leg.shin) * 0.42)
 	local side = out - leg.side
 	local far = math.sqrt(down * down + v.Z * v.Z)
 	local a, b = leg.thigh, leg.shin

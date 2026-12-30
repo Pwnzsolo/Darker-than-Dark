@@ -128,6 +128,11 @@ return function(T: any)
 									local across = pose[side .. "Hip"].RightVector
 									local swung = math.abs(math.deg(math.atan2(across.Y, across.X)))
 									T.ok(swung < 50, `the {side} leg swings out sideways: {swung}`)
+									local thigh = pose[side .. "Hip"].LookVector
+									T.ok(
+										math.deg(math.atan2(thigh.Y, -thigh.Z)) < 95 and thigh.Z < 0.1,
+										`the {side} thigh folds up past the belly`
+									)
 									local p = (s.phase + (k - 1) * 0.5) % 1
 									local flat = n > rate * 2 and p > 0.02 and p < duty * 0.6
 									local now = ankle(joints, pose, CFrame.new(at), side)
