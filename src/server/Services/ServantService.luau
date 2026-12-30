@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Abilities = require(Shared.Core.Abilities)
 local Combat = require(Shared.Core.Combat)
+local Dungeons = require(Shared.Core.Dungeons)
 local Effects = require(Shared.Core.Effects)
 local Servant = require(Shared.Core.Servant)
 local Db = require(Shared.Data.Db)
@@ -345,12 +346,14 @@ function ServantService.think(now: number)
 	end
 end
 
--- Before a new dungeon is built.
-function ServantService.reset()
+-- Before a dungeon is built anew: the servants on its floors go.
+function ServantService.reset(dungeon: Dungeons.Dungeon)
 	for model in table.clone(servants) do
-		servants[model] = nil
-		Combatants.remove(model)
-		model:Destroy()
+		if Dungeons.has(dungeon, Dungeons.floorAt(model:GetPivot().Position.X, Config.FloorApart)) then
+			servants[model] = nil
+			Combatants.remove(model)
+			model:Destroy()
+		end
 	end
 end
 

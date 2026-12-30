@@ -6,8 +6,10 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Audio = require(ReplicatedStorage:WaitForChild("Shared").Audio)
-local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
+local Db = require(Shared.Data.Db)
+local Net = require(Shared.Net)
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Screen = require(script.Parent:WaitForChild("Screen"))
 local Style = require(script.Parent:WaitForChild("Style"))
@@ -29,9 +31,12 @@ type State = {
 	ready: { [string]: boolean },
 	names: { [string]: string },
 	people: { number },
-	queue: { parties: number, max: number, left: number, dungeon: string }?,
+	queue: { name: string, parties: number, max: number, left: number, dungeon: string }?,
+	going: string?, -- the dungeon the ready check is for
 	open: boolean?,
 }
+
+local DOORS: { [string]: string } = { mansion = "Enter the mansion", cellar = "Beginner cellars" }
 
 local function act(action: string, arg: any?)
 	Net.get("PartyAction"):FireServer(action, arg)
@@ -235,10 +240,20 @@ function PartyUi.start()
 		act("open", not isOpen)
 	end)
 	open.Size, open.Position = UDim2.fromOffset(160, 40), UDim2.new(0, 166, 1, -54)
-	local queue = button(window, "", Style.ACCENT, function()
+	local quit = button(window, "Stop looking", Style.ACCENT, function()
 		act("queue")
 	end)
-	queue.Size, queue.Position = UDim2.fromOffset(298, 40), UDim2.new(0, 340, 1, -54)
+	quit.Size, quit.Position = UDim2.fromOffset(298, 40), UDim2.new(0, 340, 1, -54)
+	local doors = {}
+	local wide = 298 / #Db.dungeonRows
+	for i, d in Db.dungeonRows do
+		local b = button(window, DOORS[d.id] or d.name, if i == 1 then Style.ACCENT else GREEN, function()
+			act("queue", d.id)
+		end)
+		b.Size = UDim2.fromOffset(wide - 4, 40)
+		b.Position = UDim2.new(0, 340 + (i - 1) * (wide + 2), 1, -54)
+		table.insert(doors, b)
+	end
 
 	-- the question
 	local ask = box(gui, "Question", 420, 150)
@@ -263,7 +278,7 @@ function PartyUi.start()
 	no.Size, no.Position = UDim2.fromOffset(170, 44), UDim2.new(0.5, 10, 1, -58)
 
 	-- the queue
-	local strip = box(gui, "Queue", 420, 44)
+	local strip = box(gui, "Queue", 520, 44)
 	strip.AnchorPoint = Vector2.new(0.5, 0)
 	local waiting = text(strip, "", 16)
 	waiting.Position, waiting.Size = UDim2.fromOffset(16, 0), UDim2.new(1, -110, 1, 0)
@@ -274,7 +289,7 @@ function PartyUi.start()
 	Screen.watch(function()
 		local touch = Screen.touch()
 		strip.Position = UDim2.new(0.5, 0, 0, if touch then 100 else 48)
-		stop.Visible = touch -- with a mouse the pointer is held; the mansion door does the same
+		stop.Visible = touch -- with a mouse the pointer is held; the dungeon's door does the same
 	end)
 	table.insert(Hud.windows, window)
 	table.insert(Hud.windows, ask)
@@ -359,8 +374,10 @@ function PartyUi.start()
 		isOpen = mine ~= nil and mine.open
 		open.Visible = mine == nil or s.leading
 		open.Text = if isOpen then "Anyone can join" else "Friends only"
-		queue.Visible = mine == nil or s.leading or s.queue ~= nil
-		queue.Text = if s.queue then "Stop looking" else "Find a dungeon"
+		quit.Visible = s.queue ~= nil
+		for _, b in doors do
+			b.Visible = s.queue == nil and (mine == nil or s.leading)
+		end
 	end
 
 	local function put(key: string, words: string, yesText: string, onYesNo: (boolean) -> ())
@@ -375,9 +392,9 @@ function PartyUi.start()
 		local q = s.queue
 		strip.Visible = q ~= nil
 		if q then
-			local parties = string.format("%d of %d parties", q.parties, q.max)
+			local parties = string.format("%s · %d of %d parties", q.name, q.parties, q.max)
 			waiting.Text = if q.dungeon == "raid"
-				then parties .. " · waiting for the last raid to end"
+				then parties .. " · waiting for the last raid"
 				elseif q.dungeon == "building" then parties .. " · preparing a new dungeon"
 				else string.format("%s · starting in %d s", parties, q.left)
 		end
@@ -400,7 +417,7 @@ function PartyUi.start()
 			local mine = s.mine :: Row
 			put(
 				"ready " .. mine.id,
-				"Your party is about to look for a dungeon. Ready?",
+				`Your party is about to go to {s.going or "a dungeon"}. Ready?`,
 				"Ready",
 				function(ok)
 					act("ready", ok)

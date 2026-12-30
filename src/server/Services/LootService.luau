@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Affixes = require(Shared.Core.Affixes)
+local Dungeons = require(Shared.Core.Dungeons)
 local Inventory = require(Shared.Core.Inventory)
 local Loot = require(Shared.Core.Loot)
 local RateLimit = require(Shared.Core.RateLimit)
@@ -136,7 +137,11 @@ function LootService.open(anchor: BasePart, player: Player)
 		contents(box)
 		show(box, player)
 		if box.tableId and box.tier then -- a chest, not a body
-			local what = string.gsub(box.tier, "^container_", "chest_")
+			-- a boss's hoard counts as a large chest
+			local what = if box.tier == "sealed_cache"
+				then "chest_large"
+				else (string.gsub(box.tier, "^container_", "chest_"))
+			RaidPlayers.lesson(rp, "chest")
 			RaidPlayers.quest(rp, { kind = "open", id = box.id, what = what })
 		end
 	end
@@ -372,10 +377,13 @@ function LootService.useBody(part: BasePart)
 	part.Transparency = 0
 end
 
--- Before a new dungeon is built: bodies and dropped things go (chests go with the map).
-function LootService.reset()
+-- Before a dungeon is built anew: the bodies and dropped things on its floors go (chests go with the map).
+function LootService.reset(dungeon: Dungeons.Dungeon)
 	for _, inst in CollectionService:GetTagged(LEFT) do
-		inst:Destroy()
+		local at = if inst:IsA("PVInstance") then inst:GetPivot().Position else nil
+		if at and Dungeons.has(dungeon, Dungeons.floorAt(at.X, Config.FloorApart)) then
+			inst:Destroy()
+		end
 	end
 end
 

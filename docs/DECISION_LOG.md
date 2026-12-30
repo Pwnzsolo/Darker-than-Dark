@@ -252,3 +252,34 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **Roblox decides who may trade:** we ask its `IsPaidItemTradingAllowed` for both players and refuse if either may not. Our gold can't be bought, so this may be stricter than needed. Cosmetics aren't items and can't be traded.
 **How:** `Core/Trade`, `Core/Saves`, `Services/TradeService`, `client/TradeUi`.
 **Status:** The Lead's proposal. Tested on the stand-in store only: T-067
+
+## D-056 · A gentle first dungeon, The Old Cellars (2026-12-29)
+**Decision:** the feature list Michael approved has a beginner dungeon with lent gear. It is a second dungeon beside the mansion, reached through the cellar hatch by the inn or the "The Old Cellars" button in the party window.
+- **One small floor** of 5 by 5 rooms, at most 16 monsters, never more than two together. Skeletons, ghosts and small oozes with less health (x0.65) and lighter hits (x0.6). Up to four parties, and it starts after 8 seconds.
+- **No fighting between players:** everyone in the cellars is on one team, and hits and arrows pass friends by.
+- **Lent gear:** each player goes in with a plain kit for their class. Their own gear stays at home and can't be lost. The kit goes back at the end. Anything found is theirs, and found gear goes straight into empty slots.
+- **For beginners only:** a party gets in when someone in it is level 5 or lower, so a friend can show them round.
+- **First steps:** a short list on screen: beat a monster (with the keys to hit and block), search a chest, climb out by a rope.
+**How:** `Data/Raid/dungeons.csv` holds every number. The server can now run both dungeons at once (`MatchService`, `Greybox.build(dungeon)`). `Core/Dungeons`, `Core/Carry`, `client/Coach`.
+**Status:** Accepted (Creative Director asked for it; the details are ours and open to change)
+
+## D-057 · Emotes and the trophy wall (2026-12-29)
+**Decision:** eight free emotes on a wheel (B, or the Emote button on touch): wave, chicken dance, laugh, flex, faint, tiny violin, noodle dance and a grand bow. Everybody sees them, moving or fighting ends them, and the camera steps back so you see yourself. They hide nothing and give nothing, so they also work in a raid.
+**The trophy wall** stands in the village with 12 trophies for deeds: getting out of each dungeon and floor, beating the big monsters, carrying out 500 gold of loot, escaping with a tenth of your health, and one for Halloween. A deed only counts if you get out. Each player sees their own wall, and F shows the walls of the others in the village. Trophies are looks only and are kept in the save.
+**How:** `shared/Emotes`, `EmoteService`, `client/EmoteUi`; `Data/Town/trophies.csv`, `Core/Trophies`, `client/TrophyWall`.
+**Status:** Accepted (Creative Director asked for them; the details are ours and open to change)
+
+## D-058 · Seasons change a floor (2026-12-29)
+**Decision:** a season replaces the look, name and monster mix of a floor between two dates. The first is Halloween, 15 October to 3 November: the mansion becomes **The Haunted Mansion**, with purple light and fog, jack-o'-lanterns, gravestones, cobwebs and more ghosts, and pumpkins stand in the village. Rooms, loot and rules stay the same, so nobody who misses it falls behind.
+**How:** `Data/World/seasons.csv` (dates in UTC, any year), `Core/Season`, `shared/SeasonFloors`, `server/Seasonal`. A running raid keeps the season it started with. `Config.Season = "halloween"` shows it on any date.
+**Status:** Accepted (Creative Director asked for it; the details are ours and open to change)
+
+## D-059 · How the pieces of build 1.3 fit together (2026-12-29)
+Five pieces were made side by side. Where they met, build 1.3 does this:
+- **The Old Cellars stay gentle:** no closing darkness, no boss, and no traps or mimics. They have one Shrine of Mending and one Shrine of Return, so friends can still bring each other back.
+- **Each dungeon has its own clock.** The darkness, the servants and the bodies of one dungeon are cleared without touching the other.
+- **The new classes are lent their own kits** in the cellars, like the other five.
+- **A boss's hoard is never trapped,** has no "Look it over", and counts as a large chest for quests.
+- **Bosses and mimics have voices** from the sound cues; the bosses borrow the vampire's, troll's and demon's.
+- **Coming back from the dead keeps** a player's quest counts and First steps list for that raid.
+**Status:** The Lead's proposal, open to change. Checked by the automatic tests only until T-072

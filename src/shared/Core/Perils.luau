@@ -42,6 +42,23 @@ local ROOMS: { [string]: boolean } = { combat = true, loot = true, shrine = true
 local FROM_ENTRANCE = 2 -- rooms to walk from the nearest entrance, where the map allows it
 local APART = 4 -- cells between two shrines of one kind; further is no better
 
+-- The shrines of a floor that has fewer of them than usual: `counts` says how many of each.
+function Perils.only(rows: { Shrine }, counts: { [string]: number }?): { Shrine }
+	if not counts then
+		return rows
+	end
+	local out = {}
+	for _, row in rows do
+		local n = counts[row.id]
+		if n then
+			local own = table.clone(row)
+			own.per_floor = n
+			table.insert(out, own)
+		end
+	end
+	return out
+end
+
 -- One shrine to a room at most. Those of one kind stand apart, so no corner of the map owns them all.
 function Perils.shrines(seed: number, layout: Layout.Layout, rows: { Shrine }): { Placed }
 	local rng = Rng.new(seed + 104729) -- not the generator that made the map, or every known seed would change

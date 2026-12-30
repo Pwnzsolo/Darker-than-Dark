@@ -31,6 +31,7 @@ local NAMES = {
 	"PartyAction", -- C->S (action, user id | party id | yes or no)
 	"Peril", -- S->C ("click" | "darts" | "fire" | "alarm" | "disarmed", chest's CFrame, reach in studs): client/PerilFx
 	"Fallen", -- C->S ("next" | "leave"): a fallen player watches another teammate, or goes home (SoulService)
+	"Emote", -- C->S (emote id)
 	"PartyState", -- S->C (Core/TownModel.partyView with names, people in town and the queue; see MatchService)
 	"QuestTasks", -- S->C (Core/QuestModel.tasks): the quest list on screen in a raid; empty outside one
 	"TradeAction", -- C->S (action, ...) asking for and making a trade; see TradeService

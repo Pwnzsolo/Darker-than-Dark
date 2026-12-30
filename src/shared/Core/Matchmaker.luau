@@ -1,7 +1,7 @@
 --!strict
 -- The dungeon queue. Pure: no Roblox services. Groups (a party, or one player alone) wait in line, and a raid takes the
 -- groups at the front, one for each corner of the map: as soon as there are enough, or once the first has waited
--- `queue_wait_s`. Times are seconds from any one clock.
+-- `queue_wait_s`. Every dungeon has its own line. Times are seconds from any one clock.
 local Matchmaker = {}
 
 export type Group = { id: number, members: { number }, since: number }
@@ -13,9 +13,9 @@ export type State = {
 	line: { Group }, -- in the order they joined
 }
 
--- `rules` is town_rules.csv as param -> value.
-function Matchmaker.new(rules: { [string]: number }): State
-	return { parties = rules.raid_parties, waitS = rules.queue_wait_s, nextId = 1, line = {} }
+-- `rules` is a row of dungeons.csv.
+function Matchmaker.new(rules: { parties: number, queue_wait_s: number }): State
+	return { parties = rules.parties, waitS = rules.queue_wait_s, nextId = 1, line = {} }
 end
 
 function Matchmaker.groupOf(s: State, userId: number): Group?

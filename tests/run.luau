@@ -37,6 +37,8 @@ local SPECS = {
 	"Town",
 	"Party",
 	"Matchmaker",
+	"Dungeons",
+	"Trophies",
 	"Door",
 	"Perils",
 	"Souls",

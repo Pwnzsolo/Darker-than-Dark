@@ -97,8 +97,10 @@ local function add(part: Instance)
 		elseif kind == "lift" then
 			-- The lift is loud on purpose: everyone hears it coming.
 			Audio.play("lift_bell", part)
-			for other in RaidPlayers.all() do
-				RaidPlayers.notify(other, "Somewhere, a lift has been called…")
+			for other, them in RaidPlayers.all() do
+				if them.dungeon == rp.dungeon then
+					RaidPlayers.notify(other, "Somewhere, a lift has been called…")
+				end
 			end
 		end
 	end)
@@ -112,14 +114,7 @@ local function add(part: Instance)
 end
 
 local function summary(items: { any }): string
-	local value, count = 0, 0
-	for _, it in items do
-		local t = Db.items.templates[it.templateId]
-		local r = Db.rarities[it.rarity]
-		value += (t and t.base_value or 0) * it.quantity * (if r then r.value_mult else 1)
-		count += 1
-	end
-	return string.format("Extracted with %d items worth %d gold.", count, math.floor(value))
+	return string.format("Extracted with %d items worth %d gold.", #items, RaidPlayers.worth(items))
 end
 
 -- Height a rope climb reaches, in studs above the zone (the rope part hangs from the ceiling).

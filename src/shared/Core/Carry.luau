@@ -6,6 +6,9 @@
 -- things are unmarked, anything else they carry is theirs now, and what they don't carry is gone. A thing that
 -- changed hands is one table in one inventory, so only the player who carries it out can keep it.
 --
+-- In the beginners' dungeon everything they fight with is lent: their own things stay at home, and what is lent goes
+-- back afterwards whoever carries it. Only what they found is theirs, so there is nothing to lose.
+--
 -- What happens to those marks when a save fails or the server crashes is up to Core/RaidClaims and Core/Saves (D-046).
 local Belt = require("./Belt")
 local HubModel = require("./HubModel")
@@ -26,6 +29,8 @@ function Carry.new(userId: number, classId: string, db: HubModel.Db): HubModel.H
 	return HubModel.open(profile, db)
 end
 
+local WORN, COMMON = 0, 1
+
 local function copyItem(item: RaidLedger.Item): any
 	local out: any = table.clone(item)
 	out.affixes = if item.affixes then table.clone(item.affixes) else nil
@@ -39,27 +44,29 @@ function Carry.needsKit(hub: HubModel.Hub): boolean
 end
 
 -- Into raid `raidId`. Returns the hub to keep and the inventory to play with. The kit fills empty places only, and
--- its things are Worn: they count as found in the raid, so they are the player's once carried out.
+-- its things are Worn: they count as found in the raid, so they are the player's once carried out. With `lent` the
+-- player's own things stay at home, and they get the whole kit in Common quality to give back.
 function Carry.enter(
 	hub: HubModel.Hub,
 	raidId: string,
 	kit: Kit,
 	db: HubModel.Db,
-	newUid: () -> string
+	newUid: () -> string,
+	lent: boolean?
 ): (HubModel.Hub?, Inventory.Inventory?, string?)
 	if hub.profile.deal ~= nil then
 		return nil, nil, "trading"
 	end
 	local profile: Profile.Profile = table.clone(hub.profile)
 	local marked = Profile.snapshot(profile)
-	local ok, why = RaidLedger.escrow(marked, raidId, HubModel.raidItems(hub))
+	local ok, why = RaidLedger.escrow(marked, raidId, if lent then {} else HubModel.raidItems(hub))
 	if not ok then
 		return nil, nil, why
 	end
 	profile.items, profile.activeRaid = marked.items, marked.activeRaid
 
 	local inv = Inventory.new(db.profile.items, db.profile.classes[hub.classId])
-	local mine = hub.loadouts[hub.classId]
+	local mine: any = if lent then { equipped = {}, belt = {}, keys = {} } else hub.loadouts[hub.classId]
 	for slot, uid in mine.equipped do
 		local fits, err = Inventory.equip(inv, copyItem(profile.items[uid]), slot)
 		if not fits then
@@ -72,9 +79,15 @@ function Carry.enter(
 	for _, uid in mine.keys do
 		inv.keys[uid] = copyItem(profile.items[uid])
 	end
-	if Carry.needsKit(hub) then
+	if lent or Carry.needsKit(hub) then
 		for _, k in kit do
-			local item = { uid = newUid(), templateId = k.template, rarity = 0, quantity = k.quantity or 1 }
+			local item: Inventory.Item = {
+				uid = newUid(),
+				templateId = k.template,
+				rarity = if lent then COMMON else WORN,
+				quantity = k.quantity or 1,
+				lent = if lent then true else nil,
+			}
 			if k.slot == nil then
 				for slot = 1, Belt.SLOTS do
 					if inv.belt[slot] == nil then
@@ -93,12 +106,14 @@ function Carry.enter(
 end
 
 -- Out of the raid with everything in `inv`, or without anything when it is nil (death). What was worn stays worn,
--- and coins go into the purse. Returns the new hub and the gold banked.
+-- and coins go into the purse. Lent things are left out; what was found and worn instead of them is put on at home if
+-- that place is empty there. Returns the new hub and the gold banked.
 function Carry.leave(
 	hub: HubModel.Hub,
 	inv: Inventory.Inventory?,
 	db: HubModel.Db,
-	merchant: Merchant.Db
+	merchant: Merchant.Db,
+	lent: boolean? -- as they went in
 ): (HubModel.Hub?, number, string?)
 	local raidId = hub.profile.activeRaid
 	if raidId == nil then
@@ -115,7 +130,7 @@ function Carry.leave(
 	}
 	local carried: { [string]: boolean } = {}
 	for _, item in if inv then Inventory.allItems(inv) else {} do
-		if item.quantity > 0 then
+		if item.quantity > 0 and not item.lent then
 			carried[item.uid] = true
 			local own = hub.profile.items[item.uid]
 			if own and own.raid == raidId then
@@ -137,7 +152,17 @@ function Carry.leave(
 	local banked = Merchant.bankCoins(profile, merchant) or profile
 
 	local out = table.clone(hub)
-	if inv then
+	if inv and lent then
+		local mine = table.clone(hub.loadouts[hub.classId])
+		mine.equipped = table.clone(mine.equipped)
+		for slot, item in inv.equipped do
+			if not item.lent and mine.equipped[slot] == nil then
+				mine.equipped[slot] = item.uid
+			end
+		end
+		out.loadouts = table.clone(hub.loadouts)
+		out.loadouts[hub.classId] = mine
+	elseif inv then
 		local mine = table.clone(hub.loadouts[hub.classId])
 		mine.equipped, mine.belt, mine.keys = {}, {}, {}
 		for slot, item in inv.equipped do

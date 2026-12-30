@@ -215,6 +215,11 @@ Inventory.grid = { new = newGrid, put = put, firstFit = firstFit, take = take }
 
 -- Stacks ----------------------------------------------------------------------------------------
 
+-- May these two share a stack? Lent things (Core/Carry) never mix with what a player found.
+function Inventory.sameKind(a: Item, b: Item): boolean
+	return a.templateId == b.templateId and a.rarity == b.rarity and a.lent == b.lent
+end
+
 -- Move n units from one stack to another of the same kind. The caller drops `from` if it is empty.
 function Inventory.merge(inv: Inventory, from: Item, to: Item, n: number)
 	from.quantity -= n
@@ -253,11 +258,7 @@ function Inventory.addToBag(inv: Inventory, item: Item): boolean
 	if t.stack_max > 1 then
 		for _, p in inv.bag.placed do
 			local other = p.item
-			if
-				other.templateId == item.templateId
-				and other.rarity == item.rarity
-				and other.quantity < t.stack_max
-			then
+			if Inventory.sameKind(other, item) and other.quantity < t.stack_max then
 				local moved = math.min(item.quantity, t.stack_max - other.quantity)
 				Inventory.merge(inv, item, other, moved)
 				if item.quantity == 0 then

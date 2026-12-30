@@ -80,6 +80,17 @@ func main() {
 		}
 		os.Exit(1)
 	}
+	trophies, err := gamedata.LoadTrophies(*dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if errs := trophies.Validate(); len(errs) > 0 {
+		for _, e := range errs {
+			fmt.Fprintln(os.Stderr, "ERROR:", e)
+		}
+		os.Exit(1)
+	}
 	fmt.Println("data OK")
 	if *luauOut != "" {
 		stale, err := gamedata.WriteLuau(*dir, *luauOut, *luauCheck)

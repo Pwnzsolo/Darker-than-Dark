@@ -20,4 +20,5 @@ return table.freeze({
 	table.freeze({ enemy = "en_geode", weight = 45, pack_min = 1, pack_max = 2, min_cells = 1, notes = "Crystal Depths" }),
 	table.freeze({ enemy = "en_stone_golem", weight = 12, pack_min = 1, pack_max = 1, min_cells = 1, notes = "Crystal Depths elite" }),
 	table.freeze({ enemy = "en_demon_brute", weight = 10, pack_min = 1, pack_max = 1, min_cells = 2, notes = "Crystal Depths elite; needs room to charge" }),
+	table.freeze({ enemy = "en_ooze_small", weight = 45, pack_min = 1, pack_max = 3, min_cells = 1, notes = "Old Cellars only" }),
 })

@@ -40,6 +40,19 @@ return function(T)
 		end
 	)
 
+	T.test("shrines: the beginners' floor gets a healing one and a way to bring a friend back", function()
+		local few = Perils.only(shrines, { sh_mending = 1, sh_return = 1 })
+		for seed = 1, 60 do
+			local kinds = {}
+			for _, p in Perils.shrines(seed, floor(seed, 5), few) do
+				table.insert(kinds, p.shrine.kind)
+			end
+			table.sort(kinds)
+			T.eq(table.concat(kinds, " "), "heal return", "seed " .. seed)
+		end
+		T.eq(Perils.only(shrines, nil), shrines)
+	end)
+
 	T.test("shrines: the two Shrines of Return are far from each other", function()
 		for seed = 1, 60 do
 			local l = floor(seed, 8)

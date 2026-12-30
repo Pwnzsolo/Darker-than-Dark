@@ -1,0 +1,13 @@
+id,name,hint,deed,ref,count,look,finish,notes
+cos_trophy_cellar,First Steps,Climb out of The Old Cellars,extract,cellar,1,prop:d_barrel,own,Every deed counts only for those who get out alive
+cos_trophy_mansion,Out Alive,Escape The Cursed Mansion,extract,mansion,1,prop:t_lamp,gold,
+cos_trophy_goblins,Goblin Colours,Escape from The Goblin Dungeon,floor,2,1,prop:d_banner,own,
+cos_trophy_depths,Heart of the Depths,Escape from The Crystal Depths,floor,3,1,prop:c_blue,own,
+cos_trophy_werewolf,Bad Dog,Beat a Werewolf and get out,kill,en_werewolf,1,bust:en_werewolf,gold,
+cos_trophy_vampire,Past Bedtime,Beat a Vampire and get out,kill,en_vampire,1,bust:en_vampire,gold,
+cos_trophy_troll,Troll Toll,Beat a Troll and get out,kill,en_troll,1,bust:en_troll,gold,
+cos_trophy_golem,Rock Bottom,Beat a Stone Golem and get out,kill,en_stone_golem,1,bust:en_stone_golem,gold,
+cos_trophy_demon,Hot Head,Beat a Demon Brute and get out,kill,en_demon_brute,1,bust:en_demon_brute,gold,
+cos_trophy_rich,Deep Pockets,Carry out 500 gold worth of things,loot,,500,prop:d_crates,gold,Lent gear does not count
+cos_trophy_narrow,By a Whisker,Get out with a tenth of your health,narrow,,10,prop:c_skull,gold,count is the most health left in percent
+cos_trophy_halloween,Trick or Treat,Escape The Haunted Mansion at Halloween,season,halloween,1,prop:h_pumpkin,own,

@@ -72,11 +72,13 @@ return table.freeze({
 	RespawnDelayS = 8,
 	StudsPerMetre = 3.5,
 	LootRange = 10, -- studs; server rejects loot requests from further away
-	Layer = 1, -- which floor the raid map is (shared/Floors)
+	Layer = 1, -- which floor a raid starts on, to try a lower one (shared/Floors)
+	FloorApart = 1600, -- studs between the middles of two floors: far enough that one never streams in with another
 	-- Raid map (Core/Layout): 0 = a new seed every server; set a number to replay one map.
 	LayoutSeed = 0,
-	LayoutSize = 8, -- cells per side; a cell is 40 studs, so 8 is 320 by 320 studs (minimum 4)
 	DarknessSpeed = 1, -- for tests: 10 closes the floors ten times as fast (Data/Raid/darkness.csv has the times)
+	LayoutSize = 0, -- cells per side (minimum 4; a cell is 40 studs); 0 = as dungeons.csv says
+	Season = "", -- "" = by the calendar (seasons.csv), "halloween" to try it now, "none" for no season
 	DoorLockS = 3, -- seconds to lock or unlock a door
 	DoorReach = 10, -- studs from a doorway to use its door
 	ChestCheckS = 3, -- seconds to look a chest over for traps before opening it

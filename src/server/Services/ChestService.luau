@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = require(Shared.Core.Combat)
 local Dodge = require(Shared.Core.Dodge)
+local Dungeons = require(Shared.Core.Dungeons)
 local Effects = require(Shared.Core.Effects)
 local Perils = require(Shared.Core.Perils)
 local Rng = require(Shared.Core.Rng)
@@ -325,7 +326,7 @@ end
 local function add(inst: Instance)
 	local model = inst
 	local body = if model:IsA("Model") then model.PrimaryPart else nil
-	if not (model:IsA("Model") and body) or chests[model] then
+	if not (model:IsA("Model") and body) or chests[model] or model:GetAttribute("Plain") then
 		return
 	end
 	local chest: Chest = {
@@ -337,7 +338,7 @@ local function add(inst: Instance)
 			model:GetAttribute("SourceTier") == "container_large",
 			model:GetAttribute("Safe") == true
 		),
-		layer = (model:GetAttribute("Layer") :: number?) or 1,
+		layer = Dungeons.floorAt(body.Position.X, Config.FloorApart), -- the floor a mimic belongs to
 		busy = false,
 		look = nil,
 		marks = {},

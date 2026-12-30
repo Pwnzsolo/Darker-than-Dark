@@ -1,6 +1,6 @@
 --!strict
 -- The closing darkness in the raid (D-049; rules in Core/Darkness, numbers in Data/Raid/darkness.csv). One clock for
--- the whole raid, started by the first player in. On each floor the light shrinks towards the stairs, or a rope on
+-- each dungeon's raid, started by the first player in; a dungeon without rows there (the cellars) stays light. On each floor the light shrinks towards the stairs, or a rope on
 -- the last floor. Outside it lamps go out, torches reach half as far, monsters hit harder, and people lose health:
 -- slowly at first, faster the longer they stay (Core/RaidTimeline.murkStep, raid_rules.csv).
 --
@@ -13,7 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Darkness = require(Shared.Core.Darkness)
 local RaidTimeline = require(Shared.Core.RaidTimeline)
-local Floors = require(Shared.Floors)
+local Dungeons = require(Shared.Core.Dungeons)
 local Db = require(Shared.Data.Db)
 local Sounds = require(Shared.Sounds)
 local Combatants = require(script.Parent.Combatants)
@@ -22,6 +22,8 @@ local LightService = require(script.Parent.LightService)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 
 type FloorState = {
+	dungeon: Dungeons.Dungeon,
+	last: boolean, -- no stairs from here
 	layer: number,
 	folder: Instance,
 	middle: Vector3,
@@ -34,7 +36,7 @@ type FloorState = {
 
 local DarknessService = {}
 local floors: { FloorState } = {}
-local startedAt: number? = nil
+local startedAt: { [string]: number } = {} -- by dungeon id
 local exposure: { [RaidPlayers.RaidPlayer]: number } = {}
 local lastStep, lastLamps = 0, 0
 
@@ -67,7 +69,7 @@ function DarknessService.monsterMult(at: Vector3): number
 	return if DarknessService.covers(at) then Db.murk.p.monster_damage_mult else 1
 end
 
-local function planFloor(folder: Instance, layer: number): FloorState?
+local function planFloor(dungeon: Dungeons.Dungeon, folder: Instance, layer: number): FloorState?
 	local middle, half = folder:GetAttribute("Middle"), folder:GetAttribute("Half")
 	local cell = folder:GetAttribute("Cell")
 	if typeof(middle) ~= "Vector3" or type(half) ~= "number" or type(cell) ~= "number" then
@@ -99,6 +101,8 @@ local function planFloor(folder: Instance, layer: number): FloorState?
 		end
 	end
 	return {
+		dungeon = dungeon,
+		last = not Dungeons.has(dungeon, layer + 1),
 		layer = layer,
 		folder = folder,
 		middle = middle,
@@ -111,16 +115,23 @@ local function planFloor(folder: Instance, layer: number): FloorState?
 end
 
 -- The raid begins, for the first player in; the others join the same clock.
-function DarknessService.begin()
-	local map = workspace:FindFirstChild("Map")
-	if startedAt or not map then
+function DarknessService.begin(dungeon: Dungeons.Dungeon)
+	local all = workspace:FindFirstChild("Map")
+	local map = all and all:FindFirstChild(dungeon.id)
+	if startedAt[dungeon.id] or not map then
 		return
 	end
-	startedAt = time()
-	lastStep = time()
-	for layer = 1, #Floors do
-		local folder = map:FindFirstChild("Floor" .. layer)
-		local f = folder and planFloor(folder, layer)
+	if next(startedAt) == nil then
+		lastStep = time()
+	end
+	startedAt[dungeon.id] = time()
+	for layer = dungeon.first_floor, dungeon.first_floor + dungeon.floors - 1 do
+		local closes = false
+		for _, row in Db.darkness do
+			closes = closes or row.layer == layer
+		end
+		local folder = closes and map:FindFirstChild("Floor" .. layer)
+		local f = folder and planFloor(dungeon, folder, layer)
 		if f then
 			table.insert(floors, f)
 		end
@@ -128,9 +139,13 @@ function DarknessService.begin()
 end
 
 -- The raid is over: a new dungeon starts in full light.
-function DarknessService.reset()
-	startedAt = nil
-	floors, exposure = {}, {}
+function DarknessService.reset(dungeon: Dungeons.Dungeon)
+	startedAt[dungeon.id] = nil
+	for i = #floors, 1, -1 do
+		if floors[i].dungeon.id == dungeon.id then
+			table.remove(floors, i)
+		end
+	end
 end
 
 local function toll(f: FloorState, speed: number)
@@ -151,7 +166,7 @@ local function toll(f: FloorState, speed: number)
 end
 
 local function announce(f: FloorState)
-	local now, last = f.now, f.layer == #Floors
+	local now, last = f.now, f.last
 	local key, text = "", nil :: string?
 	if now.state == "calm" and now.left <= WARN_S then
 		key, text = "warn", "The darkness stirs at the edge of this floor. Soon it will close in."
@@ -209,14 +224,13 @@ local function dimTorch(character: Model, dark: boolean)
 end
 
 function DarknessService.step(now: number)
-	local began = startedAt
-	if began == nil then
+	if next(startedAt) == nil then
 		return
 	end
 	local dt = now - lastStep
 	lastStep = now
 	for _, f in floors do
-		f.now = Darkness.at(f.plan, (now - began) * Config.DarknessSpeed)
+		f.now = Darkness.at(f.plan, (now - startedAt[f.dungeon.id]) * Config.DarknessSpeed)
 		publish(f)
 		announce(f)
 	end

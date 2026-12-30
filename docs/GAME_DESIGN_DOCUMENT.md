@@ -192,5 +192,9 @@ Dodge roll, perfect block, four abilities plus an ultimate per class, rebindable
 keyring, bags, the Town Square hub and the ancestry system (no races; players use their own avatars).
 Details in `docs/specs/SPEC_R2_PLAYTEST_ADDITIONS.md`.
 
+## 14c. A gentle start, fun in the village, seasons (D-056 to D-058)
+The Old Cellars are a small first dungeon with lent gear and no fighting between players. Eight free emotes, a trophy wall
+in the village for deeds, and floors that dress up for a season, Halloween first. None of it is sold or makes anyone stronger.
+
 ## 15. Open design questions
 See DECISION_LOG.md, items D-005 to D-010.

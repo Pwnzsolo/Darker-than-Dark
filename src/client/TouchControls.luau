@@ -80,7 +80,7 @@ local function bindAction(b: GuiButton, actionName: string)
 end
 
 -- `toggles`: client actions the buttons call (open the bag, switch camera).
-function TouchControls.start(toggles: { inventory: () -> (), view: () -> () })
+function TouchControls.start(toggles: { inventory: () -> (), view: () -> (), emote: () -> () })
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LewterTouch"
 	gui.ResetOnSpawn = false
@@ -105,6 +105,10 @@ function TouchControls.start(toggles: { inventory: () -> (), view: () -> () })
 	view.Activated:Connect(function()
 		toggles.view()
 	end)
+	local emote = button(gui, "Emote", 44, UDim2.new())
+	emote.Activated:Connect(function()
+		toggles.emote()
+	end)
 	local places: { { b: TextButton, size: number, x: number, y: number } } = {
 		{ b = attack, size = 88, x = -92, y = -38 },
 		{ b = block, size = 64, x = -4, y = -92 },
@@ -112,6 +116,7 @@ function TouchControls.start(toggles: { inventory: () -> (), view: () -> () })
 		{ b = dodge, size = 56, x = -170, y = -70 },
 		{ b = bag, size = 48, x = 24, y = -156 },
 		{ b = view, size = 48, x = -34, y = -164 },
+		{ b = emote, size = 44, x = -92, y = -178 },
 	}
 	Screen.watch(function()
 		gui.Enabled = Screen.touch()

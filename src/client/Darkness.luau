@@ -187,7 +187,11 @@ function Darkness.start()
 		end
 		grade.Parent = camera
 		local map = workspace:FindFirstChild("Map")
-		local floor = map and map:FindFirstChild("Floor" .. ((player:GetAttribute("Floor") :: number?) or 1))
+		local name = "Floor" .. ((player:GetAttribute("Floor") :: number?) or 1)
+		local floor = nil :: any
+		for _, dungeon in if map then map:GetChildren() else {} do
+			floor = floor or dungeon:FindFirstChild(name)
+		end
 		local character = player.Character
 		local inRaid = player:GetAttribute("Place") == "raid" and character ~= nil
 		local state = inRaid and floor and floor:GetAttribute("DarkState") :: string?

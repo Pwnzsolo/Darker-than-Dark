@@ -7,7 +7,10 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Dungeons = require(Shared.Core.Dungeons)
+local Db = require(Shared.Data.Db)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 local DarknessService = require(script.Parent.DarknessService)
 local MonsterService = require(script.Parent.MonsterService)
@@ -72,10 +75,11 @@ end
 function FloorService.start()
 	RaidPlayers.onEnter = function(rp)
 		moving[rp] = nil
-		rp.player:SetAttribute("Floor", 1)
-		DarknessService.begin()
-		MonsterService.wake(1)
-		if Config.Layer > 1 then -- testing a lower floor
+		local dungeon = Db.dungeons[rp.dungeon or "mansion"]
+		rp.player:SetAttribute("Floor", dungeon.first_floor)
+		DarknessService.begin(dungeon)
+		MonsterService.wake(dungeon.first_floor)
+		if Config.Layer > dungeon.first_floor and Dungeons.has(dungeon, Config.Layer) then -- testing a lower floor
 			task.delay(1, FloorService.travel, rp, Config.Layer)
 		end
 	end

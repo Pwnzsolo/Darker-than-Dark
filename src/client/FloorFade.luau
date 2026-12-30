@@ -4,7 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Floors = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Floors"))
+local SeasonFloors = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeasonFloors"))
 
 local FloorFade = {}
 
@@ -44,7 +44,7 @@ function FloorFade.start()
 		local floor = player:GetAttribute("Floor") :: number?
 		local from = last
 		last = floor
-		local info = floor and Floors[floor]
+		local info = floor and SeasonFloors.now(floor)
 		if not info or from == nil or player:GetAttribute("Place") == "town" then
 			return
 		end
