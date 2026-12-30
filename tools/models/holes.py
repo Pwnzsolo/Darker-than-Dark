@@ -22,7 +22,8 @@ for name in sys.argv[sys.argv.index("--") + 1 :]:
         uv = np.frombuffer(raw, "<f4", nl * 2, 8 + nv * 12 + nl * 16).reshape(-1, 3, 2)
         for k in np.random.default_rng(1).dirichlet((1, 1, 1), 60):
             p = (uv * k[None, :, None]).sum(1)
-            area = np.abs(np.cross(uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]))
+            e, f = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+            area = np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0])
             x, y = np.clip((p[:, 0] * S).astype(int), 0, S - 1), np.clip(((1 - p[:, 1]) * S).astype(int), 0, S - 1)
             bad += area[dark[y, x]].sum()
             inside += area.sum()
