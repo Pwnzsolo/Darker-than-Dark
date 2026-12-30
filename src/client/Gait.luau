@@ -361,6 +361,11 @@ function Gait.over(s: State, style: Style, i: Input)
 		doing, pose, weight = i.phase, fall, 1
 	elseif i.actPose then
 		doing, pose, weight = "act " .. (i.act or ""), i.actPose, 1
+		local nod = i.actPose.neck
+		if style.neck and nod then
+			pose = table.clone(i.actPose)
+			pose.neck = CFrame.new():Lerp(nod, style.neck)
+		end
 	elseif striking then
 		local from, to, t, w = strike(blow, i)
 		local now = if t > 0 then blend(from, to, t) else from
@@ -420,9 +425,9 @@ local function heave(
 		)
 	local late = (high(s.phase - 0.12) - high(s.phase)) * go * L
 	local slosh = clamp(s.lean, -16, 16)
-	out.waist = CFrame.new(0, clamp(late * 0.5, -0.12 * L, 0.12 * L), slosh * 0.004 * L)
-		* A(rad(slosh * 0.7 + breath * 2), rad(sin(s.clock * 0.7) * 7), rad(sin(s.clock * 0.9) * 4))
-	out.neck = CFrame.new(0, clamp(late * 0.25, -0.06 * L, 0.06 * L), 0) * A(0, rad(s.glance * 0.5), 0)
+	out.waist = CFrame.new(0, clamp(late * 0.2, -0.03 * L, 0.03 * L), slosh * 0.0015 * L)
+		* A(rad(slosh * 0.12 + breath * 0.5), rad(sin(s.clock * 0.7) * 1.5), rad(sin(s.clock * 0.9)))
+	out.neck = CFrame.new(0, clamp(late * 0.1, -0.02 * L, 0.02 * L), 0) * A(0, rad(s.glance * 0.12), 0)
 	local over: Pose = s.blow or {}
 	local function placed(k: string): CFrame?
 		local cf = over[k]

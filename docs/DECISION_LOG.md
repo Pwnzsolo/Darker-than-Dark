@@ -355,13 +355,13 @@ The Goblin Dungeon is halfway between that and before; packs and timing in the C
 **Asked by the Creative Director:** all enemy movement looks stiff; make it natural and fluid.
 **What caused it:** every monster played Roblox's zombie idle and walk and nearly all the same sword slash, whatever its shape or speed; the walk had a top speed below what most run at, so feet slid; the server turns a monster at once when it strikes or waits its turn.
 **Decision:**
-- **Motion is worked out in code from each body's own joints,** with a style for each kind. First the goblin (quick, nervous, bouncing), the werewolf (a low lope, claws from either hand) and the troll (heavy, rolling from foot to foot, a slam from over the head). The others follow once the style is approved.
+- **Motion is worked out in code from each body's own joints,** with a style for each kind. The goblin (quick, nervous, bouncing), the werewolf (a low lope, claws from either hand) and the troll (heavy, rolling from foot to foot, a slam from over the head) came first. The Creative Director liked them, so every monster, servant and boss has one now: some float, the oozes and the mimic hop.
 - **Feet stay where they stand:** steps follow the ground really covered. Above a walk it runs, with both feet off the ground between steps.
 - **Turns are smoothed on the screen only,** head first, then chest, then hips. When it winds up it turns nearly twice as quickly, so a warning still points at whoever it is meant for.
-- **Blows** are drawn back early, held, and let go so that the arm is out when the hit lands. Hits, timing, reach and speed did not change: nothing on the server did.
+- **Blows** are drawn back early, held, and let go so that the arm is out when the hit lands. Hits, timing, reach and speed did not change. The server only tells the screens which attack it is (the attribute `Blow`), so that a charge or a burst looks like one. Boss moves use the same poses as before, blended in and out.
 - **Cheap:** full motion within 60 studs, 12 times a second beyond, nothing for monsters off the screen.
 - **Not chosen now:** models with skin that bends at the joints. They need every monster remade and uploaded again; to be decided after this step has been seen.
-**How:** `client/Gait` (styles and poses), `client/MonsterMotion`, `tests/specs/Gait`; `tools/motion/play.luau` and `draw.py` draw a motion with the real models, without Studio.
+**How:** `client/GaitStyles` (a style for each kind), `client/Gait` (the poses), `client/MonsterMotion` (all monsters and servants; Roblox's zombie walk and sword slash are no longer used for them), `tests/specs/Gait`; `tools/motion/play.luau` and `draw.py` draw a motion with the real models, without Studio.
 **Status:** The Lead's proposal, open to change. Rules tested in CI and seen in rendered pictures, never run in Studio: T-110
 
 ## D-120 · Monsters nobody can see or hear stand still (2026-12-30)

@@ -31,7 +31,6 @@ Full details, ids, creators and script checks: `assets/ASSETS.md`.
 | heater shield | 17748540202 | pizzarolls11210 | Heater Shield | Free Creator Store model |
 | Medieval Shield | 97615965139101 | Ilves1555 | Buckler | Free Creator Store model |
 | Skeletal Warrior | 116600304253914 | cube3D | Not in the game since D-037 (file kept) | Likely AI-generated; free |
-| R15 Sword Slash, Zombie idle/walk | 522635514, 616158929, 616168032 | Roblox | Animations | Roblox-owned |
 | Sounds (swings, hit, block, parry, footsteps, fire, lift) | see assets/ASSETS.md | Roblox, ProSoundEffects, YuvoNet, DistrokidOfficial, DailySoundsFX | SFX | Stand-ins for cues without our own sound; not yet listened to |
 
 ## Original models (D-038) · 2026-12-24

@@ -75,7 +75,7 @@ turn = dict(side=math.pi / 2, front=math.pi, three=math.radians(215))[view]
 sc.render.engine, sc.cycles.samples, sc.cycles.device = "CYCLES", 8, "CPU"
 sc.cycles.use_denoising = False
 sc.cycles.max_bounces = 1
-sc.render.resolution_x = sc.render.resolution_y = 400
+sc.render.resolution_x = sc.render.resolution_y = int(os.environ.get("SIZE", 400))
 sc.render.use_persistent_data = True
 for i, f in enumerate(motion["frames"][::nth]):
     for part, o in parts.items():

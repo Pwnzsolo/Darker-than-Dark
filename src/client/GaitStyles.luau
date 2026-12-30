@@ -49,6 +49,7 @@ export type Style = {
 	hover: number, -- glide: how far it floats up and down
 	blow: Blow,
 	others: { [string]: Blow }, -- by row in attacks.csv
+	neck: number?, -- how much of a boss move's nod it takes, 1 if left out
 }
 
 local function P(t: { [string]: { number } }): Pose
@@ -453,18 +454,18 @@ local HEAVE: Blow = {
 	swap = false,
 	ready = P({
 		root = { 16, 0, 0, 0, -0.18, 0.34 },
-		waist = { 8, 0, 0, 0, -0.05, 0.16 },
-		neck = { 6, 0, 0, 0, 0.03, 0.05 },
+		waist = { 2, 0, 0, 0, -0.01, 0.03 },
+		neck = { 1, 0, 0, 0, 0.01, 0.01 },
 	}),
 	hit = P({
 		root = { -18, 0, 0, 0, 0.18, -0.62 },
-		waist = { -8, 0, 0, 0, 0.04, -0.16 },
-		neck = { -6, 0, 0, 0, -0.03, -0.05 },
+		waist = { -2, 0, 0, 0, 0.01, -0.03 },
+		neck = { -1, 0, 0, 0, -0.01, -0.02 },
 	}),
 	follow = P({
 		root = { -8, 0, 0, 0, -0.26, -0.56 },
-		waist = { -12, 0, 0, 0, -0.08, -0.12 },
-		neck = { -6, 0, 0, 0, -0.05, 0 },
+		waist = { -3, 0, 0, 0, -0.02, -0.03 },
+		neck = { -1, 0, 0, 0, -0.02, 0 },
 	}),
 }
 
@@ -741,7 +742,8 @@ local VAMPIRE: Style = {
 }
 
 local OOZE: Style = {
-	-- one lump: gathers itself, heaves forward, lands and wobbles; what floats inside comes after
+	-- one lump: gathers itself, heaves forward, lands and wobbles. What floats inside comes after, but only just:
+	-- the eyes have to stay in their holes
 	kind = "hop",
 	attack = "ooze_bump",
 	walk = {
@@ -885,11 +887,16 @@ local STYLES: { [string]: Style } = {
 	-- skips more than it walks, always half in the air
 	en_imp = with(GOBLIN, {
 		attack = "imp_throw",
-		walk = with(GOBLIN.walk, { bob = 0.12, lift = 0.4, arms = { 6, 34, 50 } }),
-		run = with(
-			GOBLIN.run,
-			{ stride = 1.25, beat = 2.4, bob = 0.28, lift = 0.6, arms = { -20, 48, 40 }, swing = 24 }
-		),
+		walk = with(GOBLIN.walk, { bob = 0.08, lift = 0.4, arms = { 6, 34, 50 } }),
+		run = with(GOBLIN.run, {
+			stride = 0.98,
+			beat = 3,
+			bob = 0.14,
+			crouch = 0.07,
+			lift = 0.55,
+			arms = { -20, 48, 40 },
+			swing = 24,
+		}),
 		paces = { 6.6, 11.3 },
 		look = { 0.9, 34 },
 		breath = { 1.1, 4 },
@@ -955,6 +962,7 @@ local STYLES: { [string]: Style } = {
 		walk = with(TROLL.walk, { swing = 13, roll = 5 }),
 		run = with(TROLL.run, { swing = 22, roll = 6 }),
 		blow = CLUB,
+		neck = 0.3, -- his chin is on his chest already
 	}),
 	en_archfiend = with(DEMON, {
 		attack = "archfiend_fists",

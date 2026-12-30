@@ -95,6 +95,7 @@ local function step(t: number, dt: number)
 		end
 	end
 	at += CFrame.Angles(0, yaw, 0):VectorToWorldSpace(Vector3.new(0, 0, -speed * dt))
+	local acting = act and t > 0.3 and t < 1.5
 	local input = {
 		dt = dt,
 		at = at,
@@ -102,6 +103,9 @@ local function step(t: number, dt: number)
 		phase = phase,
 		through = through,
 		seconds = seconds,
+		attack = special or style.attack,
+		act = if acting then act else nil,
+		actPose = if acting then Poses.POSE[act] else nil,
 		hurt = 0,
 		fall = 0,
 	}

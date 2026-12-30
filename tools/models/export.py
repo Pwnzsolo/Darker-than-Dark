@@ -70,7 +70,7 @@ def merge(layers, box=None, vox=VOX):
     return g
 
 
-def no_crumbs(p, quads, near=None):
+def no_crumbs(p, quads, near=None, least=0.03):
     """Drop the loose chips that a cut through torn cloth leaves in the air. With `near` (each point's distance to the
     bone) only the piece round the bone stays."""
     lab = np.arange(len(p))
@@ -83,7 +83,7 @@ def no_crumbs(p, quads, near=None):
         lab = new
     face = lab[quads[:, 0]]
     ids, count = np.unique(face, return_counts=True)
-    keep = ids[count > 0.03 * count.max()]
+    keep = ids[count > least * count.max()]
     if near is not None:
         keep = keep[[np.argmin([np.percentile(near[lab == i], 20) for i in keep])]]
     quads = quads[np.isin(face, keep)]
@@ -135,6 +135,8 @@ def part(g, layers, rig, name, segs_all):
         raise SystemExit(f"Error: {name} reaches across the middle: it carries a piece of the other side")
     if arm or base == "UpperLeg":
         p, quads = no_crumbs(p, quads, np.min([seg(p, *s) for s in segs], 0))
+    elif base == "LowerLeg":  # a hanging hand's finger tips again, but a stone shin is several stones
+        p, quads = no_crumbs(p, quads, least=0.25)
     elif base != "Head":
         p, quads = no_crumbs(p, quads)
     return p, quads[:, ::-1], c
