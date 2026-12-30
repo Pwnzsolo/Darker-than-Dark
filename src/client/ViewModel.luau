@@ -399,6 +399,21 @@ function ViewModel.kick(amount: number)
 	shake = math.max(shake, amount)
 end
 
+local wallRay = RaycastParams.new()
+wallRay.FilterType = Enum.RaycastFilterType.Exclude
+wallRay.RespectCanCollide = true
+
+-- Studs from the eyes to a wall, door or chest straight ahead; players and monsters don't count.
+local function wallAhead(eyes: CFrame, character: Model): number
+	wallRay.FilterDescendantsInstances = { character, workspace.CurrentCamera :: Instance }
+	local hit = workspace:Raycast(eyes.Position, eyes.LookVector * 4, wallRay)
+	local body = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+	if not hit or (body and body:FindFirstChildOfClass("Humanoid")) then
+		return math.huge
+	end
+	return hit.Distance
+end
+
 function ViewModel.start()
 	local player = Players.LocalPlayer
 	-- impact feel: a short shake when you land a blow or take one, and a hit-stop on your swing
@@ -453,7 +468,7 @@ function ViewModel.start()
 			shake = math.max(0, shake - dt * 5)
 		end
 	end)
-	local bobTime = 0
+	local bobTime, crowd = 0, 0
 	RunService:BindToRenderStep("LewterViewModel", Enum.RenderPriority.Camera.Value + 3, function(dt)
 		local character = player.Character
 		local head = character and character:FindFirstChild("Head") :: BasePart?
@@ -519,7 +534,14 @@ function ViewModel.start()
 		bobTime += dt * (6 + 4 * speed)
 		local bob =
 			CFrame.new(math.sin(bobTime) * 0.04 * speed, math.abs(math.cos(bobTime)) * 0.05 * speed, 0)
-		local cam = (workspace.CurrentCamera :: Camera).CFrame * bob
+		local eyes = (workspace.CurrentCamera :: Camera).CFrame
+		-- only hands with nothing to do make way; a blow, a block or a drawn bow stays where it is
+		local free = key == "idle" or key == "bow_idle" or key == "aim_idle"
+		crowd += ((if free then ArmPose.crowd(wallAhead(eyes, character)) else 0) - crowd) * math.min(
+			1,
+			dt * 10
+		)
+		local cam = eyes * bob * ArmPose.lower(crowd)
 		local bow = shoots(character) == "bow"
 		-- the hand without the weapon: on the handle too, on a bow's string, with an item, or free
 		local using = character:GetAttribute("UsingItem") :: string?

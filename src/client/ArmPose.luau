@@ -120,6 +120,15 @@ function ArmPose.lantern(key: string): CFrame
 	return CFrame.new(free.X - 0.15, math.max(free.Y + 0.7, -0.6), free.Z - 0.4) * A(0, 0, rad(-90))
 end
 
+-- Right against a wall or door the hands drop and draw back, or what they hold would go into it.
+-- `off`: studs from the eyes to the wall ahead. How far down, 0 to 1, and where that puts them.
+function ArmPose.crowd(off: number): number
+	return math.clamp((3.6 - off) / 1.2, 0, 1)
+end
+function ArmPose.lower(by: number): CFrame
+	return CFrame.new(0, -0.3 * by, 0.4 * by) * A(rad(-38) * by, 0, 0)
+end
+
 -- Hand over hand up a rope: the right and the left hand after `t` seconds, from the eyes, for someone facing the rope.
 -- The rope is half a stud thick with its middle 1.2 studs away (ExtractionService): the hands close on its near side.
 local ROPE = 0.93

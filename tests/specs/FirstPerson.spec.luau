@@ -343,4 +343,23 @@ return function(T: any)
 			ok(left < 3, `there within half a second, {left} degrees off`)
 		end
 	end)
+
+	T.test("against a wall the hands go down, and what they hold stays short of it", function()
+		local world = start("raid")
+		local ArmPose, ViewModel = world.require("ArmPose"), world.require("ViewModel")
+		eq(ArmPose.crowd(math.huge), 0)
+		eq(ArmPose.crowd(4), 0)
+		eq(ArmPose.crowd(1), 1)
+		local held = {
+			sword = ViewModel.POSE.idle * Vector3.new(0, 3.2 * ViewModel.SCALE, 0),
+			torch = ArmPose.torch("idle") * Vector3.new(0, 2.3 * ViewModel.SCALE, 0),
+		}
+		for name, tip in held do
+			for off = 1, 4, 0.1 do
+				local at = ArmPose.lower(ArmPose.crowd(off)) * tip
+				local below = math.deg(math.atan2(at.Y, -at.Z)) < -35 -- out of sight, with a view 70 degrees high
+				ok(-at.Z < off or below, `{name} in a wall {off} off: {at}`)
+			end
+		end
+	end)
 end
