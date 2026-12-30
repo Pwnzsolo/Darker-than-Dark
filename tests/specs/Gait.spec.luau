@@ -86,6 +86,24 @@ return function(T: any)
 		end
 	end)
 
+	T.test("gait: a body whose hips hang from a lower joint (Roblox's own) stands just as high", function()
+		local joints, body = rig("en_hollowed")
+		local style = Gait.STYLES.en_hollowed
+		local function feet(js: any, b: any): number
+			local s = Gait.new(0, 0.1)
+			local i = input(Vector3.new(), 0)
+			for _ = 1, 30 do
+				Gait.advance(s, b, style, i)
+				Gait.pose(s, b, style, i)
+			end
+			return ankle(js, Gait.pose(s, b, style, i), CFrame.new(), "l").Y
+		end
+		local low = table.clone(joints)
+		low.root = { C0 = joints.root.C0 * CFrame.new(0, -1, 0), C1 = joints.root.C1 }
+		local other = Gait.body(low, body.left.toe - joints.lAnkle.C1.Position.Z, 1, 3)
+		T.ok(math.abs(feet(low, other) - feet(joints, body) + 1) < 0.001)
+	end)
+
 	for _, m in MONSTERS do
 		local id, speeds = m.id, m.speeds
 		local joints, body = rig(id)

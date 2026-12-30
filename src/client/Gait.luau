@@ -128,7 +128,7 @@ function Gait.body(j: { [string]: Ends }, toe: number, scale: number, height: nu
 		local whole = thigh + shin
 		return {
 			hip = hip.C0.Position,
-			rest = j.root.C0.Position - pivot + hip.C0.Position + whole,
+			rest = hip.C0.Position - pivot + whole, -- seen from the hip joint, as everything in a pose is
 			thigh = Vector2.new(thigh.Y, thigh.Z).Magnitude,
 			shin = Vector2.new(shin.Y, shin.Z).Magnitude,
 			thighAt = math.atan2(-thigh.Z, -thigh.Y),

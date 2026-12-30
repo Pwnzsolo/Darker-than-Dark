@@ -30,12 +30,16 @@ type Mover = {
 	act: string, -- a boss's special move under way
 	letGo: string?, -- the pose it ends in, shown for a moment
 	letGoAt: number,
+	young: number, -- seconds since it came in, up to YOUNG
 }
 local movers: { [Model]: Mover } = {}
 
 local FULL = 60 -- studs: nearer than this it moves every frame, further off 12 times a second
 local CLOSE = 14 -- studs: moves even when it is behind you, for its shadow and the moment you turn round
+local LOOK = 0.4 -- seconds between looks for bodies that have come in
+local YOUNG = 6 -- seconds in which limbs may still follow
 local seeds = 0
+local sinceLook = LOOK
 
 -- What a floor boss's body does during its special moves (BossService sets Act): poses from Poses.
 local ACTS: { [string]: string } = {
@@ -119,21 +123,17 @@ local function complete(joints: { [string]: any }, kind: string): boolean
 	return true
 end
 
+-- Takes a body on, once enough of it is there. The world is sent in pieces: a monster far off is a Model without
+-- parts, its parts may come minutes later, go again when you walk away, and come back.
 local function add(m: Model)
-	if movers[m] then
+	local root = m:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
 		return
 	end
 	local style = Gait.styleOf((m:GetAttribute("Monster") :: string?) or "")
-	local root = m:WaitForChild("HumanoidRootPart", 10)
 	local joints = jointsOf(m)
-	local tries = 0
-	while not complete(joints, style.kind) and tries < 40 and m.Parent do
-		tries += 1
-		task.wait(0.25) -- the rest of it is still on its way
-		joints = jointsOf(m)
-	end
-	if not (root and root:IsA("BasePart") and m.Parent and complete(joints, style.kind)) then
-		return -- not a body this can move: it stays as it is
+	if not complete(joints, style.kind) then
+		return -- the rest is still on its way, or it isn't a body this can move
 	end
 	local where = {}
 	for key, j in joints do
@@ -141,7 +141,7 @@ local function add(m: Model)
 	end
 	local foot, hips = m:FindFirstChild("LeftFoot") :: BasePart?, joints.root.Parent :: BasePart
 	local hum = m:FindFirstChildOfClass("Humanoid")
-	local up = root.CFrame:PointToObjectSpace(hips.Position).Y
+	local up = (where.root.C0 * where.root.C1:Inverse()).Position.Y
 	local height = (if hum then hum.HipHeight else 2) + root.Size.Y / 2
 	seeds += 0.381966
 	movers[m] = {
@@ -163,10 +163,24 @@ local function add(m: Model)
 		act = "",
 		letGo = nil,
 		letGoAt = 0,
+		young = 0,
 	}
-	m.Destroying:Connect(function()
-		movers[m] = nil
-	end)
+end
+
+-- Finds bodies that have come in, and limbs that came later than the rest of their body.
+local function look()
+	for _, m in workspace:GetChildren() do
+		if not (m:IsA("Model") and m:GetAttribute("Monster")) then
+			continue
+		end
+		local v = movers[m]
+		if not v then
+			add(m)
+		elseif v.young < YOUNG then
+			v.young += LOOK
+			v.joints = jointsOf(m)
+		end
+	end
 end
 
 local function step(dt: number)
@@ -175,9 +189,16 @@ local function step(dt: number)
 		return
 	end
 	local now = os.clock()
+	sinceLook += dt
+	if sinceLook >= LOOK then
+		sinceLook = 0
+		look()
+	end
 	for m, v in movers do
-		if not v.root:IsDescendantOf(workspace) then
-			continue -- streamed out
+		local hips = v.joints.root
+		if not (v.root:IsDescendantOf(workspace) and hips and hips:IsDescendantOf(workspace)) then
+			movers[m] = nil -- gone, or out of range: look() takes it on again when it comes back
+			continue
 		end
 		local phase = (m:GetAttribute("CombatPhase") :: string?) or "idle"
 		if m:GetAttribute("Downed") then
@@ -264,15 +285,6 @@ function MonsterMotion.start()
 			v.hitAt = os.clock()
 		end
 	end)
-	local function maybe(inst: Instance)
-		if inst:IsA("Model") and inst:GetAttribute("Monster") then
-			task.spawn(add, inst)
-		end
-	end
-	workspace.ChildAdded:Connect(maybe)
-	for _, inst in workspace:GetChildren() do
-		maybe(inst)
-	end
 	RunService:BindToRenderStep("LewterMonsters", Enum.RenderPriority.Camera.Value + 2, step)
 	local ok = pcall(function()
 		(RunService :: any):BindToSimulation(function()
