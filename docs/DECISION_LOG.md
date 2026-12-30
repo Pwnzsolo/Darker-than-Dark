@@ -305,6 +305,7 @@ Five pieces were made side by side. Where they met, build 1.3 does this:
 - **Smaller crowds:** two at most in the rooms next to an entrance, with no werewolf or vampire; three in a pack anywhere; seven in a room.
 The Goblin Dungeon is halfway between that and before; packs and timing in the Crystal Depths are unchanged. The Old Cellars get the timing of the first floor, a little gentler.
 **How:** `Data/Enemies/floor_pressure.csv`, one row a floor; `Core/Pressure`, `MonsterService`, `Greybox`, `client/Feel`. `lune run tools/balance/early_fight` plays simple fights with the real rules, before and after.
+**Added 2026-12-30, a dead servant no longer keeps monsters busy.** From the playtest of 1.3: monsters stayed aggressive towards the spot where a servant had died, which gave the Necromancer far too much time to kill them. They kept their dead target for up to 8 s (`give_up_s`), struck at the empty spot and heard nobody else. Now, at the next thought, they go for the nearest living enemy in plain sight within 20 m (`hearing_range_m`) and keep their eyes on them until they arrive or a wall comes between. With nobody in sight they forget that fight and listen again. The same goes when a player dies: monsters turn on teammates in sight. Another servant still draws them if it is nearer, and archers come looking too. `Hollowed.lost`, `Bonewright.lost`, `MonsterService.moveOn`.
 **Status:** The Lead's proposal, every number open to change. Tried alone in Studio 2026-12-29: T-075
 
 ## D-070 · Each floor boss has its own body and its own fight (2026-12-29)
