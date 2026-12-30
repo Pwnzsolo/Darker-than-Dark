@@ -197,7 +197,7 @@ end
 
 -- The Class Book: a great open book on a stone pedestal, lit from its pages. The reader stands at -Z.
 local function classBook(parent: Instance, cf: CFrame)
-	if not put(parent, "t_book", cf * CFrame.new(0, 0, 1.6)) then
+	if not put(parent, "t_book", cf) then
 		local stone, gold = Color3.fromRGB(150, 146, 158), Color3.fromRGB(226, 184, 96)
 		part(parent, "BookFoot", Vector3.new(3.2, 0.6, 3.2), cf * CFrame.new(0, 0.3, 0), stone)
 		part(parent, "BookPost", Vector3.new(1.5, 2.6, 1.5), cf * CFrame.new(0, 1.9, 0), stone)
