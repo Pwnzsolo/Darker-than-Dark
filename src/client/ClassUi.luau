@@ -46,9 +46,9 @@ local function act(...: any)
 	Net.get("TownAction"):FireServer(...)
 end
 
-local function names(list: string, words: { [string]: string }): string
+local function names(list: { string }, words: { [string]: string }): string
 	local out = {}
-	for _, id in string.split(list, "|") do
+	for _, id in list do
 		table.insert(out, words[id] or id)
 	end
 	return table.concat(out, ", ")

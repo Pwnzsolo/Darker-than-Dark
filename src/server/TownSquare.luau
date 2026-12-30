@@ -21,7 +21,9 @@ local SQUARE = 96 -- cobbled square, studs
 local GROUND_H, UPPER_H = 11.1, 10.1 -- storey heights (GH and UH in town.py, less their overlap)
 
 local town: Model? = nil
-local spawnAt = CFrame.new(ORIGIN + Vector3.new(0, 3, 20))
+-- arrive beside the fountain, looking across the square to the stalls; the mansion road is behind you
+local ARRIVE = ORIGIN + Vector3.new(12, 3, 25)
+local spawnAt = CFrame.lookAt(ARRIVE, ORIGIN + Vector3.new(4, 3, -20))
 
 -- Called when a player uses a dungeon's door: (player, dungeon id).
 TownSquare.onEnterRaid = nil :: ((Player, string) -> ())?
@@ -517,7 +519,7 @@ function TownSquare.build(): Model
 	end
 	do -- choosing a class (client/ClassUi): the first thing on the right for whoever arrives
 		local at = ORIGIN + Vector3.new(19, 0, 6)
-		classBook(m, CFrame.lookAt(at, Vector3.new(spawnAt.X, 0, spawnAt.Z)))
+		classBook(m, CFrame.lookAt(at, Vector3.new(ARRIVE.X, 0, ARRIVE.Z)))
 	end
 	do -- the merchants' quests and the daily ones (client/QuestUi)
 		local at = ORIGIN + Vector3.new(-13, 0, -36)
@@ -660,8 +662,6 @@ function TownSquare.build(): Model
 	-- where raids start, at the end of the south road
 	mansion(m, ORIGIN + Vector3.new(0, 0, SQUARE / 2 + 112), -Vector3.zAxis)
 
-	-- arrive beside the fountain, looking across the square to the stalls; the mansion road is behind you
-	spawnAt = CFrame.lookAt(ORIGIN + Vector3.new(12, 3, 25), ORIGIN + Vector3.new(4, 3, -20))
 	m.Parent = workspace
 	town = m
 	return m
