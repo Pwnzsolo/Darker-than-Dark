@@ -69,6 +69,7 @@ A higher level gives **more options**, not bigger numbers. Rules in `Core/Progre
 - **Talents:** one point a level (`talent_points_per_level`), 26 talents per class, 208 in all. Each ability has 2, of which one can be active, and only once the ability is known. 6 passives per class are always on. A talent changes what an ability does, and usually takes something in return.
 - **Taking a talent back** costs 3 gold x the class's level (`talent_change_gold`) from the stash. Spending a free point costs nothing.
 - **Only in the village.** The server refuses every change during a raid. The window (`client/BuildUi`) opens from the Training Board and from the stash window.
+- **Earning classes** (D-060): three are open from the start, the others are opened by a deed in `Data/Classes/unlocks.csv`. `Config.AllClasses` opens them all for test builds.
 - **Testing:** `Config.StartLevel` starts every class at a higher level, in Studio only.
 
 ## 7. Ability rules (`Core/Abilities.luau`)
@@ -178,7 +179,7 @@ The Warrior sets the pattern for every class: **an ability must visibly do somet
 | to choose | **Terror** | Your shadow rears up: everyone in front of you within 6 m is driven 5 m away. |
 | ultimate, to choose | **Black Blade** | For 8 s every hit with your weapon throws its target back and heals you for 10. |
 
-- **Servants** (`Core/Servant`, `Services/ServantService`): two at a time from Raise Dead, plus those of the ultimates. They follow, attack the nearest enemy they can see, and give up a chase 15 m from their Necromancer. Lost, stuck or on another floor they come out of the ground beside them. They can't open doors. Monsters and enemies fight them like anyone else. Their blows give half the ultimate charge, and their kills count for the Necromancer.
+- **Servants** (`Core/Servant`, `Services/ServantService`): two at a time from Raise Dead, plus those of the ultimates. They follow, attack the nearest enemy they can see, and give up a chase 15 m from their Necromancer. When their Necromancer is out of sight they follow their footsteps, and they walk on for 2 s to where an enemy was last seen. Lost, stuck or on another floor they come out of the ground beside them. They stand behind their Necromancer, out of the line of aim, and the crosshair looks past them. They can't open doors, and don't hold one open either: it shuts, and they come out of the ground on their Necromancer's side. A new one takes the place of the one with the least left in it, and Raise Dead refuses bare bones that would only replace a better servant. Their Necromancer sees health and time left over each. In the Old Cellars they leave other players alone. Monsters and enemies fight them like anyone else. Their blows give half the ultimate charge, and their kills count for the Necromancer.
 - **A body can be used once**, by any Necromancer, a player's too. What it carried stays behind in a shroud.
 - **Places that walk along** (Radiance, Shroud of Dusk) end when their caster dies.
 - **Life drain** heals only if the blow lands: a guard or a roll gives nothing.

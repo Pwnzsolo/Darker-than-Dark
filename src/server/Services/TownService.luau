@@ -6,12 +6,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Carry = require(Shared.Core.Carry)
 local HubModel = require(Shared.Core.HubModel)
 local QuestModel = require(Shared.Core.QuestModel)
 local Rng = require(Shared.Core.Rng)
 local RateLimit = require(Shared.Core.RateLimit)
 local TownModel = require(Shared.Core.TownModel)
+local Unlocks = require(Shared.Core.Unlocks)
 local Db = require(Shared.Data.Db)
 local Floors = require(Shared.Floors)
 local Net = require(Shared.Net)
@@ -19,7 +21,15 @@ local RaidPlayers = require(script.Parent.RaidPlayers)
 
 local TownService = {}
 
-local STALLS = { stash = true, merchant = true, smith = true, crafter = true, build = true, quests = true }
+local STALLS = {
+	stash = true,
+	merchant = true,
+	smith = true,
+	crafter = true,
+	build = true,
+	quests = true,
+	classes = true,
+}
 local db = Db.stalls
 local stateEvent = Net.get("TownState")
 local random = Random.new()
@@ -28,6 +38,7 @@ type Open = { stall: string, merchant: string }
 local open: { [Player]: Open } = {}
 
 local WHY = {
+	class_locked = "You haven't earned that class yet.",
 	class_cannot_use = "Your class can't use that.",
 	in_overflow = "Make room in your stash first.",
 	keyring_full = "Your keyring is full.",
@@ -72,6 +83,20 @@ local function stashView(rp: RaidPlayers.RaidPlayer): any
 	}
 end
 
+local function classesView(rp: RaidPlayers.RaidPlayer): any
+	local how, earned = {}, {}
+	for _, row in Db.unlocks do
+		how[row.class] = row.how
+		earned[row.class] = Unlocks.isOpen(Db.unlocks, rp.hub.profile.unlocked, row.class)
+	end
+	return {
+		classes = HubModel.view(rp.hub, db.hub).classes,
+		how = how,
+		earned = earned,
+		all = Config.AllClasses, -- a test build: every class can be played
+	}
+end
+
 local function push(player: Player, rp: RaidPlayers.RaidPlayer, show: boolean?)
 	local at = open[player]
 	if not at then
@@ -90,6 +115,8 @@ local function push(player: Player, rp: RaidPlayers.RaidPlayer, show: boolean?)
 		state.view = HubModel.build(rp.hub, db.hub)
 	elseif at.stall == "quests" then
 		state.view = QuestModel.view(rp.hub.profile, os.time(), db)
+	elseif at.stall == "classes" then
+		state.view = classesView(rp)
 	elseif at.stall == "merchant" then
 		state.view = TownModel.merchantView(town(rp), at.merchant, os.time(), inUse(rp), db)
 		state.merchants = {}

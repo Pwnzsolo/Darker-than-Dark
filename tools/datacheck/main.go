@@ -69,6 +69,22 @@ func main() {
 		}
 		os.Exit(1)
 	}
+	pressure, err := gamedata.LoadPressure(*dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	dungeons, err := gamedata.LoadDungeonRows(*dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if errs := gamedata.ValidatePressure(pressure, dungeons); len(errs) > 0 {
+		for _, e := range errs {
+			fmt.Fprintln(os.Stderr, "ERROR:", e)
+		}
+		os.Exit(1)
+	}
 	perils, err := gamedata.LoadPerils(*dir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -86,6 +102,17 @@ func main() {
 		os.Exit(1)
 	}
 	if errs := trophies.Validate(); len(errs) > 0 {
+		for _, e := range errs {
+			fmt.Fprintln(os.Stderr, "ERROR:", e)
+		}
+		os.Exit(1)
+	}
+	unlocks, err := gamedata.LoadUnlocks(*dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if errs := unlocks.Validate(); len(errs) > 0 {
 		for _, e := range errs {
 			fmt.Fprintln(os.Stderr, "ERROR:", e)
 		}

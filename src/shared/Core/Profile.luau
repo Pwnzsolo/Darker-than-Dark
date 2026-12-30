@@ -17,7 +17,7 @@ local RaidLedger = require("./RaidLedger")
 
 local Profile = {}
 
-Profile.VERSION = 4
+Profile.VERSION = 5
 Profile.MAX_KEYS = 20 -- keys a loadout can take along
 
 export type Spot = { x: number, y: number, rotated: boolean }
@@ -58,6 +58,7 @@ export type Profile = {
 	bought: { period: number, count: { [string]: number } }, -- Merchant.Bought
 	contracts: Contracts.State,
 	deal: Deal?, -- a trade with another player that is being signed (Core/Trade)
+	unlocked: { [string]: boolean }, -- classes that were earned (Core/Unlocks); the starters are not in it
 	cosmetics: { [string]: boolean }, -- owned ids, always starting "cos_"; never anything that affects play
 	settings: { [string]: any }, -- flat: strings, numbers and booleans
 }
@@ -142,6 +143,7 @@ function Profile.new(userId: number, db: Db): Profile
 		looks = {},
 		bought = { period = -1, count = {} },
 		contracts = Contracts.newState(),
+		unlocked = {},
 		cosmetics = {},
 		settings = {},
 	}
@@ -182,6 +184,19 @@ local MIGRATIONS: { [number]: Step } = {
 		if type(p.contracts) == "table" then
 			p.contracts.steps = {}
 			p.contracts.part = {}
+		end
+		return p
+	end,
+	-- Classes are earned (D-060): whoever played one before keeps it.
+	[4] = function(p: any): any
+		p.unlocked = {}
+		for id, c in if type(p.classes) == "table" then p.classes else {} do
+			if type(c) == "table" and ((tonumber(c.level) or 1) > 1 or (tonumber(c.xp) or 0) > 0) then
+				p.unlocked[id] = true
+			end
+		end
+		if type(p.classId) == "string" then
+			p.unlocked[p.classId] = true
 		end
 		return p
 	end,
@@ -534,6 +549,14 @@ function Profile.validate(profile: any, db: Db): (boolean, string?)
 	end
 	if p.classId ~= nil and not isText(p.classId) then
 		return false, "bad classId"
+	end
+	if type(p.unlocked) ~= "table" then
+		return false, "bad unlocked"
+	end
+	for id, on in p.unlocked do
+		if not isText(id) or on ~= true then
+			return false, "bad unlocked"
+		end
 	end
 	for id, l in p.loadouts do
 		if db.classes[id] == nil or not isLoadout(l, db.classes[id]) then
@@ -1041,6 +1064,7 @@ function Profile.repair(raw: Profile, db: Db, before: { Aside }?): (Profile?, { 
 	for _, part in
 		{
 			{ "classId" },
+			{ "unlocked" },
 			{ "lineage", "looks" },
 			{ "bought" },
 			{ "contracts" },

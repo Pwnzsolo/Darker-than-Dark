@@ -13,6 +13,7 @@ local Layout = require(Shared:WaitForChild("Core"):WaitForChild("Layout"))
 local Dungeons = require(Shared:WaitForChild("Core"):WaitForChild("Dungeons"))
 local Art = require(Shared:WaitForChild("Art"))
 local Db = require(Shared:WaitForChild("Data"):WaitForChild("Db"))
+local Pressure = require(Shared:WaitForChild("Core"):WaitForChild("Pressure"))
 local Season = require(Shared:WaitForChild("Core"):WaitForChild("Season"))
 local SeasonFloors = require(Shared:WaitForChild("SeasonFloors"))
 local Seasonal = require(script.Parent:WaitForChild("Seasonal"))
@@ -34,6 +35,11 @@ local NEAR_ENTRANCE: { [string]: string } = {
 	en_bonewright = "en_hollowed",
 	en_goblin_archer = "en_goblin",
 	en_imp = "en_geode",
+}
+-- And no big ones, where the floor is a gentle one (floor_pressure.csv): these come in their place.
+local INSTEAD_OF_BIG: { [string]: string } = {
+	en_werewolf = "en_thrall",
+	en_vampire = "en_thrall",
 }
 
 -- The floor being built: `use` switches these before each one.
@@ -1064,6 +1070,14 @@ local function buildFloor(
 			nextToSpawn[d.a] = true
 		end
 	end
+	-- how many doors every room is from the nearest entrance
+	local doorsAway: { [number]: number } = {}
+	for id in spawnRooms do
+		for room, hops in Layout.hops(layout, id) do
+			doorsAway[room] = math.min(doorsAway[room] or math.huge, hops)
+		end
+	end
+	local press = Db.pressure[layer]
 	local half = cell / 2
 	for _, room in layout.rooms do
 		breathe()
@@ -1232,7 +1246,21 @@ local function buildFloor(
 			sp:SetAttribute("RoomHalf", Vector3.new(hx - 3, 0, hz - 3))
 			CollectionService:AddTag(sp, "MonsterSpawn")
 		end
+		local there = 0
 		for _, pk in room.packs do
+			local enemy = pk.enemy
+			if nextToSpawn[room.id] and NEAR_ENTRANCE[enemy] then
+				enemy = NEAR_ENTRANCE[enemy]
+			end
+			local count, big = Pressure.pack(press, doorsAway[room.id] or math.huge, pk.count, there)
+			if not big and INSTEAD_OF_BIG[enemy] then
+				enemy = INSTEAD_OF_BIG[enemy]
+				count = Pressure.pack(press, doorsAway[room.id] or math.huge, press.entrance_pack, there)
+			end
+			if count <= 0 then
+				continue
+			end
+			there += count
 			local sp = part(
 				map,
 				"MonsterSpawn",
@@ -1242,12 +1270,8 @@ local function buildFloor(
 			sp.Transparency = 1
 			sp.CanCollide = false
 			sp.CanQuery = false
-			local enemy = pk.enemy
-			if nextToSpawn[room.id] and NEAR_ENTRANCE[enemy] then
-				enemy = NEAR_ENTRANCE[enemy]
-			end
 			sp:SetAttribute("Enemy", enemy)
-			sp:SetAttribute("Count", pk.count)
+			sp:SetAttribute("Count", count)
 			sp:SetAttribute("Layer", layer)
 			-- the room's floor box: idle monsters wander only inside it (MonsterService)
 			sp:SetAttribute("RoomCentre", centre)
@@ -1332,10 +1356,12 @@ local function buildFloor(
 
 		if workspace:GetAttribute("Season") == "halloween" and layer == 1 then
 			for _, c in { { -1, 1 }, { 1, -1 } } do
+				-- below the moulding and just clear of the wall, or both would swallow the outer threads
+				local clear = WALL_T / 2 + 0.2
 				local at = world(
-					cx + c[1] * (room.w * half - WALL_T / 2),
-					cz + c[2] * (room.d * half - WALL_T / 2),
-					WALL_H
+					cx + c[1] * (room.w * half - clear),
+					cz + c[2] * (room.d * half - clear),
+					WALL_H - (if kit then kit.topDrop else 0)
 				)
 				Seasonal.cobweb(map, CFrame.lookAt(at, Vector3.new(centre.X, at.Y, centre.Z)))
 			end

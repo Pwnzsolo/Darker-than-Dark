@@ -14,6 +14,7 @@ local Bonewright = require(Shared.Core.Bonewright)
 local Creature = require(Shared.Core.Creature)
 local Dungeons = require(Shared.Core.Dungeons)
 local Impact = require(Shared.Core.Impact)
+local Pressure = require(Shared.Core.Pressure)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Combatants = require(script.Parent.Combatants)
@@ -47,6 +48,9 @@ type Monster = {
 	chargeTo: Vector3?, -- Demon Brute: where the charge under way is heading
 	thoughtAt: number,
 	layer: number, -- the floor it lives on
+	order: number, -- no two have the same (Core/Pressure)
+	prey: Model?, -- the player it was after at the last thought, and how far off they were (metres)
+	preyD: number,
 }
 
 local KIND = {
@@ -127,6 +131,7 @@ local MonsterService = {}
 local monsters: { [Model]: Monster } = {}
 local S = Config.StudsPerMetre
 local seed = 1
+local turns = Pressure.new() -- who of a pack may go for which player now
 local built: { [number]: number } = {} -- floor -> how often it was built anew, so nothing old turns up on it
 
 local function toMetres(p: Vector3): Hollowed.Vec
@@ -421,6 +426,9 @@ local function spawnOne(
 		chargeTo = nil :: Vector3?,
 		thoughtAt = time(),
 		layer = layer,
+		order = seed,
+		prey = nil :: Model?,
+		preyD = 0,
 	}
 	monsters[model] = m
 	model.Destroying:Connect(function()
@@ -681,7 +689,40 @@ local function charge(m: Monster, root: BasePart, hum: Humanoid, now: number): b
 	return true
 end
 
+-- The player a melee monster is chasing, if it is one: servants look after themselves.
+local function preyOf(m: Monster, state: string): Model?
+	if state ~= "chase" or (m.kind ~= "hollowed" and m.kind ~= "creature") then
+		return nil -- shooters, ghosts and bosses keep their own time, and so does a goblin that runs or a gnoll that circles
+	end
+	local target = if m.kind == "creature" then m.brain.walker.target else m.brain.target
+	local c = if target then Combatants.get(target :: Model) else nil
+	return if c and c.player and not c.fighter.dead then c.model else nil
+end
+
+-- A pack takes turns at each player (Core/Pressure).
+local function shareTurns()
+	local list: { Pressure.One } = {}
+	local rowOf: { [any]: Pressure.Row? } = {}
+	for model, m in monsters do
+		if m.prey and not m.combatant.resting and not m.combatant.fighter.dead then
+			rowOf[model] = Db.pressure[m.layer]
+			table.insert(list, {
+				id = model,
+				order = m.order,
+				target = m.prey,
+				d = m.preyD,
+				elite = m.row.tier == "elite",
+				busy = m.combatant.fighter.phase ~= "idle" and m.combatant.fighter.phase ~= "stagger",
+			})
+		end
+	end
+	Pressure.assign(turns, function(one)
+		return rowOf[one.id]
+	end, list)
+end
+
 function MonsterService.think(now: number)
+	shareTurns()
 	local allNoises = {}
 	for _, n in Noise.recentMetres() do
 		if not arriving(n.source) then
@@ -858,6 +899,24 @@ function MonsterService.think(now: number)
 				intent = Hollowed.step(m.brain, Db.ai, now, pos, noises, players)
 			end
 			m.thoughtAt = now
+			-- a blow of its own (a charge, a burst) waits for nobody
+			local press = Db.pressure[m.layer]
+			local special = intent.attackId ~= nil
+			local prey = if press and not special then preyOf(m, intent.state) else nil
+			local pRoot = prey and prey:FindFirstChild("HumanoidRootPart") :: BasePart?
+			m.prey = if pRoot then prey else nil
+			if prey and pRoot then
+				local at = toMetres(pRoot.Position)
+				m.preyD = Hollowed.dist(pos, at)
+				if m.preyD <= Pressure.HOLD_M and not Pressure.may(turns, model, prey) then
+					intent.attack = nil
+					intent.moveTo = Pressure.hold(pos, at)
+					intent.stop = intent.moveTo == nil
+					if intent.stop and m.combatant.fighter.phase == "idle" then
+						turnTo(root, prey) -- it waits, but it watches
+					end
+				end
+			end
 			local mf = m.combatant.fighter
 			Tracks.step(model, root.Position, mf.health < mf.maxHealth * 0.4, false)
 			-- idle wandering never leaves the room it spawned in (no drifting into entrance rooms)
@@ -892,6 +951,10 @@ function MonsterService.think(now: number)
 				* Effects.modifiers(m.combatant.statuses or {}, now * 1000).speed
 				* (if charging then Db.ai.demon_charge_speed else 1)
 				* (if m.kind == "boss" then intent.speedMult or 1 else 1)
+			local striking = f.phase == "windup" or f.phase == "active"
+			if press and striking and not charging and (m.kind == "hollowed" or m.kind == "creature") then
+				hum.WalkSpeed *= press.strike_speed
+			end
 			if f.phase == "stagger" then -- reeling or on the floor: it goes nowhere
 				hum:MoveTo(root.Position)
 				hum.WalkSpeed = 0
@@ -900,7 +963,12 @@ function MonsterService.think(now: number)
 			local rested = m.kind == "bonewright"
 				or (intent.attackId ~= nil and m.kind == "creature")
 				or now - m.lastAttack >= m.row.attack_interval_s
-			if intent.attack and f.phase == "idle" and rested then
+			if
+				intent.attack
+				and f.phase == "idle"
+				and rested
+				and (not (press and prey) or Pressure.blow(turns, press, now, model, prey))
+			then
 				turnTo(root, intent.attack :: Model)
 				local attackId = intent.attackId or ATTACK[m.row.id] or "hollowed_swipe"
 				local shots = SHOTS[m.row.id]
@@ -908,7 +976,8 @@ function MonsterService.think(now: number)
 					attackId = if attackId == ARCHER.volley then shots.volley else shots.shot
 				end
 				m.combatant.ranged = m.kind == "bonewright" or attackId == "geode_burst"
-				if Combatants.attackWith(m.combatant, attackId, "overhead", now * 1000) then
+				local slower = if press and m.kind ~= "boss" and not special then press.windup_mult else 1
+				if Combatants.attackWith(m.combatant, attackId, "overhead", now * 1000, slower) then
 					m.lastAttack = now
 					m.aimAt = intent.attack :: Model
 					m.chargeTo = if intent.chargeTo then toStuds(intent.chargeTo) else nil

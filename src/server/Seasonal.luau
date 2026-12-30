@@ -45,8 +45,8 @@ local FIRE = C(255, 150, 50)
 function Seasonal.pumpkin(parent: Instance, at: CFrame, scale: number, lit: boolean?)
 	if Props.place(parent, "h_pumpkin", at, { centred = true, stretch = Vector3.one * scale }) then
 		-- the model is hollow: this shows through its carved face
-		local ember = at * CFrame.new(0, 1.0 * scale, 0)
-		shape(parent, Vector3.new(1.8, 1.4, 1.8) * scale, ember, FIRE, M.Neon, Enum.MeshType.Sphere)
+		local ember = at * CFrame.new(0, 0.85 * scale, 0)
+		shape(parent, Vector3.new(2.12, 1.6, 2.12) * scale, ember, FIRE, M.Neon, Enum.MeshType.Sphere)
 	else
 		local s = scale
 		for i = 0, 2 do -- three squashed balls make the ribs

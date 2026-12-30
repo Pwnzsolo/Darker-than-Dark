@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
@@ -34,6 +35,7 @@ type Actor = {
 	voice: string?, -- whose sounds it makes (shared/Cues)
 	nextIdle: number,
 	nextHurt: number,
+	warning: Highlight?, -- it glows while it winds up
 }
 
 local actors: { [Model]: Actor } = {}
@@ -148,10 +150,50 @@ local function add(model: Model)
 	end)
 end
 
+-- A monster about to strike glows, brighter until the blow falls: when to roll, step back or raise the guard. Bosses
+-- have warnings of their own, and a Necromancer's servants (not in enemies.csv) don't glow.
+local WARN_STUDS = 70
+local WARN = Color3.fromRGB(255, 120, 60)
+local function warn(a: Actor, seconds: number?)
+	local h = a.warning
+	if not seconds then
+		if h then
+			h.Enabled = false
+		end
+		return
+	end
+	local row = Db.enemies[(a.model:GetAttribute("Monster") :: string?) or ""]
+	local cam = workspace.CurrentCamera
+	if not row or row.tier == "boss" or not cam then
+		return
+	elseif (a.model:GetPivot().Position - cam.CFrame.Position).Magnitude > WARN_STUDS then
+		return
+	end
+	if not h then
+		local new = Instance.new("Highlight")
+		new.Name = "Warning"
+		new.FillColor, new.OutlineColor = WARN, WARN
+		new.DepthMode = Enum.HighlightDepthMode.Occluded
+		new.Parent = a.model
+		a.warning, h = new, new
+	end
+	local glow = h :: Highlight
+	glow.FillTransparency, glow.OutlineTransparency, glow.Enabled = 1, 0.8, true
+	TweenService:Create(
+		glow,
+		TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ FillTransparency = 0.45, OutlineTransparency = 0 }
+	):Play()
+end
+
 local function onPhase(a: Actor, phase: string)
 	local m = a.model
 	local kind = m:GetAttribute("AttackKind")
 	local root = m:FindFirstChild("HumanoidRootPart")
+	local windup = ((m:GetAttribute("WindupMs") :: number?) or 500) / 1000
+	if a.monster then
+		warn(a, if phase == "windup" then windup else nil)
+	end
 	if phase == "windup" and a.voice and root then
 		Audio.play(a.voice .. "_attack", root) -- the warning you can hear
 		a.nextIdle = os.clock() + 6 + math.random() * 8
@@ -168,9 +210,10 @@ local function onPhase(a: Actor, phase: string)
 	elseif phase == "windup" and a.monster then
 		local slash = track(a, "slash")
 		if slash then
-			-- fit the 0.5 s slash into wind-up + strike so the blade lands when the hit does
+			-- fit the 0.5 s slash to this blow's wind-up, so the arm lands when the hit does: a troll's takes twice as
+			-- long as a goblin's
 			slash.Priority = Enum.AnimationPriority.Action
-			slash:Play(0.05, 1, 0.5 / 0.45)
+			slash:Play(0.05, 1, 0.5 / math.max(0.2, windup * 0.9))
 		end
 	elseif phase == "active" and root then
 		local weapon = (m:GetAttribute("WeaponTemplate") :: string?) or ""

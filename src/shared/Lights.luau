@@ -85,6 +85,7 @@ local RANGE_CAP: { [string]: number } = { brazier_bowl = 0.67, chandelier = 0.95
 local SMOKELESS = { ghostfire = true, witchlight = true, arcane = true, moonlight = true }
 
 local IRON = Color3.fromRGB(42, 40, 38)
+local WROUGHT = Color3.fromRGB(98, 92, 100)
 local WOOD = Color3.fromRGB(96, 66, 40)
 local WAX = Color3.fromRGB(222, 212, 186)
 
@@ -486,6 +487,9 @@ local function tint(model: Model, kind: string, palette: Palette, burns: boolean
 				d.Color = palette.flame
 			elseif d.Name == "Glass" then
 				d.Color = palette.glass
+			elseif d.Material == Enum.Material.Metal then
+				-- real metal has nothing to mirror in a dark room and turns into a black blot
+				d.Material, d.Color = Enum.Material.SmoothPlastic, WROUGHT
 			end
 		elseif d:IsA("ParticleEmitter") then
 			if d.Name == "Fire" then

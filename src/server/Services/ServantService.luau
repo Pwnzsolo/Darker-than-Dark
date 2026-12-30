@@ -23,6 +23,7 @@ local S = Config.StudsPerMetre
 local p = Db.abilities.p
 local BURST_REACH_M = 3 -- around one that falls, with Last Gasp
 local GIANT = 1.6 -- how much taller a colossus is
+local TAG = "Servant" -- clients look past their own (client/Aim, client/ServantUi)
 local SOLID = { "Head", "UpperTorso", "LowerTorso", "HumanoidRootPart" } -- what a character bumps into
 
 type One = {
@@ -32,6 +33,7 @@ type One = {
 	what: "raised" | "army" | "giant",
 	until_: number, -- seconds, on time()
 	reach: number, -- metres
+	strength: number, -- a share of a full servant
 }
 local servants: { [Model]: One } = {}
 local raised = 0
@@ -79,7 +81,7 @@ local function crumble(one: One, loud: boolean)
 	model:Destroy()
 end
 
--- Nobody is stuck in a corridor behind their own dead.
+-- Nobody is stuck in a corridor behind their own side's dead.
 local function passThrough(model: Model, master: Model)
 	for _, a in SOLID do
 		local mine = model:FindFirstChild(a)
@@ -127,6 +129,35 @@ local function gone(master: Combatants.Combatant): boolean
 	return master.fighter.dead or master.model.Parent == nil
 end
 
+-- Those from Raise Dead, which count towards the limit, and what each has left in it.
+local function kept(master: Combatants.Combatant): ({ One }, { Servant.Kept })
+	local mine: { One } = {}
+	for _, one in servants do
+		if one.master == master and one.what == "raised" then
+			table.insert(mine, one)
+		end
+	end
+	table.sort(mine, function(a: One, b: One): boolean
+		return a.brain.place < b.brain.place
+	end)
+	local left: { Servant.Kept } = {}
+	for _, one in mine do
+		table.insert(left, { strength = one.strength, left = math.max(0, one.until_ - time()) })
+	end
+	return mine, left
+end
+
+local function most(master: Combatants.Combatant): number
+	return p.max_servants + (if master.caster then Abilities.talent(master.caster, "max_servants") else 0)
+end
+
+-- Would one more of this kind be worth having, or only take the place of a better one?
+local function worth(master: Combatants.Combatant, strength: number, seconds: number): boolean
+	local mine, left = kept(master)
+	local i = Servant.weakest(left)
+	return #mine < most(master) or i == nil or left[i].strength * left[i].left < strength * seconds
+end
+
 -- `strength` 1 is a full servant; half of what is above or below that counts for its blows.
 local function raise(
 	master: Combatants.Combatant,
@@ -139,18 +170,12 @@ local function raise(
 		return
 	end
 	if what == "raised" then
-		local extra = if master.caster then Abilities.talent(master.caster, "max_servants") else 0
-		local mine: { One } = {}
-		for _, one in servants do
-			if one.master == master and one.what == "raised" then
-				table.insert(mine, one)
-			end
-		end
-		table.sort(mine, function(a: One, b: One): boolean
-			return a.brain.place < b.brain.place
-		end)
-		for i = 1, #mine - (p.max_servants + extra) + 1 do
-			crumble(mine[i], false) -- the oldest makes room
+		local mine, left = kept(master)
+		while #mine >= most(master) do
+			local i = Servant.weakest(left) or 1
+			crumble(mine[i], false) -- it makes room
+			table.remove(mine, i)
+			table.remove(left, i)
 		end
 	elseif what == "giant" then
 		for _, one in table.clone(servants) do
@@ -162,8 +187,17 @@ local function raise(
 	local giant = what == "giant"
 	local model = build(giant)
 	model:PivotTo(CFrame.new(at + Vector3.new(0, if giant then 3 * GIANT else 3, 0)))
+	if master.player then
+		model:SetAttribute("MasterId", master.player.UserId)
+	end
+	model:SetAttribute("Until", workspace:GetServerTimeNow() + seconds)
+	CollectionService:AddTag(model, TAG)
 	model.Parent = workspace
-	passThrough(model, master.model)
+	for _, other in Combatants.all() do
+		if other.player and other.fighter.team == master.fighter.team then
+			passThrough(model, other.model)
+		end
+	end
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	pcall(function()
 		root:SetNetworkOwner(nil)
@@ -199,6 +233,7 @@ local function raise(
 		what = what,
 		until_ = time() + seconds,
 		reach = Db.ai.lunge_range_m * (if giant then GIANT else 1),
+		strength = strength,
 	}
 	servants[model] = one
 	Combatants.add(c)
@@ -242,24 +277,62 @@ local function use(body: AbilityService.Body)
 	end
 end
 
--- Out of the floor beside its master, on the side that isn't a wall.
+local CLEAR = 3 -- studs between two servants that come up together
+local LOW = 7 -- studs under its master's middle: a floor lower than this is a pit or a stairwell
+
+-- Out of the floor beside its master: behind them if there is room, never in a wall, a pit or another servant.
 local function recall(one: One, master: BasePart)
 	local root = rootOf(one.c)
 	if not root then
 		return
 	end
 	worldOnly()
-	local back = -master.CFrame.LookVector * Servant.FOLLOW_M * S
-	back = Vector3.new(back.X, 0, back.Z)
-	local hit = workspace:Raycast(master.Position, back * 1.3, wallRay)
-	local over = master.Position + (if hit then Vector3.zero else back)
-	local floor = workspace:Raycast(over, Vector3.new(0, -30, 0), wallRay)
-	local at = if floor then floor.Position else master.Position - Vector3.new(0, 3, 0)
+	local at: Vector3? = nil
+	for i = 0, 6 do
+		local side = (if i % 2 == 0 then 1 else -1) * math.ceil(i / 2) * 0.75
+		local out = master.CFrame.LookVector * Vector3.new(-1, 0, -1)
+		local way = CFrame.Angles(0, side, 0)
+			* (if out.Magnitude > 0.01 then out.Unit else Vector3.zAxis)
+			* Servant.FOLLOW_M
+			* S
+		if workspace:Raycast(master.Position, way * 1.3, wallRay) == nil then
+			local floor = workspace:Raycast(master.Position + way, Vector3.new(0, -LOW, 0), wallRay)
+			local free = floor ~= nil
+			for _, other in servants do
+				local oRoot = other ~= one and rootOf(other.c)
+				if floor and oRoot then
+					local gap = (oRoot.Position - floor.Position) * Vector3.new(1, 0, 1)
+					if gap.Magnitude < CLEAR and math.abs(oRoot.Position.Y - floor.Position.Y) < 8 then
+						free = false
+					end
+				end
+			end
+			if floor and free then
+				at = floor.Position
+				break
+			end
+		end
+	end
+	if not at then
+		local floor = workspace:Raycast(master.Position, Vector3.new(0, -30, 0), wallRay)
+		at = if floor then floor.Position else master.Position - Vector3.new(0, 3, 0)
+	end
+	local spot = at :: Vector3
 	one.c.model:PivotTo(
-		root.CFrame.Rotation + at + Vector3.new(0, if one.what == "giant" then 3 * GIANT else 3, 0)
+		root.CFrame.Rotation + spot + Vector3.new(0, if one.what == "giant" then 3 * GIANT else 3, 0)
 	)
 	root.AssemblyLinearVelocity = Vector3.zero
-	AbilityService.show(one.master, "nec_raise", "crumble", at)
+	AbilityService.show(one.master, "nec_raise", "crumble", spot)
+end
+
+-- From outside: a door has shut on it (DoorService).
+local function fetch(c: Combatants.Combatant)
+	local one = servants[c.model]
+	local mRoot = one and rootOf(one.master)
+	if one and mRoot and not c.fighter.dead and not gone(one.master) then
+		one.brain = Servant.new(one.brain.place, time())
+		recall(one, mRoot)
+	end
 end
 
 -- The enemies this one can see: nobody hidden, and nobody behind a wall or smoke.
@@ -272,6 +345,7 @@ local function foesOf(one: One, root: BasePart): { Servant.Foe }
 			oRoot
 			and not other.fighter.dead
 			and other.fighter.team ~= one.master.fighter.team
+			and not Combatants.truce(one.c, other)
 			and (oRoot.Position - root.Position).Magnitude <= p.servant_sight_m * S * 1.5
 			and not (other.caster and Abilities.hidden(other.caster))
 			and not AbilityService.hides(eye, oRoot.Position)
@@ -305,6 +379,10 @@ function ServantService.think(now: number)
 		end
 		local f = c.fighter
 		local busy = f.phase ~= "idle"
+		local after = one.brain.target and Combatants.get(one.brain.target)
+		if after == nil or after.fighter.dead then
+			one.brain.target, one.brain.foeAt = nil, nil -- beaten: no need to go and look
+		end
 		local intent = Servant.step(
 			one.brain,
 			p,
@@ -313,7 +391,8 @@ function ServantService.think(now: number)
 			metres(mRoot.Position),
 			foesOf(one, root),
 			one.reach,
-			busy
+			busy,
+			workspace:Raycast(root.Position, mRoot.Position - root.Position, wallRay) == nil
 		)
 		if intent.recall then
 			recall(one, mRoot)
@@ -358,7 +437,8 @@ function ServantService.reset(dungeon: Dungeons.Dungeon)
 end
 
 function ServantService.start()
-	AbilityService.servants = { raise = raise, of = of, bodies = bodies, use = use }
+	AbilityService.servants =
+		{ raise = raise, of = of, bodies = bodies, use = use, worth = worth, fetch = fetch }
 end
 
 return ServantService
