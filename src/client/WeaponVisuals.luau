@@ -252,7 +252,7 @@ local function equipOffhand(rig: Rig, templateId: string?)
 		return
 	end
 	local model = ItemModels.build(t)
-	model:ScaleTo(if ItemModels.isShield(t) then 0.85 else 0.8)
+	model:ScaleTo(if ItemModels.isShield(t) then 0.7 else 0.8)
 	local main = join(model)
 	local w = Instance.new("Weld")
 	w.Part1, w.C1 = main, main.PivotOffset

@@ -187,6 +187,16 @@ local BUILDERS: { [string]: (any) -> { Spec } } = {
 				p(Vector3.new(1, 1.4, 0.07), half * C(0.5 * side, 0, 0), red, Enum.Material.Leather)
 			)
 			table.insert(out, p(Vector3.new(0.9, 1.26, 0.12), half * C(0.46 * side, 0, 0.08), page))
+			for line = 0, 4 do
+				table.insert(
+					out,
+					p(
+						Vector3.new(if line == 4 then 0.35 else 0.66, 0.05, 0.02),
+						half * C(0.46 * side, 0.4 - line * 0.2, 0.14),
+						Color3.fromRGB(110, 84, 62)
+					)
+				)
+			end
 		end
 		return out
 	end,

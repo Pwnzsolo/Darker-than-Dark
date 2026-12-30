@@ -283,10 +283,17 @@ return function(T: any)
 		world.pass(1.1)
 		world.say("BossFx", "wave", at, 40, 2, 0, "en_troll_king") -- 20 studs a second
 		eq((BossUi.inDanger(Vector3.new(20, 0, 0))), false)
-		world.pass(0.8)
+		world.pass(0.7)
 		inside, way = BossUi.inDanger(Vector3.new(20, 0, 0))
 		ok(inside and way.Y == 1, "jump now")
 		world.pass(0.4)
 		eq((BossUi.inDanger(Vector3.new(20, 0, 0))), false)
+		world.pass(1)
+		-- between two pools of lava the way isn't into the other one
+		world.say("BossFx", "pool", at, 10, 5)
+		world.say("BossFx", "pool", Vector3.new(12, 0, 0), 10, 5)
+		inside, way = BossUi.inDanger(Vector3.new(5, 0, 0))
+		ok(inside and way.Magnitude < 12, "a way out")
+		eq((BossUi.inDanger(Vector3.new(5, 0, 0) + way)), false)
 	end)
 end

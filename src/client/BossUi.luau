@@ -32,7 +32,9 @@ local CRYSTAL = Color3.fromRGB(96, 214, 255)
 local OPEN = Color3.fromRGB(255, 214, 110)
 local S = Config.StudsPerMetre
 local RING_PARTS = 36
-local SOON = 0.4 -- seconds before an Earthbreaker ring arrives to say "jump"
+-- Seconds before an Earthbreaker ring arrives to say "jump". Feet are high enough from 0.05 to 0.45 s after take-off,
+-- so this leaves time to react and none to land too early.
+local SOON = 0.6
 
 -- What to do about it, under the name of the move.
 local ADVICE: { [string]: string } = {
@@ -100,20 +102,48 @@ local function zone(seconds: number, inside: Inside)
 	table.insert(zones, { inside = inside, till = os.clock() + seconds })
 end
 
--- Does somebody at `at` stand in a place that is about to be struck?
+-- The nearest spot outside all of them, for where several overlap: the way there, or nil if it is far.
+local function around(at: Vector3): Vector3?
+	for far = 2, 40, 2 do
+		for i = 0, 15 do
+			local way = CFrame.Angles(0, i / 16 * 2 * math.pi, 0).LookVector * far
+			local free = true
+			for _, z in zones do
+				local inside, out = z.inside(at + way)
+				if inside and out ~= JUMP then
+					free = false
+					break
+				end
+			end
+			if free then
+				return way
+			end
+		end
+	end
+	return nil
+end
+
+-- Does somebody at `at` stand in a place that is about to be struck? And the shortest way out.
 function BossUi.inDanger(at: Vector3): (boolean, Vector3?)
 	local now = os.clock()
+	local count, first = 0, nil :: Vector3?
 	for i = #zones, 1, -1 do
 		if zones[i].till <= now then
 			table.remove(zones, i)
 		else
 			local inside, way = zones[i].inside(at)
-			if inside then
-				return true, way
+			if inside and way == JUMP then
+				return true, JUMP
+			elseif inside then
+				count += 1
+				first = way
 			end
 		end
 	end
-	return false, nil
+	if #zones > 1 and count > 0 then
+		return true, around(at) or first
+	end
+	return count > 0, first
 end
 
 local STOREY = 9 -- studs up or down that still count as the same floor
@@ -571,16 +601,16 @@ function BossUi.start()
 	local out = Instance.new("Frame")
 	out.Name = "Way"
 	out.AnchorPoint = Vector2.new(0.5, 0.5)
-	out.Position, out.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(150, 150)
+	out.Position, out.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(200, 200)
 	out.BackgroundTransparency, out.Visible = 1, false
 	out.Parent = gui
 	local arrow = Instance.new("TextLabel")
 	arrow.Name = "Arrow"
 	arrow.AnchorPoint = Vector2.new(0.5, 0)
-	arrow.Position, arrow.Size = UDim2.fromScale(0.5, 0), UDim2.fromOffset(90, 34)
+	arrow.Position, arrow.Size = UDim2.fromScale(0.5, 0), UDim2.fromOffset(120, 56)
 	arrow.BackgroundTransparency = 1
-	arrow.Font, arrow.TextSize = Style.TITLE_FONT, 32
-	arrow.TextColor3, arrow.TextStrokeTransparency = OPEN, 0.2
+	arrow.Font, arrow.TextSize = Style.TITLE_FONT, 54
+	arrow.TextColor3, arrow.TextStrokeTransparency = OPEN, 0
 	arrow.Parent = out
 	local function showWay(danger: boolean, way: Vector3?)
 		local camera = workspace.CurrentCamera
@@ -590,7 +620,7 @@ function BossUi.start()
 		end
 		local jump = way == JUMP
 		arrow.Text = if jump then "JUMP" else "▲"
-		arrow.TextSize = if jump then 24 else 32
+		arrow.TextSize = if jump then 36 else 54
 		local look, to = (camera :: Camera).CFrame, way :: Vector3
 		-- right in the middle every way is as short: straight on
 		out.Rotation = if jump or to.Magnitude < 0.5 then 0 else HitMarker.angle(look.LookVector, to)
@@ -708,7 +738,7 @@ function BossUi.start()
 			local shell = best:GetAttribute("Shell") == true
 			local phase = best:GetAttribute("CombatPhase")
 			if phase == "windup" and lastPhase ~= phase then -- an ordinary blow
-				HitMarker.warn(best, best:GetPivot().Position, 0.5, true)
+				HitMarker.warn(best, best:GetPivot().Position, 1, true) -- until it lands
 			end
 			lastPhase = phase
 			fill.BackgroundColor3 = if shell then CRYSTAL elseif open then OPEN else Style.HEALTH

@@ -28,8 +28,9 @@ local rad = math.rad
 local SCALE = 0.55
 local REACH = 9 -- studs a second, of a hand on its way to the bow's string
 local WITH_SHIELD: { [string]: boolean } =
-	{ block = true, brace = true, charge = true, windup_shove = true, active_shove = true }
+	{ block = true, brace = true, charge = true, windup_shove = true, active_shove = true, roll = true }
 local SHIELD_SCALE = 0.42 -- a full-size one would fill the screen
+local BUCKLER_SCALE = 0.55
 
 -- Grip pose in camera space: X right, Y up, -Z forward. The weapon's +Y is its blade direction.
 local POSE: { [string]: CFrame } = {
@@ -195,7 +196,7 @@ local function skinOf(character: Model): Color3
 end
 
 -- The steel was painted too pale for torchlight; and each set's plain colour.
-local TINT: { [string]: Color3 } = { plate = Color3.fromRGB(182, 181, 182) }
+local TINT: { [string]: Color3 } = { plate = Color3.fromRGB(190, 180, 164) }
 local PLAIN: { [string]: Color3 } = {
 	wraps = Color3.fromRGB(196, 186, 160),
 	leather = Color3.fromRGB(112, 66, 36),
@@ -376,7 +377,14 @@ local function build(character: Model): State
 	local o = offId and Db.items.templates[offId]
 	if o and not (t and (SHOOTS[t.family] == "bow" or ArmPose.second(t.family))) then
 		s.shield = ItemModels.isShield(o)
-		local off = held(o, if s.shield then SHIELD_SCALE else nil)
+		local off = held(
+			o,
+			if o.family == "shield_light" then BUCKLER_SCALE elseif s.shield then SHIELD_SCALE else nil
+		)
+		local strap = off:FindFirstChild("Torus") -- the heater's own, beside the fist
+		if strap then
+			strap:Destroy()
+		end
 		off.Parent = root
 		s.off = off
 	end
@@ -421,8 +429,15 @@ function ViewModel.start()
 	task.spawn(function()
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local arms = assets and assets:FindFirstChild("Arms")
-		if arms then
-			ContentProvider:PreloadAsync({ arms })
+		if assets and arms then
+			local list: { Instance } = { arms }
+			for _, name in { "ShieldHeater", "ShieldRound", "Sword" } do
+				local item = assets:FindFirstChild(name)
+				if item then
+					table.insert(list, item)
+				end
+			end
+			ContentProvider:PreloadAsync(list)
 		end
 	end)
 	-- camera shake runs in every view, after the camera has updated
