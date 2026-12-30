@@ -44,6 +44,8 @@ local SPECS = {
 	"Carry",
 	"Saves",
 	"Contracts",
+	"QuestModel",
+	"Trade",
 	"LagComp",
 	"Projectile",
 	"ShadowBudget",

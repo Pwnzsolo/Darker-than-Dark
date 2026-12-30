@@ -110,6 +110,16 @@ return function(T)
 				"abilities":["war_hook","war_cleave"],"talents":["war_blood_rush"],"ultimate":"war_groundbreaker"}},
 			"lineage":"hearthkin:100","looks":[],"bought":{"period":-1,"count":{}},
 			"contracts":{"day":-1,"offers":[],"held":[],"rep":{}},"cosmetics":{},"settings":{}}]],
+		[4] = [[{"version":4,"userId":7,"gold":120,
+			"items":{"a":{"uid":"a","templateId":"wpn_arming_sword","rarity":2,"quantity":1}},
+			"stash":{"a":{"x":1,"y":1,"rotated":false}},"overflow":[],
+			"classes":{"warrior":{"level":3,"xp":250,"learned":["war_hook"]}},"classId":"warrior",
+			"loadouts":{},"lineage":"hearthkin:100","looks":[],"bought":{"period":-1,"count":{}},
+			"contracts":{"day":20816,"offers":["rope_climb"],"held":["wick_oil"],"rep":{"ropewrights":50},
+				"steps":{"ropewrights":2},"part":{"ropewrights":7}},
+			"deal":{"id":"d1","give":{"a":1},"gold":-20,
+				"get":[{"uid":"z","templateId":"use_bandage","rarity":1,"quantity":2}]},
+			"cosmetics":{"cos_title_splicer":true},"settings":{}}]],
 	}
 
 	T.test("profile: every past version migrates to a valid current profile", function()

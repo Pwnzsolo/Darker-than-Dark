@@ -17,7 +17,7 @@ local RaidLedger = require("./RaidLedger")
 
 local Profile = {}
 
-Profile.VERSION = 3
+Profile.VERSION = 4
 Profile.MAX_KEYS = 20 -- keys a loadout can take along
 
 export type Spot = { x: number, y: number, rotated: boolean }
@@ -31,6 +31,15 @@ export type Loadout = {
 	abilities: { string },
 	talents: { string }, -- the points put in for this class
 	ultimate: string?,
+}
+
+-- One player's half of a trade that both have agreed to. While it is in the profile nothing has changed hands yet;
+-- the record of the deal says whether it goes through (Core/SaveRecord.decide, Saves.deal).
+export type Deal = {
+	id: string,
+	give: { [string]: number }, -- uid -> units
+	get: { RaidLedger.Item },
+	gold: number, -- added; negative is paid
 }
 
 export type Profile = {
@@ -48,6 +57,7 @@ export type Profile = {
 	looks: { string }, -- appearance picks, see Ancestry.keepLooks
 	bought: { period: number, count: { [string]: number } }, -- Merchant.Bought
 	contracts: Contracts.State,
+	deal: Deal?, -- a trade with another player that is being signed (Core/Trade)
 	cosmetics: { [string]: boolean }, -- owned ids, always starting "cos_"; never anything that affects play
 	settings: { [string]: any }, -- flat: strings, numbers and booleans
 }
@@ -164,6 +174,14 @@ local MIGRATIONS: { [number]: Step } = {
 		end
 		for _, c in p.classes do
 			c.learned = {}
+		end
+		return p
+	end,
+	-- The merchants' own quests (D-053).
+	[3] = function(p: any): any
+		if type(p.contracts) == "table" then
+			p.contracts.steps = {}
+			p.contracts.part = {}
 		end
 		return p
 	end,
@@ -287,6 +305,8 @@ function Profile.split(
 		return nil, "not_owned"
 	elseif item.raid ~= nil then
 		return nil, "in_raid"
+	elseif profile.deal ~= nil then
+		return nil, "trading"
 	elseif quantity % 1 ~= 0 or quantity < 1 or quantity >= item.quantity then
 		return nil, "bad_quantity"
 	elseif profile.items[newUid] ~= nil then
@@ -410,6 +430,37 @@ local function checkItem(uid: any, item: any, db: Db): string?
 	return nil
 end
 
+-- Only a deal that can still be carried out in full.
+local function checkDeal(p: any, db: Db): string?
+	local d = p.deal
+	if d == nil then
+		return nil
+	elseif
+		type(d) ~= "table"
+		or not isText(d.id)
+		or type(d.give) ~= "table"
+		or type(d.get) ~= "table"
+		or not isInt(d.gold, -db.p.max_gold, db.p.max_gold)
+		or not isInt(p.gold + d.gold, 0, db.p.max_gold)
+		or p.activeRaid ~= nil
+	then
+		return "bad deal"
+	end
+	for uid, units in d.give do
+		local item = p.items[uid]
+		if item == nil or item.raid ~= nil or not isInt(units, 1, item.quantity) then
+			return "bad deal: gives " .. tostring(uid)
+		end
+	end
+	for _, item in d.get do
+		local uid = if type(item) == "table" then item.uid else nil
+		if checkItem(uid, item, db) or item.raid ~= nil or p.items[uid] ~= nil then
+			return "bad deal: gets " .. tostring(uid)
+		end
+	end
+	return nil
+end
+
 -- Is this a possible state? Run it after migrate and before every save.
 function Profile.validate(profile: any, db: Db): (boolean, string?)
 	local p = profile
@@ -464,6 +515,11 @@ function Profile.validate(profile: any, db: Db): (boolean, string?)
 		end
 	end
 
+	local dealErr = checkDeal(p, db)
+	if dealErr then
+		return false, dealErr
+	end
+
 	for id, c in p.classes do
 		if db.classes[id] == nil or type(c) ~= "table" then
 			return false, "unknown class: " .. tostring(id)
@@ -497,6 +553,8 @@ function Profile.validate(profile: any, db: Db): (boolean, string?)
 		or not isList(contracts.offers, Contracts.OFFERS)
 		or not isList(contracts.held, Contracts.HOLD)
 		or not isCounts(contracts.rep, 16)
+		or not isCounts(contracts.steps, 16)
+		or not isCounts(contracts.part, 16)
 	then
 		return false, "bad contracts"
 	end
@@ -534,6 +592,8 @@ export type Trade = {
 function Profile.trade(profile: Profile, db: Db, trade: Trade, newUid: (() -> string)?): (Profile?, string?)
 	if profile.activeRaid ~= nil then
 		return nil, "in_raid"
+	elseif profile.deal ~= nil then
+		return nil, "trading"
 	end
 	local p: Profile = deepCopy(profile)
 	p.gold += trade.gold
@@ -624,6 +684,64 @@ function Profile.trade(profile: Profile, db: Db, trade: Trade, newUid: (() -> st
 		end
 	end
 	return p, nil
+end
+
+-- Deals between players --------------------------------------------------------------------------------
+
+-- Write a deal into a profile. Refused if it couldn't be carried out in full, or if what they get has no room.
+function Profile.sign(profile: Profile, db: Db, deal: Deal): (Profile?, string?)
+	if profile.activeRaid ~= nil then
+		return nil, "in_raid"
+	elseif profile.deal ~= nil then
+		return nil, "trading"
+	end
+	if profile.gold + deal.gold < 0 then
+		return nil, "not_enough_gold"
+	end
+	local p: Profile = deepCopy(profile)
+	p.deal = deepCopy(deal)
+	if checkDeal(p, db) then
+		return nil, "bad_deal"
+	end
+	local after = Profile.finishDeal(p, db, true)
+	for _, item in deal.get do
+		if after.stash[item.uid] == nil then
+			return nil, "no_space"
+		end
+	end
+	return p, nil
+end
+
+-- The deal is decided: `done` carries it out, otherwise everything stays as it was. Like Profile.unmark this one is for
+-- a profile straight from the store, before Profile.repair, so it trusts nothing.
+function Profile.endDeal(raw: Profile, done: boolean): Profile
+	local p: any = deepCopy(raw)
+	local deal = p.deal
+	p.deal = nil
+	if not done or type(deal) ~= "table" then
+		return p
+	end
+	for uid, units in deal.give do
+		local item = p.items[uid]
+		if type(item) == "table" then
+			item.quantity -= units
+			if item.quantity <= 0 then
+				p.items[uid], p.stash[uid] = nil, nil
+			end
+		end
+	end
+	for _, item in deal.get do
+		p.items[item.uid] = item
+	end
+	p.gold += deal.gold
+	return p
+end
+
+-- The same for a profile in use.
+function Profile.finishDeal(profile: Profile, db: Db, done: boolean): Profile
+	local p = Profile.endDeal(profile, done)
+	settle(p, db)
+	return p
 end
 
 -- Raids ------------------------------------------------------------------------------------------
@@ -847,6 +965,11 @@ function Profile.repair(raw: Profile, db: Db, before: { Aside }?): (Profile?, { 
 			put("item", uid, item, why)
 			p.items[uid] = nil
 		end
+	end
+
+	if checkDeal(p, db) then
+		put("deal", "deal", p.deal, "bad deal")
+		p.deal = nil
 	end
 
 	-- places in the stash: whoever doesn't fit gets a new one, or waits in the overflow

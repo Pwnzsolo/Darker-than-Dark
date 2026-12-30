@@ -47,6 +47,9 @@ function Carry.enter(
 	db: HubModel.Db,
 	newUid: () -> string
 ): (HubModel.Hub?, Inventory.Inventory?, string?)
+	if hub.profile.deal ~= nil then
+		return nil, nil, "trading"
+	end
 	local profile: Profile.Profile = table.clone(hub.profile)
 	local marked = Profile.snapshot(profile)
 	local ok, why = RaidLedger.escrow(marked, raidId, HubModel.raidItems(hub))

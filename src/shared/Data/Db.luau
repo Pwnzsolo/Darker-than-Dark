@@ -10,6 +10,7 @@ local Extraction = require(Core:WaitForChild("Extraction"))
 local Hollowed = require(Core:WaitForChild("Hollowed"))
 local Abilities = require(Core:WaitForChild("Abilities"))
 local Affixes = require(Core:WaitForChild("Affixes"))
+local Contracts = require(Core:WaitForChild("Contracts"))
 local Crafting = require(Core:WaitForChild("Crafting"))
 local HubModel = require(Core:WaitForChild("HubModel"))
 local Merchant = require(Core:WaitForChild("Merchant"))
@@ -70,6 +71,9 @@ local items = Inventory.db(templates, g("Items", "Bags"), g("Items", "CarryRules
 local affixes = Affixes.db(affixRows, rarityRows)
 local profile = Profile.db(items, g("Profile", "Rules"), classRows, rarityRows)
 
+local contracts =
+	Contracts.db(g("Town", "Contracts"), g("Town", "Guilds"), g("Town", "GuildRanks"), g("Town", "Quests"))
+
 -- What the town needs (Core/HubModel, TownModel and Carry).
 local stalls = {
 	hub = HubModel.db(
@@ -93,7 +97,8 @@ local stalls = {
 		g("Loot", "Families"),
 		g("Town", "Merchants"),
 		g("Town", "Stock"),
-		g("Town", "TownRules")
+		g("Town", "TownRules"),
+		contracts
 	),
 	crafting = Crafting.db(profile, g("Town", "Recipes")),
 }

@@ -15,4 +15,7 @@ return table.freeze({
 	table.freeze({ param = "queue_wait_s", value = 25, unit = "s", notes = "A raid starts with the parties it has once the first one has waited this long" }),
 	table.freeze({ param = "wear_per_hit", value = 1, unit = "points", notes = "Durability a weapon loses with every blow that lands, and armour or a shield with every blow it takes" }),
 	table.freeze({ param = "talent_change_gold", value = 3, unit = "gold", notes = "Taking back one talent point costs this much for every level of the class; spending a new point is free" }),
+	table.freeze({ param = "trade_wait_s", value = 3, unit = "s", notes = "After anything in a trade changes, nobody can accept for this long, so a last-second swap is seen" }),
+	table.freeze({ param = "trade_ask_s", value = 30, unit = "s", notes = "A question to trade lasts this long, and after a no the same player can't ask again for as long" }),
+	table.freeze({ param = "trade_items", value = 12, unit = "stacks", notes = "Most stacks one player can put into a trade" }),
 })

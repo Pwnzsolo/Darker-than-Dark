@@ -348,6 +348,14 @@ function TownSquare.build(): Model
 		board.Name = "Training Board"
 		trade(board, "build", "Training Board", 7.4)
 	end
+	do -- the merchants' quests and the daily ones (client/QuestUi)
+		local at = ORIGIN + Vector3.new(-13, 0, -36)
+		local cf = CFrame.lookAt(at, ORIGIN)
+		put(m, "t_board", cf)
+		local board = blocker(m, Vector3.new(8, 8, 1.2), cf * CFrame.new(0, 4, 0))
+		board.Name = "Quest Board"
+		trade(board, "quests", "Quest Board", 7.4)
+	end
 
 	-- trees: round ones in the village, firs further out
 	for i, t in

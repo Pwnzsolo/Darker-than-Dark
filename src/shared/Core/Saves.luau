@@ -17,6 +17,7 @@ export type Store = {
 export type Env = {
 	players: Store,
 	raids: Store,
+	deals: Store,
 	now: () -> number, -- seconds, the same on every server
 	wait: (number) -> (),
 	newId: () -> string,
@@ -176,6 +177,71 @@ local function comeBack(env: Env, raw: Profile.Profile): Profile.Profile?
 	return p
 end
 
+-- Deals between players ------------------------------------------------------------------------------
+--
+-- Two saves can't be written as one, so a trade goes in three steps:
+--   1. both saves get their half of the deal written in; nothing has changed hands;
+--   2. the record of the deal says "done": from this one write on it has happened, before it nothing has;
+--   3. both players get what was agreed, and their saves say so.
+-- Whatever breaks, the next one to open a save with a deal in it asks the record. If there is none, they call the deal
+-- off right there, and step 2 can't happen any more. So both saves always come to the same answer.
+
+local function dealKey(id: string): string
+	return "deal_" .. id
+end
+
+-- nil: the store didn't answer, so nobody knows.
+local function decide(env: Env, id: string, want: "done" | "off"): ("done" | "off")?
+	local how: "done" | "off" = want
+	local ok = change(env, env.deals, dealKey(id), function(raw)
+		local out
+		out, how = SaveRecord.decide(raw, want, env.now())
+		return out
+	end, nil, TRIES)
+	return if ok then how else nil
+end
+
+-- One player of a trade. `get` and `set` reach the profile the server plays with, `save` saves it and waits.
+export type Party = {
+	get: () -> Profile.Profile,
+	set: (Profile.Profile) -> (),
+	save: () -> boolean,
+}
+
+-- Carry out a trade. `halves` are the two profiles with their half written in (Profile.sign). Nothing else may change
+-- the players' things until it returns. "unknown": the store stopped answering at the worst moment; both must leave,
+-- with the deal still in their saves, and learn how it went when they come back.
+function Saves.deal(
+	env: Env,
+	id: string,
+	parties: { Party },
+	halves: { Profile.Profile }
+): "done" | "off" | "unknown"
+	for i, p in parties do
+		p.set(halves[i])
+	end
+	local signed = true
+	for _, p in parties do
+		signed = signed and p.save()
+	end
+	-- not both signed: nobody will ever write "done", so it is off without asking
+	local how = if signed then decide(env, id, "done") else "off"
+	if how == nil then
+		return "unknown"
+	end
+	for _, p in parties do
+		p.set(Profile.finishDeal(p.get(), env.db, how == "done"))
+	end
+	local settled = true
+	for _, p in parties do
+		settled = p.save() and settled
+	end
+	if settled and signed then
+		env.deals.remove(dealKey(id)) -- nobody can ask about it any more
+	end
+	return how
+end
+
 -- Open a player's progress for a visit to this server. Waits while another server still has it, and takes over once
 -- that one has been silent for too long. `giveUp` is asked between tries. `raidId`: the raid this server runs, if the
 -- player was sent here for it; its marks stay.
@@ -234,6 +300,16 @@ function Saves.open(env: Env, userId: number, giveUp: () -> boolean, raidId: str
 	if not new then
 		local current, bad = Profile.migrate(stored.profile)
 		if current and type(current.items) == "table" and type(current.stash) == "table" then
+			local deal: any = current.deal
+			if deal ~= nil then
+				local known = type(deal) == "table" and type(deal.id) == "string"
+				local how = if known then decide(env, deal.id, "off") else "off"
+				if how == nil then
+					letGo()
+					return nil, "unavailable"
+				end
+				current = Profile.endDeal(current, how == "done")
+			end
 			if current.activeRaid ~= raidId or raidId == nil then
 				local back = comeBack(env, current)
 				if back == nil then

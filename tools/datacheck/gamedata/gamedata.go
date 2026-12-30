@@ -69,9 +69,9 @@ func readTable(dir, rel string) (*Table, error) {
 type Data struct {
 	Projectiles *Table
 
-	Ancestries, AncestryLooks            *Table
-	Merchants, Stock, Recipes, TownRules *Table
-	Contracts, Guilds, GuildRanks        *Table
+	Ancestries, AncestryLooks             *Table
+	Merchants, Stock, Recipes, TownRules  *Table
+	Contracts, Guilds, GuildRanks, Quests *Table
 
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
 	Classes, Abilities, Talents, CombatRules, CarryRules, Bags, LightPalettes           *Table
@@ -110,6 +110,7 @@ func Load(dir string) (*Data, error) {
 		{&d.Families, "Loot/families.csv"},
 		{&d.Enemies, "Enemies/enemies.csv"},
 		{&d.Contracts, "Town/contracts.csv"},
+		{&d.Quests, "Town/quests.csv"},
 		{&d.Guilds, "Town/guilds.csv"},
 		{&d.GuildRanks, "Town/guild_ranks.csv"},
 		{&d.Attacks, "Combat/attacks.csv"},

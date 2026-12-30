@@ -27,6 +27,7 @@ local TownService = require(Services.TownService)
 local ChestService = require(Services.ChestService)
 local SoulService = require(Services.SoulService)
 local ShrineService = require(Services.ShrineService)
+local TradeService = require(Services.TradeService)
 
 Greybox.light()
 if workspace:GetAttribute("BuildGreybox") ~= false and not workspace:FindFirstChild("Map") then
@@ -65,6 +66,7 @@ ServantService.start()
 InventoryService.start()
 MatchService.start()
 TownService.start()
+TradeService.start()
 
 -- a tap on a touch screen, straight on a door or a lamp
 Net.get("Tapped").OnServerEvent:Connect(function(player, inst)

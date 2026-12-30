@@ -48,7 +48,7 @@ func (d *Data) validateTown() []string {
 		}
 	}
 
-	sold := map[string]bool{}
+	sold, lastRank := map[string]bool{}, map[string]int{}
 	for _, r := range d.Stock.Rows {
 		ref := r["ref"]
 		if !merchants[r["merchant"]] {
@@ -74,6 +74,11 @@ func (d *Data) validateTown() []string {
 		if r.Int("qty_min") < 1 || r.Int("qty_min") > r.Int("qty_max") || r.Int("offers_min") > r.Int("offers_max") {
 			bad("stock: %s has bad quantities", ref)
 		}
+		// Shelves that trust opens come after the others, so opening one never changes what the rest hold.
+		if n := r.Int("min_rank"); n < lastRank[r["merchant"]] || n > 4 {
+			bad("stock: %s must follow the rows that need less trust, 4 at most", ref)
+		}
+		lastRank[r["merchant"]] = r.Int("min_rank")
 	}
 
 	recipes := map[string]bool{}
@@ -118,7 +123,7 @@ func (d *Data) validateTown() []string {
 	for _, k := range []string{
 		"restock_s", "repair_share", "refit_share", "add_affix_share", "improve_share", "improve_steps",
 		"party_max", "invite_s", "ready_check_s", "raid_parties", "queue_wait_s",
-		"wear_per_hit", "talent_change_gold",
+		"wear_per_hit", "talent_change_gold", "trade_wait_s", "trade_ask_s", "trade_items",
 	} {
 		if rules[k] <= 0 {
 			bad("town_rules: %s must be present and positive", k)

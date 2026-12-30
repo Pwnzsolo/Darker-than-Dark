@@ -1,4 +1,5 @@
 local Abilities = require("../../src/shared/Core/Abilities")
+local Contracts = require("../../src/shared/Core/Contracts")
 local Affixes = require("../../src/shared/Core/Affixes")
 local Combat = require("../../src/shared/Core/Combat")
 local Crafting = require("../../src/shared/Core/Crafting")
@@ -45,7 +46,13 @@ local db: any = {
 		require(G .. "Loot/Families") :: any,
 		require(G .. "Town/Merchants") :: any,
 		require(G .. "Town/Stock") :: any,
-		require(G .. "Town/TownRules") :: any
+		require(G .. "Town/TownRules") :: any,
+		Contracts.db(
+			require(G .. "Town/Contracts") :: any,
+			require(G .. "Town/Guilds") :: any,
+			require(G .. "Town/GuildRanks") :: any,
+			require(G .. "Town/Quests") :: any
+		)
 	),
 	crafting = Crafting.db(pdb, require(G .. "Town/Recipes") :: any),
 }
@@ -121,6 +128,39 @@ return function(T)
 		T.eq(Town.merchantView(gone, "provisioner", NOW, nil, db).offers[1].blocked, "sold_out")
 	end)
 
+	T.test("town model: trust opens shelves, and the rest of the stock stays the same", function()
+		local t = town(5000)
+		local function offers(): { any }
+			return (Town.merchantView(t, "provisioner", NOW, nil, db) :: any).offers
+		end
+		local before = offers()
+		local locked = 0
+		for i, o in before do
+			if o.rank then
+				locked += 1
+				T.eq(o.blocked, "not_trusted")
+				local _, why =
+					Town.buy(t, "provisioner", Merchant.period(NOW, db.merchant), i, 1, o.price, NOW, db, uid)
+				T.eq(why, "not_trusted")
+			end
+		end
+		T.eq(locked, 5)
+		t.profile.contracts.rep.wickwardens = 40
+		local after = offers()
+		T.eq(#after, #before)
+		local open: any
+		for i, o in after do
+			T.eq(o.templateId, before[i].templateId)
+			T.eq(o.quantity, before[i].quantity)
+			if before[i].rank and not o.rank then
+				open = o
+			end
+		end
+		T.ok(open, "rank 1 opened something")
+		local p = Merchant.period(NOW, db.merchant)
+		T.ok(Town.buy(t, "provisioner", p, open.index, 1, open.price, NOW, db, uid))
+	end)
+
 	T.test("town model: selling several things is all or nothing", function()
 		local t = town(0, { "wpn_dirk", 1 }, { "arm_barbute", 1 }, { "use_bandage", 5 })
 		local dirk, helm, rag =
@@ -143,7 +183,7 @@ return function(T)
 	T.test("town model: recipes show what is there and what is missing", function()
 		local t = town(100, { "mat_herbs", 7 }, { "mat_linen", 1 })
 		local by = {}
-		for _, row in Town.crafterView(t, nil, db) do
+		for _, row in Town.crafterView(t, db) do
 			by[row.id] = row
 		end
 		local draught = by.craft_healing_draught
@@ -156,7 +196,7 @@ return function(T)
 		t = town(3, { "mat_linen", 5 })
 		local after: any = Town.craft(t, "craft_bandage", 1, db, uid)
 		T.eq(find(after, "use_bandage").quantity, 2)
-		for _, row in Town.crafterView(after, nil, db) do
+		for _, row in Town.crafterView(after, db) do
 			if row.id == "craft_bandage" then
 				T.eq(row.blocked, "not_enough_gold")
 				T.eq(row.most, 0)
@@ -165,11 +205,21 @@ return function(T)
 	end)
 
 	T.test("town model: recipes not learned yet are left out", function()
-		local list = Town.crafterView(town(0), function(id)
-			return id == "craft_arrows"
-		end, db)
-		T.eq(#list, 1)
-		T.eq(list[1].quantity, 10)
+		local t = town(100, { "mat_herbs", 5 }, { "mat_vial", 5 }, { "mat_linen", 5 })
+		local function lists(id: string): boolean
+			for _, row in Town.crafterView(t, db) do
+				if row.id == id then
+					return true
+				end
+			end
+			return false
+		end
+		T.eq(lists("craft_bandage"), true)
+		T.eq(lists("craft_antidote"), false)
+		T.eq(select(2, Town.craft(t, "craft_antidote", 1, db, uid)), "not_learned")
+		t.profile.contracts.rep.sextons = 120
+		T.eq(lists("craft_antidote"), true)
+		T.ok(Town.craft(t, "craft_antidote", 1, db, uid))
 	end)
 
 	T.test("town model: the smith lists work with labels and costs, most worn first", function()

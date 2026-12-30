@@ -197,7 +197,7 @@ function ExtractionService.step(now: number)
 		for _, ev in events do
 			if ev.kind == "extracted" then
 				local function out(rp: RaidPlayers.RaidPlayer)
-					local items, gold = RaidPlayers.extract(rp)
+					local items, gold = RaidPlayers.extract(rp, site.kind)
 					local text = summary(items)
 					if gold > 0 then
 						text ..= string.format(" %d gold went into your purse.", gold)

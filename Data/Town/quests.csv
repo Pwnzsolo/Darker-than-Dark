@@ -1,0 +1,19 @@
+id,guild,step,name,description,goal,kind,target,count,gold,rep
+quest_oda_1,wickwardens,1,Clean Linen,Oda is out of bandages again. Bring back 4 linen scraps.,Find linen scraps,bring,mat_linen,4,40,20
+quest_oda_2,wickwardens,2,Who Blew Out the Lamp?,Candle Ghosts eat every light we send down. Defeat 3 of them.,Beat Candle Ghosts,kill,en_lampwraith,3,80,30
+quest_oda_3,wickwardens,3,Bitter Medicine,Good potions start with bad-tasting plants. Bring back 8 gravewort.,Find gravewort,bring,mat_herbs,8,120,40
+quest_oda_4,wickwardens,4,Enough to Last the Winter,Bring back 8 flasks of lamp oil found below.,Find lamp oil,bring,use_lamp_oil,8,180,60
+quest_oda_5,wickwardens,5,Hot Hands,The Imps in the Crystal Depths throw fire for fun. Defeat 10 of them.,Beat Imps,kill,en_imp,10,260,80
+quest_oda_6,wickwardens,6,Lady of the House,The Vampires want this village dark. Defeat 4 of them.,Beat Vampires,kill,en_vampire,4,400,120
+quest_harl_1,ropewrights,1,Scrap Is Scrap,Harl can fix anything if he has the metal. Bring back 4 iron scraps.,Find iron scraps,bring,mat_iron,4,40,20
+quest_harl_2,ropewrights,2,Every Lid,Nobody hides an empty chest. Open 10 of them.,Open chests,open,chest,10,80,30
+quest_harl_3,ropewrights,3,Goblin Prices,The goblins undercut his stall. Defeat 12 Goblins.,Beat Goblins,kill,en_goblin,12,140,40
+quest_harl_4,ropewrights,4,Tough Hides,New straps for every pack in the village. Bring back 12 leather scraps.,Find leather scraps,bring,mat_leather,12,180,60
+quest_harl_5,ropewrights,5,The Bridge Tax,A Troll owes Harl money. So do its friends. Defeat 3 Trolls.,Beat Trolls,kill,en_troll,3,280,80
+quest_harl_6,ropewrights,6,Hard as Stone,He wants to know what a Stone Golem is made of. Defeat 3 of them.,Beat Stone Golems,kill,en_stone_golem,3,400,120
+quest_tamsin_1,sextons,1,Something Shiny,Tamsin would like one nice thing. Bring back a valuable.,Find valuables,bring,valuable,1,40,20
+quest_tamsin_2,sextons,2,Back to Bed,The old residents are up again. Defeat 15 Skeletons.,Beat Skeletons,kill,en_hollowed,15,80,30
+quest_tamsin_3,sextons,3,The Mansion's Staff,They were good people once. Free 15 Cursed Thralls.,Beat Cursed Thralls,kill,en_thrall,15,140,40
+quest_tamsin_4,sextons,4,Under a Full Moon,The groundskeeper has grown teeth. Defeat 4 Werewolves.,Beat Werewolves,kill,en_werewolf,4,200,60
+quest_tamsin_5,sextons,5,A Proper Collection,"One shelf is empty, and it is a long shelf. Bring back 10 valuables.",Find valuables,bring,valuable,10,300,80
+quest_tamsin_6,sextons,6,What Lives at the Bottom,Something is digging its way up to us. Defeat 3 Demon Brutes.,Beat Demon Brutes,kill,en_demon_brute,3,400,120

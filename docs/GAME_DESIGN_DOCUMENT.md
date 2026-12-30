@@ -150,8 +150,8 @@ Design goal: five different *verbs*, not five damage types. The kits as built ar
 
 ## 10. Progression
 - **Class level** gives a talent point every level and a new ability to choose every 3 (sidegrades, not raw power; D-045).
-- **Guild reputation** (3 guilds) unlocks merchants, contracts and crafting recipes.
-- **Contracts:** pre-raid objectives ("recover the Abbess's reliquary", "extract with 3 lantern oils") give a goal beyond loot.
+- **Merchants' quests** build trust (guild reputation, 3 guilds with a merchant each), which opens better stock and recipes (D-053).
+- **Daily quests** (contracts): small goals for one raid, new ones every day.
 - **Seasons with wipes** (D-009): proposed to keep the economy fresh; cosmetics and account titles persist.
 
 ## 11. Environments (first set)

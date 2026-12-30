@@ -71,6 +71,7 @@ end
 local env: Saves.Env = {
 	players = if SaveService.real then dataStore("Players") else memoryStore(),
 	raids = if SaveService.real then dataStore("Raids") else memoryStore(),
+	deals = if SaveService.real then dataStore("Deals") else memoryStore(),
 	now = function()
 		return os.time()
 	end,
@@ -145,6 +146,15 @@ function SaveService.save(visit: Saves.Visit, profile: Profile.Profile): boolean
 	local ok = Saves.save(env, visit, profile)
 	checkLost(visit)
 	return ok
+end
+
+-- Carry out a trade between two players (Core/Saves). Waits; nothing else may change their things meanwhile.
+function SaveService.deal(
+	id: string,
+	parties: { Saves.Party },
+	halves: { Profile.Profile }
+): "done" | "off" | "unknown"
+	return Saves.deal(env, id, parties, halves)
 end
 
 -- The player is gone: `last` settles what is open and returns the profile to save. The server stays up for it.

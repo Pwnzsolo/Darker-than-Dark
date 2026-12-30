@@ -14,8 +14,19 @@ func (d *Data) validateContracts() []string {
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
 
 	guilds, enemies, families := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	merchants, recipes := map[string]bool{}, map[string]bool{}
+	for _, m := range d.Merchants.Rows {
+		merchants[m["id"]] = true
+	}
+	for _, r := range d.Recipes.Rows {
+		recipes[r["id"]] = true
+	}
 	for _, g := range d.Guilds.Rows {
 		guilds[g["id"]] = true
+		if !merchants[g["merchant"]] {
+			bad("guilds: %s needs a merchant of its own, not %q", g["id"], g["merchant"])
+		}
+		delete(merchants, g["merchant"])
 	}
 	for _, e := range d.Enemies.Rows {
 		enemies[e["id"]] = true
@@ -38,11 +49,30 @@ func (d *Data) validateContracts() []string {
 			bad("guild_ranks: title %q must be unique and start with cos_title_", r["title"])
 		}
 		titles[r["title"]] = true
+		if r["recipe"] != "" && !recipes[r["recipe"]] {
+			bad("guild_ranks: unknown recipe %q", r["recipe"])
+		}
 	}
 
+	goal := func(c Row) bool {
+		if n := len(c["goal"]); n == 0 || n > 28 {
+			return false // the list on screen has one short line for it
+		}
+		switch target := c["target"]; c["kind"] {
+		case "kill":
+			return enemies[target]
+		case "bring":
+			return d.TemplateByID[target] != nil || families[target]
+		case "open":
+			return openTargets[target]
+		case "extract":
+			return extractTargets[target] && c.Int("count") == 1
+		}
+		return false
+	}
 	ids, starters := map[string]bool{}, map[string]int{}
 	for _, c := range d.Contracts.Rows {
-		id, target := c["id"], c["target"]
+		id := c["id"]
 		if ids[id] {
 			bad("contracts: duplicate id %s", id)
 		}
@@ -50,19 +80,8 @@ func (d *Data) validateContracts() []string {
 		if !guilds[c["guild"]] {
 			bad("contracts: %s has unknown guild %q", id, c["guild"])
 		}
-		ok := false
-		switch c["kind"] {
-		case "kill":
-			ok = enemies[target]
-		case "bring":
-			ok = d.TemplateByID[target] != nil || families[target]
-		case "open":
-			ok = openTargets[target]
-		case "extract":
-			ok = extractTargets[target] && c.Int("count") == 1
-		}
-		if !ok {
-			bad("contracts: %s has a bad kind, target or count", id)
+		if !goal(c) {
+			bad("contracts: %s has a bad kind, target, count or goal", id)
 		}
 		if c.Int("count") < 1 || c.Int("weight") < 1 || c.Int("gold") < 1 || c.Int("rep") < 1 {
 			bad("contracts: %s needs a count, weight, gold and reputation", id)
@@ -84,6 +103,27 @@ func (d *Data) validateContracts() []string {
 	}
 	if total < 7 {
 		bad("contracts: need at least 7 contracts for new players on layer 1")
+	}
+	// The merchants' own quests, one after the other.
+	step := map[string]int{}
+	for _, q := range d.Quests.Rows {
+		id, g := q["id"], q["guild"]
+		if ids[id] {
+			bad("quests: duplicate id %s", id)
+		}
+		ids[id] = true
+		if !guilds[g] || q.Int("step") != step[g]+1 {
+			bad("quests: %s needs a known guild and the next step", id)
+		}
+		step[g] = q.Int("step")
+		if !goal(q) || q.Int("count") < 1 || q.Int("gold") < 1 || q.Int("rep") < 1 {
+			bad("quests: %s has a bad kind, target, goal, count, gold or reputation", id)
+		}
+	}
+	for g := range guilds {
+		if step[g] == 0 {
+			bad("quests: %s has none", g)
+		}
 	}
 	return errs
 }
