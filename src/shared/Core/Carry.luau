@@ -105,19 +105,45 @@ function Carry.enter(
 	return out, inv, nil
 end
 
+-- An item as the save wants it: in stacks no bigger than stacks may be. The first keeps its id.
+local function stacks(item: Inventory.Item, db: Profile.Db, taken: { [string]: any }): { RaidLedger.Item }
+	local first: any = copyItem(item :: any)
+	local out = { first }
+	local t = db.items.templates[item.templateId]
+	local rest = if t then item.quantity - t.stack_max else 0
+	if rest <= 0 or rest ~= rest or rest > 1e5 then
+		return out
+	end
+	first.quantity = t.stack_max
+	local n = 0
+	while rest > 0 do
+		n += 1
+		local uid = `{item.uid}~{n}`
+		if taken[uid] == nil then
+			local part = copyItem(first)
+			part.uid, part.quantity = uid, math.min(rest, t.stack_max)
+			table.insert(out, part)
+			rest -= part.quantity
+		end
+	end
+	return out
+end
+
 -- Out of the raid with everything in `inv`, or without anything when it is nil (death). What was worn stays worn,
 -- and coins go into the purse. Lent things are left out; what was found and worn instead of them is put on at home if
--- that place is empty there. Returns the new hub and the gold banked.
+-- that place is empty there. Returns the new hub and the gold banked; last, what couldn't be saved. One bad item never
+-- costs the rest: a stack that is too big becomes several, and what the save would refuse is left out.
 function Carry.leave(
 	hub: HubModel.Hub,
 	inv: Inventory.Inventory?,
 	db: HubModel.Db,
 	merchant: Merchant.Db,
 	lent: boolean? -- as they went in
-): (HubModel.Hub?, number, string?)
+): (HubModel.Hub?, number, string?, { string })
+	local faults: { string } = {}
 	local raidId = hub.profile.activeRaid
 	if raidId == nil then
-		return nil, 0, "not_in_raid"
+		return nil, 0, "not_in_raid", faults
 	end
 	local result: Profile.RaidResult = {
 		raidId = raidId,
@@ -131,12 +157,28 @@ function Carry.leave(
 	local carried: { [string]: boolean } = {}
 	for _, item in if inv then Inventory.allItems(inv) else {} do
 		if item.quantity > 0 and not item.lent then
-			carried[item.uid] = true
 			local own = hub.profile.items[item.uid]
-			if own and own.raid == raidId then
-				table.insert(result.kept, { uid = item.uid, quantity = item.quantity, wear = item.wear })
-			else
-				table.insert(result.gained, copyItem(item :: any))
+			local mine = own ~= nil and own.raid == raidId
+			for i, part in stacks(item, db.profile, hub.profile.items) do
+				local why = Profile.fault(part, db.profile)
+				if why == nil and carried[part.uid] then
+					why = "carried twice: " .. part.uid
+				elseif why == nil and i == 1 and own ~= nil and not mine then
+					why = "already at home: " .. part.uid
+				end
+				if why then
+					table.insert(faults, why)
+				else
+					carried[part.uid] = true
+					if i == 1 and mine then
+						table.insert(
+							result.kept,
+							{ uid = part.uid, quantity = part.quantity, wear = part.wear }
+						)
+					else
+						table.insert(result.gained, part)
+					end
+				end
 			end
 		end
 	end
@@ -147,7 +189,7 @@ function Carry.leave(
 	end
 	local profile, why = Profile.applyRaidResult(hub.profile, result, db.profile)
 	if profile == nil then
-		return nil, 0, why
+		return nil, 0, why, faults
 	end
 	local banked = Merchant.bankCoins(profile, merchant) or profile
 
@@ -179,7 +221,7 @@ function Carry.leave(
 		out.loadouts = table.clone(hub.loadouts)
 		out.loadouts[hub.classId] = mine
 	end
-	return HubModel.withProfile(out, banked, db), banked.gold - hub.profile.gold, nil
+	return HubModel.withProfile(out, banked, db), banked.gold - hub.profile.gold, nil, faults
 end
 
 return Carry

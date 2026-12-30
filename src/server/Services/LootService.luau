@@ -76,7 +76,7 @@ end
 -- Roll a loot table into new items, with affixes for the better gear.
 local function rollItems(tableId: string, tier: string, layer: number): { any }
 	local items: { any } = {}
-	for _, d in Loot.roll(Db.loot, rng, tableId, tier, layer) do
+	for _, d in Loot.stacks(Db.loot, Loot.roll(Db.loot, rng, tableId, tier, layer)) do
 		table.insert(items, {
 			uid = RaidPlayers.newUid(),
 			templateId = d.templateId,

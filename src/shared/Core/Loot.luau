@@ -129,4 +129,21 @@ function Loot.roll(idx: Index, rng: any, tableId: string, sourceTier: string, la
 	return out
 end
 
+-- The same drops in stacks no bigger than the game allows: a hoard of 140 coins is three stacks.
+function Loot.stacks(idx: Index, drops: { Drop }): { Drop }
+	local out: { Drop } = {}
+	for _, d in drops do
+		local most = idx.templateById[d.templateId].stack_max
+		local rest = d.quantity
+		while rest > 0 do
+			local part = table.clone(d)
+			part.quantity = math.min(rest, most)
+			part.value = d.value * part.quantity / d.quantity
+			table.insert(out, part)
+			rest -= part.quantity
+		end
+	end
+	return out
+end
+
 return Loot
