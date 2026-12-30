@@ -9,6 +9,8 @@
 -- One record per raid, only written when needed: who may still have an item that went into the raid. A server that lets
 -- someone carry out another player's item claims it here first. A server that gives a player their gear back after a
 -- crash takes it back here first. Whoever comes first gets it, the other goes without.
+--
+-- One record per trade between players: whether it went through. It is decided once and never changes (Saves.deal).
 local SaveRecord = {}
 
 SaveRecord.FORMAT = 1
@@ -28,6 +30,8 @@ export type Raid = {
 	left: { [string]: number }, -- units that may still go back to the owner; 0: carried out by someone else
 	back: { [string]: boolean }, -- given back to the owner: nobody else may have it any more
 }
+
+export type Deal = { how: "done" | "off", at: number }
 
 export type Status = "ok" | "locked" | "newer" | "lost"
 
@@ -119,6 +123,14 @@ function SaveRecord.takeBack(raw: Raid?, uids: { string }): (Raid, { [string]: n
 		out.back[uid] = true
 	end
 	return out, left
+end
+
+-- Decide a trade, unless that has been done already. Returns what it is now.
+function SaveRecord.decide(raw: Deal?, want: "done" | "off", now: number): (Deal?, "done" | "off")
+	if raw then
+		return nil, raw.how
+	end
+	return { how = want, at = now }, want
 end
 
 return SaveRecord

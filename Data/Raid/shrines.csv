@@ -1,0 +1,6 @@
+id,name,kind,per_floor,channel_s,uses,value,seconds,burn_s,noise_m,color_hex,action,notes
+sh_mending,Shrine of Mending,heal,2,1.5,4,60,6,0,0,6EE6A0,Drink,Heals 60% of full health over 6 s and ends burning and poison
+sh_swift,Shrine of the Wind,swift,1,1.5,4,15,90,0,0,8CDCFF,Pray,15% faster for 90 s
+sh_ward,Shrine of the Ward,ward,1,1.5,4,35,120,0,0,FFD66E,Pray,A shield that soaks the next 35 damage; gone after 120 s
+sh_embers,Shrine of Embers,embers,1,1.5,4,5,60,3,0,FF8C46,Pray,For 60 s every hit you land sets enemies alight: 5 damage a second for 3 s
+sh_return,Shrine of Return,return,2,8,1,50,0,0,30,C8A0FF,Bring back a teammate,Brings a fallen teammate back with 50% health; loud

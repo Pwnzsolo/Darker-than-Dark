@@ -1,3 +1,4 @@
+local Contracts = require("../../src/shared/Core/Contracts")
 local Affixes = require("../../src/shared/Core/Affixes")
 local Belt = require("../../src/shared/Core/Belt")
 local Carry = require("../../src/shared/Core/Carry")
@@ -50,7 +51,13 @@ local shop = Merchant.db(
 	require(G .. "Loot/Families") :: any,
 	require(G .. "Town/Merchants") :: any,
 	require(G .. "Town/Stock") :: any,
-	require(G .. "Town/TownRules") :: any
+	require(G .. "Town/TownRules") :: any,
+	Contracts.db(
+		require(G .. "Town/Contracts") :: any,
+		require(G .. "Town/Guilds") :: any,
+		require(G .. "Town/GuildRanks") :: any,
+		require(G .. "Town/Quests") :: any
+	)
 )
 local KIT = {
 	{ slot = "chest", template = "arm_gambeson" },
@@ -150,6 +157,27 @@ return function(T)
 		T.eq(find(Carry.leave(inside, inv, db, shop), "use_bandage"), nil, "the last one was used up")
 	end)
 
+	T.test(
+		"carry: a hoard bigger than a stack comes home whole, and one bad item doesn't cost the rest",
+		function()
+			local hub = wear(owning(1, { "wpn_longsword" }), "wpn_longsword")
+			local inside: any, inv: any = Carry.enter(hub, "r1", KIT, db, uid)
+			T.ok(Inventory.addToBag(inv, item("val_gold_coins", 140)))
+			T.ok(Inventory.addToBag(inv, item("arm_barbute", 1, 3)))
+			local broken = item("arm_hauberk")
+			T.ok(Inventory.addToBag(inv, broken))
+			broken.rarity = 99
+			local home: any, gold, why, faults = Carry.leave(inside, inv, db, shop)
+			T.eq(why, nil)
+			T.eq(gold, 140)
+			T.eq(#faults, 1)
+			T.ok(find(home, "arm_barbute"))
+			T.ok(find(home, "wpn_longsword"))
+			T.eq(find(home, "arm_hauberk"), nil)
+			valid(T, home)
+		end
+	)
+
 	T.test("carry: a looted sword belongs to one player only, in either order", function()
 		for _, victimFirst in { true, false } do
 			local a: any, invA: any =
@@ -173,6 +201,31 @@ return function(T)
 		end
 	end)
 
+	T.test(
+		"carry: brought back from the dead, they keep only what they or a teammate pick up again",
+		function()
+			for _, who in { "self", "mate", "nobody" } do
+				local a: any, invA: any =
+					Carry.enter(wear(owning(1, { "wpn_longsword" }), "wpn_longsword"), "r1", KIT, db, uid)
+				local b: any, invB: any = Carry.enter(Carry.new(2, "warrior", db), "r1", KIT, db, uid)
+				local body = Inventory.toBody(invA)
+				local sword = body.items[1]
+				local back = Inventory.new(items, pdb.classes.warrior) -- they stand up with empty hands
+				if who == "self" then
+					T.ok(Inventory.lootFrom(back, body, sword.uid))
+				elseif who == "mate" then
+					T.ok(Inventory.lootFrom(invB, body, sword.uid))
+				end
+				local homeA: any = Carry.leave(a, back, db, shop)
+				local homeB: any = Carry.leave(b, invB, db, shop)
+				T.eq(find(homeA, "wpn_longsword") ~= nil, who == "self")
+				T.eq(find(homeB, "wpn_longsword") ~= nil, who == "mate")
+				valid(T, homeA)
+				valid(T, homeB)
+			end
+		end
+	)
+
 	T.test("carry: what doesn't fit in the stash waits in the overflow, nothing is lost", function()
 		local hub = Carry.new(1, "warrior", db)
 		local full = {}
@@ -185,6 +238,39 @@ return function(T)
 		local home: any = Carry.leave(inside, inv, db, shop)
 		T.eq(#home.profile.overflow, 3)
 		T.eq(Profile.canQueue(home.profile), false)
+		valid(T, home)
+	end)
+
+	T.test("carry: in the beginners' dungeon nothing of your own is at risk", function()
+		local hub = wear(owning(1, { "wpn_longsword" }, { "use_bandage", 5 }), "wpn_longsword")
+		local inside: any, inv: any = Carry.enter(hub, "r1", KIT, db, uid, true)
+		T.eq(inv.equipped.primary.templateId, "wpn_arming_sword", "lent, whatever they own")
+		T.eq(inv.equipped.primary.rarity, 1)
+		T.eq(find(inside, "wpn_longsword").raid, nil, "stays at home")
+		local dead: any = Carry.leave(inside, nil, db, shop, true)
+		T.eq(dead.loadouts.warrior.equipped.primary, find(dead, "wpn_longsword").uid, "still worn")
+		valid(T, dead)
+
+		-- found things come home, lent ones don't, and they never share a stack
+		T.ok(Inventory.addToBag(inv, item("use_bandage", 2)))
+		T.eq(Belt.fromBag(inv, inv.bag.placed[next(inv.bag.placed)].item.uid, 1, uid()), false)
+		T.ok(Belt.toBag(inv, 1))
+		T.eq(#Inventory.bagItems(inv), 2)
+		local cap = item("arm_leather_cap", 1, 2)
+		Inventory.equip(inv, cap, "head")
+		T.ok(Inventory.addToBag(inv, item("val_gold_coins", 12)))
+		local home: any, gold = Carry.leave(inside, inv, db, shop, true)
+		T.eq(gold, 12)
+		T.eq(find(home, "wpn_arming_sword"), nil)
+		T.eq(find(home, "arm_gambeson"), nil)
+		T.eq(home.loadouts.warrior.equipped.primary, find(home, "wpn_longsword").uid)
+		T.eq(home.loadouts.warrior.equipped.head, cap.uid, "an empty place at home is filled")
+		local bandages = 0
+		for _, it in home.profile.items do
+			T.eq(it.lent, nil)
+			bandages += if it.templateId == "use_bandage" then it.quantity else 0
+		end
+		T.eq(bandages, 7)
 		valid(T, home)
 	end)
 

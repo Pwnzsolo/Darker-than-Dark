@@ -10,11 +10,19 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Floors = require(Shared:WaitForChild("Floors"))
 local Layout = require(Shared:WaitForChild("Core"):WaitForChild("Layout"))
+local Dungeons = require(Shared:WaitForChild("Core"):WaitForChild("Dungeons"))
 local Art = require(Shared:WaitForChild("Art"))
+local Db = require(Shared:WaitForChild("Data"):WaitForChild("Db"))
+local Pressure = require(Shared:WaitForChild("Core"):WaitForChild("Pressure"))
+local Season = require(Shared:WaitForChild("Core"):WaitForChild("Season"))
+local SeasonFloors = require(Shared:WaitForChild("SeasonFloors"))
+local Seasonal = require(script.Parent:WaitForChild("Seasonal"))
 local Props = require(script.Parent:WaitForChild("Props"))
-local function gen(name: string): any
+local Perils = require(Shared:WaitForChild("Core"):WaitForChild("Perils"))
+local ShrineModels = require(script.Parent:WaitForChild("ShrineModels"))
+local function gen(name: string, from: string?): any
 	return (require :: any)(
-		Shared:WaitForChild("Data"):WaitForChild("Generated"):WaitForChild("World"):WaitForChild(name)
+		Shared:WaitForChild("Data"):WaitForChild("Generated"):WaitForChild(from or "World"):WaitForChild(name)
 	)
 end
 
@@ -27,6 +35,11 @@ local NEAR_ENTRANCE: { [string]: string } = {
 	en_bonewright = "en_hollowed",
 	en_goblin_archer = "en_goblin",
 	en_imp = "en_geode",
+}
+-- And no big ones, where the floor is a gentle one (floor_pressure.csv): these come in their place.
+local INSTEAD_OF_BIG: { [string]: string } = {
+	en_werewolf = "en_thrall",
+	en_vampire = "en_thrall",
 }
 
 -- The floor being built: `use` switches these before each one.
@@ -309,14 +322,30 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 	end
 end
 
--- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container.
-local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number?, layer: number?)
+-- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container. A `safe` one is
+-- never trapped or a mimic (ChestService decides about the others, so nothing here gives it away).
+-- `boss`: this is the hoard that boss guards, sealed until it falls (BossService).
+local function chest(
+	parent: Instance,
+	pos: Vector3,
+	large: boolean,
+	yaw: number?,
+	layer: number?,
+	safe: boolean?,
+	boss: string?,
+	plain: boolean?
+)
 	local w, h, d = if large then 4.6 else 3.4, if large then 2.4 else 1.9, if large then 2.8 else 2.2
 	local model = Instance.new("Model")
 	model.Name = if large then "LargeChest" else "Chest"
 	model:SetAttribute("Layer", layer) -- deeper floors hold better loot
+	model:SetAttribute("Safe", safe)
+	model:SetAttribute("Plain", plain) -- known to be harmless: no looking it over (ChestService)
 	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
-	local wood = if large then Color3.fromRGB(150, 74, 150) else Color3.fromRGB(176, 112, 62)
+	local wood = if boss
+		then Color3.fromRGB(64, 46, 92)
+		elseif large then Color3.fromRGB(150, 74, 150)
+		else Color3.fromRGB(176, 112, 62)
 	local iron = Color3.fromRGB(240, 190, 84)
 	local body = part(
 		model,
@@ -374,6 +403,13 @@ local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number
 	model:SetAttribute("Title", if large then "Iron-bound chest" else "Chest")
 	model:SetAttribute("LootTable", if large then "lt_container_large" else "lt_container_small")
 	model:SetAttribute("SourceTier", if large then "container_large" else "container_small")
+	if boss then
+		model.Name = "Hoard"
+		model:SetAttribute("Title", "The hoard")
+		model:SetAttribute("LootTable", "lt_sealed_cache")
+		model:SetAttribute("SourceTier", "sealed_cache")
+		model:SetAttribute("Sealed", boss)
+	end
 	model.Parent = parent
 	CollectionService:AddTag(model, "LootContainer")
 end
@@ -664,7 +700,7 @@ end
 local WELL = Vector3.new(10, 12, 16) -- the hole: width, depth, length
 
 local function stairwell(parent: Instance, centre: Vector3, layer: number)
-	local below = Floors[layer + 1]
+	local below = SeasonFloors.now(layer + 1)
 	local w, depth, long = WELL.X, WELL.Y, WELL.Z
 	local wood = (look.panel or Color3.fromRGB(104, 70, 46)):Lerp(Color3.new(0, 0, 0), 0.15)
 	-- old cellar stone below the floor, whatever the rooms above look like
@@ -904,37 +940,57 @@ local function groundSlab(map: Instance, low: Vector3, size: Vector3, hole: Vect
 	piece(x1, z0, size.X, z1)
 end
 
--- Floors lie side by side, far enough apart that one never streams in with another.
-local APART = 1600
-
 -- `breathe` is called between pieces of work, so a map built while people play can spread over many frames.
-local function buildFloor(parent: Instance, layer: number, seed: number, breathe: () -> ())
-	use(Floors[layer])
+local function buildFloor(
+	parent: Instance,
+	dungeon: Dungeons.Dungeon,
+	layer: number,
+	seed: number,
+	breathe: () -> ()
+)
+	use(SeasonFloors.now(layer))
+	local depth = Dungeons.depth(dungeon, layer)
 	local map = Instance.new("Folder")
 	map.Name = "Floor" .. layer
 	map.Parent = parent
 	-- only the monsters that live on this floor
 	local packs = {}
-	for _, row in gen("LayoutPacks") do
+	for _, row in Dungeons.packs(dungeon, gen("LayoutPacks")) do
 		if look.enemies[row.enemy] then
+			local weight = (look.packs or {} :: { [string]: number })[row.enemy]
+			if weight then
+				row = table.clone(row)
+				row.weight = weight
+			end
 			table.insert(packs, row)
 		end
 	end
 	local rules = Layout.rules(gen("LayoutRules"), gen("LayoutKinds"), packs)
+	rules.p.max_monsters = dungeon.max_monsters
+	for param, value in look.rules or {} do
+		rules.p[param] = value
+	end
+	local side = if Config.LayoutSize > 0 then Config.LayoutSize else dungeon.cells
 	local layout = Layout.generate(seed, {
-		width = Config.LayoutSize,
-		height = Config.LayoutSize,
+		width = side,
+		height = side,
 		parties = 4,
 		rules = rules,
 		noLift = layer > 1,
-		stairs = layer < #Floors,
+		stairs = depth < dungeon.floors,
+		boss = look.boss ~= nil,
+		weights = look.weights,
 	})
 	local cell = layout.cell
 	local W, H = layout.width * cell, layout.height * cell
-	local origin = Vector3.new((layer - 1) * APART - W / 2, 0, -H / 2) -- layout (0, 0) in world space
+	local origin = Vector3.new((layer - 1) * Config.FloorApart - W / 2, 0, -H / 2) -- layout (0, 0) in world space
 	local function world(x: number, z: number, y: number?): Vector3
 		return origin + Vector3.new(x, y or 0, z)
 	end
+	-- for the closing darkness (DarknessService)
+	map:SetAttribute("Middle", world(W / 2, H / 2))
+	map:SetAttribute("Half", math.max(W, H) / 2)
+	map:SetAttribute("Cell", cell)
 
 	local well: Vector3? = nil
 	for _, room in layout.rooms do
@@ -1014,12 +1070,20 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			nextToSpawn[d.a] = true
 		end
 	end
+	-- how many doors every room is from the nearest entrance
+	local doorsAway: { [number]: number } = {}
+	for id in spawnRooms do
+		for room, hops in Layout.hops(layout, id) do
+			doorsAway[room] = math.min(doorsAway[room] or math.huge, hops)
+		end
+	end
+	local press = Db.pressure[layer]
 	local half = cell / 2
 	for _, room in layout.rooms do
 		breathe()
 		local cx, cz = Layout.centre(layout, room)
 		local centre = world(cx, cz)
-		local theme = room.theme
+		local theme = look.themes and look.themes[room.theme] or room.theme
 		local x0, z0 = room.x * cell, room.z * cell -- low corner, layout space
 
 		if room.kind == "stairs" then
@@ -1043,6 +1107,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			weave.Texture = Art.rug
 			weave.Face = Enum.NormalId.Top
 			weave.Parent = mat
+			CollectionService:AddTag(mat, "Rug") -- footsteps go soft on it (client/Feel)
 		elseif look.carpet then
 			local w, d = room.w * cell - 14, room.d * cell - 14
 			deco(
@@ -1053,7 +1118,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 				look.trim,
 				Enum.Material.SmoothPlastic
 			)
-			deco(
+			local carpet = deco(
 				map,
 				"Carpet",
 				Vector3.new(w - 1.6, 0.1, d - 1.6),
@@ -1061,6 +1126,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 				look.carpet,
 				Enum.Material.SmoothPlastic
 			)
+			CollectionService:AddTag(carpet, "Rug")
 		end
 		if look.style == "mansion" or kit then
 			local opening = if look.style == "mansion"
@@ -1086,7 +1152,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			end
 		end
 
-		if spawnRooms[room.id] and layer > 1 then
+		if spawnRooms[room.id] and depth > 1 then
 			-- the stairs from above come out here
 			local a = part(map, "Arrival", Vector3.new(1, 1, 1), CFrame.new(centre + Vector3.new(0, 0.5, 0)))
 			a.Transparency = 1
@@ -1104,6 +1170,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			sp.Transparency = 1
 			sp.Color = FLOOR
 			sp:SetAttribute("Corner", spawnRooms[room.id])
+			sp:SetAttribute("Layer", layer)
 			CollectionService:AddTag(sp, "RaidEntrance")
 			sp.Parent = map
 		elseif room.kind == "lift" then
@@ -1150,7 +1217,50 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			)
 		end
 
+		if room.kind == "boss" then
+			-- the hoard in the middle of a wall, where a hall has no doorway, with fires beside it and pillars around
+			local hx, hz = room.w * half, room.d * half
+			local wide = room.w > 1
+			local at = centre + Vector3.new(if wide then 0 else -hx + 4, 0, -hz + 4)
+			chest(map, at, true, if wide then math.pi else math.atan2(-1, -1), depth, true, look.boss, true)
+			if wide then
+				for _, x in { -6, 6 } do
+					Lights.place("brazier_bowl", theme, CFrame.new(at + Vector3.new(x, 0, 0)), map)
+				end
+			end
+			for _, sx in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					if wide and room.d > 1 then
+						pillar(map, centre + Vector3.new(sx * (hx - 12), 0, sz * (hz - 12)))
+					end
+				end
+			end
+			local sp =
+				part(map, "MonsterSpawn", Vector3.new(2, 1, 2), CFrame.new(centre + Vector3.new(0, 0.5, 0)))
+			sp.Transparency = 1
+			sp.CanCollide, sp.CanQuery = false, false
+			sp:SetAttribute("Enemy", look.boss)
+			sp:SetAttribute("Count", 1)
+			sp:SetAttribute("Layer", layer)
+			sp:SetAttribute("RoomCentre", centre)
+			sp:SetAttribute("RoomHalf", Vector3.new(hx - 3, 0, hz - 3))
+			CollectionService:AddTag(sp, "MonsterSpawn")
+		end
+		local there = 0
 		for _, pk in room.packs do
+			local enemy = pk.enemy
+			if nextToSpawn[room.id] and NEAR_ENTRANCE[enemy] then
+				enemy = NEAR_ENTRANCE[enemy]
+			end
+			local count, big = Pressure.pack(press, doorsAway[room.id] or math.huge, pk.count, there)
+			if not big and INSTEAD_OF_BIG[enemy] then
+				enemy = INSTEAD_OF_BIG[enemy]
+				count = Pressure.pack(press, doorsAway[room.id] or math.huge, press.entrance_pack, there)
+			end
+			if count <= 0 then
+				continue
+			end
+			there += count
 			local sp = part(
 				map,
 				"MonsterSpawn",
@@ -1160,12 +1270,8 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			sp.Transparency = 1
 			sp.CanCollide = false
 			sp.CanQuery = false
-			local enemy = pk.enemy
-			if nextToSpawn[room.id] and NEAR_ENTRANCE[enemy] then
-				enemy = NEAR_ENTRANCE[enemy]
-			end
 			sp:SetAttribute("Enemy", enemy)
-			sp:SetAttribute("Count", pk.count)
+			sp:SetAttribute("Count", count)
 			sp:SetAttribute("Layer", layer)
 			-- the room's floor box: idle monsters wander only inside it (MonsterService)
 			sp:SetAttribute("RoomCentre", centre)
@@ -1174,7 +1280,17 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 		end
 		local usedCorners: { [string]: boolean } = {}
 		for _, ch in room.chests do
-			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large, ch.yaw, layer)
+			local safe = look.plainChests or spawnRooms[room.id] ~= nil
+			chest(
+				map,
+				centre + Vector3.new(ch.x, 0, ch.z),
+				ch.large and not look.smallChests,
+				ch.yaw,
+				depth,
+				safe,
+				nil,
+				look.plainChests
+			)
 			-- chests half-way along a hall's wall leave the corners free
 			if math.abs(ch.x) > room.w * half - 8 and math.abs(ch.z) > room.d * half - 8 then
 				usedCorners[(if ch.x < 0 then "w" else "e") .. (if ch.z < 0 then "n" else "s")] = true
@@ -1235,6 +1351,30 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 					Lights.place("glow_mushrooms", theme, CFrame.new(world(mx - 12, mz - 8)), map)
 				end
 				Lights.fill(theme, world(mx, mz, 7), map)
+			end
+		end
+
+		if workspace:GetAttribute("Season") == "halloween" and layer == 1 then
+			for _, c in { { -1, 1 }, { 1, -1 } } do
+				-- below the moulding and just clear of the wall, or both would swallow the outer threads
+				local clear = WALL_T / 2 + 0.2
+				local at = world(
+					cx + c[1] * (room.w * half - clear),
+					cz + c[2] * (room.d * half - clear),
+					WALL_H - (if kit then kit.topDrop else 0)
+				)
+				Seasonal.cobweb(map, CFrame.lookAt(at, Vector3.new(centre.X, at.Y, centre.Z)))
+			end
+			local gx, gz = freeCorner()
+			if gx and gz and room.kind ~= "lift" then
+				local spot = world(cx + gx * (room.w * half - 4), cz + gz * (room.d * half - 4))
+				local at = CFrame.lookAt(spot, centre)
+				if room.id % 3 == 0 then
+					Seasonal.gravestone(map, at)
+					Seasonal.pumpkin(map, at * CFrame.new(2.4, 0, -1), 0.7)
+				else
+					Seasonal.pile(map, at)
+				end
 			end
 		end
 
@@ -1323,6 +1463,11 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			end
 		end
 	end
+	for _, placed in Perils.shrines(seed, layout, Perils.only(gen("Shrines", "Raid"), look.shrines)) do
+		breathe()
+		local x, z = Layout.centre(layout, layout.rooms[placed.room])
+		ShrineModels.build(map, placed.shrine, world(x, z), layer)
+	end
 	for _, l in map:GetDescendants() do
 		if l:IsA("Light") then
 			l.Brightness *= look.light
@@ -1331,29 +1476,37 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 	end
 end
 
--- All three floors, freshly laid out. With `gently` the work is spread over frames (the caller waits for it), so
--- people in the village don't notice a new dungeon being made.
-function Greybox.build(gently: boolean?): Folder
-	local old = workspace:FindFirstChild("Map")
+-- One dungeon's floors, freshly laid out; the other dungeons stay as they are. With `gently` the work is spread over
+-- frames (the caller waits for it), so people in the village don't notice a new dungeon being made.
+function Greybox.build(dungeon: Dungeons.Dungeon, gently: boolean?)
+	if Dungeons.has(dungeon, 1) then -- a season arrives with a new mansion, never in the middle of a raid
+		local today = os.date("!*t") :: any
+		workspace:SetAttribute("Season", Season.pick(Db.seasons, Config.Season, today.month, today.day))
+	end
+	local all = workspace:FindFirstChild("Map") or Instance.new("Folder")
+	all.Name = "Map"
+	all.Parent = workspace
+	local old = all:FindFirstChild(dungeon.id)
 	if old then
 		old:Destroy()
 	end
 	local map = Instance.new("Folder")
-	map.Name = "Map"
-	map.Parent = workspace
+	map.Name = dungeon.id
+	map.Parent = all
 	local seed = if Config.LayoutSeed ~= 0 then Config.LayoutSeed else math.random(1, 1e6)
 	map:SetAttribute("Seed", seed)
 	local since = os.clock()
 	local function breathe()
 		if gently and os.clock() - since > 0.006 then
+			local mine = look
 			task.wait()
+			use(mine) -- another dungeon may have been building meanwhile
 			since = os.clock()
 		end
 	end
-	for layer = 1, #Floors do
-		buildFloor(map, layer, seed + (layer - 1) * 7919, breathe)
+	for i = 1, dungeon.floors do
+		buildFloor(map, dungeon, dungeon.first_floor + i - 1, seed + (i - 1) * 7919, breathe)
 	end
-	return map
 end
 
 -- The dungeon's light. Each client changes it for the floor it is on (client/Ambience).

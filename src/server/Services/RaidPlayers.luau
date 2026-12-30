@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = require(Shared.Core.Combat)
+local Contracts = require(Shared.Core.Contracts)
 local Inventory = require(Shared.Core.Inventory)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
@@ -28,7 +29,10 @@ local Carry = require(Shared.Core.Carry)
 local HubModel = require(Shared.Core.HubModel)
 local Profile = require(Shared.Core.Profile)
 local Progression = require(Shared.Core.Progression)
+local QuestModel = require(Shared.Core.QuestModel)
 local RaidClaims = require(Shared.Core.RaidClaims)
+local Trophies = require(Shared.Core.Trophies)
+local Unlocks = require(Shared.Core.Unlocks)
 local Saves = require(Shared.Core.Saves)
 local Upgrade = require(Shared.Core.Upgrade)
 local TownSquare = require(script.Parent.Parent.TownSquare)
@@ -37,9 +41,11 @@ export type RaidPlayer = {
 	player: Player,
 	inventory: Inventory.Inventory,
 	combatant: Combatants.Combatant?,
-	state: "alive" | "dead" | "extracted" | "town" | "closed", -- closed: the server is closing
+	-- fallen: dead, but a teammate may still bring them back (SoulService); closed: the server is closing
+	state: "alive" | "fallen" | "dead" | "extracted" | "town" | "closed",
 	place: "town" | "raid", -- where the next character spawns
 	party: string?, -- who they are in the raid with: no harm between them (MatchService)
+	dungeon: string?, -- the dungeon they are in, or in which they just died (Data/Raid/dungeons.csv)
 	corner: number, -- which corner entrance their party uses, on every floor
 	hub: HubModel.Hub, -- stash, gold and what they wear (Core/HubModel); saved by SaveService
 	visit: Saves.Visit,
@@ -54,8 +60,14 @@ export type RaidPlayer = {
 	nextStep: number,
 	speed: number?,
 	enteredAt: number, -- when this raid began for them
+	fellAt: number?, -- when they fell; the time spent waiting for help earns nothing
+	returning: { at: CFrame, floor: number, health: number }?, -- brought back: where, and with what share of health
 	kills: { [string]: number }, -- enemy id -> how many they or a teammate beside them killed
+	quests: QuestModel.Raid?, -- what this raid did for their quests so far
+	questsSent: string?, -- the list their screen has
+	trading: boolean?, -- at a table with someone (TradeService): nothing else may change their things
 	news: string?, -- what the raid was worth, told in town
+	trophyNews: string?,
 }
 
 local RaidPlayers = {}
@@ -67,6 +79,10 @@ local notice = Net.get("Notice")
 
 -- Hooks set by other services (avoids require cycles).
 RaidPlayers.onDeath = nil :: ((RaidPlayer, Model) -> ())?
+-- Set by SoulService: they died here. True if they stay for a teammate to bring them back.
+RaidPlayers.onFall = nil :: ((RaidPlayer, Model) -> boolean)?
+-- Set by TradeService: they are leaving for the dungeon, so get up from the table. May wait.
+RaidPlayers.beforeRaid = nil :: ((RaidPlayer) -> ())?
 
 function RaidPlayers.newUid(): string
 	return HttpService:GenerateGUID(false)
@@ -84,6 +100,15 @@ function RaidPlayers.notify(player: Player, text: string)
 	notice:FireClient(player, text)
 end
 
+-- Everyone alive on one floor of the dungeon.
+function RaidPlayers.tellFloor(layer: number, text: string)
+	for player, rp in byPlayer do
+		if rp.state == "alive" and ((player:GetAttribute("Floor") :: number?) or 1) == layer then
+			RaidPlayers.notify(player, text)
+		end
+	end
+end
+
 -- What a client may know about an item.
 function RaidPlayers.itemView(it: Inventory.Item): any
 	return {
@@ -93,6 +118,7 @@ function RaidPlayers.itemView(it: Inventory.Item): any
 		quantity = it.quantity,
 		affixes = it.affixes,
 		wear = it.wear,
+		lent = it.lent,
 	}
 end
 local itemView = RaidPlayers.itemView
@@ -134,12 +160,12 @@ end
 
 -- A carried torch is a real light everyone can see (and a beacon for everyone hunting you).
 local function updateTorch(rp: RaidPlayer, character: Model)
-	local hasTorch = false
+	local hasTorch, carried = false, nil :: string?
 	for slot, it in rp.inventory.equipped do
 		if
 			slot:sub(1, 7) == "utility" and (it.templateId == "use_torch" or it.templateId == "use_lantern")
 		then
-			hasTorch = true
+			hasTorch, carried = true, it.templateId
 		end
 	end
 	-- a Lampwraith snuffed it: it can't be relit for a while (Core/Lampwraith)
@@ -163,6 +189,7 @@ local function updateTorch(rp: RaidPlayer, character: Model)
 		light:Destroy()
 	end
 	character:SetAttribute("TorchLit", hasTorch)
+	character:SetAttribute("TorchTemplate", if hasTorch then carried else nil) -- what the hand shows
 end
 
 -- Put out a carried torch; it can't be relit for this long.
@@ -210,6 +237,32 @@ local function shoot(c: Combatants.Combatant, _now: number)
 	)
 end
 
+-- The quest list on this player's screen, when it changed (client/QuestUi). Empty outside a raid.
+local questEvent = Net.get("QuestTasks")
+local function showQuests(rp: RaidPlayer)
+	local tasks = if rp.quests and rp.state == "alive"
+		then QuestModel.tasks(rp.quests, rp.inventory, Db.stalls)
+		else {}
+	local bits = {}
+	for _, t in tasks do
+		table.insert(bits, `{t.id} {t.have}`)
+	end
+	local now = table.concat(bits, " ")
+	if now ~= rp.questsSent then
+		rp.questsSent = now
+		questEvent:FireClient(rp.player, tasks)
+	end
+end
+
+-- Something a quest may count: a monster beaten, a chest opened.
+function RaidPlayers.quest(rp: RaidPlayer, event: Contracts.Event)
+	if rp.quests and rp.state == "alive" then
+		if #Contracts.event(rp.quests.tracker, event, Db.stalls.merchant.contracts) > 0 then
+			showQuests(rp)
+		end
+	end
+end
+
 -- Push inventory to the owner and refresh everything gear affects (armour, weapon, speed).
 function RaidPlayers.refresh(rp: RaidPlayer)
 	local s = Inventory.stats(rp.inventory)
@@ -240,10 +293,13 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 		c.model:SetAttribute("CarryKg", s.weightKg)
 		c.model:SetAttribute("ArmorNoise", s.noise)
 		c.model:SetAttribute("WeaponTemplate", if w then w.templateId else nil)
+		local off = rp.inventory.equipped.offhand
+		c.model:SetAttribute("OffhandTemplate", if off then off.templateId else nil)
 		updateTorch(rp, c.model)
 		WornGear.apply(c.model, rp.inventory.equipped)
 	end
 	invChanged:FireClient(rp.player, snapshot(rp.inventory))
+	showQuests(rp)
 end
 
 -- A monster died: it counts for whoever killed it and for teammates close by. PvP gives nothing.
@@ -260,8 +316,97 @@ function RaidPlayers.credit(by: Combatants.Combatant?, enemyId: string)
 		local mRoot = rp.combatant and rp.combatant.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if rp == killer or (mate and mRoot and (mRoot.Position - root.Position).Magnitude <= reach) then
 			rp.kills[enemyId] = (rp.kills[enemyId] or 0) + 1
+			RaidPlayers.quest(rp, { kind = "kill", enemy = enemyId })
+			RaidPlayers.lesson(rp, "fight")
 		end
 	end
+end
+
+-- The first steps, ticked off on a beginner's screen (client/Coach): the player attribute Lessons is their list so far.
+local LESSONS = { fight = 1, chest = 2 }
+function RaidPlayers.lesson(rp: RaidPlayer, what: string)
+	local done = rp.player:GetAttribute("Lessons") :: number?
+	local bit = LESSONS[what]
+	if done and bit32.band(done, bit) == 0 then
+		rp.player:SetAttribute("Lessons", bit32.bor(done, bit))
+	end
+end
+
+-- Are they in a dungeon that lends them their gear?
+local function onLoan(rp: RaidPlayer): boolean
+	return rp.dungeon ~= nil and Db.dungeons[rp.dungeon].lent_gear == 1
+end
+
+-- What these are worth in gold.
+function RaidPlayers.worth(items: { any }): number
+	local value = 0
+	for _, it in items do
+		local t = Db.items.templates[it.templateId]
+		local r = Db.rarities[it.rarity]
+		value += (if t then t.base_value else 0) * it.quantity * (if r then r.value_mult else 1)
+	end
+	return math.floor(value)
+end
+
+local function ownItems(inv: Inventory.Inventory): { Inventory.Item }
+	local out = {}
+	for _, item in Inventory.allItems(inv) do
+		if not item.lent then
+			table.insert(out, item)
+		end
+	end
+	return out
+end
+
+-- Everyone may see what is on a player's trophy wall (client/TrophyWall).
+local function showTrophies(rp: RaidPlayer)
+	rp.player:SetAttribute("Trophies", Trophies.mask(Db.trophies, rp.hub.profile.cosmetics))
+end
+
+-- They got out alive: what goes on their wall for it?
+local function award(rp: RaidPlayer, inv: Inventory.Inventory, healthPct: number)
+	local dungeon = rp.dungeon or "mansion"
+	local won = Trophies.earned(Db.trophies, rp.hub.profile.cosmetics, {
+		dungeon = dungeon,
+		floor = (rp.player:GetAttribute("Floor") :: number?) or 1,
+		kills = rp.kills,
+		value = RaidPlayers.worth(ownItems(inv)),
+		healthPct = healthPct,
+		season = if dungeon == "mansion" then workspace:GetAttribute("Season") :: string? else nil,
+	})
+	if #won == 0 then
+		return
+	end
+	local profile = table.clone(rp.hub.profile)
+	profile.cosmetics = table.clone(profile.cosmetics)
+	local names = {}
+	for _, row in won do
+		profile.cosmetics[row.id] = true
+		table.insert(names, row.name)
+	end
+	rp.hub = table.clone(rp.hub)
+	rp.hub.profile = profile
+	showTrophies(rp)
+	rp.trophyNews = `New on your trophy wall: {table.concat(names, ", ")}!`
+end
+
+-- Classes that open now: `raid` is what they did, if they got out.
+local function unlock(rp: RaidPlayer, raid: Unlocks.Raid?)
+	local won = Unlocks.earned(Db.unlocks, rp.hub.profile, raid)
+	if #won == 0 then
+		return
+	end
+	local profile = table.clone(rp.hub.profile)
+	profile.unlocked = table.clone(profile.unlocked)
+	local names = {}
+	for _, id in won do
+		profile.unlocked[id] = true
+		table.insert(names, Db.classes[id].name)
+	end
+	rp.hub = table.clone(rp.hub)
+	rp.hub.profile = profile
+	local text = `New in the Class Book: {table.concat(names, " and ")}!`
+	rp.news = if rp.news then `{text} {rp.news}` else text
 end
 
 -- What the raid taught the class they played (Core/Progression).
@@ -292,7 +437,7 @@ end
 
 -- Save this player now. Waits; true once it has arrived. Then what they brought into their raid is settled, if they are
 -- out of it.
-local function save(rp: RaidPlayer): boolean
+function RaidPlayers.save(rp: RaidPlayer): boolean
 	local claims, out = rp.claims, rp.hub.profile.activeRaid == nil
 	local ok = SaveService.save(rp.visit, HubModel.save(rp.hub))
 	if ok and claims and out then
@@ -300,6 +445,7 @@ local function save(rp: RaidPlayer): boolean
 	end
 	return ok
 end
+local save = RaidPlayers.save
 
 -- The raid ended without them doing anything wrong: they get back what they brought, and nothing else (D-007).
 local function giveBack(rp: RaidPlayer)
@@ -308,20 +454,46 @@ local function giveBack(rp: RaidPlayer)
 		local left = if rp.claims then rp.claims.left else {}
 		local profile = Profile.returnFromRaid(rp.hub.profile, Db.stalls.hub.profile, raidId, left)
 		rp.hub = HubModel.withProfile(rp.hub, profile, Db.stalls.hub)
+		rp.quests = nil
 	end
 end
 
--- The raid is over for this player: with what they carry, or with nothing. Returns the gold banked.
-local function settle(rp: RaidPlayer, inv: Inventory.Inventory?): number
-	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant)
+-- The raid is over for this player: with what they carry, the way they got out and how healthy they were, or with
+-- nothing. Returns the gold banked, and whether it went well: if not, they have back what they brought.
+local function settle(
+	rp: RaidPlayer,
+	inv: Inventory.Inventory?,
+	how: string?,
+	healthPct: number?
+): (number, boolean)
+	local hub, gold, why, faults = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant, onLoan(rp))
 	if hub then
 		rp.hub = hub
+		local raid = if inv then { kills = rp.kills, value = RaidPlayers.worth(ownItems(inv)) } else nil
+		if inv then
+			award(rp, inv, healthPct or 100)
+		end
 		learnFrom(rp, inv ~= nil)
+		if inv and how and rp.quests then
+			local profile, text = QuestModel.leave(rp.hub.profile, rp.quests, inv, how, Db.stalls)
+			rp.hub = HubModel.withProfile(rp.hub, profile, Db.stalls.hub)
+			if text then
+				rp.news = if rp.news then `{text} {rp.news}` else text
+			end
+		end
+		unlock(rp, raid)
 	else
 		warn("[Lewter] raid result refused for", rp.player.Name, why)
+		if inv then -- they got out: our mistake must not cost them their own things too
+			giveBack(rp)
+		end
 	end
+	for _, fault in faults do
+		warn("[Lewter] left out of the raid result for", rp.player.Name, fault)
+	end
+	rp.quests = nil
 	task.spawn(save, rp)
-	return gold
+	return gold, hub ~= nil
 end
 
 -- Back to the Town Square after a raid ends (extracted or dead).
@@ -337,6 +509,14 @@ local function sendToTown(rp: RaidPlayer, delay: number)
 	end)
 end
 
+local function welcome(rp: RaidPlayer): string
+	local name = Db.classes[rp.hub.classId].name
+	if Carry.needsKit(rp.hub) and RaidPlayers.level(rp) == 1 then
+		return `Welcome! You are a {name}. New here? Try The Old Cellars by the inn: the gear is lent and nothing is lost.`
+	end
+	return `You are a {name}. The Class Book in the village has the others.`
+end
+
 -- A character in town: no fighting, no kit; it stands by the fountain.
 local function inTown(rp: RaidPlayer, character: Model)
 	rp.state = "town"
@@ -347,6 +527,8 @@ local function inTown(rp: RaidPlayer, character: Model)
 	if rp.hub.profile.activeRaid ~= nil then
 		settle(rp, nil) -- back without extracting: what they took is gone
 	end
+	rp.dungeon = nil
+	rp.player:SetAttribute("Lessons", nil)
 	rp.inventory = Inventory.new(Db.items, Db.classes[rp.hub.classId])
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if root then
@@ -355,15 +537,18 @@ local function inTown(rp: RaidPlayer, character: Model)
 	RaidPlayers.refresh(rp)
 	RaidPlayers.notify(
 		rp.player,
-		rp.news or `You are a {Db.classes[rp.hub.classId].name}. Open your things to play another class.`
+		if rp.trophyNews then rp.trophyNews .. " " .. (rp.news or "") else rp.news or welcome(rp)
 	)
-	rp.news = nil
+	rp.news, rp.trophyNews = nil, nil
 end
 
 -- Another class, in the village only. Each class keeps its own loadout.
 function RaidPlayers.pickClass(rp: RaidPlayer, classId: string): string?
 	if rp.state ~= "town" or rp.place ~= "town" then
 		return "not_in_town"
+	end
+	if not (Config.AllClasses or Unlocks.isOpen(Db.unlocks, rp.hub.profile.unlocked, classId)) then
+		return "class_locked"
 	end
 	local hub, why = HubModel.pickClass(rp.hub, classId)
 	if not hub then
@@ -375,29 +560,43 @@ function RaidPlayers.pickClass(rp: RaidPlayer, classId: string): string?
 	return nil
 end
 
-local claimsNow: RaidClaims.Claims? = nil
-
--- A new raid begins (MatchService).
-function RaidPlayers.newRaid()
-	claimsNow = RaidClaims.new(RaidPlayers.newUid())
+-- The level of the class they play now.
+function RaidPlayers.level(rp: RaidPlayer): number
+	local class = rp.hub.profile.classes[rp.hub.classId]
+	return if class then class.level else 1
 end
 
-function RaidPlayers.endRaid()
-	if claimsNow then
-		SaveService.raidOver(claimsNow)
-		claimsNow = nil
+local claimsNow: { [string]: RaidClaims.Claims } = {} -- by dungeon
+
+-- A new raid begins in this dungeon (MatchService).
+function RaidPlayers.newRaid(dungeon: string)
+	claimsNow[dungeon] = RaidClaims.new(RaidPlayers.newUid())
+end
+
+function RaidPlayers.endRaid(dungeon: string)
+	local claims = claimsNow[dungeon]
+	if claims then
+		SaveService.raidOver(claims)
+		claimsNow[dungeon] = nil
 	end
 end
 
 -- Pack what they take into the raid. Their saved progress has to say so before they go: if the server then crashes
 -- while someone else walks out with their sword, the save must not bring it back. Waits; false if it can't be saved.
 local function pack(rp: RaidPlayer): boolean
-	local claims = claimsNow or RaidClaims.new(RaidPlayers.newUid())
-	claimsNow = claims
+	local dungeon = rp.dungeon or "mansion"
+	local claims = claimsNow[dungeon] or RaidClaims.new(RaidPlayers.newUid())
+	claimsNow[dungeon] = claims
 	if rp.hub.profile.activeRaid ~= nil then
 		settle(rp, nil)
 	end
-	if Carry.needsKit(rp.hub) then
+	local lent = onLoan(rp)
+	if lent then
+		RaidPlayers.notify(
+			rp.player,
+			"This gear is lent to you. Your own things are safe at home, and what you find is yours to keep."
+		)
+	elseif Carry.needsKit(rp.hub) then
 		RaidPlayers.notify(
 			rp.player,
 			"You have no weapon, so you are lent a worn kit. Bring it back and it's yours."
@@ -405,7 +604,7 @@ local function pack(rp: RaidPlayer): boolean
 	end
 	local before, classId = rp.hub, rp.hub.classId
 	local kit = (Config.Kits :: any)[classId]
-	local hub, inv, why = Carry.enter(before, claims.raidId, kit, Db.stalls.hub, RaidPlayers.newUid)
+	local hub, inv, why = Carry.enter(before, claims.raidId, kit, Db.stalls.hub, RaidPlayers.newUid, lent)
 	if not (hub and inv) then
 		warn("[Lewter] can't take gear along for", rp.player.Name, why)
 		rp.entering = Inventory.new(Db.items, Db.classes[classId])
@@ -417,23 +616,37 @@ local function pack(rp: RaidPlayer): boolean
 		return false
 	end
 	RaidClaims.enter(claims, rp.visit.userId, hub.profile.items, inv)
+	rp.quests = QuestModel.enter(hub.profile, inv, Db.stalls)
 	rp.entering = inv
 	return true
 end
 
+-- Their next character stands at their corner of their dungeon.
+local function toEntrance(rp: RaidPlayer)
+	local floor = Db.dungeons[rp.dungeon or "mansion"].first_floor
+	for _, sp in CollectionService:GetTagged("RaidEntrance") do
+		if
+			sp:IsA("SpawnLocation")
+			and sp:GetAttribute("Corner") == rp.corner
+			and sp:GetAttribute("Layer") == floor
+		then
+			rp.player.RespawnLocation = sp
+		end
+	end
+end
+
 -- Into the dungeon with what they wear, at the party's corner (MatchService).
-function RaidPlayers.enterRaid(player: Player, party: string, corner: number)
+function RaidPlayers.enterRaid(player: Player, dungeon: string, party: string, corner: number)
 	local rp = byPlayer[player]
 	if rp and rp.state == "town" then
-		rp.place, rp.party, rp.corner = "raid", party, corner
+		rp.place, rp.party, rp.corner, rp.dungeon = "raid", party, corner, dungeon
 		player:SetAttribute("Party", party) -- teammates see each other's names (client/PartyUi)
-		for _, sp in CollectionService:GetTagged("RaidEntrance") do
-			if sp:IsA("SpawnLocation") and sp:GetAttribute("Corner") == corner then
-				player.RespawnLocation = sp
-			end
+		toEntrance(rp)
+		if rp.trading and RaidPlayers.beforeRaid then
+			RaidPlayers.beforeRaid(rp)
 		end
 		if not pack(rp) then
-			rp.place, rp.party = "town", nil
+			rp.place, rp.party, rp.dungeon = "town", nil, nil
 			player:SetAttribute("Party", nil)
 			RaidPlayers.notify(
 				player,
@@ -445,17 +658,47 @@ function RaidPlayers.enterRaid(player: Player, party: string, corner: number)
 	end
 end
 
--- Anyone still in the dungeon, or lying dead in it?
-function RaidPlayers.inRaid(): boolean
+-- Anyone still in this dungeon, or lying dead in it?
+function RaidPlayers.inRaid(dungeon: string): boolean
 	for player, rp in byPlayer do
-		if rp.place == "raid" or player:GetAttribute("Place") == "raid" then
+		if rp.dungeon == dungeon and (rp.place == "raid" or player:GetAttribute("Place") == "raid") then
 			return true
 		end
 	end
 	return false
 end
 
+-- Nobody will bring this fallen player back, or they don't want to wait: their raid ends as any death does.
+function RaidPlayers.giveUp(rp: RaidPlayer, why: string)
+	if rp.state ~= "fallen" then
+		return
+	end
+	rp.state = "dead"
+	rp.enteredAt += time() - (rp.fellAt or time())
+	rp.fellAt = nil
+	settle(rp, nil)
+	RaidPlayers.notify(rp.player, why)
+	sendToTown(rp, 1.5)
+end
+
+-- A teammate brought them back: they stand up at `at` with a share of their health and empty hands. What they carried
+-- lies on their body, still marked as theirs. Waits for the new character.
+function RaidPlayers.bringBack(rp: RaidPlayer, at: CFrame, floor: number, health: number): boolean
+	if rp.state ~= "fallen" or not rp.player.Parent then
+		return false
+	end
+	rp.enteredAt += time() - (rp.fellAt or time())
+	rp.fellAt = nil
+	rp.entering = Inventory.new(Db.items, Db.classes[rp.hub.classId])
+	rp.returning = { at = at, floor = floor, health = health }
+	rp.state = "dead" -- until the new character stands: nobody can bring them back twice
+	rp.player:LoadCharacter()
+	return true
+end
+
 local function onCharacter(rp: RaidPlayer, character: Model)
+	local back = rp.returning
+	rp.returning = nil
 	if rp.place == "town" then
 		inTown(rp, character)
 		return
@@ -463,8 +706,13 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	local classId = rp.hub.classId
 	local class = Db.classes[classId]
 	character:SetAttribute("ArrivedAt", time())
-	if RaidPlayers.onEnter then
+	if back then
+		rp.player:SetAttribute("Floor", back.floor)
+	elseif RaidPlayers.onEnter then
 		RaidPlayers.onEnter(rp)
+	end
+	if not back then
+		rp.player:SetAttribute("Lessons", if onLoan(rp) then 0 else nil)
 	end
 	rp.player:SetAttribute("Place", "raid") -- monsters give a fresh arrival a moment (MonsterService)
 	if rp.entering == nil then
@@ -473,7 +721,9 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	rp.inventory = rp.entering or Inventory.new(Db.items, class)
 	rp.entering = nil
 	rp.gearStamina = 0
-	rp.enteredAt, rp.kills = time(), {}
+	if not back then
+		rp.enteredAt, rp.kills = time(), {}
+	end
 	rp.state = "alive"
 	local now = time() * 1000
 	local c: Combatants.Combatant = {
@@ -487,13 +737,23 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 		wantBlock = false,
 		swingDir = "left",
 		checkedWall = false,
+		truce = Db.dungeons[rp.dungeon or "mansion"].friendly_fire == 0,
 		onDeath = function(_self, _by)
 			rp.state = "dead"
 			if RaidPlayers.onDeath then
 				RaidPlayers.onDeath(rp, character)
 			end
+			if RaidPlayers.onFall and RaidPlayers.onFall(rp, character) then
+				rp.state, rp.fellAt = "fallen", time()
+				return -- what they brought is settled once it is clear whether they come back
+			end
 			settle(rp, nil)
-			RaidPlayers.notify(rp.player, "You died. Everything you carried stays on your body.")
+			RaidPlayers.notify(
+				rp.player,
+				if onLoan(rp)
+					then "You fell. Your own things are safe at home, so dust yourself off and try again!"
+					else "You died. Everything you carried stays on your body."
+			)
 			sendToTown(rp, Config.RespawnDelayS)
 		end,
 	}
@@ -507,6 +767,9 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	rp.roll = nil
 	rp.combatant = c
 	character:WaitForChild("HumanoidRootPart", 10)
+	if back then
+		character:PivotTo(back.at)
+	end
 	local hum = character:FindFirstChildOfClass("Humanoid")
 	if hum then
 		-- Death is decided by Combat, never by Roblox's default health handling.
@@ -518,13 +781,18 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	Combatants.add(c)
 	RaidPlayers.refresh(rp)
 	c.fighter.health, c.fighter.stamina = c.fighter.maxHealth, c.fighter.maxStamina -- with what the gear adds
+	if back then
+		c.fighter.health *= back.health
+	end
 end
 
--- End this character's raid without dying (extraction). Returns what came out and the gold among it. May wait for
+-- End this character's raid without dying (extraction). `how`: a type in extractions.csv. Returns what came
+-- out and the gold among it; nothing if it could not be brought home. May wait for
 -- SaveService.claim, but the character is out of the raid at once.
-function RaidPlayers.extract(rp: RaidPlayer): ({ Inventory.Item }, number)
+function RaidPlayers.extract(rp: RaidPlayer, how: string): ({ Inventory.Item }?, number)
 	rp.state, rp.settling = "extracted", true
 	local c = rp.combatant
+	local healthPct = if c then c.fighter.health / c.fighter.maxHealth * 100 else 100
 	rp.combatant = nil
 	if c then
 		Combatants.remove(c.model)
@@ -534,11 +802,11 @@ function RaidPlayers.extract(rp: RaidPlayer): ({ Inventory.Item }, number)
 	if claims and SaveService.claim(claims, rp.visit.userId, rp.inventory) then
 		RaidPlayers.notify(rp.player, "Some things that belonged to others could not be saved and are gone.")
 	end
-	local items = Inventory.allItems(rp.inventory)
-	local gold = settle(rp, rp.inventory)
+	local items = ownItems(rp.inventory)
+	local gold, home = settle(rp, rp.inventory, how, healthPct)
 	rp.settling = nil
 	sendToTown(rp, 1.5)
-	return items, gold
+	return if home then items else nil, gold
 end
 
 -- May they go on a raid? A stash that is too full has to be cleared first.
@@ -813,6 +1081,7 @@ function RaidPlayers.start()
 			state = "alive",
 			place = if Config.StartInTown then "town" else "raid",
 			party = nil,
+			dungeon = if Config.StartInTown then nil else "mansion",
 			corner = 1,
 			hub = hub,
 			visit = visit,
@@ -823,6 +1092,7 @@ function RaidPlayers.start()
 			kills = {},
 		}
 		byPlayer[player] = rp
+		showTrophies(rp)
 		if away then
 			left(player) -- or their save would stay locked to this server
 			return
@@ -835,6 +1105,9 @@ function RaidPlayers.start()
 		player.CharacterAdded:Connect(function(character)
 			onCharacter(rp, character)
 		end)
+		if rp.place == "raid" then
+			toEntrance(rp)
+		end
 		player:LoadCharacter()
 	end
 	Players.PlayerAdded:Connect(added)

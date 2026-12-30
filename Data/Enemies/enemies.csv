@@ -19,3 +19,9 @@ en_imp,Imp,ranged,basic,38,0,6,360,11,2.4,sight,neutral,blunt,lt_imp,monster_bas
 en_geode,Geode,melee,basic,85,14,0,230,12,2.0,sound,neutral,blunt,lt_geode,monster_basic,20,Crystal Depths; bursts into a ring of shards after a hard hit
 en_stone_golem,Stone Golem,melee,elite,210,6,6,220,26,2.8,sound,neutral,flank,lt_golem,monster_elite,60,Crystal Depths; hard as rock from the front and weak from behind
 en_demon_brute,Demon Brute,melee,elite,200,8,4,290,24,2.4,sound,neutral,flank|stagger,lt_demon,monster_elite,65,Crystal Depths; charges in a straight line; a wall stuns it
+en_countess,Countess Velmora,boss,boss,900,4,8,330,24,1.8,all,neutral,fire,lt_countess,boss,150,Boss of the Cursed Mansion; her claws heal her
+en_troll_king,Mossback the Troll King,boss,boss,1400,8,4,280,32,2.6,all,neutral,fire,lt_troll_king,boss,300,Boss of the Goblin Dungeon; slow and heavy
+en_archfiend,Ashmaw the Crystal Fiend,boss,boss,2000,10,8,320,36,2.2,all,neutral,flank|stagger,lt_archfiend,boss,500,Boss of the Crystal Depths
+en_mimic,Mimic,ambusher,elite,130,6,0,300,16,1.7,sound,neutral,fire,lt_mimic,monster_elite,40,Any floor; waits as a chest (chest_perils.csv) and is never placed as a pack
+en_mirror,False Velmora,still,basic,12,0,0,0,2,9,sound,neutral,fire,lt_goblin,monster_basic,0,Only in Velmora's Masquerade; stands still and bursts when it breaks
+en_crystal_heart,Crystal Heart,still,basic,70,0,0,0,2,9,sound,neutral,stagger,lt_geode,monster_basic,0,Feeds Ashmaw's Crystal Shell; also stops his Furnace Breath

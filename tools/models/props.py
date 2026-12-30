@@ -5,11 +5,11 @@ blender -b --factory-startup -P tools/models/props.py -- clock bookcase ...   (o
 import base64, json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from house import *
-import depths, dungeon, market, pieces, town
+import book, depths, dungeon, halloween, market, pieces, town
 from kit import OUT
 
 T0 = time.time()
-PIECES = {**pieces.PIECES, **dungeon.PIECES, **depths.PIECES, **town.PIECES, **market.PIECES}
+PIECES = {**pieces.PIECES, **dungeon.PIECES, **depths.PIECES, **town.PIECES, **market.PIECES, **halloween.PIECES, **book.PIECES}
 REACH = dict(c_arch=(0.14, 0.32), c_fall=(0.14, 0.32))  # rough stones: their faces are not flat, so look further for the sculpt
 
 

@@ -5,13 +5,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Inventory = require(Shared.Core.Inventory)
 local Belt = require(Shared.Core.Belt)
+local RateLimit = require(Shared.Core.RateLimit)
+local Effects = require(Shared.Core.Effects)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 local LootService = require(script.Parent.LootService)
 
 local InventoryService = {}
-local last: { [Player]: number } = {}
+local mayAct = RateLimit.new(12)
 
 -- A consumable in use: it takes use_ms (consumables.csv), you move at half speed, and taking damage
 -- or attacking spoils it. One at a time.
@@ -119,7 +121,9 @@ local function apply(rp: RaidPlayers.RaidPlayer, row: any)
 		-- until the effects runtime (K-22) is wired: an instant top-up of the same size
 		f.stamina = math.min(f.maxStamina, f.stamina + f.maxStamina * row.value / 100)
 	end
-	-- cures (antidote) need poison, which nothing deals yet
+	if row.kind == "cure" and c.statuses then
+		Effects.cure(c.statuses, row.stat)
+	end
 end
 
 -- Can this item be used now? Returns its consumables row, or nil with a message.
@@ -245,11 +249,9 @@ end
 
 function InventoryService.start()
 	Net.get("InventoryAction").OnServerEvent:Connect(function(player, action, a, b, c, d)
-		local t = os.clock()
-		if last[player] and t - last[player] < 0.08 then
+		if not mayAct(player, os.clock()) then
 			return
 		end
-		last[player] = t
 		local rp = RaidPlayers.get(player)
 		if not rp or rp.state ~= "alive" or typeof(action) ~= "string" then
 			return

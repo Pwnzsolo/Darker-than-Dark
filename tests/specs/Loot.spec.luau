@@ -25,6 +25,27 @@ return function(T)
 		end
 	end)
 
+	T.test("loot lies in stacks a save accepts, and none of it is lost", function()
+		local rng = Rng.new(5)
+		for tableId in idx.tables do
+			for _ = 1, 200 do
+				local rolled = Loot.roll(idx, rng, tableId, "container_large", 3)
+				local units, value = 0, 0
+				for _, d in rolled do
+					units += d.quantity
+					value += d.value
+				end
+				for _, d in Loot.stacks(idx, rolled) do
+					T.ok(d.quantity >= 1 and d.quantity <= idx.templateById[d.templateId].stack_max, tableId)
+					units -= d.quantity
+					value -= d.value
+				end
+				T.eq(units, 0)
+				T.ok(math.abs(value) < 1e-6)
+			end
+		end
+	end)
+
 	T.test("boss drops are far richer than basic monsters (matches Go balance report)", function()
 		local rng = Rng.new(2)
 		local function avg(tbl, tier)

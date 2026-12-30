@@ -1,0 +1,2 @@
+# Small finished sounds: kept in git itself, not in LFS
+*.ogg -filter -diff -merge -text

@@ -49,3 +49,33 @@ rng_fan,ranger,Split Shot,0,0,ability,projectile,stamina,30,13,500,18,0,0,2,none
 rng_powder,ranger,Powder Arrow,0,0,ability,cast,stamina,30,16,500,25,3.5,0,4,brief,An arrow with a short fuse. A second after it lands it blows everyone within 3.5 m away from it.
 cle_intercede,cleric,Intercede,0,0,ability,dash,devotion,20,13,120,12,3,0,2,brief,Rush to a teammate's side and throw back the enemies around them. With no teammate in sight you rush ahead.
 cle_light_wall,cleric,Wall of Light,0,0,ability,cast,devotion,25,18,450,8,3,6,1,area,"Raise a 6 m wall of light for 6 s. Enemy arrows and spells break on it, but people can walk through."
+nec_raise,necromancer,Raise Dead,1,1,ability,cast,essence,35,10,700,14,0,45,2,faint,"Aim at a body and it gets up to fight for you for 45 s. With no body near, a weaker skeleton claws its way out of the floor for 25 s. Two servants at a time."
+nec_grasp,necromancer,Grave Grasp,2,0,ability,cast,essence,25,13,600,18,3,3,1,none,Dead hands burst out of the floor: everyone within 3 m of the spot is held for 1.2 s and slowed while they stay among them.
+nec_spear,necromancer,Bone Spear,3,0,ability,projectile,essence,20,6,500,30,3,0,2,none,A spear of bone for 26 damage that throws its target back and breaks into splinters that cut those near.
+nec_burst,necromancer,Burst Bones,4,0,ability,cast,essence,20,9,400,20,4,0,4,none,Blow up a body or one of your servants: everyone within 4 m is thrown back and staggered. What the body carried stays.
+nec_army,necromancer,Night of the Dead,5,0,ultimate,instant,charge,100,10,900,0,4,20,4,faint,"Four of the dead rise round you and fight for 20 s, on top of the servants you have."
+nec_upon,necromancer,Set Upon,0,0,ability,cast,essence,20,10,250,18,2.5,0,2,none,Your servants leap at the spot you aim at and knock flat whoever is under them.
+nec_step,necromancer,Grave Step,0,0,ability,instant,essence,20,14,200,30,3,0,1,none,You and the servant nearest your aim change places.
+nec_miasma,necromancer,Grave Mist,0,0,ability,cast,essence,30,18,500,16,4,6,1,none,A green mist bursts out of the floor and chokes whoever stands there. For 6 s it poisons and slows enemies inside. Your servants walk through it unharmed.
+nec_siphon,necromancer,Soul Siphon,0,0,ability,projectile,essence,25,11,450,18,0,0,1,faint,"Rip at a soul: 16 damage, the enemy is dragged 4 m towards you and you are healed for 16."
+nec_giant,necromancer,Bone Colossus,0,0,ultimate,cast,charge,100,10,1000,14,4,25,4,faint,A giant of bone climbs out of the floor and fights for you for 25 s. Its fists stagger.
+pal_radiance,paladin,Radiance,1,1,ability,instant,conviction,30,18,300,0,6,8,1,area,"For 8 s you shine: the light goes where you go, shows anyone hiding within 6 m and burns enemies who stay close."
+pal_smite,paladin,Smite,2,0,ability,strike,conviction,25,8,450,0,3.4,0,2,brief,A blow that staggers. A second later light falls on the same spot and throws everyone near it back.
+pal_shield,paladin,Flying Aegis,3,0,ability,cast,conviction,25,11,400,16,0,0,2,brief,Throw a shield of light at an enemy. It staggers them and flies on to 2 more within 7 m.
+pal_banner,paladin,Dawn Banner,4,0,ability,cast,conviction,30,20,450,8,5,8,2,area,"Plant a banner: enemies within 5 m of it are thrown back, monsters turn on you, and for 8 s your team runs faster around it."
+pal_wings,paladin,Wings of Dawn,5,0,ultimate,dash,charge,100,10,500,14,5,0,4,brief,Rise on wings of light and come down up to 14 m away: everyone within 5 m is thrown back and knocked flat for 1.3 s.
+pal_lay,paladin,Lay on Hands,0,0,ability,cast,conviction,35,14,700,12,0,0,1,faint,Heal a teammate for 45. With no teammate in sight it heals you for 30.
+pal_lance,paladin,Lance of Dawn,0,0,ability,dash,conviction,30,14,200,9,0,0,2,brief,"Run 9 m behind a lance of light, straight through everyone, throwing each of them aside."
+pal_blind,paladin,Blinding Light,0,0,ability,instant,conviction,25,15,450,0,7,0,1,brief,"A flash that leaves everyone in front of you within 7 m reeling and shows them, hidden or not, for 6 s."
+pal_hammer,paladin,Hurled Hammer,0,0,ability,projectile,conviction,30,13,550,20,0,0,2,brief,A hammer of light that knocks the first enemy it meets flat.
+pal_sanctum,paladin,Sanctum,0,0,ultimate,instant,charge,100,10,700,0,5,6,3,area,"A dome of light, 5 m wide each way, stands for 6 s. Enemies are thrown out of it and stay out, and their arrows and spells break on it."
+shk_dusk,shadow_knight,Shroud of Dusk,1,1,ability,instant,malice,25,20,300,0,5,7,1,snuff,"For 7 s a cloud of darkness goes where you go. Lights near you die as it rises, nobody sees into it, and enemies inside are slowed."
+shk_reap,shadow_knight,Reaping Cut,2,0,ability,strike,malice,20,8,400,0,3.4,0,2,none,A wide cut that drags everyone it hits towards you and heals you for 8 for each of them.
+shk_step,shadow_knight,Stalk,3,0,ability,dash,malice,25,12,150,9,0,0,1,none,"Melt into shadow and step out behind the enemy ahead of you, up to 9 m away."
+shk_spikes,shadow_knight,Black Spikes,4,0,ability,cast,malice,30,13,350,14,3,0,3,none,Shadow gathers on a spot you aim at. A second later spikes burst out of it and knock everyone there flat.
+shk_eclipse,shadow_knight,Eclipse,5,0,ultimate,instant,charge,100,10,700,0,9,10,3,snuff,"Every light within 25 m dies for 10 s, and enemies within 9 m are dragged to you, staggered and drained."
+shk_price,shadow_knight,Blood Price,0,0,ability,instant,malice,0,16,250,0,4,0,2,none,Cut yourself for 15 health: you gain 45 Malice and the blood throws back everyone within 4 m and leaves them bleeding.
+shk_lance,shadow_knight,Shadow Lance,0,0,ability,projectile,malice,20,7,500,28,0,0,1,none,A lance of shadow for 24 damage that knocks its target back and slows them.
+shk_chains,shadow_knight,Black Chains,0,0,ability,instant,malice,30,16,450,0,4.5,0,2,none,Chains whip out of the floor and hold everyone within 4.5 m of you for 1.2 s.
+shk_terror,shadow_knight,Terror,0,0,ability,instant,malice,25,15,400,0,6,0,3,none,Your shadow rears up: everyone in front of you within 6 m is driven 5 m away.
+shk_blade,shadow_knight,Black Blade,0,0,ultimate,instant,charge,100,10,500,0,0,8,2,none,For 8 s every hit with your weapon throws its target back and heals you for 10.

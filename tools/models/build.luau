@@ -25,12 +25,20 @@ local MONSTERS = {
 	demon = "en_demon_brute",
 	golem = "en_stone_golem",
 	geode = "en_geode",
+	velmora = "en_countess",
+	mossback = "en_troll_king",
+	ashmaw = "en_archfiend",
 }
 -- R15 joints: motor name, the part it moves, the part it hangs from, and the joint it turns about
 local MOTORS = {
 	{ "Root", "LowerTorso", "HumanoidRootPart", nil },
 	{ "Waist", "UpperTorso", "LowerTorso", "Waist" },
 	{ "Neck", "Head", "UpperTorso", "Neck" },
+	-- the bosses have a little more than a body (client/BossLimbs moves these)
+	{ "Club", "Club", "RightHand", "Club" },
+	{ "Jaw", "Jaw", "UpperTorso", "Jaw" },
+	{ "LeftWing", "LeftWing", "UpperTorso", "LeftWing" },
+	{ "RightWing", "RightWing", "UpperTorso", "RightWing" },
 }
 for _, side in { "Left", "Right" } do
 	for _, m in
@@ -82,7 +90,7 @@ local function save(path: string, inst: any)
 	print("wrote", path)
 end
 
-for _, d in { OUT .. "/monsters", OUT .. "/props" } do
+for _, d in { OUT .. "/monsters", OUT .. "/props", OUT .. "/arms" } do
 	if not fs.isDir(d) then
 		fs.writeDir(d)
 	end
@@ -92,7 +100,16 @@ for name, art in ids do
 	if name == "patterns" then
 		continue
 	end
-	local rig = serde.decode("json", fs.readFile("build/models/" .. name .. "/rig.json"))
+	local sculpt = "build/models/" .. name .. "/rig.json"
+	local arms = string.match(name, "^arms_(%w+)$") -- first-person hands or sleeves (tools/models/arms.py)
+	local made = if MONSTERS[name]
+		then `{OUT}/monsters/{MONSTERS[name]}.rbxm`
+		elseif arms then `{OUT}/arms/{arms}.rbxm`
+		else `{OUT}/props/{name}.rbxm`
+	if not fs.isFile(sculpt) and fs.isFile(made) then
+		continue -- built before, and its sculpt isn't on this computer
+	end
+	local rig = serde.decode("json", fs.readFile(sculpt))
 	for part in rig.parts do
 		if not art.meshes or not art.meshes[part] then
 			table.insert(missing, name .. "." .. part)
@@ -104,6 +121,18 @@ for name, art in ids do
 		end
 	end
 	if #missing > 0 then
+		continue
+	end
+	if arms then
+		local set = Instance.new("Folder")
+		set.Name = arms
+		for part, spec in rig.parts do
+			local p = meshPart(part, spec, art)
+			p.Anchored, p.CanCollide, p.CastShadow = true, false, false
+			p:SetAttribute("Mid", v(spec.at)) -- from the wrist or the grip to the middle of its box
+			p.Parent = set
+		end
+		save(made, set)
 		continue
 	end
 	if not MONSTERS[name] then
@@ -126,6 +155,9 @@ for name, art in ids do
 	for part, spec in rig.parts do
 		local p = meshPart(part, spec, art)
 		p.CanCollide = false
+		if string.find(part, "Wing") or part == "Club" then
+			p.CanQuery = false -- not a body: arrows and blades pass (Combatants)
+		end
 		p.Parent = model
 		parts[part], at[part] = p, v(spec.at)
 	end

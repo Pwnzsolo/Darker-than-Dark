@@ -11,7 +11,7 @@ var abilityFields = set("cost", "cooldown_s", "range_m", "duration_s", "arc_deg"
 var passiveStats = set("parry_shove", "heavy_shove", "slam_floor", "low_shove", "kill_haste", "dodge_haste", "max_resonance",
 	"fire_spread", "spark_slow", "dodge_resource", "kill_cooldown", "footstep_noise_pct", "poison_on_hit", "dodge_unseen",
 	"focus_on_hit", "draw_speed_pct", "shot_shove", "head_stagger", "resource_on_hit", "kill_heal",
-	"unlit_after_kill", "max_traps", "heal_echo_pct")
+	"unlit_after_kill", "max_traps", "heal_echo_pct", "max_servants", "servant_burst", "guard_resource", "leech_on_hit")
 
 func (d *Data) validateTalents() []string {
 	var errs []string

@@ -36,6 +36,12 @@ Rarity columns are gear pieces per full clear (consumables, valuables and curren
 | Geode | 38 |
 | Stone Golem | 230 |
 | Demon Brute | 284 |
+| Countess Velmora | 2026 |
+| Mossback the Troll King | 1426 |
+| Ashmaw the Crystal Fiend | 2108 |
+| Mimic | 445 |
+| False Velmora | 20 |
+| Crystal Heart | 38 |
 | Small container | 81 |
 | Large container | 367 |
 | Sealed cache | 1123 |

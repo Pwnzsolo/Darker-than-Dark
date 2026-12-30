@@ -25,9 +25,7 @@ local function isSlot(slot: any): boolean
 	return type(slot) == "number" and slot >= 1 and slot <= Belt.SLOTS and slot % 1 == 0
 end
 
-local function sameKind(a: Item, b: Item): boolean
-	return a.templateId == b.templateId and a.rarity == b.rarity
-end
+local sameKind = Inventory.sameKind
 
 -- Put an item from anywhere (the bag, a body) into a slot. Returns how many units went on, or 0 and why
 -- not. If all of them did, `item` is now on the belt or merged away (quantity 0), so take it out of

@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local StarterGui = game:GetService("StarterGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
 local Net = require(Shared.Net)
 local Db = require(Shared.Data.Db)
 
@@ -33,6 +34,8 @@ local Style = require(script.Parent:WaitForChild("Style"))
 local FONT = Style.FONT
 local INK = Style.INK
 local PANEL = Style.PANEL
+
+local NOTICE_Y = 136 -- below the boss's name, bar and advice (client/BossUi)
 
 local function label(parent: Instance, text: string, size: UDim2, pos: UDim2): TextLabel
 	local l = Instance.new("TextLabel")
@@ -75,6 +78,9 @@ local POWER: { [string]: { name: string, color: Color3 } } = {
 	mage = { name = "Resonance", color = Color3.fromRGB(96, 150, 255) },
 	rogue = { name = "Focus", color = Color3.fromRGB(170, 116, 245) },
 	cleric = { name = "Devotion", color = Color3.fromRGB(240, 186, 70) },
+	necromancer = { name = "Essence", color = Color3.fromRGB(76, 190, 104) },
+	paladin = { name = "Conviction", color = Color3.fromRGB(246, 206, 96) },
+	shadow_knight = { name = "Malice", color = Color3.fromRGB(190, 44, 72) },
 }
 
 local function rarityColor(r: number): Color3
@@ -108,8 +114,11 @@ local function panel(gui: ScreenGui, title: string, pos: UDim2, onClose: () -> (
 	heading.TextXAlignment = Enum.TextXAlignment.Left
 	heading.TextStrokeTransparency = 1
 	local close = Instance.new("TextButton")
-	close.Size = UDim2.fromOffset(28, 28)
-	close.Position = UDim2.new(1, -38, 0, 8)
+	Screen.watch(function()
+		local side = Screen.closeSize(28)
+		close.Size = UDim2.fromOffset(side, side)
+		close.Position = UDim2.new(1, -side - (if side > 28 then 4 else 10), 0, if side > 28 then 3 else 8)
+	end)
 	Style.round(close, 8)
 	close.BackgroundColor3 = Style.CLOSE
 	close.BorderSizePixel = 0
@@ -169,9 +178,7 @@ local function row(list: Instance, it: any, onClick: (() -> ())?)
 		return InventoryUi.describe(it, "Click to take")
 	end, rarityColor(it.rarity))
 	if onClick then
-		b.Activated:Connect(function()
-			onClick()
-		end)
+		Tooltip.tap(b, onClick)
 	end
 end
 
@@ -200,7 +207,7 @@ function Hud.start()
 	powerFrame.Visible = false
 	local weight = label(gui, "", UDim2.fromOffset(260, 18), UDim2.new(0, 24, 1, -30))
 	weight.TextXAlignment = Enum.TextXAlignment.Left
-	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
+	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.new(0.2, 0, 0, NOTICE_Y))
 	local hint = label(
 		gui,
 		"LMB attack (hold: heavy) · RMB block · Shift sprint · C dodge · V view · F use · G rope/lift/lock · Tab inventory",
@@ -217,7 +224,7 @@ function Hud.start()
 	Keys.watch(function()
 		local k = Keys.label
 		hint.Text = string.format(
-			"%s attack (hold: heavy) · %s block · %s sprint · %s dodge · %s view · %s use · %s rope/lift/lock · %s inventory",
+			"%s attack (hold: heavy) · %s block · %s sprint · %s dodge · %s view (village) · %s use · %s rope/lift/lock · %s inventory",
 			k("attack"),
 			k("block"),
 			k("sprint"),
@@ -230,11 +237,33 @@ function Hud.start()
 	end)
 	local crosshair = label(gui, "·", UDim2.fromOffset(20, 20), UDim2.new(0.5, -10, 0.5, -10))
 	crosshair.TextTransparency = 0.3
-	-- On touch the thumbstick owns the bottom left, so health and stamina go to the top middle.
+	-- On touch the thumbstick owns the bottom left, so health and stamina go to the top middle. A phone has so little
+	-- height that they are smaller there, and the weight is only in the bag window.
+	local bigWord: TextLabel
 	local function layout()
 		local touch = Screen.touch()
+		local phone = Screen.phone()
 		local healthBar, staminaBar = health.Parent :: Frame, stamina.Parent :: Frame
 		hint.Visible = not touch and not hintOver
+		local wide = if phone then 200 else 260
+		healthBar.Size = UDim2.fromOffset(wide, if phone then 18 else 22)
+		staminaBar.Size = UDim2.fromOffset(wide, if phone then 8 else 14)
+		powerFrame.Size = UDim2.fromOffset(wide, if phone then 12 else 14)
+		weight.Visible = not phone
+		notice.TextWrapped = touch
+		if bigWord then
+			bigWord.Position = UDim2.fromScale(0.2, if phone then 0.38 else 0.3)
+			bigWord.Size = UDim2.new(0.6, 0, 0, if phone then 32 else 48)
+		end
+		if phone then
+			healthBar.Position = UDim2.new(0.5, -100, 0, 6)
+			staminaBar.Position = UDim2.new(0.5, -100, 0, 27)
+			powerFrame.Position = UDim2.new(0.5, -100, 0, 38)
+			-- under the darkness clock and a boss's health
+			notice.Position, notice.Size = UDim2.new(0.5, -120, 0, 116), UDim2.fromOffset(240, 30)
+			return
+		end
+		notice.Size = UDim2.new(if touch then 0.4 else 0.6, 0, 0, 30)
 		healthBar.Position = if touch then UDim2.new(0.5, -130, 0, 8) else UDim2.new(0, 24, 1, -82)
 		staminaBar.Position = if touch then UDim2.new(0.5, -130, 0, 35) else UDim2.new(0, 24, 1, -54)
 		powerFrame.Position = if touch then UDim2.new(0.5, -130, 0, 54) else UDim2.new(0, 24, 1, -103)
@@ -242,7 +271,8 @@ function Hud.start()
 		weight.Position = if touch then UDim2.new(0.5, -130, 0, low) else UDim2.new(0, 26, 1, -34)
 		weight.Size = UDim2.fromOffset(260, if touch then 14 else 18)
 		weight.TextXAlignment = if touch then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
-		notice.Position = if touch then UDim2.new(0.2, 0, 0, low + 19) else UDim2.fromScale(0.2, 0.12)
+		-- on touch, under the darkness clock and a boss's health
+		notice.Position = if touch then UDim2.new(0.3, 0, 0, 230) else UDim2.new(0.2, 0, 0, NOTICE_Y)
 	end
 	Screen.watch(layout)
 
@@ -308,18 +338,19 @@ function Hud.start()
 			closeLoot()
 			closeBag()
 			closeControls()
+			Audio.play("bag_close")
 		elseif player:GetAttribute("Place") == "town" then
 			Hud.openStash()
 		else
 			bagFrame.Visible = true
 			setUi()
+			Audio.play("bag_open")
 		end
 	end
 	lootFrame, lootList = panel(gui, "", UDim2.new(1, -30, 0.5, 0), closeLoot)
 	Screen.fit(lootFrame, 8)
 	Screen.watch(function()
-		-- leave the touch Bag button free
-		lootFrame.Position = UDim2.new(1, if Screen.touch() then -100 else -30, 0.5, 0)
+		lootFrame.Position = UDim2.new(1, if Screen.phone() then -8 else -30, 0.5, 0)
 	end)
 	local controls = ControlsUi.create(gui, closeControls)
 	controlsFrame = controls.frame
@@ -359,6 +390,9 @@ function Hud.start()
 
 	Net.get("LootOpened").OnClientEvent
 		:Connect(function(boxId: string, title: string, items: { any }, pos: Vector3?)
+			if openBox ~= boxId then
+				Audio.play("chest_open", nil, 0.8)
+			end
 			openBox, openBoxPos = boxId, pos
 			lootFrame.Visible = true
 			(lootFrame:FindFirstChild("Title") :: TextLabel).Text = title
@@ -390,6 +424,8 @@ function Hud.start()
 	local big = label(gui, "", UDim2.new(0.6, 0, 0, 48), UDim2.fromScale(0.2, 0.3))
 	big.TextSize = 40
 	big.TextStrokeTransparency = 0.3
+	bigWord = big
+	layout()
 	local bigToken = 0
 	local function shout(text: string, color: Color3)
 		bigToken += 1
@@ -488,7 +524,9 @@ function Hud.start()
 		end
 		local maxHp = if hum then hum.MaxHealth else 100
 		health.Size = UDim2.fromScale(math.clamp((hp or maxHp) / maxHp, 0, 1), 1)
+		local shield = c:GetAttribute("Shield") :: number? -- what a Ward still soaks up
 		healthText.Text = string.format("%d / %d", math.ceil(math.max(hp or maxHp, 0)), maxHp)
+			.. (if shield then `  +{shield}` else "")
 		local maxStamina = (c:GetAttribute("MaxStamina") :: number?) or 100
 		local left = (c:GetAttribute("Stamina") :: number?) or maxStamina
 		stamina.Size = UDim2.fromScale(math.clamp(left / maxStamina, 0, 1), 1)

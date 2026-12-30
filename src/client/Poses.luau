@@ -20,6 +20,11 @@ Poses.JOINTS = table.freeze({
 	{ key = "lShoulder", part = "LeftUpperArm", name = "LeftShoulder" },
 	{ key = "lElbow", part = "LeftLowerArm", name = "LeftElbow" },
 	{ key = "root", part = "LowerTorso", name = "Root" }, -- the whole body
+	-- only emotes move the legs (EmotePoses); every other pose leaves them to the walk
+	{ key = "rHip", part = "RightUpperLeg", name = "RightHip" },
+	{ key = "rKnee", part = "RightLowerLeg", name = "RightKnee" },
+	{ key = "lHip", part = "LeftUpperLeg", name = "LeftHip" },
+	{ key = "lKnee", part = "LeftLowerLeg", name = "LeftKnee" },
 })
 
 export type Pose = { [string]: CFrame }
@@ -31,6 +36,7 @@ local function P(t: { [string]: { number } }): Pose
 	end
 	return table.freeze(out)
 end
+Poses.make = P
 
 Poses.POSE = (
 	table.freeze({
@@ -303,6 +309,54 @@ Poses.POSE = (
 			rElbow = { 60 },
 			lShoulder = { 90, 0, 26 },
 			lElbow = { 85 },
+		}),
+		-- the floor bosses (D-070). A dive: flat out, arms swept back
+		boss_dive = P({
+			waist = { -30, 0, 0 },
+			neck = { 45, 0, 0 },
+			rShoulder = { -55, 0, 35 },
+			rElbow = { 10 },
+			lShoulder = { -55, 0, -35 },
+			lElbow = { 10 },
+			root = { -28, 0, 0 },
+		}),
+		-- crouched and drawn back, about to go
+		boss_ready = P({
+			waist = { -26, -14, 0 },
+			neck = { 28, 12, 0 },
+			rShoulder = { -35, 0, 30 },
+			rElbow = { 70 },
+			lShoulder = { 55, 0, -24 },
+			lElbow = { 80 },
+			root = { -8, 0, 0 },
+		}),
+		-- chest out, arms thrown back, everything open: a breath or a roar
+		boss_roar = P({
+			waist = { 22, 0, 0 },
+			neck = { 20, 0, 0 },
+			rShoulder = { -20, 0, 62 },
+			rElbow = { 55 },
+			lShoulder = { -20, 0, -62 },
+			lElbow = { 55 },
+		}),
+		-- dazed: folded over, arms hanging
+		boss_slump = P({
+			waist = { -42, 10, 6 },
+			neck = { -28, 0, 14 },
+			rShoulder = { 38, 0, 8 },
+			rElbow = { 14 },
+			lShoulder = { 34, 0, -10 },
+			lElbow = { 20 },
+			root = { -8, 0, 0 },
+		}),
+		-- a bow to the guests: perfectly still, like every other Velmora in the hall
+		boss_bow = P({
+			waist = { -16, 0, 0 },
+			neck = { -8, 0, 0 },
+			rShoulder = { 48, 0, -30 },
+			rElbow = { 85 },
+			lShoulder = { -14, 0, -48 },
+			lElbow = { 18 },
 		}),
 		-- flat on the back; WeaponVisuals lowers the body to the floor
 		downed = P({

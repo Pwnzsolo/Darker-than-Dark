@@ -28,6 +28,7 @@ type Flight = {
 	p: Projectile.Projectile,
 	shooter: Combatants.Combatant,
 	damage: number,
+	from: Vector3, -- where it was loosed
 	part: BasePart?, -- made in the first step, outside the simulation callback
 	skip: { Instance }, -- models the arrow passes through (the shooter, and its allies for monsters)
 	swing: Abilities.Swing?, -- a player's shot: what the attack carried when it was loosed
@@ -40,6 +41,9 @@ type OnStop = (Vector3, number) -> ()
 
 -- Set by AbilityService: does a dome or wall of light stop this shooter's missile between two points?
 ProjectileService.blocked = nil :: ((Combatants.Combatant, Vector3, Vector3) -> boolean)?
+
+-- Set by ChestService: a player's missile strikes something that isn't a character.
+ProjectileService.onWorldHit = nil :: ((BasePart, Combatants.Combatant) -> ())?
 
 local flights: { Flight } = {}
 local folder: Folder? = nil
@@ -78,6 +82,15 @@ local LOOKS: { [string]: { size: Vector3, color: Color3, ball: boolean?, light: 
 	mag_frost_lance = { size = Vector3.new(0.5, 0.5, 4), color = Color3.fromRGB(150, 226, 255), light = 12 },
 	war_hook = { size = Vector3.new(0.7, 0.7, 2.2), color = Color3.fromRGB(196, 206, 222) },
 	rog_swap = { size = Vector3.new(0.3, 0.3, 1.8), color = Color3.fromRGB(176, 120, 255), light = 8 },
+	nec_spear = { size = Vector3.new(0.5, 0.5, 4.4), color = Color3.fromRGB(236, 230, 208), light = 8 },
+	nec_siphon = {
+		size = Vector3.new(1.1, 1.1, 1.1),
+		color = Color3.fromRGB(110, 236, 150),
+		ball = true,
+		light = 14,
+	},
+	pal_hammer = { size = Vector3.new(1.8, 1.1, 1.1), color = Color3.fromRGB(255, 226, 140), light = 16 },
+	shk_lance = { size = Vector3.new(0.6, 0.6, 4.6), color = Color3.fromRGB(134, 40, 70), light = 8 },
 	cle_binding_chain = {
 		size = Vector3.new(0.4, 0.4, 2.6),
 		color = Color3.fromRGB(255, 226, 140),
@@ -172,10 +185,17 @@ function ProjectileService.fire(
 	local p = Projectile.launch(row, toMetres(from), { x = dir.X, y = dir.Y, z = dir.Z }, rangeM)
 	local list = table.clone(skip or {})
 	table.insert(list, shooter.model)
+	for model, other in Combatants.all() do
+		local servant = other.master ~= nil and shooter.fighter.team == other.fighter.team
+		if servant or Combatants.truce(shooter, other) then
+			table.insert(list, model) -- it flies past its own side's servants, and past friends
+		end
+	end
 	table.insert(flights, {
 		p = p,
 		shooter = shooter,
 		damage = damage,
+		from = from,
 		part = nil,
 		skip = list,
 		swing = swing,
@@ -252,7 +272,7 @@ function ProjectileService.step(now: number, dt: number)
 				elseif target and not target.fighter.dead then
 					local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 					local look = if tRoot then tRoot.CFrame.LookVector else Vector3.zAxis
-					local mult = if target.takenFrom then target.takenFrom(target, a) else 1
+					local mult = if target.takenFrom then target.takenFrom(target, f.from) else 1
 					local caster, info = f.shooter.caster, nil
 					if caster and f.swing then
 						info = Combatants.hitInfo(target, Combatants.zoneOf(hit.Instance), now)
@@ -281,6 +301,9 @@ function ProjectileService.step(now: number, dt: number)
 				else
 					if f.onStop then
 						f.onStop(hit.Position + hit.Normal, now)
+					end
+					if ProjectileService.onWorldHit and f.shooter.player and hit.Instance:IsA("BasePart") then
+						ProjectileService.onWorldHit(hit.Instance, f.shooter)
 					end
 					finish(f, true) -- stuck in a wall or the floor
 				end

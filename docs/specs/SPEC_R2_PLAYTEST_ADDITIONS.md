@@ -32,7 +32,7 @@ profile). Gamepad has its own defaults; mobile uses on-screen buttons and needs 
 | Interact (loot, doors, chests) | F | Was E; E is now an ability |
 | Extract (lift, rope) | G | Was F; kept apart from looting so a body on the platform can't steal the prompt |
 | Inventory | Tab | |
-| Camera (first / over the shoulder) | V | |
+| Camera (first / over the shoulder, village only: D-100) | V | |
 | Close windows | Tab, or the window's close button | Esc opens the Roblox menu and closes windows too |
 
 Rules for rebinding: one key per action per device; binding a key that is in use asks to swap;

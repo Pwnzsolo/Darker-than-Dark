@@ -10,8 +10,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Affixes = require(Shared.Core.Affixes)
+local Dungeons = require(Shared.Core.Dungeons)
 local Inventory = require(Shared.Core.Inventory)
 local Loot = require(Shared.Core.Loot)
+local RateLimit = require(Shared.Core.RateLimit)
 local Rng = require(Shared.Core.Rng)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
@@ -32,12 +34,16 @@ type Box = {
 
 local LEFT = "RaidLeftover" -- tag on what lies outside the map folder
 local LootService = {}
+LootService.BODY = "Body" -- the tag on every body that nobody has raised yet
+-- Set by ChestService: someone searches the chest this part belongs to. False if it doesn't open just now (a trap goes
+-- off first, or it was never a chest).
+LootService.onSearch = nil :: ((BasePart, Player) -> boolean)?
 local boxes: { [string]: Box } = {}
 local rng = Rng.new(math.floor(os.clock() * 1e6) % 2 ^ 31)
 local opened = Net.get("LootOpened")
 local closed = Net.get("LootClosed")
 local take = Net.get("LootTake")
-local lastTake: { [Player]: number } = {}
+local mayTake = RateLimit.new(10)
 
 local function anchorOf(inst: Instance): BasePart?
 	if inst:IsA("BasePart") then
@@ -70,7 +76,7 @@ end
 -- Roll a loot table into new items, with affixes for the better gear.
 local function rollItems(tableId: string, tier: string, layer: number): { any }
 	local items: { any } = {}
-	for _, d in Loot.roll(Db.loot, rng, tableId, tier, layer) do
+	for _, d in Loot.stacks(Db.loot, Loot.roll(Db.loot, rng, tableId, tier, layer)) do
 		table.insert(items, {
 			uid = RaidPlayers.newUid(),
 			templateId = d.templateId,
@@ -114,6 +120,41 @@ local function floorAt(position: Vector3): number
 	return if hit then hit.Position.Y else position.Y - 3
 end
 
+local function boxOf(anchor: BasePart): Box?
+	for _, box in boxes do
+		if box.anchor == anchor then
+			return box
+		end
+	end
+	return nil
+end
+
+-- Show what is inside to a living player beside it.
+function LootService.open(anchor: BasePart, player: Player)
+	local box = boxOf(anchor)
+	local rp = RaidPlayers.get(player)
+	if box and rp and rp.state == "alive" and inRange(player, box) then
+		contents(box)
+		show(box, player)
+		if box.tableId and box.tier then -- a chest, not a body
+			-- a boss's hoard counts as a large chest
+			local what = if box.tier == "sealed_cache"
+				then "chest_large"
+				else (string.gsub(box.tier, "^container_", "chest_"))
+			RaidPlayers.lesson(rp, "chest")
+			RaidPlayers.quest(rp, { kind = "open", id = box.id, what = what })
+		end
+	end
+end
+
+-- The chest this part belongs to, for ChestService: its loot is rolled as if it lay `more` floors deeper.
+function LootService.enrich(anchor: BasePart, more: number)
+	local box = boxOf(anchor)
+	if box and box.container == nil then
+		box.layer += more
+	end
+end
+
 local function register(anchor: BasePart, title: string, prompt: string, container: Inventory.Container?): Box
 	local id = RaidPlayers.newUid()
 	local box: Box = {
@@ -136,11 +177,15 @@ local function register(anchor: BasePart, title: string, prompt: string, contain
 	pp.RequiresLineOfSight = false
 	pp.Parent = anchor
 	pp.Triggered:Connect(function(player)
-		local rp = RaidPlayers.get(player)
-		if rp and rp.state == "alive" and inRange(player, box) then
-			contents(box)
-			show(box, player)
+		local owner = anchor.Parent
+		if owner and owner:GetAttribute("Sealed") then
+			RaidPlayers.notify(player, "Sealed. It opens when its owner falls.") -- a boss's hoard (BossService)
+			return
 		end
+		if container == nil and LootService.onSearch and not LootService.onSearch(anchor, player) then
+			return
+		end
+		LootService.open(anchor, player)
 	end)
 	anchor.Destroying:Connect(function()
 		boxes[id] = nil
@@ -308,6 +353,7 @@ function LootService.dropBody(name: string, position: Vector3, container: Invent
 	part.CanCollide = false
 	part.CFrame = CFrame.new(position.X, floorY + part.Size.Y / 2, position.Z)
 	CollectionService:AddTag(corpse or part, LEFT)
+	CollectionService:AddTag(part, LootService.BODY)
 	if corpse then
 		part.Transparency = 1 -- invisible holder for the loot prompt; the corpse is the visual
 		part.Parent = corpse
@@ -317,10 +363,33 @@ function LootService.dropBody(name: string, position: Vector3, container: Invent
 	register(part, name, "Loot", container)
 end
 
--- Before a new dungeon is built: bodies and dropped things go (chests go with the map).
-function LootService.reset()
+-- A Necromancer has used this body (ServantService): it is gone, and what it carried lies there in its shroud.
+function LootService.useBody(part: BasePart)
+	CollectionService:RemoveTag(part, LootService.BODY)
+	local corpse = part.Parent
+	if corpse and corpse:IsA("Model") then
+		for _, d in corpse:GetChildren() do
+			if d ~= part then
+				d:Destroy()
+			end
+		end
+	end
+	-- a heap of cloth, not a slab
+	part.Size = Vector3.new(2.4, 0.9, 3.6)
+	part.Color = Color3.fromRGB(116, 103, 86)
+	local heap = Instance.new("SpecialMesh")
+	heap.MeshType = Enum.MeshType.Sphere
+	heap.Parent = part
+	part.Transparency = 0
+end
+
+-- Before a dungeon is built anew: the bodies and dropped things on its floors go (chests go with the map).
+function LootService.reset(dungeon: Dungeons.Dungeon)
 	for _, inst in CollectionService:GetTagged(LEFT) do
-		inst:Destroy()
+		local at = if inst:IsA("PVInstance") then inst:GetPivot().Position else nil
+		if at and Dungeons.has(dungeon, Dungeons.floorAt(at.X, Config.FloorApart)) then
+			inst:Destroy()
+		end
 	end
 end
 
@@ -353,11 +422,9 @@ function LootService.start()
 		if typeof(boxId) ~= "string" or typeof(uid) ~= "string" then
 			return
 		end
-		local t = os.clock()
-		if lastTake[player] and t - lastTake[player] < 0.1 then
-			return -- rate limit: 10 takes per second
+		if not mayTake(player, os.clock()) then
+			return
 		end
-		lastTake[player] = t
 		local box = boxes[boxId]
 		local rp = RaidPlayers.get(player)
 		if not box or not rp or rp.state ~= "alive" or not box.container then

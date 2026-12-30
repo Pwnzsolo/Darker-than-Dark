@@ -8,7 +8,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 import kit
 from kit import *
 
-SIDED = ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot")
+SIDED = ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot", "Wing")
+MIDDLE = ("Waist", "Neck", "Club", "Jaw")  # joints there is only one of; every other one has a left and a right
 VOX, SIZE = 0.022, 1024
 T0 = time.time()
 say = lambda *a: print("%5.0fs" % (time.time() - T0), *a, flush=True)
@@ -69,8 +70,9 @@ def merge(layers, box=None, vox=VOX):
     return g
 
 
-def no_crumbs(p, quads):
-    """Drop the loose chips that a cut through torn cloth leaves in the air."""
+def no_crumbs(p, quads, near=None, least=0.03):
+    """Drop the loose chips that a cut through torn cloth leaves in the air. With `near` (each point's distance to the
+    bone) only the piece round the bone stays."""
     lab = np.arange(len(p))
     while True:
         new = lab.copy()
@@ -81,7 +83,10 @@ def no_crumbs(p, quads):
         lab = new
     face = lab[quads[:, 0]]
     ids, count = np.unique(face, return_counts=True)
-    quads = quads[np.isin(face, ids[count > 0.03 * count.max()])]
+    keep = ids[count > least * count.max()]
+    if near is not None:
+        keep = keep[[np.argmin([np.percentile(near[lab == i], 20) for i in keep])]]
+    quads = quads[np.isin(face, keep)]
     used = np.unique(quads)
     to = np.zeros(len(p), quads.dtype)
     to[used] = np.arange(len(used))
@@ -91,7 +96,8 @@ def no_crumbs(p, quads):
 def part(g, layers, rig, name, segs_all):
     """The piece of skin that bone owns, closed off just past the joint so bends show no gap."""
     segs = segs_all[name]
-    pad = 1.3 if name in ("Head", "UpperTorso", "LowerTorso") else 0.95
+    base = name.replace("Left", "").replace("Right", "")
+    pad = rig.get("pad", {}).get(base, 1.3 if name in ("Head", "UpperTorso", "LowerTorso") else 0.95)
     lo = np.min([np.minimum(a, b) for a, b, _ in segs], 0) - pad
     hi = np.max([np.maximum(a, b) for a, b, _ in segs], 0) + pad
     a = np.clip(((lo - g.lo) / g.v).astype(int), 0, g.n)
@@ -100,12 +106,13 @@ def part(g, layers, rig, name, segs_all):
     p = g.pts(sl)
     mine = np.min([seg(p, *s) for s in segs], 0)
     other = np.full(mine.shape, 9.0, np.float32)
+    arm = base in ("Hand", "LowerArm")
     for k, ss in segs_all.items():
-        if k != name:
+        # finger tips that hang beside a thigh are the hand's, not the leg's: there is air between them
+        if k != name and not (arm and "Leg" in k):
             for s in ss:
                 other = np.minimum(other, seg(p, *s))
     t = (mine - other) * 0.5
-    base = name.replace("Left", "").replace("Right", "")
     for k, (_, lname, *_r) in enumerate(layers):  # layers pinned to one part, such as a belt
         own = rig["only"].get(lname)
         if own:
@@ -126,7 +133,11 @@ def part(g, layers, rig, name, segs_all):
     p = pts.astype(np.float32) * c.v + c.lo
     if base in ("Foot", "Hand") and p[:, 0].min() < -0.12 and p[:, 0].max() > 0.12:
         raise SystemExit(f"Error: {name} reaches across the middle: it carries a piece of the other side")
-    if base not in ("Head", "Hand"):
+    if arm or base == "UpperLeg":
+        p, quads = no_crumbs(p, quads, np.min([seg(p, *s) for s in segs], 0))
+    elif base == "LowerLeg":  # a hanging hand's finger tips again, but a stone shin is several stones
+        p, quads = no_crumbs(p, quads, least=0.25)
+    elif base != "Head":
         p, quads = no_crumbs(p, quads)
     return p, quads[:, ::-1], c
 
@@ -207,7 +218,8 @@ def run(name):
     out = os.path.abspath(os.path.join(OUT, name))
     os.makedirs(out, exist_ok=True)
     say("sculpted", len(layers), "layers")
-    g = merge(layers)
+    size = rig.get("size", SIZE)
+    g = merge(layers, None, rig.get("vox", VOX))
     say("merged", g.n)
     reset()
     sc = bpy.context.scene
@@ -220,16 +232,16 @@ def run(name):
             mine = [q for q in layers if q[1] in solo[b]]
             gg = merge(mine, None, 0.03 if b in rig["clear"] else 0.015)
         elif b == "Head":
-            top = np.max([np.maximum(q, r) for q, r, _ in B[b]], 0) + 1.4
-            low = np.min([np.minimum(q, r) for q, r, _ in B[b]], 0) - 1.4
-            gg = merge(layers, (low, top), 0.013)
+            top = np.max([np.maximum(q, r) for q, r, _ in B[b]], 0) + rig.get("pad", {}).get("Head", 1.4)
+            low = np.min([np.minimum(q, r) for q, r, _ in B[b]], 0) - rig.get("pad", {}).get("Head", 1.4)
+            gg = merge(layers, (low, top), rig.get("face_vox", 0.013))
         p, f, c = whole(gg) if solo else part(gg, layers, rig, b, B)
         if len(p) < 50:
             continue
         col, rm = colours(gg, mine, p)
         highs[b] = h = mesh_object(b + "_high", p, f, {"Col": col, "RM": rm})
         apply(h)
-        weights[b] = sum(q.area for q in h.data.polygons) * {"Head": 3.4}.get(b, 1.6 if "Hand" in b or "Foot" in b else 1.0)
+        weights[b] = sum(q.area for q in h.data.polygons) * {"Head": 3.4}.get(b, 1.6 if "Hand" in b or "Foot" in b else 1.0) * rig.get("weight", {}).get(b.replace("Left", "").replace("Right", ""), 1)
     say("split into", len(highs))
     tot = sum(weights.values())
     for b, h in highs.items():
@@ -243,12 +255,13 @@ def run(name):
         d.ratio = min(1, want / (2 * len(lo.data.polygons)))
         d.use_collapse_triangulate = True
         apply(lo)
+        say(b, "wants", int(want), "has", len(lo.data.polygons))
         lows[b] = lo
     L = list(lows.values())
     pick(L, L[0])
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.003)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(rig.get("uv", 62)), island_margin=0.003)
     bpy.ops.object.mode_set(mode="OBJECT")
     for b, o in lows.items():
         k = {"Head": 1.7, "UpperTorso": 1.1}.get(b, 0.85 if "Leg" in b else 1.0)
@@ -266,7 +279,7 @@ def run(name):
     sc.cycles.samples, sc.cycles.device = 4, "CPU"
     bk = sc.render.bake
     bk.use_selected_to_active, bk.use_clear, bk.margin = True, False, 6
-    bk.cage_extrusion, bk.max_ray_distance = 0.03, 0.07
+    bk.cage_extrusion, bk.max_ray_distance = rig.get("cage", (0.03, 0.07))
     target = bpy.data.materials.new("target")
     target.use_nodes = True
     tn = target.node_tree.nodes.new("ShaderNodeTexImage")
@@ -275,7 +288,7 @@ def run(name):
         o.data.materials.clear(), o.data.materials.append(target)
     maps = {}
     for kind, attr, typ, space in (("color", "Col", "EMIT", "sRGB"), ("rm", "RM", "EMIT", "Non-Color"), ("normal", "Col", "NORMAL", "Non-Color")):
-        im = bpy.data.images.new(kind, SIZE, SIZE, alpha=False)
+        im = bpy.data.images.new(kind, size, size, alpha=False)
         im.colorspace_settings.name = space
         im.generated_color = (0.5, 0.5, 1, 1) if kind == "normal" else (0.1, 0.08, 0.08, 1)
         tn.image = im
@@ -283,15 +296,19 @@ def run(name):
         for b in lows:
             highs[b].data.materials.clear(), highs[b].data.materials.append(mat_)
         for b, lo in lows.items():
+            for o in sc.objects:  # only this pair: the whole scene would be loaded again for each part
+                o.hide_render = o not in (highs[b], lo)
             pick([highs[b], lo], lo)
             bpy.ops.object.bake(type=typ)
+        for o in sc.objects:
+            o.hide_render = False
         maps[kind] = im
     say("baked")
-    a = np.empty(SIZE * SIZE * 4, np.float32)
+    a = np.empty(size * size * 4, np.float32)
     maps["rm"].pixels.foreach_get(a)
     a = a.reshape(-1, 4)
     for kind, ch in (("rough", 0), ("metal", 1)):
-        im = bpy.data.images.new(kind, SIZE, SIZE, alpha=False)
+        im = bpy.data.images.new(kind, size, size, alpha=False)
         im.colorspace_settings.name = "Non-Color"
         q = np.ones_like(a)
         q[:, :3] = a[:, ch : ch + 1]
@@ -305,7 +322,7 @@ def run(name):
     G = lambda q: np.stack([-q[..., 0], q[..., 2], q[..., 1]], -1)
     info = {"name": name, "root": G(V(*rig["root"])).tolist(), "joints": {}, "parts": {}}
     for k, q in rig["joints"].items():
-        if k in ("Waist", "Neck"):
+        if k in MIDDLE:
             info["joints"][k] = G(V(*q)).tolist()
         else:
             info["joints"]["Left" + k] = G(V(*q)).tolist()
@@ -351,6 +368,9 @@ def run(name):
     for h in highs.values():
         bpy.data.objects.remove(h)
     mid = float((g.lo[2] + g.n[2] * g.v) / 2)
+    views = getattr(mod, "VIEWS", None)
+    if views:  # wider than most: it says how to stand back far enough
+        return shot(os.path.join(out, "game"), views["views"], views["look"], views["dist"], size=views["size"]), say("done", {k: v["tris"] for k, v in info["parts"].items()})
     shot(os.path.join(out, "game"), [(-28, 6), (150, 12), (-22, 4, (0, rig.get("face", -0.5), mid * 1.62), 6.2)], (0, 0, mid), 15.5)
     say("done", {k: v["tris"] for k, v in info["parts"].items()})
 

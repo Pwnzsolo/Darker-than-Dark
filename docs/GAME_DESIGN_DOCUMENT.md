@@ -15,7 +15,7 @@ Inspiration is the genre (extraction, class-based melee, dungeon atmosphere). We
 
 Our identity is built on three original pillars that the genre leader does not have:
 1. **Light & Dark** as a core system (stealth, enemy behaviour, player detection, magic).
-2. **The Rising Murk** instead of a shrinking circle: darkness floods the dungeon from the deepest layer upward.
+2. **The closing darkness** (D-049): each floor's light shrinks towards a real way out, floor by floor from the top. It puts out lamps on its way and drives parties down the stairs or up a rope.
 3. **Physical extractions** with distinct trade-offs (noise, time, weight, keys) rather than portals that just appear.
 
 ## 3. Setting (accepted as starting point, D-016)
@@ -25,8 +25,8 @@ The kingdom of **Vael** bargained with something beneath the world for eternal l
 
 Tone: grounded dark fantasy, more dread than gore. Environmental storytelling over cutscenes.
 
-## 3b. Camera (decided, D-006)
-Players switch freely between **first-person** and **third-person over-the-shoulder**. To keep ambushes and stealth fair, third-person cannot be used to peek: an enemy is only rendered (and only replicated by the server) when the character's own eyes have line of sight, not the camera. Separate first-person-only queues can be added later if playtests show the need.
+## 3b. Camera (decided, D-100)
+Raids are **first person only**, so nobody can look round a corner without showing themselves. In the village players can pull back to **third person** to see their gear and emotes.
 
 ## 4. Core loop
 ```
@@ -41,7 +41,8 @@ Lanternhold (hub)            Raid (20–30 min)                     Outcome
 ## 5. Raid structure
 - **Players:** up to 16 per raid: four parties of up to 4, each starting in its own corner (D-041).
 - **Layers:** each map has 3 vertical layers. Deeper = darker, richer, deadlier. Going down is easy (drops, collapsed floors, one-way slides). Coming up is the hard part.
-- **The Rising Murk:** at fixed intervals the deepest active layer is swallowed. Being in the Murk drains health and lures stronger monsters. This pushes survivors upward toward each other and toward the extractions. Late raid = tense convergence.
+- **The closing darkness** replaces the Rising Murk below (D-049): the floors go dark one after another from the top, each closing on its stairs or a rope.
+- **The Rising Murk (old plan):** at fixed intervals the deepest active layer is swallowed. Being in the Murk drains health and lures stronger monsters. This pushes survivors upward toward each other and toward the extractions. Late raid = tense convergence.
 - **Extraction types** (all present in each map, evaluated in playtests):
 
 | Type | How it works | Trade-off |
@@ -102,6 +103,27 @@ Design goal: five different *verbs*, not five damage types. The kits as built ar
 - **Weakness:** has to stand in the fight, short reach, bright and easy to find.
 - **Paths:** Mercy (healing) · Wrath (blows).
 
+### Necromancer (added 2026-12-29, D-048)
+- **Fantasy:** the dead of the dungeon fight for you.
+- **Resource:** Essence (comes back slowly, faster by landing hits).
+- **Verbs:** raise bodies, send servants, burst bones, change places with the dead.
+- **Signature:** *Raise Dead*: a body gets up and fights for them.
+- **Weakness:** frail, slow to start, helpless once the servants are gone.
+
+### Paladin (added 2026-12-29, D-048)
+- **Fantasy:** the knight whose light nobody can hide from.
+- **Resource:** Conviction (built by landing hits and by blocking).
+- **Verbs:** stand in front, throw back, call down light, heal by touch.
+- **Signature:** *Radiance*: light that goes where they go, shows the hidden and burns whoever stays close.
+- **Weakness:** short reach, loud, easy to find.
+
+### Shadow Knight (added 2026-12-29, D-048)
+- **Fantasy:** the knight who pays in blood and takes it back.
+- **Resource:** Malice (built by landing hits and by losing health; never returns by itself).
+- **Verbs:** drain, drag closer, step through shadow, frighten away.
+- **Signature:** *Shroud of Dusk*: darkness that goes where they go and that nobody sees into.
+- **Weakness:** nothing to live off when enemies keep away.
+
 ### Synergies (examples)
 - Ranger's flare lights a room → Mage's Kindle detonates it; Rogue snuffs it after to escape.
 - Rogue opens a Sealed Gate cache → Warrior holds the corridor while the team loots.
@@ -122,13 +144,14 @@ Design goal: five different *verbs*, not five damage types. The kits as built ar
 - **Sets:** 2-piece and 4-piece bonuses, rare, map-specific.
 - **Durability:** gear wears; repair at the Lanternhold costs gold (main currency sink).
 - **Gear score cap per queue tier** ⚑: "Low Delve" lobbies cap total gear value so new players are protected; "Deep Delve" is uncapped.
+- **Risky chests and shrines (D-050):** a chest may be trapped or a mimic, and careful players can tell. Shrines heal, bless or bring back a fallen teammate.
 - **Loot sources:** monsters, bosses, chests, hidden rooms, puzzles, Sealed Gate caches, other players. Loot quality scales with layer depth and risk.
 - **Economy guardrails:** items exit through death and durability; currency exits through repairs, crafting fees, contracts; trading is in-person at the Lanternhold first (no global market at launch ⚑).
 
 ## 10. Progression
 - **Class level** gives a talent point every level and a new ability to choose every 3 (sidegrades, not raw power; D-045).
-- **Guild reputation** (3 guilds) unlocks merchants, contracts and crafting recipes.
-- **Contracts:** pre-raid objectives ("recover the Abbess's reliquary", "extract with 3 lantern oils") give a goal beyond loot.
+- **Merchants' quests** build trust (guild reputation, 3 guilds with a merchant each), which opens better stock and recipes (D-053).
+- **Daily quests** (contracts): small goals for one raid, new ones every day.
 - **Seasons with wipes** (D-009): proposed to keep the economy fresh; cosmetics and account titles persist.
 
 ## 11. Environments (first set)
@@ -168,6 +191,10 @@ Audio is information first, mood second: footsteps by armour/surface, occluded a
 Dodge roll, perfect block, four abilities plus an ultimate per class, rebindable keys, potion belt,
 keyring, bags, the Town Square hub and the ancestry system (no races; players use their own avatars).
 Details in `docs/specs/SPEC_R2_PLAYTEST_ADDITIONS.md`.
+
+## 14c. A gentle start, fun in the village, seasons (D-056 to D-058)
+The Old Cellars are a small first dungeon with lent gear and no fighting between players. Eight free emotes, a trophy wall
+in the village for deeds, and floors that dress up for a season, Halloween first. None of it is sold or makes anyone stronger.
 
 ## 15. Open design questions
 See DECISION_LOG.md, items D-005 to D-010.

@@ -27,6 +27,7 @@ export type Combatant = {
 	weaponDamage: number,
 	reachStuds: number,
 	player: Player?,
+	master: Combatant?, -- a servant raised from the dead: whose (ServantService)
 	-- input edge tracking (players) or AI intents
 	attackHeldSince: number?,
 	wantBlock: boolean, -- block button state last step; a new block needs a fresh press
@@ -37,7 +38,9 @@ export type Combatant = {
 	onHit: ((Combatant, Combatant, string) -> ())?, -- (self, target, result kind) after a landed blow
 	ranged: boolean?, -- attacks are projectiles (ProjectileService); no melee sweep in the active phase
 	takenFrom: ((Combatant, Vector3) -> number)?, -- (self, attacker position) damage multiplier: a golem's stone front
+	outOfReach: ((Combatant, Vector3) -> boolean)?, -- a boss: burns and rains from this spot do nothing to it either
 	onActive: ((Combatant, number) -> ())?, -- (self, now ms) once when an attack turns active
+	truce: boolean?, -- a player who can't hurt other players, nor they them (Combatants.truce)
 	dodge: any?, -- Core/Dodge state (players): hits pass through during a roll's safe part
 	wasActive: boolean?,
 	caster: Abilities.Caster?, -- class abilities (players; AbilityService)
@@ -64,6 +67,8 @@ Combatants.onBlow = nil :: ((Combatant, Combatant, string, Weapon?, number) -> (
 Combatants.onKill = nil :: ((Combatant, Combatant, number) -> ())?
 -- Set by AbilityService: a melee blow stopped dead on someone holding the line (attacker, holder, now).
 Combatants.onBraced = nil :: ((Combatant, Combatant, number) -> ())?
+-- Set by ChestService: a player's blade is out. Called inside the simulation step, once per swing.
+Combatants.onSwing = nil :: ((Combatant) -> ())?
 local byModel: { [Model]: Combatant } = {}
 -- Work that is not allowed inside simulation callbacks (Humanoid.Health, remotes, death handling)
 -- is queued during the step and done in Combatants.post(), which runs after the simulation.
@@ -177,9 +182,15 @@ function Combatants.releaseAttack(c: Combatant, now: number)
 	end
 end
 
--- Start a specific attack (monsters).
-function Combatants.attackWith(c: Combatant, attackId: string, dir: string, now: number): boolean
-	local ok = Combat.startAttack(c.fighter, rules, attackId, now)
+-- Start a specific attack (monsters). `slower`: how many times as long its wind-up takes.
+function Combatants.attackWith(
+	c: Combatant,
+	attackId: string,
+	dir: string,
+	now: number,
+	slower: number?
+): boolean
+	local ok = Combat.startAttack(c.fighter, rules, attackId, now, slower)
 	if ok then
 		c.swingDir = dir
 		c.checkedWall = true -- monster swings don't bounce
@@ -218,6 +229,8 @@ local function zoneOf(part: BasePart): string
 	return "torso"
 end
 
+-- What a boss carries or wears that a blade passes through: a hit has to reach its body.
+local NOT_BODY: { [string]: boolean } = { LeftWing = true, RightWing = true, Club = true }
 local ZONE_RANK: { [string]: number } = { torso = 3, head = 2, limb = 1 }
 
 -- Is `attackerRoot` inside the defender's frontal block cone?
@@ -276,6 +289,13 @@ end
 
 Combatants.hitInfo = hitInfo
 
+-- In the beginners' dungeon players can't hurt each other at all (dungeons.csv friendly_fire).
+-- Their servants keep the peace as well.
+function Combatants.truce(a: Combatant, b: Combatant): boolean
+	local x, y = a.master or a, b.master or b
+	return x.truce == true and x ~= y and x.player ~= nil and y.player ~= nil
+end
+
 local function judge(
 	c: Combatant,
 	target: Combatant,
@@ -288,7 +308,7 @@ local function judge(
 )
 	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (root and tRoot) then
+	if not (root and tRoot) or Combatants.truce(c, target) then
 		return
 	end
 	local info = hitInfo(target, zone, now)
@@ -352,10 +372,14 @@ function Combatants.report(c: Combatant, target: Combatant, result: Combat.HitRe
 			Abilities.gainCharge(target.caster, Db.abilities, 0, result.damage)
 		end
 	end
-	if c.caster and not friendly then
-		Abilities.gainCharge(c.caster, Db.abilities, result.damage, 0)
+	local who, share = c, 1 -- a servant's blows count for its Necromancer, but not in full
+	if c.master then
+		who, share = c.master, Db.abilities.p.servant_charge_mult
+	end
+	if who.caster and not friendly then
+		Abilities.gainCharge(who.caster, Db.abilities, result.damage * share, 0)
 		if result.kind == "killed" then
-			killed(c, target, now)
+			killed(who, target, now)
 		end
 	end
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -397,7 +421,7 @@ function Combatants.strike(
 ): string
 	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (root and tRoot) then
+	if not (root and tRoot) or Combatants.truce(c, target) then
 		return "ignored"
 	elseif target.dodge and Dodge.invulnerable(target.dodge, rules, now) then
 		Combatants.tell("dodged", target, c)
@@ -424,6 +448,9 @@ Combatants.inFront = inFront
 
 -- Damage from an ability that no guard stops (a wall at the end of a throw), but armour and shields count.
 function Combatants.hurt(c: Combatant, target: Combatant, amount: number, now: number)
+	if Combatants.truce(c, target) then
+		return
+	end
 	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1
 	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if target.takenFrom and root then
@@ -435,6 +462,16 @@ end
 -- Fire, holy ground and arrows from above: a little at a time, for as long as it lasts. Unlike `hurt` it breaks no
 -- cast or roll and wears no gear, or a burn would be worth more than the blow that lit it.
 function Combatants.scorch(target: Combatant, by: Combatant?, amount: number, now: number)
+	if by and Combatants.truce(by, target) then
+		return
+	elseif target.outOfReach and by then
+		local root = by.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and target.outOfReach(target, root.Position) then
+			return
+		elseif root and target.takenFrom then
+			amount *= target.takenFrom(target, root.Position) -- its shell holds off fire as well
+		end
+	end
 	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1
 	local result = Combat.hurt(rules, target.fighter, amount * mult, now)
 	if result.kind == "ignored" then
@@ -532,9 +569,13 @@ local function swing(c: Combatant, now: number)
 	local half = Vector3.new(4.5, 6, c.reachStuds) / 2
 	local best: { [Combatant]: string } = {}
 	for _, target in byModel do
-		local sameMonsters = c.player == nil and target.player == nil
+		-- monsters don't hurt each other, and nobody's blade catches on their own side's servants
+		local spared = Combatants.truce(c, target)
+			or (c.player == nil or target.master ~= nil)
+				and c.fighter.team ~= nil
+				and c.fighter.team == target.fighter.team
 		local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if target ~= c and not target.fighter.dead and not sameMonsters and tRoot then
+		if target ~= c and not target.fighter.dead and not spared and tRoot then
 			-- where the attacker saw this target: shift its body by (then * now^-1)
 			local shift = CFrame.identity
 			if rewind > 0 and target.history then
@@ -544,7 +585,7 @@ local function swing(c: Combatant, now: number)
 				end
 			end
 			for _, part in target.model:GetChildren() do
-				if part:IsA("BasePart") then
+				if part:IsA("BasePart") and not NOT_BODY[part.Name] then
 					local p = box:PointToObjectSpace((shift * part.CFrame).Position)
 					local pad = part.Size.Magnitude / 4
 					if
@@ -651,6 +692,10 @@ local function mirror(c: Combatant)
 	m:SetAttribute("Drawing", if Combatants.drawing(c) then true else nil)
 	m:SetAttribute("Health", math.floor(f.health * 10 + 0.5) / 10)
 	m:SetAttribute("Stamina", math.floor(f.stamina))
+	if c.player == nil then
+		m:SetAttribute("WindupMs", f.windupMs) -- before the phase: the warning is timed by it (client/Feel)
+		m:SetAttribute("Blow", if f.attack then f.attack.id else nil) -- which one, for its pose (client/MonsterMotion)
+	end
 	m:SetAttribute("CombatPhase", f.phase)
 	m:SetAttribute("AttackKind", if f.attack then f.attack.kind else nil)
 	m:SetAttribute("SwingDir", c.swingDir)
@@ -682,7 +727,7 @@ function Combatants.post()
 		end
 		k.c.model:SetAttribute("Health", 0)
 		if k.c.onDeath then
-			k.c.onDeath(k.c, k.by)
+			k.c.onDeath(k.c, k.by and (k.by.master or k.by))
 		end
 	end
 end
@@ -709,6 +754,9 @@ function Combatants.step(now: number)
 			local active = f.phase == "active"
 			if active and not c.wasActive and c.onActive then
 				c.onActive(c, now)
+			end
+			if active and not c.wasActive and c.player and not c.ranged and Combatants.onSwing then
+				Combatants.onSwing(c)
 			end
 			c.wasActive = active
 			if active and not c.ranged then

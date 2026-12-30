@@ -1,0 +1,166 @@
+swing_light|0.8|Fast sword swing whoosh, thin steel blade slicing the air, airy high-pitched swish, no impact, dry, close-mic, game sound effect
+swing_heavy|1.0|Heavy two-handed greatsword swing, deep powerful whoosh of air, no impact, dry, close-mic, game sound effect
+bow_shot|0.9|Wooden longbow release, taut string twang and arrow whipping away fast, dry, close-mic, game sound effect
+hit_flesh|0.8|Heavy steel sword striking flesh and leather armor, single meaty thud with a short metallic edge, dry, close-mic
+hit_bone|0.8|Sword blow cracking into a dry skeleton, sharp bone snap with a short hollow clatter, dry, close-mic, game sound effect
+hit_stone|0.8|Loud steel pickaxe hit on hard rock, one strong sharp crack with stone chips flying, dry, close-mic, game sound effect
+hit_slime|0.8|Blade slapping into thick jelly, wet squelch with a bouncy wobble, dry, close-mic, game sound effect
+hit_wood|0.8|Axe biting into an old oak chest, solid wooden thunk with splintering, dry, close-mic, game sound effect
+hit_ghost|0.9|Blade passing through a ghost, airy ethereal hiss with a faint glassy chime, short, dry, game sound effect
+block|0.8|Take 1: Sword blocked by a wooden shield with an iron rim, hard wooden knock with a metal clank. Takes 2 and 3: Sword blocked by a heavy iron-rimmed wooden shield, loud solid knock with a metal clank, dry, close-mic, game sound effect
+perfect_block|1.5|Perfect sword parry, bright steel clang that rings out clearly, satisfying metallic sing, close-mic, game sound effect
+guard_break|1.2|Wooden shield smashed aside, loud wood crack and rattling iron, heavy impact, dry, close-mic, game sound effect
+knocked_down|1.1|Knight in armour falling flat onto a stone floor, heavy body thud with clattering plate metal, dry, close-mic, game sound effect
+slammed|1.3|Body thrown hard into a stone wall, crunching heavy thud, small stones and grit falling, dry, close-mic, game sound effect
+shoved|0.8|Shield bash into plate armour, blunt metal bump, short and heavy, dry, close-mic, game sound effect
+rooted|1.2|Iron chains whipping out and snapping tight with a hard metal clank, dry, close-mic, game sound effect
+backstab|0.9|Dagger stab from behind, quick blade slice then a deep heavy thud, dry, close-mic, game sound effect
+wind_up|1.0|Weapon drawn back for a big blow, leather glove creak and a rising metal scrape, dry, close-mic, game sound effect
+step_stone|8|Slow steady footsteps in leather boots on a stone floor, clear separate steps with a pause between each, dry, close-mic, no echo
+step_wood|8|Slow steady footsteps in leather boots on old wooden floorboards, hollow knocks with slight creaks, clear separate steps with a pause between each, dry, close-mic, no echo
+step_carpet|7|Slow steady footsteps in soft boots on thick carpet, muffled soft pads, clear separate steps with a pause between each, dry, close-mic, no echo
+step_grass|7|Slow steady footsteps in boots through short grass, soft rustling crunch, clear separate steps with a pause between each, dry, close-mic, no birds, no wind
+step_armour|7|Chainmail and plate armour jingling once per slow step, clear separate metallic jingles with a pause between each, no footstep sound, dry, close-mic, no echo
+war_hold_the_line|1.2|Heavy iron shield planted hard into stone ground, deep solid metal thud, dry, close-mic, game sound effect
+war_shield_charge|1.4|Armoured warrior bursting into a charge behind a shield, rattling plate armour and a powerful forward rush of air, dry, close-mic, game sound effect
+war_cleave|1.1|Huge battle axe sweeping in a wide circle, big heavy whoosh of air with a steel edge, no impact, dry, close-mic, game sound effect
+war_crush|1.0|Great war hammer swung overhead, heavy falling whoosh of air, no impact, dry, close-mic, game sound effect
+war_crush_land|1.6|Great hammer smashing a stone floor, massive crunching impact, slabs cracking and grit scattering, dry, close-mic, game sound effect
+war_groundbreaker|1.1|Enormous weapon brought down from overhead, deep rushing air growing fast, no impact, dry, close-mic, game sound effect
+war_groundbreaker_land|2.7|Stone ground bursting open in waves, immediate deep boom, rock splitting and heavy stones falling, dry, close-mic, game sound effect
+war_brace|1.3|Heavy wooden beam dropped across a big wooden door into iron brackets, solid wooden clunk, dry, close-mic, game sound effect
+war_hook|1.1|Iron chain with a hook thrown fast, metal links running out with a rattling whirr, dry, close-mic, game sound effect
+mag_firebolt|1.1|Fireball spell thrown, fast roaring ignition and a fiery whoosh flying away, dry, close-mic, game sound effect
+mag_firebolt_hit|1.4|Fireball bursting on impact, punchy fiery explosion with crackling embers, dry, close-mic, game sound effect
+mag_kindle|1.2|Small magical flame coming to life, warm soft whoomp with a gentle sparkle, dry, close-mic, game sound effect
+mag_kindle_burn|8|Steady floating magical flame, soft even burning with a faint warm hum, constant, seamless loop, dry, close-mic
+mag_kindle_burst|2.0|Magical flame exploding, wide powerful fiery blast with a deep boom, dry, close-mic, game sound effect
+mag_flame_wall|1.7|Line of fire erupting from the floor, fast rising roar of flames sweeping across, dry, close-mic, game sound effect
+mag_flame_wall_burn|10|Tall wall of roaring fire burning steadily, constant level, crackling flames, seamless loop, dry, close-mic
+mag_frost_lance|1.1|Ice spear forming and launching, crystalline crackle then a sharp cold whoosh, dry, close-mic, game sound effect
+mag_frost_lance_hit|1.2|Ice spear shattering on impact, hard icy crack and bright shards scattering, dry, close-mic, game sound effect
+mag_winters_hold|1.4|Freezing wind drawn inwards quickly, icy air gathering into one point with frost crackling, dry, close-mic, game sound effect
+mag_winters_hold_land|2.7|Giant ice spikes bursting from a stone floor, immediate deep freezing crack and heavy ice splitting, dry, close-mic, game sound effect
+mag_ward|0.8|Quick magical charge, short glassy energy shimmer, dry, close-mic, game sound effect
+mag_ward_rise|1.4|Protective dome of magic energy rising around you, deep humming shimmer swelling up, dry, close-mic, game sound effect
+mag_blink|0.8|Short teleport spell, quick inward zip and air snapping shut with a pop, dry, close-mic, game sound effect
+mag_undertow|1.5|Heavy pull of air sucked towards one point, deep swirling vacuum whoosh, dry, close-mic, game sound effect
+mag_chain_lightning|1.2|Lightning bolt cast from a staff, sharp electric crackle and zap, dry, close-mic, game sound effect
+mag_chain_lightning_hit|0.8|Lightning arc striking a target, single loud electric snap, dry, close-mic, game sound effect
+rog_slip|0.9|Fabric cape swishing past quickly, light airy cloth flutter whoosh, no bass, no rumble, dry, close-mic
+rog_ambush|0.9|Two daggers striking fast one after the other, sharp steel slices with a hard hit, dry, close-mic, game sound effect
+rog_smoke_vial|0.8|Small glass vial thrown, quick light toss whoosh with a tiny glass clink, no breaking, dry, close-mic, game sound effect
+rog_smoke_vial_burst|2.0|Glass vial breaking and thick smoke billowing out with a deep soft hiss, dry, close-mic, game sound effect
+rog_nightfall|3.0|Dark magic ultimate, eerie reversed whoosh lasting one second, then a powerful deep boom with a smoky airy tail, game sound effect
+rog_swap|0.8|Cloak whipped round fast and vanishing, sharp cloth snap with a soft magical zip, dry, close-mic, game sound effect
+rog_swap_arrive|1.0|Magical reappearing, short airy puff followed by a small sparkling chime tail, game sound effect
+rog_caltrops_land|1.0|Handful of small iron spikes scattering on a stone floor, bright tinkling metal, dry, close-mic, game sound effect
+rog_decoy_rattle|0.8|Small metal trinket rattling once, short light jingle, dry, close-mic, game sound effect
+rog_mirrorwalk|1.4|Magic mirror splitting into copies, glassy sweep with sparkling reflections, dry, close-mic, game sound effect
+rng_read_signs|1.2|Hand brushing dirt and gravel off the ground, soft quick sweep, dry, close-mic, game sound effect
+rng_snare|1.2|Iron trap being set, spring ratcheting tight then a firm metal click, dry, close-mic, game sound effect
+rng_snare_sprung|1.0|Iron jaw trap snapping shut hard, sudden loud metal clank, dry, close-mic, game sound effect
+rng_break_away|0.9|Quick leap backwards, cloth flapping and boots scraping gravel, dry, close-mic, game sound effect
+rng_pinning_shot|1.2|Huge war bow releasing a heavy arrow, deep powerful string thwack and a tearing whoosh, dry, close-mic, game sound effect
+rng_pinning_shot_hit|1.0|Heavy arrow punching into wood and quivering, hard thunk with a vibrating shaft, dry, close-mic, game sound effect
+rng_black_rain|2.2|Volley of many arrows loosed at once into the sky, bowstrings snapping and arrows whistling away, dry, game sound effect
+rng_black_rain_arrow|0.8|One arrow striking the ground, single short sharp thud, dry, close-mic, game sound effect
+rng_flare_arrow_burn|6|Bright magnesium flare burning, constant hissing and spitting sparks, seamless loop, dry, close-mic
+rng_powder_fuse|1.2|Short gunpowder fuse lit and sizzling fast, dry, close-mic, game sound effect
+rng_long_hunt|2.2|Medieval hunting horn, single low calling note, distant, game sound effect
+cle_hallow|1.2|Iron mace struck on a stone floor, solid knock with a faint holy ring, dry, close-mic, game sound effect
+cle_hallow_land|2.2|Holy light spreading across the floor, warm shimmering chimes blooming outward, game sound effect
+cle_rebuke|1.4|Blast of holy light pushing outwards, deep brassy magical burst, dry, close-mic, game sound effect
+cle_lifeline|1.7|Healing spell, soft warm bells rising gently, game sound effect
+cle_judgement|1.7|Holy hammer of light gathering overhead, bright hum rising in pitch and power, game sound effect
+cle_judgement_land|2.2|Giant hammer of light smashing onto stone, huge immediate boom with a church bell ring, game sound effect
+cle_last_light|3.2|Great protective holy light opening up, long glowing swell of warm shimmering tones, no voices, game sound effect
+cle_great_bell|4.2|Gigantic church bell struck once right beside you, massive deep bronze toll ringing out
+cle_intercede|1.0|Rush of holy light, short bright chime with a quick whoosh, game sound effect
+cle_kindred_ward|1.2|Two soft bells ringing together in harmony, warm and protective, game sound effect
+cle_light_wall|0.9|Iron mace struck once on stone with a magical spark calling something up, dry, close-mic, game sound effect
+cle_light_wall_rise|1.7|Wall of holy light rising from the floor, warm steady glowing hum swelling up, game sound effect
+aftershock|1.4|Second shock running through a stone floor, dull deep boom with grit rattling, dry, close-mic, game sound effect
+aftershock_ice|1.2|Ice cracking outwards in a ring across the floor, fast spreading crackle, dry, close-mic, game sound effect
+aftershock_holy|1.4|Low bell strike with a warm wash of holy light, game sound effect
+nec_raise|1.4|Necromancer calling the dead, breathy ghostly whisper over low hollow magic, no words, dry, game sound effect
+servant_rise|1.4|Skeleton clawing up through earth and stone, dirt crumbling and bones clicking together, dry, close-mic, game sound effect
+servant_crumble|1.2|Skeleton falling apart, dry bones clattering and scattering on stone, dry, close-mic, game sound effect
+nec_grasp|1.0|Wooden staff knocked hard on a stone floor, loud hollow wooden knock with an eerie magical shimmer, close-mic, game sound effect
+nec_grasp_land|1.6|Skeleton hands erupting from the ground, loud burst of dirt and rapid rattling bones, continuous, close-mic, game sound effect
+nec_spear|0.9|Long bone spear launched, dry snap and a sharp fast whoosh, dry, close-mic, game sound effect
+nec_spear_hit|1.1|Bone spear hitting hard and splintering, loud dry crack with small shards, dry, close-mic, game sound effect
+nec_burst|0.8|Short dark magic hum rising fast just before a blast, dry, close-mic, game sound effect
+nec_burst_land|1.6|Pile of bones exploding, punchy crack and rattling bone shards flying, dry, close-mic, game sound effect
+nec_army|3.2|Graves opening all around, deep stone rumble and hollow ghostly wind, game sound effect
+nec_giant_rise|2.7|Enormous skeleton rising out of a stone floor, slabs cracking and giant bones grinding, game sound effect
+nec_upon|0.9|Skeletons leaping forward at once, quick rush of rattling bones with a dark magic snap, no voice, dry, close-mic, game sound effect
+nec_step|0.9|Ghostly swap teleport, cold air snapping twice with a hollow whoosh, dry, close-mic, game sound effect
+nec_miasma|0.8|Breath of foul air pushed out, short thick gassy puff, dry, close-mic, game sound effect
+nec_miasma_rise|2.2|Thick poisonous mist hissing out of the ground with slow bubbling, dry, game sound effect
+nec_siphon|1.1|Soul torn loose, thin ghostly rush streaking past, eerie and airy, game sound effect
+drain|0.9|Life energy being drained, soft dark inward whoosh with a pulse, dry, close-mic, game sound effect
+pal_radiance|1.8|Warm holy light bursting from armour, bright glowing chime swell, no voices, game sound effect
+pal_smite|1.0|Holy sword strike, loud steel hit with a bright ringing chime, punchy, close-mic, game sound effect
+pal_smite_land|1.4|Pillar of holy light slamming into the floor, deep impact with a bright shimmering ring, game sound effect
+pal_shield|1.0|Heavy metal shield thrown, spinning through the air with a pulsing whoosh, dry, close-mic, game sound effect
+pal_shield_hit|0.9|Metal shield striking and bouncing off, hard clang with a bright ring, dry, close-mic, game sound effect
+pal_banner_land|1.6|Banner pole rammed into stone, heavy thud, cloth snapping in the wind and a warm chime, game sound effect
+pal_wings|1.6|Great wings of light unfolding, big feathery flap and a powerful upward rush, game sound effect
+pal_wings_land|2.0|Armoured knight crashing down from the sky in holy light, immediate huge boom with clanging plate and a bell ring, game sound effect
+pal_lay|1.7|Gentle healing light, soft high bells twinkling warmly, game sound effect
+pal_lance|1.2|Charge behind a lance of light, fast rushing whoosh with a bright energy hum, game sound effect
+pal_blind|1.2|Blinding flash of holy light, sharp bright burst with a glassy shine, dry, game sound effect
+pal_hammer|0.9|War hammer hurled through the air, heavy tumbling whoosh, no impact, dry, close-mic, game sound effect
+pal_hammer_hit|1.2|Hammer of light knocking someone down, deep heavy clang with a bright ring, dry, close-mic, game sound effect
+pal_sanctum|1.0|Holy power gathering quickly, warm hum rising, game sound effect
+pal_sanctum_rise|2.7|Great dome of holy light closing overhead, deep warm swell with cathedral bells shimmering, no voices, game sound effect
+shk_dusk|1.8|Dark smoky magic spreading outwards, whispering airy whoosh with a low ominous tone, game sound effect
+shk_reap|1.1|Huge dark blade sweeping wide, heavy whoosh with a hungry low ghostly howl, dry, close-mic, game sound effect
+shk_step|0.9|Melting into shadow, quick muffled dark rush of smoke, dry, close-mic, game sound effect
+shk_spikes|1.2|Shadow gathering under a stone floor, low grinding growl of rock building up, dry, game sound effect
+shk_spikes_land|1.2|Black stone spikes bursting out of the ground, rapid sharp stabbing cracks, dry, close-mic, game sound effect
+shk_eclipse|3.0|Dark magic ultimate, eerie reversed whoosh lasting one second, then a powerful deep boom with a smoky airy tail, game sound effect
+shk_price|1.1|Sword edge slid sharply, thin steel scrape then a dark magic pulse bursting outwards, dry, close-mic, game sound effect
+shk_lance|1.0|Dark lance thrown, tearing whispery whoosh, dry, close-mic, game sound effect
+shk_chains|1.4|Heavy black iron chains whipping out of the floor and snapping tight, dry, close-mic, game sound effect
+shk_terror|1.6|Monstrous shadow rearing up, dreadful deep low roar, no words, game sound effect
+shk_blade|2.0|Sword drinking in darkness, low ringing steel with a dark energy swell, game sound effect
+boss_cast|1.7|Huge creature drawing a deep breath while power gathers, rising menace, game sound effect
+boss_blast|1.4|Magic circle on a stone floor bursting upwards, immediate deep crack and an energy blast, dry, game sound effect
+boss_puff|1.1|Body turning to smoke and vanishing, thick soft rush of air, dry, close-mic, game sound effect
+ability|0.9|Fantasy skill activation, quick airy swish with a soft bright magical tone, no bass, close-mic, game sound effect
+ability_loud|1.0|Powerful fantasy skill activation, punchy whoosh with a crisp drum-like hit, close-mic, game sound effect
+ability_ultimate|1.7|Great power released, big immediate magical blast with a deep swell, game sound effect
+missile_hit|0.9|Magical missile striking a target, short punchy energy burst, dry, close-mic, game sound effect
+amb_town|22|Quiet medieval village afternoon ambience, gentle birds, light wind, a distant blacksmith hammer, no voices, no music, seamless loop
+amb_mansion|22|Old cursed mansion at night ambience, low wind in the walls, floorboards settling now and then, no voices, no music, seamless loop
+amb_dungeon|22|Damp stone dungeon ambience, water drips echoing, low air, very faint far-off drums, no voices, no music, seamless loop
+amb_depths|22|Deep volcanic cavern ambience, low steady rumble, distant lava bubbling, faint crystal hum, no voices, no music, seamless loop
+door_open|1.2|Heavy old wooden door opening, iron latch clack then a short creak, dry, close-mic, game sound effect
+door_close|1.1|Heavy wooden door shutting firmly, deep wooden thud and latch click, dry, close-mic, game sound effect
+door_lock|1.0|Iron door bolt sliding into place with a solid clunk, dry, close-mic, game sound effect
+lift_bell|5.2|Large iron bell tolling twice, slow and heavy, clear ring (it rang once, so the same toll is laid in a second time)
+lift_arrive|6.2|Heavy chain-driven wooden platform clanking along and grinding to a stop with a final thud, dry, game sound effect
+lamp_out|0.8|Torch flame snuffed out, short puff and hiss, dry, close-mic, game sound effect
+lamp_light|0.9|Torch catching fire, quick soft whoomp and crackle, dry, close-mic, game sound effect
+chest_open|1.1|Old wooden treasure chest opening, iron clasp and a short lid creak, dry, close-mic, game sound effect
+trap_click|0.8|Hidden trap triggered, one sharp mechanical click and a spring twang, dry, close-mic, game sound effect
+trap_darts|1.0|Several small darts shot out of a wall trap, rapid airy thwips, dry, close-mic, game sound effect
+trap_fire|1.6|Fire trap going off, sudden jet of flame bursting out with a roar, dry, close-mic, game sound effect
+trap_alarm|2.7|Small iron alarm bell rung fast and frantically by hand, loud clanging, dry, game sound effect (first second only)
+trap_disarm|1.0|Trap carefully disarmed, small gears clicking and a satisfying metal unlock, dry, close-mic, game sound effect
+mimic_reveal|1.4|Treasure chest suddenly coming alive, lid slamming open with a wooden crack and a wet snarl, no words, dry, close-mic, game sound effect
+shrine_bless|2.0|Ancient shrine granting a blessing, warm stone hum blooming into soft golden chimes, game sound effect
+shrine_pray|3.0|Ancient stone shrine awakening, mysterious resonant drone with glowing crystal tones and airy whispers without words, game sound effect
+soul_return|2.7|Lost soul returning to life, ghostly rush drawn in, then a bright hopeful bell and a warm glow, game sound effect
+dark_toll|5.0|Deep distant bell tolling once as darkness closes in, low ominous rumble underneath, game sound effect
+boss_bell|4.0|Giant boss awakening, massive low bell hit with a deep drum and a menacing swell, dark fantasy stinger
+fire_crackle|8|Small torch fire crackling steadily, soft and warm, constant, seamless loop, dry, close-mic
+ui_click|0.8|Single soft wooden tap, menu button click, very short, dry, close-mic
+bag_open|0.9|Leather bag unbuckled and opened, quick leather rustle with a small buckle clink, dry, close-mic
+bag_close|0.8|Leather bag flap closed, soft short leather pat, dry, close-mic
+coins|0.9|Handful of gold coins dropped into a pouch, bright quick jingle, dry, close-mic
+floor_arrive|3.2|Low ominous orchestral hit, dark fantasy, deep drums and low brass, single stinger
+you_died|3.2|Sad low bell with soft fading strings, gentle defeat stinger, dark fantasy
+back_in_town|3.2|Warm short horn phrase, safe at home, cosy medieval fantasy stinger

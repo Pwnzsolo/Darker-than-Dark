@@ -4,7 +4,8 @@ local G = "../../src/shared/Data/Generated/Town/"
 local db = Contracts.db(
 	require(G .. "Contracts") :: any,
 	require(G .. "Guilds") :: any,
-	require(G .. "GuildRanks") :: any
+	require(G .. "GuildRanks") :: any,
+	require(G .. "Quests") :: any
 )
 local DAY = 86400 * 20000
 
@@ -20,8 +21,15 @@ local function kill(t: any, enemy: string, n: number)
 	end
 end
 
+-- The daily contracts that are done.
 local function done(t: any, items: any?, how: string?): string
-	return table.concat(Contracts.finish(t, items or {}, how or "lift", db), ",")
+	local out = {}
+	for _, id in Contracts.finish(t, items or {}, how or "lift", db) do
+		if string.sub(id, 1, 6) ~= "quest_" then -- the merchants' own quests run along
+			table.insert(out, id)
+		end
+	end
+	return table.concat(out, ",")
 end
 
 return function(T)
@@ -82,7 +90,7 @@ return function(T)
 	end)
 
 	T.test("contracts: kills count, only of the right monster", function()
-		local t = Contracts.track(holding("sext_hollowed", "wick_lampwraith"))
+		local t = Contracts.track(holding("sext_hollowed", "wick_lampwraith"), db)
 		kill(t, "en_hollowed", 4)
 		T.eq(done(t), "")
 		T.eq(#Contracts.event(t, { kind = "kill", enemy = "en_hollowed" }, db), 1)
@@ -93,7 +101,7 @@ return function(T)
 	end)
 
 	T.test("contracts: every chest and gate counts once", function()
-		local t = Contracts.track(holding("rope_chests", "rope_large"))
+		local t = Contracts.track(holding("rope_chests", "rope_large"), db)
 		for _, e in
 			{ { "a", "chest_small" }, { "a", "chest_small" }, { "b", "chest_large" }, { "c", "door" } }
 		do
@@ -105,7 +113,7 @@ return function(T)
 	end)
 
 	T.test("contracts: only what was found below counts as brought back", function()
-		local t = Contracts.track(holding("wick_oil", "rope_valuables"))
+		local t = Contracts.track(holding("wick_oil", "rope_valuables"), db)
 		local items: any = {
 			{ templateId = "use_lamp_oil", family = "fuel", quantity = 5, brought = true },
 			{ templateId = "use_lamp_oil", family = "fuel", quantity = 2 },
@@ -120,22 +128,22 @@ return function(T)
 	end)
 
 	T.test("contracts: the way out counts", function()
-		local t = Contracts.track(holding("rope_climb"))
+		local t = Contracts.track(holding("rope_climb"), db)
 		T.eq(done(t, {}, "lift"), "")
 		T.eq(done(t, {}, "rope_climb"), "rope_climb")
 	end)
 
 	T.test("contracts: a new raid starts from nothing", function()
 		local s = holding("sext_hollowed")
-		kill(Contracts.track(s), "en_hollowed", 4)
-		local t = Contracts.track(s)
+		kill(Contracts.track(s, db), "en_hollowed", 4)
+		local t = Contracts.track(s, db)
 		kill(t, "en_hollowed", 1)
 		T.eq(done(t), "")
 	end)
 
 	T.test("contracts: pays gold and reputation, once", function()
 		local s = holding("sext_hollowed", "rope_climb")
-		local after, reward = Contracts.settle(s, { "rope_climb", "sext_hollowed", "sext_abbess" }, db)
+		local after, reward = Contracts.settle(s, { "rope_climb", "sext_hollowed", "sext_brute" }, db)
 		T.eq(reward.gold, 160)
 		T.eq(reward.rep.sextons, 12)
 		T.eq(#after.held, 0)
@@ -143,6 +151,55 @@ return function(T)
 		local again, nothing = Contracts.settle(after, { "rope_climb", "sext_hollowed" }, db)
 		T.eq(nothing.gold, 0)
 		T.eq(again.rep.ropewrights, 12)
+	end)
+
+	T.test("quests: a merchant's own quest adds up over raids, then the next one starts", function()
+		local s: any = Contracts.newState()
+		local first: any = Contracts.quest(s, "ropewrights", db)
+		T.eq(first.step, 1)
+		s.steps.ropewrights = 1 -- on to "open 10 chests"
+		local function raid(from: string, chests: number, out: boolean): any
+			local t = Contracts.track(s, db)
+			for i = 1, chests do
+				Contracts.event(t, { kind = "open", id = from .. i, what = "chest_small" }, db)
+			end
+			if out then
+				local reward
+				s, reward = Contracts.bank(s, t, {}, "lift", db)
+				return reward
+			end
+			return nil
+		end
+		T.eq(raid("a", 4, true).gold, 0)
+		T.eq(s.part.ropewrights, 4)
+		raid("b", 5, false)
+		T.eq(s.part.ropewrights, 4, "nothing counts from a raid they died in")
+		local reward = raid("c", 9, true)
+		T.eq(reward.done[1], "quest_harl_2")
+		T.eq(reward.gold, 80)
+		T.eq(s.steps.ropewrights, 2)
+		T.eq(s.part.ropewrights, nil, "the rest doesn't spill over")
+		T.eq(s.rep.ropewrights, 30)
+		T.eq(Contracts.check(s, db), nil)
+	end)
+
+	T.test("quests: after the last one there is nothing left to ask", function()
+		local s: any = Contracts.newState()
+		for _, g in db.guilds do
+			s.steps[g.id] = #db.quests[g.id]
+			T.eq(Contracts.quest(s, g.id, db), nil)
+		end
+		T.eq(#Contracts.track(s, db).held, 0)
+	end)
+
+	T.test("quests: all of a merchant's own quests lead to the third rank", function()
+		for _, g in db.guilds do
+			local s: any = Contracts.newState()
+			for _, q in db.quests[g.id] do
+				s.rep[g.id] = (s.rep[g.id] or 0) + q.rep
+			end
+			T.eq(Contracts.rank(s, g.id, db), 3)
+		end
 	end)
 
 	T.test("contracts: ranks give titles and recipes", function()

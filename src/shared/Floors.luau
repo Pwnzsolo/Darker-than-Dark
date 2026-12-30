@@ -22,6 +22,15 @@ export type Floor = {
 	haze: Color3,
 	light: number, -- every fixture's strength is multiplied by this: bright ambient needs softer lamps
 	enemies: { [string]: boolean },
+	boss: string?, -- enemies.csv id: who holds the big hall (Core/Boss)
+	weights: { [string]: number }?, -- room kinds that are more or less common here than layout_kinds.csv says
+	rules: { [string]: number }?, -- the same for layout_rules.csv
+	smallChests: boolean?, -- no large ones
+	plainChests: boolean?, -- no traps and no mimics
+	shrines: { [string]: number }?, -- shrines.csv id -> how many, instead of all of them
+	-- what a season may change (SeasonFloors)
+	themes: { [string]: string }?, -- light palettes to use instead of others
+	packs: { [string]: number }?, -- enemy -> weight, instead of layout_packs.csv
 }
 
 local Floors: { Floor } = {
@@ -49,6 +58,7 @@ local Floors: { Floor } = {
 			en_werewolf = true,
 			en_vampire = true,
 		},
+		boss = "en_countess",
 	},
 	{
 		name = "The Goblin Dungeon",
@@ -73,6 +83,7 @@ local Floors: { Floor } = {
 			en_gnoll = true,
 			en_troll = true,
 		},
+		boss = "en_troll_king",
 	},
 	{
 		name = "The Crystal Depths",
@@ -91,6 +102,31 @@ local Floors: { Floor } = {
 		haze = C(120, 74, 112),
 		light = 0.4,
 		enemies = { en_imp = true, en_geode = true, en_stone_golem = true, en_demon_brute = true },
+		boss = "en_archfiend",
+	},
+	-- the beginners' dungeon (dungeons.csv "cellar"): warm stone, plenty of light, nobody who shoots
+	{
+		name = "The Old Cellars",
+		style = "dungeon",
+		wall = C(150, 134, 116),
+		wallMaterial = M.Cobblestone,
+		panel = nil,
+		trim = C(150, 102, 60),
+		floor = C(150, 138, 120),
+		floorMaterial = M.Cobblestone,
+		ceiling = C(74, 62, 56),
+		carpet = nil,
+		pillar = C(164, 150, 132),
+		banner = C(214, 150, 66),
+		ambient = C(136, 122, 108),
+		haze = C(168, 140, 104),
+		light = 0.5,
+		enemies = { en_hollowed = true, en_goblin = true, en_ooze_small = true },
+		weights = { shrine = 0, corridor = 8 },
+		rules = { ropes_per_16_cells = 1.3 }, -- two ways out
+		smallChests = true,
+		plainChests = true,
+		shrines = { sh_mending = 1, sh_return = 1 },
 	},
 }
 

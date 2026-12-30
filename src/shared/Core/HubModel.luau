@@ -657,6 +657,9 @@ function HubModel.tooltip(item: RaidLedger.Item, db: Db): string
 	end
 	table.sort(affixes)
 	table.move(affixes, 1, #affixes, #lines + 1, lines)
+	if (item :: any).lent then
+		table.insert(lines, "Lent to you: it goes back after the raid")
+	end
 	if item.wear ~= nil and t.durability > 0 then
 		local left = math.ceil((1 - item.wear / t.durability) * 100)
 		table.insert(lines, if left > 0 then `Condition {left}%` else "Worn out: half as good until repaired")

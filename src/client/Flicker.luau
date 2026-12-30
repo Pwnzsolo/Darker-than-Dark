@@ -81,7 +81,9 @@ function Flicker.start()
 	-- ShadowBudget lowers the count, and how many monsters cast, on devices that can't keep up.
 	local budget = ShadowBudget.new()
 	local FILL_RANGE = 50
+	local FLICKER_RANGE = 90
 	local nextShadowCheck = 0
+	local near: { Light } = {} -- the ones that flicker; further off nobody can tell, and every change costs a little
 	RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
 		local level = ShadowBudget.LEVELS[ShadowBudget.step(budget, dt)]
@@ -89,10 +91,19 @@ function Flicker.start()
 			nextShadowCheck = t + 0.25
 			local cam = (workspace.CurrentCamera :: Camera).CFrame.Position
 			local list: { { light: Light, d: number } } = {}
+			table.clear(near)
 			for light in base do
 				local p = light.Parent
-				if light:GetAttribute("CastsShadow") and p and p:IsA("BasePart") then
-					table.insert(list, { light = light, d = (p.Position - cam).Magnitude })
+				if not p then
+					base[light], seeds[light] = nil, nil
+				elseif p:IsA("BasePart") then
+					local d = (p.Position - cam).Magnitude
+					if d < FLICKER_RANGE then
+						table.insert(near, light)
+					end
+					if light:GetAttribute("CastsShadow") then
+						table.insert(list, { light = light, d = d })
+					end
 				end
 			end
 			table.sort(list, function(a: { light: Light, d: number }, b: { light: Light, d: number }): boolean
@@ -117,15 +128,13 @@ function Flicker.start()
 				end
 			end
 		end
-		for light, b in base do
-			if light.Parent then
+		for _, light in near do
+			local b = base[light]
+			if b and light.Parent then
 				local seed = seeds[light] or 0
 				local n = math.noise(t * 6 + seed, seed) * 0.5 + math.noise(t * 17 + seed, 3) * 0.2
 				local amount = light:GetAttribute("Flicker")
 				light.Brightness = b * (1 + n * (if type(amount) == "number" then amount else 0.35))
-			else
-				base[light] = nil
-				seeds[light] = nil
 			end
 		end
 	end)

@@ -41,6 +41,7 @@ local LOW_HEALTH, LOW_REACH_M = 0.25, 5 -- when Last Stand and its kin go off, a
 local WALLS = { mag_flame_wall = true, cle_light_wall = true } -- places that are a wall, not a circle
 local LINGER_S = 0.5 -- how long a place's slow or healing stays on someone who has left it
 local TALL = 10 -- studs above the floor that such a place reaches
+local SERVANT_FIRST = 2 -- studs from the crosshair at which a servant is burst although a body lies near
 local ALLY_CONE = 0.75 -- how near the crosshair a teammate has to be to be picked (cosine)
 
 -- Set by MonsterService: turn a monster on a player for some seconds. False if it can't see them.
@@ -56,6 +57,19 @@ AbilityService.snuffArea = nil :: ((Vector3, number, number, Model) -> ())?
 -- Returns why not.
 AbilityService.barDoor = nil :: ((Vector3, number, number?) -> string?)?
 
+-- Set by ServantService: the dead that fight for a Necromancer.
+export type Body = { part: BasePart?, servant: Combatants.Combatant? } -- one lying there, or one of theirs still up
+export type Servants = {
+	-- `strength` is a share of a full servant; `what` tells the ones that count towards the limit from the rest
+	raise: (Combatants.Combatant, Vector3, number, number, "raised" | "army" | "giant") -> (),
+	of: (Combatants.Combatant) -> { Combatants.Combatant },
+	bodies: () -> { BasePart }, -- where every body lies that hasn't been used
+	use: (Body) -> (),
+	worth: (Combatants.Combatant, number, number) -> boolean, -- would one of this strength, for so long, be a gain?
+	fetch: (Combatants.Combatant) -> (), -- back to its master's side
+}
+AbilityService.servants = nil :: Servants?
+
 local BAR_TRIES = 15 -- Bar the Door waits this many tenths of a second for the doorway to clear
 
 type Unit = {
@@ -65,6 +79,7 @@ type Unit = {
 	pressed: number?,
 	ally: Combatants.Combatant?, -- the teammate the ability being cast is for
 	burst: { at: Vector3, lamp: Model?, place: Place? }?, -- the light Kindle is about to burst
+	body: Body?, -- the dead a Necromancer is about to raise or burst
 	env: Abilities.Env,
 	health: number, -- a step ago, for Last Stand
 	lowAt: number, -- when that may happen again
@@ -87,11 +102,13 @@ type Move = {
 	ms: number,
 	hard: boolean, -- a wall hurts, and others in the way are knocked aside
 	pin: number?, -- seconds a wall at the end holds them for
+	steady: boolean?, -- they were safe from being held when it began, so a wall can't hold them either
 	pierce: boolean?, -- a dash that goes on through whoever it meets
 	hop: number?, -- how high a leap goes, in studs
 	land: { Abilities.Effect }?, -- what a dash does where it ends
 	leave: { Abilities.Effect }?, -- and what it leaves there
 	ability: string?,
+	leaper: Unit?, -- a servant sent to leap: whose, for what happens where it lands
 	bowled: { [Combatants.Combatant]: boolean }, -- already met
 }
 
@@ -108,6 +125,7 @@ type Place = {
 	light: number, -- metres it lights up; 0 is dark
 	reveals: boolean,
 	shield: boolean, -- enemy missiles break on it
+	follows: boolean, -- it goes where its caster goes, and ends with them
 	burned: { [Combatants.Combatant]: number },
 }
 type Trap =
@@ -143,6 +161,9 @@ local WHY: { [string]: string } = {
 	["no focus"] = "Not enough Focus. Land some blows, or hide in the dark.",
 	["no resonance"] = "Out of Resonance. Hits with your staff bring it back.",
 	["no devotion"] = "Not enough Devotion. Land some blows.",
+	["no essence"] = "Not enough Essence. Hits with your weapon bring it back.",
+	["no conviction"] = "Not enough Conviction. Land blows, or block them.",
+	["no malice"] = "Not enough Malice. Land some blows, or take them.",
 	["no ammo"] = "You need a special arrow for that.",
 	["in light"] = "Too bright to hide here.",
 	rooted = "You are held fast.",
@@ -176,7 +197,9 @@ local function flat(v: Vector3): Vector3?
 end
 
 local function enemies(a: Combatants.Combatant, b: Combatants.Combatant): boolean
-	return a ~= b and (a.fighter.team == nil or a.fighter.team ~= b.fighter.team)
+	return a ~= b
+		and (a.fighter.team == nil or a.fighter.team ~= b.fighter.team)
+		and not Combatants.truce(a, b)
 end
 
 -- Give a fresh combatant the abilities and talents of its loadout, checked by Core/HubModel.
@@ -266,7 +289,8 @@ local function throw(
 	metres: number,
 	hard: boolean,
 	now: number,
-	pin: number?
+	pin: number?,
+	steady: boolean?
 )
 	if metres <= 0 then
 		return
@@ -285,6 +309,7 @@ local function throw(
 		ms = THROW_MS + THROW_MS_PER_M * metres,
 		hard = hard,
 		pin = pin,
+		steady = steady,
 		bowled = {},
 	})
 end
@@ -336,6 +361,15 @@ local function hurtsOverTime(stat: string): boolean
 	return stat == "burn_per_s" or stat == "poison_per_s" or stat == "bleed_per_s"
 end
 
+-- Life taken from someone, for whoever took it.
+local function drain(u: Unit, target: Combatants.Combatant, amount: number, source: string)
+	local f = u.c.fighter
+	if amount > 0 and not f.dead then
+		f.health = math.min(f.maxHealth, f.health + amount)
+		table.insert(fx, { u.c.model, source, "drain", target.model, amount })
+	end
+end
+
 -- Two characters change places, each with their feet on the floor.
 local function trade(a: Combatants.Combatant, b: Combatants.Combatant)
 	local ra, rb = rootOf(a), rootOf(b)
@@ -366,8 +400,11 @@ local function affect(
 	end
 	local damage, mult, blow, breaks = 0, 1, false, false
 	local pin: number? = nil
+	local leech, source = 0, ""
 	for _, e in list do
-		if e.stat == "weapon_pct" then
+		if e.stat == "leech" then
+			leech, source = leech + e.value, e.ability
+		elseif e.stat == "weapon_pct" then
 			damage += from.c.weaponDamage * e.value / 100
 			blow = true
 		elseif e.kind == "damage" then
@@ -385,6 +422,9 @@ local function affect(
 		-- a perfect block turns a weapon's blow, not a shaking floor
 		local kind =
 			Combatants.strike(from.c, target, damage * mult, { breaksGuard = breaks, parry = blow }, now)
+		if kind == "hit" or kind == "killed" then
+			drain(from, target, leech, source)
+		end
 		if kind == "dodged" or kind == "parried" or kind == "ignored" or kind == "killed" then
 			return
 		end
@@ -392,14 +432,18 @@ local function affect(
 	elseif target.dodge and Dodge.invulnerable(target.dodge, rules.combat, now) then
 		Combatants.tell("dodged", target, from.c)
 		return
+	elseif centre == nil and (target.fighter.blocking or target.fighter.braced) then
+		guarded = Combatants.inFront(tRoot, root) -- a shove without a wound, like Shield Charge, meets a guard too
 	end
 	local weight = target.weight or 1
+	local steady = target.player ~= nil and now < target.fighter.steadyUntil
 	for _, e in list do
 		if e.stat == "knockback" then
 			local away = flat(tRoot.Position - (centre or root.Position))
 				or flat(root.CFrame.LookVector)
 				or Vector3.zAxis
-			throw(from, target, away, Impact.throw(e.value, weight, guarded, rules.p), not guarded, now, pin)
+			local metres = Impact.throw(e.value, weight, guarded, rules.p)
+			throw(from, target, away, metres, not guarded, now, pin, steady)
 		elseif e.stat == "pull" then
 			local to = (centre or root.Position) - tRoot.Position
 			local gap = Vector3.new(to.X, 0, to.Z).Magnitude / S - STOP_SHORT_M
@@ -603,6 +647,75 @@ local function enemyAhead(u: Unit, metres: number): Vector3?
 	return best
 end
 
+-- The body nearest the aim, for a Necromancer to raise or burst. One of their servants will do as well for `burst`,
+-- but a body goes first unless they aim right at the servant.
+local function bodyAimedAt(u: Unit, metres: number, burst: boolean): Body?
+	local root, servants = rootOf(u.c), AbilityService.servants
+	if not (root and servants) then
+		return nil
+	end
+	local at = spot(u, root, metres) + Vector3.new(0, 1.5, 0)
+	local reach = rules.p.body_reach_m * S
+	local best: Body?, bestD = nil, reach
+	worldOnly()
+	for _, part in servants.bodies() do
+		local where = part.Position + Vector3.new(0, 1.2, 0)
+		local d = (where - at).Magnitude
+		if d <= bestD and workspace:Raycast(at, where - at, ray) == nil then
+			best, bestD = { part = part, servant = nil } :: Body, d
+		end
+	end
+	if burst then
+		-- the crosshair looks past a player's own servants (client/Aim), so what counts is how near the line they are
+		local eye = eyeOf(root)
+		local line = at - eye
+		local way, far = line.Unit, line.Magnitude
+		if best then
+			bestD = math.min(bestD, SERVANT_FIRST)
+		end
+		for _, c in servants.of(u.c) do
+			local sRoot = rootOf(c)
+			if sRoot then
+				local to = sRoot.Position - eye
+				local d = (to - way * math.clamp(to:Dot(way), 0, far)).Magnitude
+				if d <= bestD and to.Magnitude <= metres * S and workspace:Raycast(eye, to, ray) == nil then
+					best, bestD = { part = nil, servant = c } :: Body, d
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- Where the chosen body is now: a servant may have walked on. Nil if someone else has used it.
+local function whereIs(body: Body?): Vector3?
+	if body and body.part and body.part.Parent then
+		return floorAt(body.part.Position + Vector3.new(0, 1, 0))
+	elseif body and body.servant and not body.servant.fighter.dead then
+		local root = rootOf(body.servant)
+		return root and floorAt(root.Position)
+	end
+	return nil
+end
+
+-- The servant nearest the crosshair, wherever it stands.
+local function servantAimedAt(u: Unit, metres: number): Combatants.Combatant?
+	local root, servants = rootOf(u.c), AbilityService.servants
+	if not (root and servants) then
+		return nil
+	end
+	local way = (aimPoint(u, root) - eyeOf(root)).Unit
+	local best: Combatants.Combatant?, bestDot = nil, -math.huge
+	for _, c in servants.of(u.c) do
+		local to = (rootOf(c) :: BasePart).Position - eyeOf(root)
+		local dot = if to.Magnitude > 1e-3 then to.Unit:Dot(way) else 1
+		if to.Magnitude <= metres * S and dot > bestDot then
+			best, bestDot = c, dot
+		end
+	end
+	return best
+end
+
 -- The lamp or flame Kindle is aimed at.
 local function lightAimedAt(u: Unit, metres: number): { at: Vector3, lamp: Model?, place: Place? }?
 	local root = rootOf(u.c)
@@ -654,9 +767,13 @@ end
 
 local function stepPlaces(now: number)
 	for _, p in table.clone(places) do
-		if now >= p.until_ then
+		local own = if p.follows then rootOf(p.by.c) else nil
+		if now >= p.until_ or (p.follows and (own == nil or p.by.c.fighter.dead)) then
 			dropPlace(p)
 			continue
+		elseif own then
+			p.at = floorAt(own.Position)
+			p.shape.x, p.shape.z = metresOf(p.at)
 		end
 		for _, other in Combatants.all() do
 			local root, list = rootOf(other), other.statuses
@@ -691,7 +808,8 @@ local function stepPlaces(now: number)
 						p.burned[other] = now
 						local x, z = Zone.outward(p.shape, metresOf(root.Position))
 						local metres = Impact.throw(e.value, other.weight or 1, false, rules.p)
-						throw(p.by, other, Vector3.new(x, 0, z), metres, true, now)
+						local steady = other.player ~= nil and now < other.fighter.steadyUntil
+						throw(p.by, other, Vector3.new(x, 0, z), metres, true, now, nil, steady)
 					end
 				elseif e.stat == "physical_per_s" then
 					Effects.give(list, e.ability, "bleed_per_s", e.value, LINGER_S, now)
@@ -835,7 +953,8 @@ local function leavePlace(
 	at: Vector3,
 	look: Vector3,
 	list: { Abilities.Effect },
-	now: number
+	now: number,
+	follows: boolean?
 )
 	local radius, light, smoke, reveals, shield = 0, 0, false, false, false
 	-- a slow on the missile's target also has a time, so the row's own only counts for places that have nothing else
@@ -873,6 +992,7 @@ local function leavePlace(
 		light = light,
 		reveals = reveals,
 		shield = shield,
+		follows = follows == true,
 		burned = {},
 	}
 	table.insert(places, p)
@@ -1015,6 +1135,85 @@ local function help(u: Unit, root: BasePart, e: Abilities.Effect, now: number)
 	end
 end
 
+-- The dead get up: one at a spot, or several round their Necromancer. Making them has to wait until the step is over.
+local function raise(u: Unit, e: Abilities.Effect, at: Vector3, look: Vector3, body: Body?)
+	local servants = AbilityService.servants
+	if not servants then
+		return
+	end
+	table.insert(later, function()
+		local strength, seconds = e.value, e.duration
+		if body and whereIs(body) then
+			servants.use(body)
+		elseif body then
+			-- somebody else has used it meanwhile: bare bones come up instead
+			for _, other in Abilities.effects(u.caster, rules, e.ability, "bones") do
+				if other.stat == e.stat then
+					strength, seconds = other.value, other.duration
+				end
+			end
+		end
+		if e.stat ~= "raise_all" then
+			local what: "raised" | "giant" = if e.stat == "raise_giant" then "giant" else "raised"
+			servants.raise(u.c, at, strength, seconds, what)
+			table.insert(fx, { u.c.model, e.ability, "raised", at, what == "giant" })
+			return
+		end
+		local count = math.floor(e.value + 0.5)
+		for i = 1, count do
+			local way = CFrame.Angles(0, (i - 0.5) / count * 2 * math.pi, 0) * look
+			worldOnly()
+			local from = at + Vector3.new(0, 2, 0)
+			local hit = workspace:Raycast(from, way * e.radius * S, ray)
+			local where = floorAt(if hit then hit.Position + hit.Normal * 2 else from + way * e.radius * S)
+			servants.raise(u.c, where, 1, e.duration, "army")
+			table.insert(fx, { u.c.model, e.ability, "raised", where, false })
+		end
+	end)
+end
+
+-- Every servant near enough leaps at the spot, each a little to one side of the last.
+local function sendServants(
+	u: Unit,
+	id: string,
+	at: Vector3,
+	metres: number,
+	hop: number,
+	land: { Abilities.Effect },
+	now: number
+)
+	local servants = AbilityService.servants
+	for i, c in if servants then servants.of(u.c) else {} do
+		local root = rootOf(c)
+		local side = CFrame.Angles(0, i * 2.4, 0) * Vector3.new(0, 0, (i - 1) * 0.6 * S)
+		local to = if root then at + side - root.Position else Vector3.zero
+		local way = Vector3.new(to.X, 0, to.Z)
+		if root and way.Magnitude <= metres * S and math.abs(to.Y) < TALL then
+			local studs = math.max(way.Magnitude, 1)
+			local ms = math.max(studs / S * DASH_MS_PER_M, 250)
+			halt(c)
+			table.insert(moves, {
+				c = c,
+				dir = flat(way) or Vector3.zAxis,
+				speed = studs / (ms / 1000),
+				left = studs,
+				by = nil,
+				effects = {},
+				thrower = nil,
+				total = studs,
+				startAt = now,
+				ms = ms,
+				hard = false,
+				hop = hop * S,
+				land = land,
+				ability = id,
+				leaper = u,
+				bowled = {},
+			})
+		end
+	end
+end
+
 local PLACED =
 	{ light = true, reveal = true, sight_block = true, projectile_dome = true, projectile_wall = true }
 
@@ -1032,6 +1231,7 @@ local function release(u: Unit, ev: Abilities.Event, now: number): Vector3?
 	local aroundSelf = ev.mode == "ally" or ev.mode == "self" or ev.mode == "dome"
 	local at = if ev.mode == "burst" and u.burst
 		then u.burst.at
+		elseif ev.mode == "body" then whereIs(u.body) or spot(u, root, ev.range)
 		elseif aimed and not aroundSelf then spot(u, root, ev.range)
 		else floorAt(root.Position)
 	-- sorted by when they happen
@@ -1104,6 +1304,27 @@ local function release(u: Unit, ev: Abilities.Event, now: number): Vector3?
 					taunt(other.model, u.c.model, e.duration)
 				end
 			end
+		elseif e.stat == "raise" or e.stat == "raise_all" or e.stat == "raise_giant" then
+			raise(u, e, at, look, if ev.mode == "body" then u.body else nil)
+		elseif e.stat == "use_body" then
+			local body, servants = u.body, AbilityService.servants
+			table.insert(fx, { u.c.model, id, "burst", at })
+			table.insert(later, function()
+				if body and servants then
+					servants.use(body)
+				end
+			end)
+		elseif e.stat == "servant_swap" then
+			local servant = servantAimedAt(u, ev.range)
+			if servant then
+				table.insert(later, function()
+					trade(u.c, servant)
+				end)
+			end
+		elseif e.stat == "servant_leap" then
+			self.servant_leap = e.value
+		elseif e.stat == "blood_price" then
+			u.health = u.c.fighter.health -- their own doing: nothing that answers to a blow
 		elseif e.stat == "rush" then
 			self.rush = e.value
 		elseif e.target == "allies" then
@@ -1165,7 +1386,10 @@ local function release(u: Unit, ev: Abilities.Event, now: number): Vector3?
 		table.move(when.zone, 1, #when.zone, #placed + 1, placed)
 	end
 	if #placed > 0 then
-		leavePlace(u, id, at, look, placed, now)
+		leavePlace(u, id, at, look, placed, now, self.follow ~= nil)
+	end
+	if self.servant_leap then
+		sendServants(u, id, at, ev.range, self.servant_leap, when.land, now)
 	end
 	if ev.trap and #when.trap > 0 then
 		local trapId = newId()
@@ -1245,7 +1469,7 @@ end
 
 -- Which of its two uses an ability gets, from what the player aims at.
 local function chooseMode(u: Unit, id: string): string?
-	u.ally, u.burst = nil, nil
+	u.ally, u.burst, u.body = nil, nil, nil
 	local modes: { [string]: boolean } = {}
 	for _, e in rules.effects[id] do
 		modes[e.mode] = true
@@ -1257,6 +1481,9 @@ local function chooseMode(u: Unit, id: string): string?
 	elseif modes.burst then
 		u.burst = lightAimedAt(u, range)
 		return if u.burst then "burst" else "light"
+	elseif modes.body then
+		u.body = bodyAimedAt(u, range, not modes.bones)
+		return if u.body then "body" elseif modes.bones then "bones" else nil
 	end
 	return nil
 end
@@ -1267,8 +1494,23 @@ local function pointless(u: Unit, id: string): string?
 	local range = Abilities.field(u.caster, rules, id, "range_m")
 	if root and id == "war_brace" and AbilityService.barDoor then
 		return AbilityService.barDoor(root.Position, range * S)
-	elseif id == "mag_chain_lightning" and not enemyInSight(u, range) then
-		return "Aim at an enemy you can see."
+	end
+	local servants = AbilityService.servants
+	if servants and id == "nec_raise" and not bodyAimedAt(u, range, false) then
+		for _, e in Abilities.effects(u.caster, rules, id, "bones") do
+			if e.stat == "raise" and not servants.worth(u.c, e.value, e.duration) then
+				return "No body there, and bare bones would only replace a better servant."
+			end
+		end
+	end
+	for _, e in rules.effects[id] do
+		if e.stat == "chain_targets" and not enemyInSight(u, range) then
+			return "Aim at an enemy you can see."
+		elseif e.stat == "use_body" and not bodyAimedAt(u, range, true) then
+			return "Aim at a body, or at one of your servants."
+		elseif (e.stat == "servant_leap" or e.stat == "servant_swap") and not servantAimedAt(u, range) then
+			return "You have no servants near enough."
+		end
 	end
 	return nil
 end
@@ -1316,6 +1558,57 @@ function AbilityService.dashing(c: Combatants.Combatant): boolean
 		end
 	end
 	return false
+end
+
+-- An effect that comes from a talent, not from an ability's row.
+local function made(
+	source: string,
+	stat: string,
+	value: number,
+	seconds: number,
+	radius: number?
+): Abilities.Effect
+	local kind = if stat == "knockback" or stat == "stagger" then "control" else "debuff"
+	return {
+		ability = source,
+		when = "cast",
+		target = "enemies",
+		kind = kind,
+		stat = stat,
+		value = value,
+		duration = seconds,
+		radius = radius or 0,
+	}
+end
+
+-- Is something else moving them right now: a throw, a leap?
+function AbilityService.moving(c: Combatants.Combatant): boolean
+	for _, m in moves do
+		if m.c == c then
+			return true
+		end
+	end
+	return false
+end
+
+-- Throw back everyone around a spot that isn't on this player's side: a servant that bursts as it falls.
+function AbilityService.blast(
+	by: Combatants.Combatant,
+	at: Vector3,
+	metres: number,
+	reach: number,
+	now: number
+)
+	local u = units[by]
+	if u then
+		table.insert(fx, { by.model, "servant_burst", "pulse", at, reach })
+		strikeAround(u, at, reach, { made("servant_burst", "knockback", metres, 0) }, now)
+	end
+end
+
+-- Tell every client about something at a place, in this player's name.
+function AbilityService.show(by: Combatants.Combatant, id: string, kind: string, at: Vector3)
+	table.insert(fx, { by.model, id, kind, at })
 end
 
 -- What a stance does to whoever touches its front.
@@ -1369,26 +1662,6 @@ end
 
 -- Talents ------------------------------------------------------------------------------------------
 
-local function made(
-	source: string,
-	stat: string,
-	value: number,
-	seconds: number,
-	radius: number?
-): Abilities.Effect
-	local kind = if stat == "knockback" or stat == "stagger" then "control" else "debuff"
-	return {
-		ability = source,
-		when = "cast",
-		target = "enemies",
-		kind = kind,
-		stat = stat,
-		value = value,
-		duration = seconds,
-		radius = radius or 0,
-	}
-end
-
 local function faster(u: Unit, pct: number, seconds: number, now: number)
 	if pct > 0 then
 		Effects.give(u.caster.statuses, "talent_haste", "move_speed_pct", pct, seconds, now)
@@ -1420,6 +1693,13 @@ local function onBlow(
 				Effects.give(caster.statuses, "dodge_unseen", "unseen", 1, unseen, now)
 			end
 		end
+		if caster.resource == "conviction" and (kind == "blocked" or kind == "parried") then
+			Abilities.gain(caster, rules.p.guard_resource + Abilities.talent(caster, "guard_resource"))
+		end
+	end
+	if mine and weapon and (kind == "hit" or kind == "killed") and enemies(by, target) then
+		drain(mine, target, Abilities.talent(mine.caster, "leech_on_hit"), "leech_on_hit")
+		drain(mine, target, Abilities.stat(mine.caster, "blade_leech", now), "shk_blade")
 	end
 	if not mine or not weapon or kind ~= "hit" then
 		return
@@ -1436,6 +1716,10 @@ local function onBlow(
 	add("shot_shove", weapon.shot and weapon.power >= 1, "knockback", 0)
 	add("poison_on_hit", true, "poison_per_s", 4)
 	add("spark_slow", weapon.shot, "slow_pct", 1.5)
+	local blade = Abilities.stat(caster, "blade_shove", now)
+	if blade > 0 then
+		table.insert(list, made("shk_blade", "knockback", blade, 0))
+	end
 	local reels = Abilities.talent(caster, "head_stagger")
 	if weapon.shot and weapon.head and reels > 0 then
 		table.insert(list, made("head_stagger", "stagger", 1, reels))
@@ -1592,6 +1876,9 @@ local function slam(m: Move, now: number)
 	end
 	Combatants.tell("slammed", m.c, by.c)
 	Combatants.hurt(by.c, m.c, rules.p.slam_damage, now)
+	if m.steady then
+		return -- it hurts, but nobody is held by one throw after another
+	end
 	local floor = Abilities.talent(by.caster, "slam_floor")
 	if floor > 0 then
 		hold(m.c, "knockdown", floor, now, true)
@@ -1704,8 +1991,9 @@ local function stepMoves(now: number, dt: number)
 		local at = table.find(moves, m)
 		if over and at then
 			table.remove(moves, at)
-			if root and m.by and m.ability and not m.c.fighter.dead then
-				landed(m.by, m.ability, floorAt(root.Position), m, now)
+			local whose = m.by or m.leaper
+			if root and whose and m.ability and not m.c.fighter.dead then
+				landed(whose, m.ability, floorAt(root.Position), m, now)
 			end
 		end
 	end
@@ -1715,6 +2003,8 @@ end
 -- Times are on workspace:GetServerTimeNow(), which clients share.
 local function mirror(u: Unit, now: number)
 	local model, clock = u.c.model, workspace:GetServerTimeNow()
+	local shield = if now < u.c.fighter.shieldUntil then math.ceil(u.c.fighter.shield) else 0
+	model:SetAttribute("Shield", if shield > 0 then shield else nil)
 	for i = 1, 5 do
 		local id = u.slots[i]
 		if id == nil then
@@ -1735,7 +2025,10 @@ local function mirror(u: Unit, now: number)
 			on = on or (s.ability == id and now < s.until_)
 		end
 		if id == "war_standfast" then
-			on = u.c.fighter.shield > 0 and now < u.c.fighter.shieldUntil
+			on = shield > 0
+		end
+		for _, p in places do
+			on = on or (p.follows and p.by == u and p.ability == id)
 		end
 		model:SetAttribute("AbilityOn" .. i, on)
 	end

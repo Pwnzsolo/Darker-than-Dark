@@ -69,9 +69,9 @@ func readTable(dir, rel string) (*Table, error) {
 type Data struct {
 	Projectiles *Table
 
-	Ancestries, AncestryLooks            *Table
-	Merchants, Stock, Recipes, TownRules *Table
-	Contracts, Guilds, GuildRanks        *Table
+	Ancestries, AncestryLooks             *Table
+	Merchants, Stock, Recipes, TownRules  *Table
+	Contracts, Guilds, GuildRanks, Quests *Table
 
 	Rarities, Templates, Affixes, RarityWeights, LootTables, Families, Enemies, Attacks *Table
 	Classes, Abilities, Talents, CombatRules, CarryRules, Bags, LightPalettes           *Table
@@ -110,6 +110,7 @@ func Load(dir string) (*Data, error) {
 		{&d.Families, "Loot/families.csv"},
 		{&d.Enemies, "Enemies/enemies.csv"},
 		{&d.Contracts, "Town/contracts.csv"},
+		{&d.Quests, "Town/quests.csv"},
 		{&d.Guilds, "Town/guilds.csv"},
 		{&d.GuildRanks, "Town/guild_ranks.csv"},
 		{&d.Attacks, "Combat/attacks.csv"},
@@ -162,7 +163,7 @@ var requiredCombatRules = []string{
 
 var (
 	validSlots   = set("head", "chest", "hands", "legs", "feet", "primary", "secondary", "offhand", "neck", "ring", "utility", "back", "loot")
-	validClasses = set("any", "warrior", "mage", "rogue", "ranger", "cleric")
+	validClasses = set("any", "warrior", "mage", "rogue", "ranger", "cleric", "necromancer", "paladin", "shadow_knight")
 	armorSlots   = set("head", "chest", "hands", "legs", "feet")
 )
 
@@ -386,6 +387,7 @@ func (d *Data) Validate() []string {
 	for _, r := range d.Enemies.Rows {
 		monsters[strings.TrimPrefix(r["id"], "en_")] = true
 	}
+	monsters["servant"] = true // the dead a Necromancer raises (ServantService)
 	for _, r := range d.Attacks.Rows {
 		if r["family"] != "any" && !families[r["family"]] && !monsters[r["family"]] {
 			bad("attacks: %s references unknown family %q", r["id"], r["family"])

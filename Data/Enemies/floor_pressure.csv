@@ -1,0 +1,5 @@
+floor,attackers,blow_gap_s,first_blow_s,windup_mult,strike_speed,reach_mult,entrance_pack,pack_max,room_max,notes
+1,2,0.45,0.5,1.25,0.35,0.7,2,3,7,"The Cursed Mansion: where most raids begin. Two at a time, with a clear warning, and time to step back"
+2,3,0.35,0.35,1.1,0.65,0.85,0,0,0,"The Goblin Dungeon: halfway"
+3,99,0,0,1,1,1,0,0,0,"The Crystal Depths: no mercy"
+4,2,0.8,0.8,1.3,0.3,0.7,0,0,0,"The Old Cellars: first steps; its packs are two at most anyway (dungeons.csv)"

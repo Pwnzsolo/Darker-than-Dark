@@ -110,6 +110,23 @@ return function(T)
 				"abilities":["war_hook","war_cleave"],"talents":["war_blood_rush"],"ultimate":"war_groundbreaker"}},
 			"lineage":"hearthkin:100","looks":[],"bought":{"period":-1,"count":{}},
 			"contracts":{"day":-1,"offers":[],"held":[],"rep":{}},"cosmetics":{},"settings":{}}]],
+		[4] = [[{"version":4,"userId":7,"gold":120,
+			"items":{"a":{"uid":"a","templateId":"wpn_arming_sword","rarity":2,"quantity":1}},
+			"stash":{"a":{"x":1,"y":1,"rotated":false}},"overflow":[],
+			"classes":{"warrior":{"level":3,"xp":250,"learned":["war_hook"]}},"classId":"warrior",
+			"loadouts":{},"lineage":"hearthkin:100","looks":[],"bought":{"period":-1,"count":{}},
+			"contracts":{"day":20816,"offers":["rope_climb"],"held":["wick_oil"],"rep":{"ropewrights":50},
+				"steps":{"ropewrights":2},"part":{"ropewrights":7}},
+			"deal":{"id":"d1","give":{"a":1},"gold":-20,
+				"get":[{"uid":"z","templateId":"use_bandage","rarity":1,"quantity":2}]},
+			"cosmetics":{"cos_title_splicer":true},"settings":{}}]],
+		[5] = [[{"version":5,"userId":7,"gold":120,
+			"items":{"a":{"uid":"a","templateId":"wpn_arming_sword","rarity":2,"quantity":1}},
+			"stash":{"a":{"x":1,"y":1,"rotated":false}},"overflow":[],
+			"classes":{"mage":{"level":1,"xp":0,"learned":[]}},"classId":"mage","unlocked":{"mage":true},
+			"loadouts":{},"lineage":"hearthkin:100","looks":[],"bought":{"period":-1,"count":{}},
+			"contracts":{"day":-1,"offers":[],"held":[],"rep":{},"steps":{},"part":{}},
+			"cosmetics":{},"settings":{}}]],
 	}
 
 	T.test("profile: every past version migrates to a valid current profile", function()
@@ -137,7 +154,9 @@ return function(T)
 			end
 		end
 		for field, value in fresh do
-			if raw[field] == nil then
+			if field == "unlocked" then
+				T.eq(dump(p.unlocked), dump({ ranger = true }), "a class with progress stays open")
+			elseif raw[field] == nil then
 				T.eq(dump(p[field]), dump(value), field)
 			end
 		end
@@ -615,7 +634,7 @@ return function(T)
 		T.ok(crashes > 50 and trades > 500, crashes .. " crashes, " .. trades .. " trades")
 	end)
 
-	T.test("profile: the largest possible stash and overflow stay under 110 KB as JSON", function()
+	T.test("profile: the largest possible stash and overflow stay under 120 KB as JSON", function()
 		-- 1x1 Legendary jewellery with four long affix names and full-length ids in every cell, plus a
 		-- full pack and every equipment slot waiting in the overflow
 		local names = {}
@@ -691,7 +710,7 @@ return function(T)
 		valid(p)
 		T.eq(#p.overflow, 51)
 		local bytes = #serde.encode("json", p)
-		T.ok(bytes < 110 * 1024, bytes .. " bytes")
+		T.ok(bytes < 120 * 1024, bytes .. " bytes")
 		print(string.format("      largest profile: %.1f KB", bytes / 1024))
 	end)
 end

@@ -6,7 +6,10 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
+local Db = require(Shared.Data.Db)
+local Net = require(Shared.Net)
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Screen = require(script.Parent:WaitForChild("Screen"))
 local Style = require(script.Parent:WaitForChild("Style"))
@@ -28,9 +31,12 @@ type State = {
 	ready: { [string]: boolean },
 	names: { [string]: string },
 	people: { number },
-	queue: { parties: number, max: number, left: number, dungeon: string }?,
+	queue: { name: string, parties: number, max: number, left: number, dungeon: string }?,
+	going: string?, -- the dungeon the ready check is for
 	open: boolean?,
 }
+
+local DOORS: { [string]: string } = { mansion = "Enter the mansion", cellar = "Beginner cellars" }
 
 local function act(action: string, arg: any?)
 	Net.get("PartyAction"):FireServer(action, arg)
@@ -60,6 +66,7 @@ local function button(parent: Instance, s: string, color: Color3?, onClick: () -
 	b.Parent = parent
 	Style.round(b, 8)
 	b.Activated:Connect(function()
+		Audio.play("ui_click")
 		onClick()
 	end)
 	return b
@@ -84,7 +91,8 @@ end
 -- A name with up to two buttons at its right end.
 local function row(list: Instance, s: string, buttons: { { label: string, color: Color3?, click: () -> () } })
 	local f = Instance.new("Frame")
-	f.Size = UDim2.new(1, -8, 0, 40)
+	local tall = if Screen.touch() then 46 else 40
+	f.Size = UDim2.new(1, -8, 0, tall)
 	f.BackgroundColor3 = Style.WELL
 	f.BorderSizePixel = 0
 	f.LayoutOrder = #list:GetChildren()
@@ -96,7 +104,7 @@ local function row(list: Instance, s: string, buttons: { { label: string, color:
 	for i, b in buttons do
 		local e = button(f, b.label, b.color, b.click)
 		e.TextSize = 14
-		e.Size = UDim2.fromOffset(78, 30)
+		e.Size = UDim2.fromOffset(78, tall - 10)
 		e.Position = UDim2.new(1, -84 * (#buttons - i + 1), 0, 5)
 	end
 end
@@ -132,12 +140,22 @@ local function clear(list: Instance)
 	end
 end
 
--- Teammates' names over their heads, seen through walls. Nobody else has a name in the dungeon.
+-- Teammates' names and health over their heads, seen through walls, so a healer knows who needs help. Nobody else has
+-- a name in the dungeon.
 local function watchNames(gui: ScreenGui)
 	local tags: { [Player]: BillboardGui } = {}
+	local function strip(tag: BillboardGui, name: string, color: Color3): Frame
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		f.Parent = tag
+		Style.round(f, 3)
+		return f
+	end
 	task.spawn(function()
 		while true do
-			task.wait(0.5)
+			task.wait(0.15)
 			local party = player:GetAttribute("Party")
 			for _, p in Players:GetPlayers() do
 				local head = p.Character and p.Character:FindFirstChild("Head")
@@ -146,20 +164,33 @@ local function watchNames(gui: ScreenGui)
 				if mate and not tag then
 					local new = Instance.new("BillboardGui")
 					new.Name = "Teammate"
-					new.Size = UDim2.fromOffset(140, 22)
+					new.Size = UDim2.fromOffset(140, 30)
 					new.StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0)
 					new.AlwaysOnTop = true
 					new.Parent = gui
 					tag = new
 					local l = text(new, p.DisplayName, 16, Style.ACTIVE)
-					l.Size = UDim2.fromScale(1, 1)
+					l.Size = UDim2.new(1, 0, 0, 20)
 					l.TextXAlignment = Enum.TextXAlignment.Center
 					l.TextStrokeTransparency = 0.5
+					local back = strip(new, "Back", Style.WELL)
+					back.Position, back.Size = UDim2.new(0.5, -40, 0, 22), UDim2.fromOffset(80, 6)
+					local rest = strip(new, "Health", Style.HEALTH)
+					rest.Parent = back
+					local shield = strip(new, "Shield", Style.ACTIVE)
+					shield.Parent = back
 					tags[p] = new
 				end
 				if tag then
-					if mate then
+					local m, back = p.Character, tag:FindFirstChild("Back") :: any
+					if mate and m and back then
 						tag.Adornee = head :: BasePart
+						local hum = m:FindFirstChildOfClass("Humanoid")
+						local most = if hum then hum.MaxHealth else 100
+						local hp = (m:GetAttribute("Health") :: number?) or most
+						back.Health.Size = UDim2.fromScale(math.clamp(hp / most, 0, 1), 1)
+						local shield = (m:GetAttribute("Shield") :: number?) or 0
+						back.Shield.Size = UDim2.new(math.clamp(shield / most, 0, 1), 0, 0, 3)
 					end
 					tag.Enabled = mate
 				end
@@ -199,7 +230,12 @@ function PartyUi.start()
 	local close = button(window, "X", Style.CLOSE, function()
 		show(window, false)
 	end)
-	close.Size, close.Position = UDim2.fromOffset(32, 32), UDim2.new(1, -44, 0, 10)
+	Screen.watch(function()
+		local side = Screen.closeSize(32)
+		close.Size, close.Position =
+			UDim2.fromOffset(side, side), UDim2.new(1, -side - 8, 0, if side > 32 then 6 else 10)
+		title.Position = UDim2.fromOffset(if Screen.phone() then Screen.headerLeft(660, 380) else 18, 10)
+	end)
 	local left, right = column(window, 18, 306), column(window, 340, 306)
 	local leave = button(window, "Leave party", nil, function()
 		act("leave")
@@ -210,10 +246,20 @@ function PartyUi.start()
 		act("open", not isOpen)
 	end)
 	open.Size, open.Position = UDim2.fromOffset(160, 40), UDim2.new(0, 166, 1, -54)
-	local queue = button(window, "", Style.ACCENT, function()
+	local quit = button(window, "Stop looking", Style.ACCENT, function()
 		act("queue")
 	end)
-	queue.Size, queue.Position = UDim2.fromOffset(298, 40), UDim2.new(0, 340, 1, -54)
+	quit.Size, quit.Position = UDim2.fromOffset(298, 40), UDim2.new(0, 340, 1, -54)
+	local doors = {}
+	local wide = 298 / #Db.dungeonRows
+	for i, d in Db.dungeonRows do
+		local b = button(window, DOORS[d.id] or d.name, if i == 1 then Style.ACCENT else GREEN, function()
+			act("queue", d.id)
+		end)
+		b.Size = UDim2.fromOffset(wide - 4, 40)
+		b.Position = UDim2.new(0, 340 + (i - 1) * (wide + 2), 1, -54)
+		table.insert(doors, b)
+	end
 
 	-- the question
 	local ask = box(gui, "Question", 420, 150)
@@ -238,18 +284,18 @@ function PartyUi.start()
 	no.Size, no.Position = UDim2.fromOffset(170, 44), UDim2.new(0.5, 10, 1, -58)
 
 	-- the queue
-	local strip = box(gui, "Queue", 420, 44)
+	local strip = box(gui, "Queue", 520, 44)
 	strip.AnchorPoint = Vector2.new(0.5, 0)
 	local waiting = text(strip, "", 16)
 	waiting.Position, waiting.Size = UDim2.fromOffset(16, 0), UDim2.new(1, -110, 1, 0)
 	local stop = button(strip, "Stop", nil, function()
 		act("queue")
 	end)
-	stop.Size, stop.Position = UDim2.fromOffset(76, 30), UDim2.new(1, -84, 0, 7)
+	stop.Size, stop.Position = UDim2.fromOffset(76, 36), UDim2.new(1, -82, 0, 4)
 	Screen.watch(function()
 		local touch = Screen.touch()
-		strip.Position = UDim2.new(0.5, 0, 0, if touch then 100 else 48)
-		stop.Visible = touch -- with a mouse the pointer is held; the mansion door does the same
+		strip.Position = UDim2.new(0.5, 0, 0, if Screen.phone() then 62 elseif touch then 100 else 48)
+		stop.Visible = touch -- with a mouse the pointer is held; the dungeon's door does the same
 	end)
 	table.insert(Hud.windows, window)
 	table.insert(Hud.windows, ask)
@@ -334,8 +380,10 @@ function PartyUi.start()
 		isOpen = mine ~= nil and mine.open
 		open.Visible = mine == nil or s.leading
 		open.Text = if isOpen then "Anyone can join" else "Friends only"
-		queue.Visible = mine == nil or s.leading or s.queue ~= nil
-		queue.Text = if s.queue then "Stop looking" else "Find a dungeon"
+		quit.Visible = s.queue ~= nil
+		for _, b in doors do
+			b.Visible = s.queue == nil and (mine == nil or s.leading)
+		end
 	end
 
 	local function put(key: string, words: string, yesText: string, onYesNo: (boolean) -> ())
@@ -350,9 +398,9 @@ function PartyUi.start()
 		local q = s.queue
 		strip.Visible = q ~= nil
 		if q then
-			local parties = string.format("%d of %d parties", q.parties, q.max)
+			local parties = string.format("%s · %d of %d parties", q.name, q.parties, q.max)
 			waiting.Text = if q.dungeon == "raid"
-				then parties .. " · waiting for the last raid to end"
+				then parties .. " · waiting for the last raid"
 				elseif q.dungeon == "building" then parties .. " · preparing a new dungeon"
 				else string.format("%s · starting in %d s", parties, q.left)
 		end
@@ -375,7 +423,7 @@ function PartyUi.start()
 			local mine = s.mine :: Row
 			put(
 				"ready " .. mine.id,
-				"Your party is about to look for a dungeon. Ready?",
+				`Your party is about to go to {s.going or "a dungeon"}. Ready?`,
 				"Ready",
 				function(ok)
 					act("ready", ok)

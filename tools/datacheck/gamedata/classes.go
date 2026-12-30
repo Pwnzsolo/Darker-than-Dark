@@ -12,7 +12,7 @@ const (
 )
 
 var attributes = []string{"might", "agility", "will", "vigor", "wits"}
-var validResources = set("stamina", "resonance", "focus", "devotion", "ammo")
+var validResources = set("stamina", "resonance", "focus", "devotion", "essence", "conviction", "malice", "ammo")
 
 // CanEquip reports whether a class can equip a template (explicit class list AND class's allowed families).
 func (d *Data) CanEquip(class Row, t Row) bool {

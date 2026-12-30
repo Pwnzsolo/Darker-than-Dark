@@ -1,6 +1,9 @@
-id,name,role,resource,resource_max,resource_regen,resource_per_hit,stamina_max,stamina_regen,might,agility,will,vigor,wits,base_health,move_speed,armor_families,weapon_families,ability_slots
-warrior,Warrior,Frontline / space control,stamina,100,25,0,100,25,20,12,8,22,13,130,300,cloth|leather|mail|plate,sword|sword_2h|axe|mace|mace_2h|shield|shield_light,4
-mage,Mage,Battlefield control / utility,resonance,6,0.12,0.34,100,25,6,12,25,12,20,90,300,cloth,staff|focus|tome|dagger,4
-rogue,Rogue,Infiltration / burst,focus,100,2,12,100,25,12,25,8,12,18,95,320,cloth|leather,dagger|sword|crossbow|shield_light,4
-ranger,Ranger,Information / ranged pressure,stamina,100,25,0,100,25,14,20,9,14,18,105,310,cloth|leather|mail,bow|bow_heavy|crossbow|dagger,4
-cleric,Cleric,Front-line healer / holding ground,devotion,100,2,12,100,25,16,10,20,18,11,115,300,cloth|leather|mail,mace|mace_2h|shield|shield_light|tome,4
+id,name,role,resource,resource_max,resource_regen,resource_per_hit,stamina_max,stamina_regen,might,agility,will,vigor,wits,base_health,move_speed,armor_families,weapon_families,ability_slots,about
+warrior,Warrior,Frontline / space control,stamina,100,25,0,100,25,20,12,8,22,13,130,300,cloth|leather|mail|plate,sword|sword_2h|axe|mace|mace_2h|shield|shield_light,4,"Stands in front and holds the line. Tough, simple to play and good at protecting friends."
+mage,Mage,Battlefield control / utility,resonance,6,0.12,0.34,100,25,6,12,25,12,20,90,300,cloth,staff|focus|tome|dagger,4,"Shapes the fight from afar with fire, frost and lightning. Fragile when someone gets close."
+rogue,Rogue,Infiltration / burst,focus,100,2,12,100,25,12,25,8,12,18,95,320,cloth|leather,dagger|sword|crossbow|shield_light,4,"Hides in the dark, strikes from behind and is gone again. Hates bright light."
+ranger,Ranger,Information / ranged pressure,stamina,100,25,0,100,25,14,20,9,14,18,105,310,cloth|leather|mail,bow|bow_heavy|crossbow|dagger,4,Reads tracks and shoots from far away. Best with room to run.
+cleric,Cleric,Front-line healer / holding ground,devotion,100,2,12,100,25,16,10,20,18,11,115,300,cloth|leather|mail,mace|mace_2h|shield|shield_light|tome,4,Heals friends while fighting beside them. Gains power by landing blows.
+necromancer,Necromancer,Raises the dead / crowds the fight,essence,100,1.5,10,100,25,8,10,23,16,18,95,295,cloth,staff|focus|tome|dagger,4,Raises fallen monsters to fight along. Weak when left alone.
+paladin,Paladin,Protector / punishes attackers,conviction,100,1.5,10,100,25,17,8,16,22,12,125,295,cloth|leather|mail|plate,sword|sword_2h|mace|mace_2h|shield|shield_light,4,Guards friends with holy light and grows stronger by blocking.
+shadow_knight,Shadow Knight,Lives off its enemies / brings the dark,malice,100,0,12,100,25,21,11,15,18,10,120,300,cloth|leather|mail|plate,sword|sword_2h|axe|mace_2h,4,Drains life from everyone nearby and brings the dark along. Strongest when hurt.

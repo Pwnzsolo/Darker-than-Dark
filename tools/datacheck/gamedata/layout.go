@@ -38,9 +38,10 @@ var requiredLayoutRules = []string{
 	"extra_door_chance", "halls_2x2_per_16_cells", "halls_2x1_per_16_cells", "ropes_per_16_cells",
 	"exit_hops_from_spawn", "exit_cells_from_stairs", "dead_end_loot_mult", "max_monsters", "near_spawn_packs",
 	"packs_per_extra_cell", "chests_per_extra_cell", "wall_inset", "monster_offset",
+	"boss_hops_from_spawn",
 }
 
-var layoutKinds = []string{"spawn", "lift", "rope", "stairs", "combat", "loot", "shrine", "corridor"}
+var layoutKinds = []string{"spawn", "lift", "rope", "stairs", "combat", "loot", "shrine", "corridor", "boss"}
 
 // Validate checks references and that generated rooms cannot break the generator's guarantees.
 func (l *LayoutData) Validate() []string {

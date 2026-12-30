@@ -6,6 +6,7 @@
 -- Every action returns a changed copy, or nil and why not. TownModel.explain turns that into a sentence.
 -- Anything that costs or pays gold takes the price the player saw (`expect`), so nobody confirms one
 -- price and gets another. The rules themselves are in Core/Merchant, Crafting, Upgrade and Party (K-17).
+local Contracts = require("./Contracts")
 local Crafting = require("./Crafting")
 local HubModel = require("./HubModel")
 local Merchant = require("./Merchant")
@@ -38,6 +39,7 @@ export type OfferView = ItemView & {
 	price: number, -- for one
 	most: number, -- how many the player could buy now
 	blocked: string?, -- why none
+	rank: number?, -- only sold once the merchant trusts the player this far
 }
 
 export type SellView = ItemView & {
@@ -108,6 +110,8 @@ local WHY: { [string]: string } = {
 	not_owned = "You no longer have that.",
 	bad_quantity = "Choose how many first.",
 	sold_out = "That is sold out.",
+	not_trusted = "Do their quests to unlock this.",
+	not_learned = "You don't know that recipe yet. Do quests to learn it.",
 	restocked = "The stock has just changed. Have another look.",
 	price_changed = "The price has changed. Check it and confirm again.",
 	not_interested = "This merchant doesn't buy that.",
@@ -188,7 +192,9 @@ function TownModel.merchantView(
 		local row: any = itemView(sample(offer.templateId, offer.rarity, offer.quantity, offer.affixes), db)
 		row.index, row.price = offer.index, offer.price
 		row.most = math.min(offer.quantity, math.floor(profile.gold / offer.price))
-		if offer.quantity == 0 then
+		if offer.rank > Merchant.rank(merchantId, profile, db.merchant) then
+			row.blocked, row.rank, row.most = "not_trusted", offer.rank, 0
+		elseif offer.quantity == 0 then
 			row.blocked = "sold_out"
 		elseif row.most == 0 then
 			row.blocked = "not_enough_gold"
@@ -287,12 +293,12 @@ end
 
 -- The crafter --------------------------------------------------------------------------------------
 
--- Recipes in menu order. `known` hides the ones a player hasn't learned yet (guild recipes, K-21).
-function TownModel.crafterView(town: Town, known: ((recipeId: string) -> boolean)?, db: Db): { RecipeView }
+-- Recipes in menu order, without the ones a player hasn't learned yet (guild recipes, K-21).
+function TownModel.crafterView(town: Town, db: Db): { RecipeView }
 	local owned = Crafting.owned(town.profile)
 	local out: { RecipeView } = {}
 	for _, recipe in db.crafting.list do
-		if known == nil or known(recipe.id) then
+		if Contracts.knowsRecipe(town.profile.contracts, recipe.id, db.merchant.contracts) then
 			local row: any = itemView(sample(recipe.output, 1, recipe.quantity), db)
 			row.id, row.gold, row.inputs = recipe.id, recipe.gold, {}
 			row.most = Crafting.most(town.profile, recipe)
@@ -324,6 +330,9 @@ function TownModel.craft(
 	db: Db,
 	newUid: () -> string
 ): (Town?, string?)
+	if not Contracts.knowsRecipe(town.profile.contracts, recipeId, db.merchant.contracts) then
+		return nil, "not_learned"
+	end
 	local profile, why = Crafting.craft(town.profile, recipeId, times, db.crafting, newUid)
 	if profile == nil then
 		return nil, why

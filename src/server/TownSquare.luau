@@ -4,11 +4,15 @@
 -- Outdoors in daylight (the client switches lighting, client/Ambience.luau). Built from our own models
 -- (tools/models/town.py and market.py) in the same place as the raid floors, far from them, so it works
 -- unpublished.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Art = require(Shared.Art)
+local Db = require(Shared.Data.Db)
+local SeasonFloors = require(Shared.SeasonFloors)
 local Props = require(script.Parent.Props)
+local Seasonal = require(script.Parent.Seasonal)
 
 local TownSquare = {}
 
@@ -17,10 +21,12 @@ local SQUARE = 96 -- cobbled square, studs
 local GROUND_H, UPPER_H = 11.1, 10.1 -- storey heights (GH and UH in town.py, less their overlap)
 
 local town: Model? = nil
-local spawnAt = CFrame.new(ORIGIN + Vector3.new(0, 3, 20))
+-- arrive beside the fountain, looking across the square to the stalls; the mansion road is behind you
+local ARRIVE = ORIGIN + Vector3.new(12, 3, 25)
+local spawnAt = CFrame.lookAt(ARRIVE, ORIGIN + Vector3.new(4, 3, -20))
 
--- Called when a player uses the raid gate.
-TownSquare.onEnterRaid = nil :: ((Player) -> ())?
+-- Called when a player uses a dungeon's door: (player, dungeon id).
+TownSquare.onEnterRaid = nil :: ((Player, string) -> ())?
 -- Called for a stall: (player, stall id).
 TownSquare.onStall = nil :: ((Player, string) -> ())?
 
@@ -65,9 +71,10 @@ local function ground(
 	size: Vector3,
 	at: Vector3,
 	pattern: string,
-	tile: number
+	tile: number,
+	color: Color3? -- shows where the pattern isn't drawn yet
 )
-	local p = part(parent, name, size, CFrame.new(ORIGIN + at), Color3.fromRGB(92, 142, 70))
+	local p = part(parent, name, size, CFrame.new(ORIGIN + at), color or Color3.fromRGB(92, 142, 70))
 	local t = Instance.new("Texture")
 	t.Texture = pattern
 	t.Face = Enum.NormalId.Top
@@ -190,6 +197,28 @@ local function trade(counter: BasePart, id: string, title: string, height: numbe
 	end)
 end
 
+-- The Class Book: a great open book on a stone pedestal, lit from its pages. The reader stands at -Z.
+local function classBook(parent: Instance, cf: CFrame)
+	if not put(parent, "t_book", cf) then
+		local stone, gold = Color3.fromRGB(150, 146, 158), Color3.fromRGB(226, 184, 96)
+		part(parent, "BookFoot", Vector3.new(3.2, 0.6, 3.2), cf * CFrame.new(0, 0.3, 0), stone)
+		part(parent, "BookPost", Vector3.new(1.5, 2.6, 1.5), cf * CFrame.new(0, 1.9, 0), stone)
+		local top = cf * CFrame.new(0, 3.5, 0) * CFrame.Angles(math.rad(-24), 0, 0) -- leans towards the reader
+		part(parent, "BookRest", Vector3.new(3.4, 0.3, 2.6), top, stone)
+		part(parent, "BookCover", Vector3.new(3.8, 0.12, 2.5), top * CFrame.new(0, 0.2, 0), gold)
+		for _, x in { -1, 1 } do
+			local page = top * CFrame.new(x * 0.9, 0.4, 0) * CFrame.Angles(0, 0, math.rad(x * -6))
+			part(parent, "BookPage", Vector3.new(1.75, 0.22, 2.25), page, Color3.fromRGB(246, 232, 200))
+		end
+	end
+	local body = blocker(parent, Vector3.new(3.4, 4.4, 3.4), cf * CFrame.new(0, 2.2, 0))
+	body.Name = "Class Book"
+	local shine = Instance.new("PointLight")
+	shine.Color, shine.Range, shine.Brightness, shine.Shadows = Color3.fromRGB(255, 214, 130), 12, 1.6, false
+	shine.Parent = blocker(parent, Vector3.one * 0.2, cf * CFrame.new(0, 5.2, -0.6))
+	trade(body, "classes", "Class Book", 5)
+end
+
 -- The Cursed Mansion at the end of the road: a tall front between two leaning towers, with a doorway full of
 -- purple light. `facing` points from the door to the village.
 local function mansion(parent: Instance, at: Vector3, facing: Vector3)
@@ -214,10 +243,10 @@ local function mansion(parent: Instance, at: Vector3, facing: Vector3)
 	light.Color, light.Brightness, light.Range = Color3.fromRGB(176, 96, 255), 3, 20
 	light.Shadows = false
 	light.Parent = door
-	sign(door, "The Cursed Mansion", 37, 3.4, 170)
+	sign(door, SeasonFloors.now(1).name, 37, 3.4, 170)
 	prompt(door, "Enter the mansion", "Raid Gate", Enum.KeyCode.G, function(player)
 		if TownSquare.onEnterRaid then
-			TownSquare.onEnterRaid(player)
+			TownSquare.onEnterRaid(player, "mansion")
 		end
 	end)
 	-- a dark little garden
@@ -229,6 +258,121 @@ local function mansion(parent: Instance, at: Vector3, facing: Vector3)
 	end
 end
 
+-- The way down to the beginners' dungeon: a cellar hatch against the inn's wall, one leaf thrown open on warm light.
+-- `cf` is the middle of its back edge, on the ground; the front faces -Z.
+local function cellar(parent: Instance, cf: CFrame)
+	local TALL, DEEP, HALF = 3.2, 6, 3.3
+	if not put(parent, "t_hatch", cf) then
+		local stone, wood = Color3.fromRGB(150, 146, 150), Color3.fromRGB(132, 86, 52)
+		for _, side in { -1, 1 } do
+			local w = Instance.new("WedgePart") -- tall end at the wall
+			w.Name = "HatchSide"
+			w.Anchored = true
+			w.Size = Vector3.new(0.9, TALL, DEEP)
+			w.CFrame = cf * CFrame.new(side * HALF, TALL / 2, -DEEP / 2)
+			w.Color, w.Material = stone, Enum.Material.Cobblestone
+			w.Parent = parent
+		end
+		local slope = cf * CFrame.new(0, TALL / 2, -DEEP / 2) * CFrame.Angles(-math.atan(TALL / DEEP), 0, 0)
+		local long = math.sqrt(TALL * TALL + DEEP * DEEP)
+		part(parent, "HatchLeaf", Vector3.new(HALF, 0.3, long), slope * CFrame.new(-HALF / 2, 0.1, 0), wood)
+		local open = slope * CFrame.new(HALF + 0.3, 0, 0) * CFrame.Angles(0, 0, math.rad(68))
+		part(parent, "HatchLeaf", Vector3.new(HALF, 0.3, long), open * CFrame.new(HALF / 2, 0.1, 0), wood)
+		local hole = slope * CFrame.new(HALF / 2, -0.1, 0)
+		part(parent, "HatchHole", Vector3.new(HALF, 0.1, long), hole, Color3.fromRGB(46, 28, 22))
+	end
+	local door =
+		blocker(parent, Vector3.new(HALF * 2, TALL * 0.7, DEEP), cf * CFrame.new(0, TALL * 0.35, -DEEP / 2))
+	door.Name = "CellarDoor"
+	local lamp = blocker(parent, Vector3.one * 0.2, cf * CFrame.new(HALF / 2, 2.6, -DEEP * 0.6))
+	lamp.CanCollide = false
+	local light = Instance.new("PointLight")
+	light.Color, light.Brightness, light.Range, light.Shadows = Color3.fromRGB(255, 176, 90), 3, 12, false
+	light.Parent = lamp
+	sign(door, Db.dungeons.cellar.name, 4.4, 1.9, 120)
+	prompt(door, "Go down (for beginners)", Db.dungeons.cellar.name, Enum.KeyCode.G, function(player)
+		if TownSquare.onEnterRaid then
+			TownSquare.onEnterRaid(player, "cellar")
+		end
+	end)
+	-- a chalked board for newcomers
+	local board = part(
+		parent,
+		"CellarBoard",
+		Vector3.new(3.6, 2.4, 0.3),
+		cf * CFrame.new(-HALF - 2.6, 1.5, -DEEP - 0.6) * CFrame.Angles(math.rad(12), math.rad(-14), 0),
+		Color3.fromRGB(58, 52, 60)
+	)
+	painted(board, "New here? Start below!")
+end
+
+-- The trophy wall: a long panelled board with a shelf for every trophy (Data/Town/trophies.csv). It is the same for
+-- everyone here; each client fills it with the trophies of whoever it is looking at (client/TrophyWall), from the
+-- attributes on the shelves.
+local function trophyWall(parent: Instance, cf: CFrame)
+	local COLS, WIDE, TALL = 6, 3.5, 4.6
+	local rows = math.ceil(#Db.trophies / COLS)
+	local w, h = COLS * WIDE + 1, rows * TALL + 1.2
+	local dark, light, gold =
+		Color3.fromRGB(70, 44, 40), Color3.fromRGB(112, 72, 52), Color3.fromRGB(226, 184, 96)
+	local wall =
+		part(parent, "TrophyWall", Vector3.new(w, h, 0.8), cf * CFrame.new(0, h / 2 + 0.4, 0.6), dark)
+	wall.Material = Enum.Material.WoodPlanks
+	for _, x in { -w / 2, w / 2 } do
+		part(
+			parent,
+			"TrophyPost",
+			Vector3.new(0.9, h + 1.8, 1.3),
+			cf * CFrame.new(x, (h + 1.8) / 2, 0.5),
+			light
+		)
+		part(
+			parent,
+			"TrophyKnob",
+			Vector3.one * 1.3,
+			cf * CFrame.new(x, h + 2.2, 0.5),
+			gold,
+			Enum.PartType.Ball
+		)
+	end
+	-- a little roof, so nobody's trophies get wet
+	for _, side in { -1, 1 } do
+		part(
+			parent,
+			"TrophyRoof",
+			Vector3.new(w + 2.6, 0.35, 2.4),
+			cf * CFrame.new(0, h + 1.5, 0.3 + side * 0.95) * CFrame.Angles(side * 0.6, 0, 0),
+			Color3.fromRGB(122, 62, 112)
+		)
+	end
+	for i, row in Db.trophies do
+		local col, line = (i - 1) % COLS, (i - 1) // COLS
+		local at = cf * CFrame.new((COLS / 2 - 0.5 - col) * WIDE, h - 0.3 - (line + 1) * TALL + 1.1, 0)
+		part(
+			parent,
+			"TrophyBack",
+			Vector3.new(WIDE - 0.4, TALL - 1.4, 0.2),
+			at * CFrame.new(0, 1.6, 0.12),
+			light
+		)
+		local shelf =
+			part(parent, "TrophyShelf", Vector3.new(WIDE - 0.4, 0.25, 1.9), at * CFrame.new(0, 0, -0.7), gold)
+		shelf:SetAttribute("Index", i)
+		shelf:SetAttribute("Trophy", row.id)
+		CollectionService:AddTag(shelf, "TrophyShelf")
+	end
+	local title =
+		part(parent, "TrophyTitle", Vector3.new(13, 1.5, 0.3), cf * CFrame.new(0, h + 0.9, -0.2), dark)
+	CollectionService:AddTag(title, "TrophyTitle")
+	painted(title, "Trophy Wall")
+	local stand = blocker(parent, Vector3.new(w, h, 1.4), cf * CFrame.new(0, h / 2, 0.4))
+	stand.Name = "Trophy Wall"
+	sign(stand, "Trophy Wall", h / 2 + 3.4, 1.9, 90)
+	local reach = blocker(parent, Vector3.one, cf * CFrame.new(0, 3, -1.5))
+	reach.CanCollide = false
+	CollectionService:AddTag(reach, "TrophyReach") -- its prompt works on each client by itself
+end
+
 function TownSquare.build(): Model
 	if town then
 		return town
@@ -237,9 +381,33 @@ function TownSquare.build(): Model
 	m.Name = "Town"
 	-- meadow, the cobbled square, and a ring of low hills so the world doesn't end at the edge
 	ground(m, "Meadow", Vector3.new(700, 2, 700), Vector3.new(0, -1.05, 0), Art.meadow, 26)
-	ground(m, "Square", Vector3.new(SQUARE, 0.4, SQUARE), Vector3.new(0, -0.1, 0), Art.cobbles, 14)
-	ground(m, "Road", Vector3.new(14, 0.3, 112), Vector3.new(0, -0.1, SQUARE / 2 + 54), Art.lane, 14)
-	ground(m, "Road", Vector3.new(14, 0.3, 14), Vector3.new(0, -0.1, -SQUARE / 2 - 6), Art.lane, 14)
+	ground(
+		m,
+		"Square",
+		Vector3.new(SQUARE, 0.4, SQUARE),
+		Vector3.new(0, -0.1, 0),
+		Art.cobbles,
+		14,
+		Color3.fromRGB(176, 164, 146)
+	)
+	ground(
+		m,
+		"Road",
+		Vector3.new(14, 0.3, 112),
+		Vector3.new(0, -0.1, SQUARE / 2 + 54),
+		Art.lane,
+		14,
+		Color3.fromRGB(214, 186, 134)
+	)
+	ground(
+		m,
+		"Road",
+		Vector3.new(14, 0.3, 14),
+		Vector3.new(0, -0.1, -SQUARE / 2 - 6),
+		Art.lane,
+		14,
+		Color3.fromRGB(214, 186, 134)
+	)
 	-- always loaded: the hills are beyond the streaming radius
 	local hills = Instance.new("Model")
 	hills.Name = "Hills"
@@ -319,6 +487,7 @@ function TownSquare.build(): Model
 	)
 	innSign.Material = Enum.Material.WoodPlanks
 	painted(innSign, "The Lantern's Rest")
+	cellar(m, innCf * CFrame.new(9.6, 0, -9.1))
 
 	-- market stalls around the fountain, facing it
 	local stalls = {
@@ -347,6 +516,45 @@ function TownSquare.build(): Model
 		local board = blocker(m, Vector3.new(8, 8, 1.2), cf * CFrame.new(0, 4, 0))
 		board.Name = "Training Board"
 		trade(board, "build", "Training Board", 7.4)
+	end
+	do -- choosing a class (client/ClassUi): the first thing on the right for whoever arrives
+		local at = ORIGIN + Vector3.new(19, 0, 6)
+		classBook(m, CFrame.lookAt(at, Vector3.new(ARRIVE.X, 0, ARRIVE.Z)))
+	end
+	do -- the merchants' quests and the daily ones (client/QuestUi)
+		local at = ORIGIN + Vector3.new(-13, 0, -36)
+		local cf = CFrame.lookAt(at, ORIGIN)
+		put(m, "t_board", cf)
+		local board = blocker(m, Vector3.new(8, 8, 1.2), cf * CFrame.new(0, 4, 0))
+		board.Name = "Quest Board"
+		trade(board, "quests", "Quest Board", 7.4)
+	end
+
+	do
+		local at = ORIGIN + Vector3.new(-32, 0, 46)
+		trophyWall(m, CFrame.lookAt(at, at - Vector3.zAxis))
+	end
+	if workspace:GetAttribute("Season") == "halloween" then
+		for i, p in
+			{
+				{ -10, 52 },
+				{ 10, 52 },
+				{ -20, -30 },
+				{ 20, -30 },
+				{ -8, -50 },
+				{ 8, -50 },
+				{ -10, 98 },
+				{ 10, 98 },
+			}
+		do
+			local at = ORIGIN + Vector3.new(p[1], 0, p[2])
+			local cf = CFrame.lookAt(at, ORIGIN + Vector3.new(0, 0, math.clamp(p[2], -20, 30)))
+			if i % 2 == 0 then
+				Seasonal.pile(m, cf)
+			else
+				Seasonal.pumpkin(m, cf, 1.2)
+			end
+		end
 	end
 
 	-- trees: round ones in the village, firs further out
@@ -454,8 +662,6 @@ function TownSquare.build(): Model
 	-- where raids start, at the end of the south road
 	mansion(m, ORIGIN + Vector3.new(0, 0, SQUARE / 2 + 112), -Vector3.zAxis)
 
-	-- arrive beside the fountain, looking across the square to the stalls; the mansion road is behind you
-	spawnAt = CFrame.lookAt(ORIGIN + Vector3.new(12, 3, 25), ORIGIN + Vector3.new(4, 3, -20))
 	m.Parent = workspace
 	town = m
 	return m

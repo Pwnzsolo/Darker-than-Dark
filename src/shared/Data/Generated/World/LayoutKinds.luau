@@ -10,4 +10,5 @@ return table.freeze({
 	table.freeze({ kind = "loot", weight = 30, max_cells = 4, packs_min = 0, packs_max = 1, chests_min = 2, chests_max = 3, large_chest_chance = 0.35, themes = { "ember", "ember", "arcane" }, notes = "Rewards; dead ends favour these" }),
 	table.freeze({ kind = "shrine", weight = 10, max_cells = 4, packs_min = 1, packs_max = 1, chests_min = 1, chests_max = 1, large_chest_chance = 1, themes = { "bloodfire" }, notes = "Guarded large chest" }),
 	table.freeze({ kind = "corridor", weight = 15, max_cells = 2, packs_min = 0, packs_max = 1, chests_min = 0, chests_max = 0, large_chest_chance = 0, themes = { "ember", "ghostfire" }, notes = "Breathing space between fights; needs two doors" }),
+	table.freeze({ kind = "boss", weight = 0, max_cells = 4, packs_min = 0, packs_max = 0, chests_min = 0, chests_max = 0, large_chest_chance = 0, themes = { "bloodfire" }, notes = "The boss's hall; one per floor; Greybox puts the boss and its hoard there" }),
 })

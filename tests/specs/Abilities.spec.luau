@@ -281,6 +281,22 @@ return function(T)
 		T.eq(effect(ev, "taunt").radius, 8)
 	end)
 
+	T.test("shields: a weaker one never replaces a stronger one that still holds", function()
+		local ally = caster("mage", {})
+		local function shield(value: number, now: number)
+			local e: any = { ability = "x", when = "cast", target = "ally", kind = "buff", stat = "absorb" }
+			e.value, e.duration, e.radius = value, 8, 0
+			Abilities.receive(ally, rules, e, now)
+			return ally.fighter.shield
+		end
+		T.eq(shield(60, 0), 60)
+		T.eq(shield(50, 1000), 60)
+		ally.fighter.shield = 10
+		T.eq(shield(50, 2000), 50, "mostly used up")
+		ally.fighter.shield = 60
+		T.eq(shield(50, 20000), 50, "run out")
+	end)
+
 	T.test("ultimates: Mirrorwalk hides in light and on the run until it ends or you attack", function()
 		local RUN = { dark = false, slow = false }
 		for _, attack in { false, true } do
@@ -888,6 +904,61 @@ return function(T)
 					end
 				end
 				T.ok(n >= 2, row.id .. " has " .. n)
+			end
+		end
+	)
+
+	-- Necromancer, Paladin, Shadow Knight ----------------------------------------------------------
+
+	T.test("abilities: Raise Dead takes a body or the bare floor, Burst Bones only a body", function()
+		local full = use(caster("necromancer", { "nec_raise" }), "nec_raise", 0, { mode = "body" })
+		local bones = use(caster("necromancer", { "nec_raise" }), "nec_raise", 0, { mode = "bones" })
+		T.eq(#full.effects, 1)
+		T.ok(effect(bones, "raise").value < effect(full, "raise").value)
+		T.ok(effect(bones, "raise").duration < effect(full, "raise").duration)
+		local ok, why = Abilities.start(caster("necromancer", { "nec_burst" }), rules, "nec_burst", 0, {})
+		T.eq(ok, false)
+		T.eq(why, "unknown mode")
+	end)
+
+	T.test("abilities: health lost to an enemy feeds Malice, and nobody else's resource", function()
+		local k = caster("shadow_knight", {})
+		k.power = 0
+		Abilities.gainCharge(k, rules, 0, 20)
+		near(T, k.power, 20 * rules.p.malice_per_damage_taken)
+		Abilities.gainCharge(k, rules, 50, 0)
+		near(T, k.power, 20 * rules.p.malice_per_damage_taken, "not from damage dealt")
+		local pal = caster("paladin", {})
+		pal.power = 0
+		Abilities.gainCharge(pal, rules, 0, 20)
+		T.eq(pal.power, 0)
+	end)
+
+	T.test("abilities: Blood Price costs health, gives Malice and never kills", function()
+		local k = caster("shadow_knight", { "shk_price" })
+		k.power = 0
+		local before = k.fighter.health
+		local ev = use(k, "shk_price", 0)
+		near(T, k.fighter.health, before - effect(ev, "blood_price").value)
+		near(T, k.power, effect(ev, "malice").value)
+		local weak = caster("shadow_knight", { "shk_price" })
+		weak.fighter.health = 4
+		use(weak, "shk_price", 0)
+		T.eq(weak.fighter.health, 1)
+	end)
+
+	T.test(
+		"abilities: every ability of the new classes does something to an enemy, a friend or the place",
+		function()
+			local FELT = { damage = true, control = true, heal = true, world = true }
+			for _, a in abilityRows do
+				if a.class == "necromancer" or a.class == "paladin" or a.class == "shadow_knight" then
+					local felt = a.id == "shk_blade" -- its blows throw
+					for _, e in rules.effects[a.id] do
+						felt = felt or FELT[e.kind]
+					end
+					T.ok(felt, a.id)
+				end
 			end
 		end
 	)

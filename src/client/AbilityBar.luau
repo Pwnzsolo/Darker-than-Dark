@@ -11,9 +11,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
-local Sounds = require(Shared.Sounds)
+local Audio = require(Shared.Audio)
+local Cues = require(Shared.Cues)
 local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
 local Impact = require(script.Parent:WaitForChild("Impact"))
+local Screen = require(script.Parent:WaitForChild("Screen"))
 local Moves = require(script.Parent:WaitForChild("Moves"))
 local Spells = require(script.Parent:WaitForChild("Spells"))
 
@@ -29,6 +31,9 @@ local COLORS: { [string]: Color3 } = {
 	rogue = Color3.fromRGB(170, 140, 220),
 	ranger = Color3.fromRGB(150, 210, 120),
 	cleric = Color3.fromRGB(255, 222, 130),
+	necromancer = Color3.fromRGB(110, 236, 140),
+	paladin = Color3.fromRGB(255, 232, 160),
+	shadow_knight = Color3.fromRGB(190, 40, 70),
 }
 
 local function castBar(gui: Instance): (Frame, Frame, TextLabel)
@@ -54,19 +59,6 @@ local function castBar(gui: Instance): (Frame, Frame, TextLabel)
 	name.TextStrokeTransparency = 0.5
 	name.Parent = back
 	return back, fill, name
-end
-
-local function sound(s: any, at: Instance, speed: number)
-	local x = Instance.new("Sound")
-	x.SoundId = s.id
-	x.Volume = s.volume
-	x.PlaybackSpeed = speed
-	x.RollOffMaxDistance = 90
-	x.Parent = at
-	x:Play()
-	task.delay(5, function()
-		x:Destroy()
-	end)
 end
 
 -- A flat ring that spreads from the caster's feet to the ability's reach.
@@ -102,8 +94,15 @@ function AbilityBar.start()
 	gui.Name = "LewterCast"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = -1 -- under the HUD's windows
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local bar, fill, castName = castBar(gui)
+	Screen.watch(function()
+		-- on a phone, between the crosshair and the buttons for doors and chests
+		local phone = Screen.phone()
+		bar.Size = if phone then UDim2.fromOffset(100, 16) else UDim2.fromOffset(220, 18)
+		bar.Position = UDim2.new(0.5, 0, 1, if phone then -162 elseif Screen.touch() then -210 else -112)
+	end)
 
 	local shown: { [number]: string } = {}
 	local casting: string? = nil
@@ -167,10 +166,13 @@ function AbilityBar.start()
 		end
 		if kind == "release" or kind == "stance_start" then
 			ring(root, math.max(a.radius_m, 1.5), COLORS[a.class] or Color3.new(1, 1, 1))
-			sound(
-				if a.slot == "ultimate" then Sounds.parry else Sounds.equip,
-				root,
-				if a.noise >= 2 then 0.6 else 0.9
+			Audio.play(
+				if Cues.cues[id]
+					then id
+					elseif a.slot == "ultimate" then "ability_ultimate"
+					elseif a.noise >= 2 then "ability_loud"
+					else "ability",
+				root
 			)
 		end
 	end)

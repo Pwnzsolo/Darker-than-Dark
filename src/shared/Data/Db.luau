@@ -10,11 +10,15 @@ local Extraction = require(Core:WaitForChild("Extraction"))
 local Hollowed = require(Core:WaitForChild("Hollowed"))
 local Abilities = require(Core:WaitForChild("Abilities"))
 local Affixes = require(Core:WaitForChild("Affixes"))
+local Contracts = require(Core:WaitForChild("Contracts"))
 local Crafting = require(Core:WaitForChild("Crafting"))
+local Dungeons = require(Core:WaitForChild("Dungeons"))
 local HubModel = require(Core:WaitForChild("HubModel"))
 local Merchant = require(Core:WaitForChild("Merchant"))
+local Pressure = require(Core:WaitForChild("Pressure"))
 local Profile = require(Core:WaitForChild("Profile"))
 local Progression = require(Core:WaitForChild("Progression"))
+local RaidTimeline = require(Core:WaitForChild("RaidTimeline"))
 
 local function g(folder: string, name: string): any
 	return (require :: any)(Generated:WaitForChild(folder):WaitForChild(name)) -- path built at runtime
@@ -69,6 +73,9 @@ local items = Inventory.db(templates, g("Items", "Bags"), g("Items", "CarryRules
 local affixes = Affixes.db(affixRows, rarityRows)
 local profile = Profile.db(items, g("Profile", "Rules"), classRows, rarityRows)
 
+local contracts =
+	Contracts.db(g("Town", "Contracts"), g("Town", "Guilds"), g("Town", "GuildRanks"), g("Town", "Quests"))
+
 -- What the town needs (Core/HubModel, TownModel and Carry).
 local stalls = {
 	hub = HubModel.db(
@@ -92,7 +99,8 @@ local stalls = {
 		g("Loot", "Families"),
 		g("Town", "Merchants"),
 		g("Town", "Stock"),
-		g("Town", "TownRules")
+		g("Town", "TownRules"),
+		contracts
 	),
 	crafting = Crafting.db(profile, g("Town", "Recipes")),
 }
@@ -111,10 +119,21 @@ return table.freeze({
 	affixes = affixes,
 	stalls = stalls,
 	extractions = Extraction.rows(g("Raid", "Extractions")),
+	darkness = g("Raid", "Darkness"), -- when each floor closes (Core/Darkness)
+	murk = RaidTimeline.rules({}, g("Raid", "RaidRules"), 0), -- what the darkness does to people in it
+	pressure = Pressure.rows(g("Enemies", "FloorPressure")), -- by floor: how hard its monsters press a player
+	bossMoves = g("Enemies", "BossMoves"),
+	shrines = g("Raid", "Shrines"), -- Core/Perils
+	chestPerils = g("Raid", "ChestPerils"),
 	classes = classes,
 	enemies = enemies,
 	ai = Hollowed.rules(g("Enemies", "AiRules")),
 	rarities = rarityByIndex,
-	town = townRules, -- town_rules.csv: parties and the queue
+	town = townRules, -- town_rules.csv: parties and prices
+	dungeons = Dungeons.byId(g("Raid", "Dungeons")),
+	dungeonRows = g("Raid", "Dungeons") :: { Dungeons.Dungeon }, -- in floor order
+	unlocks = g("Classes", "Unlocks") :: { any }, -- how each class is opened (Core/Unlocks)
+	seasons = g("World", "Seasons") :: { any },
+	trophies = g("Town", "Trophies") :: { any }, -- in the order of the wall
 	consumables = consumables, -- by item template id (consumables.csv)
 })

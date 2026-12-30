@@ -35,3 +35,16 @@ func TestRaidValidatorWantsEachNamedEventOnce(t *testing.T) {
 		t.Fatal("validator accepted a timeline without last_light")
 	}
 }
+
+func TestDungeonValidatorCatchesMistakes(t *testing.T) {
+	for col, v := range map[string]string{"first_floor": "5", "parties": "5", "cells": "3", "enemy_damage": "0", "level_max": "0"} {
+		r, err := LoadRaid("../../../Data")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Dungeons.Rows[1][col] = v
+		if len(r.Validate()) == 0 {
+			t.Errorf("validator accepted %s = %s", col, v)
+		}
+	}
+}

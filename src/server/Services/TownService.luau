@@ -6,17 +6,30 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Carry = require(Shared.Core.Carry)
 local HubModel = require(Shared.Core.HubModel)
+local QuestModel = require(Shared.Core.QuestModel)
 local Rng = require(Shared.Core.Rng)
+local RateLimit = require(Shared.Core.RateLimit)
 local TownModel = require(Shared.Core.TownModel)
+local Unlocks = require(Shared.Core.Unlocks)
 local Db = require(Shared.Data.Db)
+local Floors = require(Shared.Floors)
 local Net = require(Shared.Net)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 
 local TownService = {}
 
-local STALLS = { stash = true, merchant = true, smith = true, crafter = true, build = true }
+local STALLS = {
+	stash = true,
+	merchant = true,
+	smith = true,
+	crafter = true,
+	build = true,
+	quests = true,
+	classes = true,
+}
 local db = Db.stalls
 local stateEvent = Net.get("TownState")
 local random = Random.new()
@@ -25,6 +38,7 @@ type Open = { stall: string, merchant: string }
 local open: { [Player]: Open } = {}
 
 local WHY = {
+	class_locked = "You haven't earned that class yet.",
 	class_cannot_use = "Your class can't use that.",
 	in_overflow = "Make room in your stash first.",
 	keyring_full = "Your keyring is full.",
@@ -32,6 +46,9 @@ local WHY = {
 	not_a_belt_item = "That doesn't go on your belt.",
 	no_choice_left = "You have no new ability to choose yet.",
 	already_known = "You know that one already.",
+	not_offered = "That quest is no longer on the board.",
+	too_many = "You already have two daily quests. Finish or give one back first.",
+	not_held = "You no longer have that quest.",
 	["too many talents"] = "You don't have that many talent points.",
 }
 
@@ -66,16 +83,40 @@ local function stashView(rp: RaidPlayers.RaidPlayer): any
 	}
 end
 
+local function classesView(rp: RaidPlayers.RaidPlayer): any
+	local how, earned = {}, {}
+	for _, row in Db.unlocks do
+		how[row.class] = row.how
+		earned[row.class] = Unlocks.isOpen(Db.unlocks, rp.hub.profile.unlocked, row.class)
+	end
+	return {
+		classes = HubModel.view(rp.hub, db.hub).classes,
+		how = how,
+		earned = earned,
+		all = Config.AllClasses, -- a test build: every class can be played
+	}
+end
+
 local function push(player: Player, rp: RaidPlayers.RaidPlayer, show: boolean?)
 	local at = open[player]
 	if not at then
 		return
+	end
+	if at.stall == "quests" then
+		local profile = QuestModel.refresh(rp.hub.profile, os.time(), #Floors, db)
+		if profile ~= rp.hub.profile then
+			rp.hub = HubModel.withProfile(rp.hub, profile, db.hub)
+		end
 	end
 	local state: any = { stall = at.stall, gold = rp.hub.profile.gold, show = show }
 	if at.stall == "stash" then
 		state.view = stashView(rp)
 	elseif at.stall == "build" then
 		state.view = HubModel.build(rp.hub, db.hub)
+	elseif at.stall == "quests" then
+		state.view = QuestModel.view(rp.hub.profile, os.time(), db)
+	elseif at.stall == "classes" then
+		state.view = classesView(rp)
 	elseif at.stall == "merchant" then
 		state.view = TownModel.merchantView(town(rp), at.merchant, os.time(), inUse(rp), db)
 		state.merchants = {}
@@ -86,7 +127,7 @@ local function push(player: Player, rp: RaidPlayers.RaidPlayer, show: boolean?)
 		state.view = TownModel.smithView(town(rp), inUse(rp), db)
 		state.repairAll = TownModel.repairAllCost(town(rp), db)
 	else
-		state.view = TownModel.crafterView(town(rp), nil, db)
+		state.view = TownModel.crafterView(town(rp), db)
 	end
 	stateEvent:FireClient(player, state)
 end
@@ -97,7 +138,7 @@ end
 
 function TownService.open(player: Player, stall: string)
 	local rp = RaidPlayers.get(player)
-	if rp and inTown(rp) and STALLS[stall] then
+	if rp and inTown(rp) and STALLS[stall] and not rp.trading then
 		local before = open[player]
 		open[player] =
 			{ stall = stall, merchant = if before then before.merchant else db.merchant.merchants[1].id }
@@ -121,6 +162,14 @@ local function keepHub(rp: RaidPlayers.RaidPlayer, hub: HubModel.Hub?, why: stri
 		return why or "failed"
 	end
 	rp.hub = hub
+	return nil
+end
+
+local function keepProfile(rp: RaidPlayers.RaidPlayer, profile: any, why: string?): string?
+	if profile == nil then
+		return why or "failed"
+	end
+	rp.hub = HubModel.withProfile(rp.hub, profile, db.hub)
 	return nil
 end
 
@@ -247,6 +296,12 @@ local ACTIONS: { [string]: Action } = {
 	talents = function(rp, _at, list, expect)
 		return keepHub(rp, HubModel.setTalents(rp.hub, ids(list), num(expect), db.hub))
 	end,
+	accept = function(rp, _at, id)
+		return keepProfile(rp, QuestModel.accept(rp.hub.profile, str(id) or ""))
+	end,
+	abandon = function(rp, _at, id)
+		return keepProfile(rp, QuestModel.abandon(rp.hub.profile, str(id) or ""))
+	end,
 	refresh = function()
 		return nil
 	end,
@@ -260,18 +315,16 @@ local function explain(why: string): string
 end
 
 function TownService.start()
-	local last: { [Player]: number } = {}
+	local mayAct = RateLimit.new(12)
 	Net.get("TownAction").OnServerEvent:Connect(function(player, action, a, b, c, d, e)
-		local now = os.clock()
-		if type(action) ~= "string" or now - (last[player] or 0) < 0.08 then
+		if type(action) ~= "string" or not mayAct(player, os.clock()) then
 			return
 		end
-		last[player] = now
 		local rp = RaidPlayers.get(player)
-		if not rp or not inTown(rp) then
+		if not rp or not inTown(rp) or rp.trading then
 			return
 		end
-		if action == "stash" or action == "build" then -- the bag key or a button, anywhere in the village
+		if action == "stash" or action == "build" or action == "quests" then -- the bag key or a button, anywhere in the village
 			TownService.open(player, action)
 			return
 		end
@@ -287,7 +340,6 @@ function TownService.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		open[player] = nil
-		last[player] = nil
 	end)
 end
 

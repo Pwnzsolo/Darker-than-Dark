@@ -8,7 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
-local Sounds = require(Shared.Sounds)
+local Audio = require(Shared.Audio)
 local Impact = require(script.Parent:WaitForChild("Impact"))
 
 local SpellsMore = {}
@@ -31,6 +31,7 @@ local COLORS: { [string]: Color3 } = {
 	mag_firebolt = FIRE,
 	mag_kindle = FIRE,
 	fire_spread = FIRE,
+	servant_burst = Color3.fromRGB(110, 236, 140),
 	rng_powder = FIRE,
 	mag_winters_hold = ICE,
 	mag_frost_lance = ICE,
@@ -39,22 +40,19 @@ local COLORS: { [string]: Color3 } = {
 	mag_ward = BOLT,
 	mag_chain_lightning = BOLT,
 }
-local BY_CLASS: { [string]: Color3 } = { war = EMBER, mag = BOLT, rog = VIOLET, rng = ROPE, cle = HOLY }
+local BY_CLASS: { [string]: Color3 } = {
+	war = EMBER,
+	mag = BOLT,
+	rog = VIOLET,
+	rng = ROPE,
+	cle = HOLY,
+	nec = Color3.fromRGB(110, 236, 140),
+	pal = HOLY,
+	shk = Color3.fromRGB(150, 60, 150),
+}
 
 local function colorOf(id: string): Color3
 	return COLORS[id] or BY_CLASS[string.sub(id, 1, 3)] or WHITE
-end
-
-local function sound(s: any, at: Instance, speed: number, volume: number)
-	local x = Instance.new("Sound")
-	x.SoundId, x.Volume = s.id, volume
-	x.PlaybackSpeed = speed * (0.96 + math.random() * 0.08)
-	x.RollOffMinDistance, x.RollOffMaxDistance = 8, 110
-	x.Parent = at
-	x:Play()
-	task.delay(4, function()
-		x:Destroy()
-	end)
 end
 
 -- A place to hear something from.
@@ -88,7 +86,7 @@ local function bolt(from: Vector3, to: Vector3)
 	kit.sparks(to, BOLT, 18, 20, 0.5)
 	local flash = kit.part(folder, Vector3.one, CFrame.new(to), BOLT, 1)
 	TweenService:Create(kit.light(flash, BOLT, 26, 5), TweenInfo.new(0.3), { Brightness = 0 }):Play()
-	sound(Sounds.parry, hear(to), 1.9, 0.7)
+	Audio.play("mag_chain_lightning_hit", hear(to))
 	task.delay(0.4, function()
 		flash:Destroy()
 	end)
@@ -207,7 +205,7 @@ SpellsMore.PLACE = {
 		kit.rim(parent, at, studs, BOLT)
 		kit.light(p, BOLT, studs * 2, 1)
 		kit.wave(at, BOLT, studs * 1.1, 0.4)
-		sound(Sounds.parry, p, 0.8, 0.8)
+		Audio.play("mag_ward_rise", p)
 		return nil
 	end,
 	cle_light_wall = function(parent: Folder, at: Vector3, studs: number, _seconds: number, facing: Vector3)
@@ -231,7 +229,7 @@ SpellsMore.PLACE = {
 				kit.light(p, HOLY, 16, 1)
 			end
 		end
-		sound(Sounds.liftBell, hear(at), 1.4, 0.6)
+		Audio.play("cle_light_wall_rise", hear(at))
 		return nil
 	end,
 	cle_judgement = function(parent: Folder, at: Vector3, studs: number)
@@ -257,7 +255,7 @@ SpellsMore.PLACE = {
 				p.Material = Enum.Material.Metal
 			end
 		end
-		sound(Sounds.lock, hear(at), 1.5, 0.7)
+		Audio.play("rog_caltrops_land", hear(at))
 		return nil
 	end,
 	rng_flare_arrow = function(parent: Folder, at: Vector3)
@@ -272,7 +270,7 @@ SpellsMore.PLACE = {
 			speed = 11,
 			spread = 24,
 		})
-		sound(Sounds.fire, p, 1.6, 0.8)
+		Audio.play("rng_flare_arrow_burn", p)
 		return function()
 			l.Brightness = 2.6 + math.noise(os.clock() * 9) * 1.1
 		end
@@ -313,13 +311,13 @@ local function pulse(id: string, at: Vector3, metres: number)
 		Impact.rubble(at, { folder }, studs * 0.7, 12, 1.8)
 	end
 	local from = hear(at)
-	if string.sub(id, 1, 3) == "cle" then
-		sound(Sounds.liftBell, from, 0.8, 0.8)
+	local class = string.sub(id, 1, 3)
+	if class == "cle" or class == "pal" then
+		Audio.play("aftershock_holy", from)
 	elseif color == ICE then
-		sound(Sounds.parry, from, 0.6, 0.9)
+		Audio.play("aftershock_ice", from)
 	else
-		sound(Sounds.door, from, 0.6, 1.1)
-		sound(if fiery then Sounds.fire else Sounds.block, from, if fiery then 0.9 else 0.45, 1)
+		Audio.play(if fiery then "mag_firebolt_hit" else "aftershock", from)
 	end
 end
 
@@ -390,10 +388,9 @@ local function clatter(at: Vector3, seconds: number)
 	task.spawn(function()
 		local ends = os.clock() + seconds
 		while os.clock() < ends do
-			local s = Sounds.footsteps[math.random(#Sounds.footsteps)]
-			sound({ id = s }, p, 1, 0.9)
+			Audio.play("step_stone", p, 3.5) -- loud, to be heard and followed
 			if math.random() < 0.3 then
-				sound(Sounds.door, p, 1.4, 0.3)
+				Audio.play("rog_decoy_rattle", p)
 			end
 			task.wait(0.3)
 		end
@@ -422,20 +419,20 @@ end
 -- The moment one goes off. `at`: where it was aimed, if anywhere.
 local RELEASE: { [string]: (Model, BasePart, Vector3?) -> () } = {
 	war_brace = function(_, root)
-		sound(Sounds.door, root, 0.7, 1.2)
+		Audio.play("war_brace", root)
 		Impact.quake(root.Position, 0.9, 40)
 	end,
 	war_hook = function(_, root)
-		sound(Sounds.swingHeavy, root, 1.1, 0.9)
-		sound(Sounds.liftChains, root, 1.5, 0.6)
+		Audio.play("swing_heavy", root, 1.2, 1.1)
+		Audio.play("war_hook", root)
 	end,
 	war_leap = function(_, root)
-		sound(Sounds.swingHeavy, root, 0.75, 1)
+		Audio.play("swing_heavy", root, 1.4, 0.8)
 		Impact.dust(root.Position - Vector3.new(0, 2.6, 0), EARTH, 14, 14)
 	end,
 	mag_blink = function(_, root)
 		local from = root.Position
-		sound(Sounds.parry, root, 1.7, 0.6)
+		Audio.play("mag_blink", root)
 		kit.shell(from, VIOLET, 3.5, 0.3)
 		task.delay(0.16, function()
 			if root.Parent then
@@ -445,7 +442,7 @@ local RELEASE: { [string]: (Model, BasePart, Vector3?) -> () } = {
 		end)
 	end,
 	mag_undertow = function(_, root, at)
-		sound(Sounds.door, root, 0.5, 0.8)
+		Audio.play("mag_undertow", root)
 		if at then
 			-- rings that close in on the middle
 			for i = 0, 2 do
@@ -458,35 +455,34 @@ local RELEASE: { [string]: (Model, BasePart, Vector3?) -> () } = {
 		end
 	end,
 	mag_chain_lightning = function(_, root)
-		sound(Sounds.parry, root, 1.3, 0.8)
-		sound(Sounds.door, root, 1.2, 0.5)
+		Audio.play("mag_chain_lightning", root)
 	end,
 	mag_ward = function(_, root)
-		sound(Sounds.parry, root, 1.1, 0.5)
+		Audio.play("mag_ward", root)
 		kit.sparks(root.Position, BOLT, 20, 10, 0.5)
 	end,
 	rog_swap = function(_, root)
-		sound(Sounds.swingLight, root, 1.3, 0.7)
+		Audio.play("rog_swap", root)
 	end,
 	rog_vault = function(_, root)
-		sound(Sounds.swingLight, root, 0.9, 0.7)
+		Audio.play("swing_light", root, 1.1, 0.9)
 		Impact.dust(root.Position - Vector3.new(0, 2.6, 0), EARTH, 6, 9)
 	end,
 	rog_caltrops = function(_, root)
-		sound(Sounds.swingLight, root, 1, 0.5)
+		Audio.play("swing_light", root, 0.8)
 	end,
 	rog_decoy = function(_, root, at)
-		sound(Sounds.swingLight, root, 1.1, 0.4)
+		Audio.play("swing_light", root, 0.7, 1.1)
 		if at then
 			lob(root.Position, at, STEEL)
 		end
 	end,
 	rog_mirrorwalk = function(_, root)
-		sound(Sounds.parry, root, 0.7, 0.8)
+		Audio.play("rog_mirrorwalk", root)
 		kit.shell(root.Position, VIOLET, 5, 0.35)
 	end,
 	rng_rope_arrow = function(_, root, at)
-		sound(Sounds.swingLight, root, 0.7, 0.9)
+		Audio.play("bow_shot", root, 1.4)
 		if at then
 			tether(
 				root,
@@ -498,36 +494,35 @@ local RELEASE: { [string]: (Model, BasePart, Vector3?) -> () } = {
 		end
 	end,
 	rng_flare_arrow = function(_, root, at)
-		sound(Sounds.swingLight, root, 0.7, 0.9)
+		Audio.play("bow_shot", root, 1.4)
 		if at then
 			lob(root.Position, at, FIRE)
 		end
 	end,
 	rng_powder = function(_, root, at)
-		sound(Sounds.swingLight, root, 0.65, 0.9)
+		Audio.play("bow_shot", root, 1.4, 0.95)
 		if at then
 			lob(root.Position, at, FIRE)
 			local fuse =
 				kit.part(folder, Vector3.one * 0.7, CFrame.new(at + Vector3.new(0, 0.4, 0)), EARTH, 0)
 			kit.motes(fuse, { color = EMBER, rate = 50, size = 0.4, life = 0.4, speed = 9, spread = 60 })
-			sound(Sounds.fire, fuse, 2, 0.7)
+			Audio.play("rng_powder_fuse", fuse)
 			task.delay(1, function()
 				fuse:Destroy()
 			end)
 		end
 	end,
 	rng_fan = function(_, root)
-		sound(Sounds.swingLight, root, 0.75, 1)
-		sound(Sounds.swingHeavy, root, 1.3, 0.6)
+		Audio.play("bow_shot", root, 1.6, 0.9)
 		Impact.quake(root.Position, 0.35, 15)
 	end,
 	rng_long_hunt = function(_, root)
-		sound(Sounds.liftBell, root, 0.7, 0.6)
+		Audio.play("rng_long_hunt", root)
 		kit.wave(root.Position - Vector3.new(0, 2.8, 0), Color3.fromRGB(255, 110, 80), 14 * S, 0.8)
 	end,
 	cle_intercede = function(_, root)
-		sound(Sounds.swingHeavy, root, 0.9, 0.9)
-		sound(Sounds.liftBell, root, 1.5, 0.4)
+		Audio.play("swing_heavy", root, 1.2, 0.95)
+		Audio.play("cle_intercede", root)
 		for i = 0, 4 do
 			task.delay(i * 0.06, function()
 				if root.Parent then
@@ -537,11 +532,11 @@ local RELEASE: { [string]: (Model, BasePart, Vector3?) -> () } = {
 		end
 	end,
 	cle_kindred_ward = function(_, root)
-		sound(Sounds.liftBell, root, 1.7, 0.5)
+		Audio.play("cle_kindred_ward", root)
 		kit.sparks(root.Position, HOLY, 22, 10, 0.5)
 	end,
 	cle_light_wall = function(_, root)
-		sound(Sounds.block, root, 0.6, 0.7)
+		Audio.play("cle_light_wall", root)
 	end,
 }
 
@@ -570,13 +565,12 @@ function SpellsMore.event(m: Model?, id: string, kind: string, ...: any): boolea
 		return true
 	elseif kind == "burst" and id == "war_hook" and root then
 		tether(root, a, STEEL, 0.45, 0.4)
-		sound(Sounds.liftChains, hear(a), 1.2, 0.8)
-		sound(Sounds.block, hear(a), 0.9, 0.8)
+		Audio.play("rooted", hear(a)) -- the chain snaps tight
 		return true
 	elseif kind == "burst" and id == "rog_swap" and root then
 		kit.shell(a, VIOLET, 4, 0.35)
 		kit.shell(root.Position, VIOLET, 4, 0.35)
-		sound(Sounds.parry, hear(a), 1.4, 0.7)
+		Audio.play("rog_swap_arrive", hear(a))
 		return true
 	elseif kind == "release" and m and root and RELEASE[id] then
 		RELEASE[id](m, root, a)

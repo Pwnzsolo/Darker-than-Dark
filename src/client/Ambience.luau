@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Floors = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Floors"))
+local SeasonFloors = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeasonFloors"))
 
 local Ambience = {}
 
@@ -64,7 +64,7 @@ end
 
 -- The dungeon's lighting in one floor's own colours.
 local function onFloor(base: Look, floor: number): Look
-	local info = Floors[floor]
+	local info = SeasonFloors.now(floor)
 	if not info then
 		return base
 	end

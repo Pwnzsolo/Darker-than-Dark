@@ -81,8 +81,13 @@ function ControlsUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	title.Size = UDim2.new(1, -60, 0, 32)
 	local close = button(frame, "X")
 	close.BackgroundColor3 = Style.CLOSE
-	close.Size = UDim2.fromOffset(32, 32)
-	close.Position = UDim2.new(1, -40, 0, 8)
+	Screen.watch(function()
+		local side = Screen.closeSize(32)
+		close.Size = UDim2.fromOffset(side, side)
+		close.Position = UDim2.new(1, -side - 8, 0, if side > 32 then 4 else 8)
+		-- the list scrolls, so on a phone the window is lower instead of small
+		frame.Size = UDim2.fromOffset(480, if Screen.phone() then Screen.PHONE.Y else 560)
+	end)
 	close.Activated:Connect(function()
 		onClose()
 	end)
@@ -233,7 +238,7 @@ function ControlsUi.create(gui: ScreenGui, onClose: () -> ()): Ui
 	local function open()
 		waiting = nil
 		Keys.capturing = false
-		status.Text = "Click a key to change it."
+		status.Text = Screen.words("Click a key to change it.")
 		frame.Visible = true
 		refresh(Keys.map())
 	end

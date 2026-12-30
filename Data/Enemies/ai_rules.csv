@@ -111,3 +111,29 @@ geode_burst_every_s,6,s,Shortest time between two bursts
 geode_shards,10,shards,Shards in the ring
 door_noise_m,8,m,How far a door opening or closing is heard
 rest_range_m,60,m,Monsters further than this from every player rest: they neither think nor fight
+still_near_m,14,m,A monster with nothing to do keeps moving while a player is this near; also behind a wall because steps are heard
+still_seen_m,40,m,And this near while a player has a clear line to it. Otherwise it stands still which saves the server work (Core/Slumber)
+still_after_s,1.5,s,It has to be left alone this long before it stands still
+boss_reset_s,15,s,With nobody left in its room for this long a boss goes home and the fight starts over
+boss_first_blow_s,1.5,s,A boss roars this long before its first blow
+boss_move_gap_s,2.5,s,Shortest time between two of a boss's special moves
+boss_wave_s,0.9,s,Time between two waves of circles
+boss_retarget_s,6,s,A boss turns to the nearest player this often
+boss_reach_m,2.6,m,A boss strikes from this close
+boss_minions_max,4,monsters,Never more of the monsters a boss called alive than this
+boss_rage_health,0.35,share,Below this share of its health a boss rages
+boss_rage_speed,1.2,mult,Its speed while raging
+boss_rage_every,0.7,mult,Time between its special moves while raging
+boss_exposed_mult,1.75,mult,Damage a boss takes while it is dazed or its maw hangs open
+boss_shell_mult,0.15,mult,Damage Ashmaw takes while crystals feed his shell
+boss_party_health,0.6,share,Extra health a boss is worth for each player after the first in its hall (as damage it shrugs off)
+boss_party_hold_s,20,s,How long a boss still counts someone who has left its hall or fallen
+boss_beam_m,17,m,Length of the Furnace Breath
+boss_beam_sweep_deg,200,deg,How far round the Furnace Breath sweeps
+boss_beam_lead_deg,55,deg,It starts this far to the side of whoever it is after
+boss_beam_every_s,0.6,s,Shortest time between two burns by the Furnace Breath
+boss_wave_width_m,0.8,m,Thickness of an Earthbreaker ring
+boss_wave_jump_m,0.6,m,Feet this high above the floor pass over an Earthbreaker ring
+boss_wave_gap_s,1.1,s,Between two Earthbreaker rings
+boss_pool_dps,9,health,A pool of lava burns this much a second
+boss_heart_apart_m,7,m,How far from the middle of its hall the crystals and false Velmoras stand

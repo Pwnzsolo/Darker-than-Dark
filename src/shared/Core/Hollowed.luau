@@ -22,6 +22,8 @@ export type Brain = {
 	lastSense: number, -- seconds, last time the goal/target was heard or seen
 	nextWander: number,
 	seed: number,
+	deafTo: number?, -- noises up to then belong to a fight that is over
+	watching: boolean?, -- keeps its eyes on the target until it gets there; the server ends it at a wall
 }
 
 export type Intent = { moveTo: Vec?, attack: any?, stop: boolean?, state: string }
@@ -72,6 +74,33 @@ function Hollowed.footstepRadius(r: { [string]: number }, armorNoise: number, sp
 	return if sprinting then radius * r.sprint_noise_mult else radius
 end
 
+-- The nearest of those it can see, no further off than it could hear them.
+function Hollowed.nearest(r: { [string]: number }, pos: Vec, seen: { Target }): Target?
+	local best: Target? = nil
+	local bestD = r.hearing_range_m
+	for _, t in seen do
+		local d = dist(pos, t.pos)
+		if d <= bestD then
+			best, bestD = t, d
+		end
+	end
+	return best
+end
+
+-- Whoever it was after is dead: it goes for the nearest one in plain sight instead of striking at the empty spot.
+-- With nobody in sight it is done with that fight and listens again.
+function Hollowed.lost(b: Brain, r: { [string]: number }, now: number, pos: Vec, seen: { Target })
+	local next_ = Hollowed.nearest(r, pos, seen)
+	b.deafTo = now
+	b.lastSense = now
+	if next_ then
+		b.state, b.target, b.goal, b.watching = "chase", next_.id, next_.pos, true
+	else
+		b.state, b.target, b.goal, b.watching = "wander", nil, nil, nil
+		b.nextWander = now
+	end
+end
+
 function Hollowed.step(
 	b: Brain,
 	r: { [string]: number },
@@ -92,13 +121,18 @@ function Hollowed.step(
 	end
 	local heard: Noise? = nil
 	for _, n in noises do
-		if Hollowed.hears(r, pos, n, now) and (heard == nil or n.radius > heard.radius) then
+		if
+			n.at > (b.deafTo or -math.huge)
+			and Hollowed.hears(r, pos, n, now)
+			and (heard == nil or n.radius > heard.radius)
+		then
 			heard = n
 		end
 	end
 
 	if closest then
 		b.state, b.target, b.goal, b.lastSense = "chase", closest.id, closest.pos, now
+		b.watching = nil
 	elseif heard then
 		local src = heard.source
 		if src ~= nil and b.state == "chase" and src == b.target then
@@ -106,6 +140,14 @@ function Hollowed.step(
 		elseif b.state ~= "chase" then
 			b.state, b.goal, b.lastSense = "investigate", heard.pos, now
 			b.target = src
+		end
+	end
+
+	if b.watching then
+		for _, p in players do
+			if p.id == b.target and dist(pos, p.pos) <= r.hearing_range_m then
+				b.lastSense = now
+			end
 		end
 	end
 

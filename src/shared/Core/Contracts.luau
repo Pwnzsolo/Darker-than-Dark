@@ -2,8 +2,9 @@
 -- Guild contracts and reputation (GDD section 10, SPEC_CONTRACTS, K-21). Pure: no Roblox services.
 --
 -- Every day each player is offered a few contracts and may hold two. A contract must be done within one
--- raid, and only counts when the player gets out alive. Rewards are gold, reputation, cosmetic titles
--- and recipes: never anything that makes a character stronger.
+-- raid, and only counts when the player gets out alive. The merchants' own quests (quests.csv) come one after the
+-- other and add up over many raids, but what was done in a raid the player didn't leave alive is lost.
+-- Rewards are gold, reputation (a merchant's trust: more on the shelves), cosmetic titles and recipes.
 --
 -- State is saved with the player and only changed by copy. Tracker lives on the raid server for one raid.
 local Rng = require("./Rng")
@@ -18,12 +19,28 @@ export type Contract = {
 	guild: string,
 	name: string,
 	description: string,
+	goal: string, -- in a few words, for the list on screen
 	kind: string, -- "kill" | "open" | "bring" | "extract"
 	target: string,
 	count: number,
 	needs_layer: number,
 	min_rank: number,
 	weight: number,
+	gold: number,
+	rep: number,
+}
+
+-- One of a merchant's own quests: always on, one step after the other.
+export type Quest = {
+	id: string,
+	guild: string,
+	step: number,
+	name: string,
+	description: string,
+	goal: string, -- in a few words, for the list on screen
+	kind: string,
+	target: string,
+	count: number,
 	gold: number,
 	rep: number,
 }
@@ -42,6 +59,7 @@ export type Db = {
 	byId: { [string]: Contract },
 	guilds: { any },
 	ranks: { [string]: { Rank } }, -- by guild, lowest first
+	quests: { [string]: { Quest } }, -- by guild, in order
 }
 
 export type State = {
@@ -49,6 +67,8 @@ export type State = {
 	offers: { string },
 	held: { string },
 	rep: { [string]: number },
+	steps: { [string]: number }, -- by guild: how many of the merchant's quests are done
+	part: { [string]: number }, -- by guild: how far the current one is
 }
 
 -- What happens in a raid. The server sends the events that count for this player.
@@ -57,7 +77,13 @@ export type Event = { kind: "kill", enemy: string } | { kind: "open", id: any, w
 -- One stack the player carried out. `brought`: they had it when the raid began, so it doesn't count.
 export type Carried = { templateId: string, family: string, quantity: number, brought: boolean? }
 
-export type Tracker = { held: { string }, count: { [string]: number }, opened: { [any]: boolean } }
+-- `held` has the merchants' current quests too; `before` is what earlier raids did for those.
+export type Tracker = {
+	held: { string },
+	count: { [string]: number },
+	before: { [string]: number },
+	opened: { [any]: boolean },
+}
 
 export type Reward = {
 	done: { string }, -- contract ids
@@ -65,15 +91,21 @@ export type Reward = {
 	rep: { [string]: number },
 	titles: { string }, -- cosmetic ids, for Profile.cosmetics
 	recipes: { string },
+	ranks: { Rank }, -- reached now
 }
 
-function Contracts.db(contractRows: { any }, guildRows: { any }, rankRows: { any }): Db
-	local db: Db = { list = contractRows, byId = {}, guilds = guildRows, ranks = {} }
+function Contracts.db(contractRows: { any }, guildRows: { any }, rankRows: { any }, questRows: { any }): Db
+	local db: Db = { list = contractRows, byId = {}, guilds = guildRows, ranks = {}, quests = {} }
 	for _, c in contractRows do
 		db.byId[c.id] = c
 	end
 	for _, g in guildRows do
 		db.ranks[g.id] = {}
+		db.quests[g.id] = {}
+	end
+	for _, q in questRows do
+		db.byId[q.id] = q
+		table.insert(db.quests[q.guild], q)
 	end
 	for _, r in rankRows do
 		table.insert(db.ranks[r.guild], r)
@@ -82,7 +114,7 @@ function Contracts.db(contractRows: { any }, guildRows: { any }, rankRows: { any
 end
 
 function Contracts.newState(): State
-	return { day = -1, offers = {}, held = {}, rep = {} }
+	return { day = -1, offers = {}, held = {}, rep = {}, steps = {}, part = {} }
 end
 
 local function copy(s: State): State
@@ -91,6 +123,8 @@ local function copy(s: State): State
 		offers = table.clone(s.offers),
 		held = table.clone(s.held),
 		rep = table.clone(s.rep),
+		steps = table.clone(s.steps),
+		part = table.clone(s.part),
 	}
 end
 
@@ -208,10 +242,25 @@ function Contracts.abandon(s: State, id: string): (State?, string?)
 	return out, nil
 end
 
+-- The merchants' own quests ------------------------------------------------------------------------
+
+-- What this guild's merchant asks for now; nil once everything is done.
+function Contracts.quest(s: State, guild: string, db: Db): Quest?
+	return db.quests[guild][(s.steps[guild] or 0) + 1]
+end
+
 -- One raid ----------------------------------------------------------------------------------------
 
-function Contracts.track(s: State): Tracker
-	return { held = table.clone(s.held), count = {}, opened = {} }
+function Contracts.track(s: State, db: Db): Tracker
+	local t: Tracker = { held = table.clone(s.held), count = {}, before = {}, opened = {} }
+	for _, g in db.guilds do
+		local q = Contracts.quest(s, g.id, db)
+		if q then
+			table.insert(t.held, q.id)
+			t.before[q.id] = s.part[g.id] or 0
+		end
+	end
+	return t
 end
 
 -- "chest" covers every kind of chest: "chest_small", "chest_large".
@@ -233,7 +282,7 @@ function Contracts.event(t: Tracker, e: Event, db: Db): { string }
 		if
 			c
 			and c.kind == e.kind
-			and (t.count[id] or 0) < c.count
+			and (t.before[id] or 0) + (t.count[id] or 0) < c.count
 			and ((e.kind == "kill" and e.enemy == c.target) or (e.kind == "open" and opens(c.target, e.what)))
 		then
 			t.count[id] = (t.count[id] or 0) + 1
@@ -249,7 +298,7 @@ function Contracts.progress(t: Tracker, items: { Carried }, how: string?, db: Db
 	for _, id in t.held do
 		local c = db.byId[id]
 		if c then
-			local n = t.count[id] or 0
+			local n = (t.before[id] or 0) + (t.count[id] or 0)
 			if c.kind == "bring" then
 				for _, item in items do
 					if not item.brought and (item.templateId == c.target or item.family == c.target) then
@@ -257,7 +306,7 @@ function Contracts.progress(t: Tracker, items: { Carried }, how: string?, db: Db
 					end
 				end
 			elseif c.kind == "extract" and how == c.target then
-				n = 1
+				n += 1
 			end
 			out[id] = math.min(n, c.count)
 		end
@@ -278,25 +327,23 @@ function Contracts.finish(t: Tracker, items: { Carried }, how: string, db: Db): 
 	return out
 end
 
--- Pay for finished contracts. Only pays for contracts still held, so doing it twice pays once. Save the
--- new state together with the gold and titles.
-function Contracts.settle(s: State, done: { string }, db: Db): (State, Reward)
-	local out = copy(s)
-	local reward: Reward = { done = {}, gold = 0, rep = {}, titles = {}, recipes = {} }
-	for _, id in done do
-		local at, c = table.find(out.held, id), db.byId[id]
-		if at and c then
-			table.remove(out.held, at)
-			table.insert(reward.done, id)
-			reward.gold += c.gold
-			reward.rep[c.guild] = (reward.rep[c.guild] or 0) + c.rep
-		end
-	end
+local function newReward(): Reward
+	return { done = {}, gold = 0, rep = {}, titles = {}, recipes = {}, ranks = {} }
+end
+
+local function earn(reward: Reward, id: string, c: any)
+	table.insert(reward.done, id)
+	reward.gold += c.gold
+	reward.rep[c.guild] = (reward.rep[c.guild] or 0) + c.rep
+end
+
+local function raise(out: State, reward: Reward, db: Db)
 	for guild, gain in reward.rep do
 		local before = out.rep[guild] or 0
 		out.rep[guild] = before + gain
 		for _, r in db.ranks[guild] do
 			if before < r.rep and before + gain >= r.rep then
+				table.insert(reward.ranks, r)
 				table.insert(reward.titles, r.title)
 				if r.recipe ~= "" then
 					table.insert(reward.recipes, r.recipe)
@@ -304,6 +351,46 @@ function Contracts.settle(s: State, done: { string }, db: Db): (State, Reward)
 			end
 		end
 	end
+end
+
+local function payHeld(out: State, reward: Reward, done: { string }, db: Db)
+	for _, id in done do
+		local at, c = table.find(out.held, id), db.byId[id]
+		if at and c then
+			table.remove(out.held, at)
+			earn(reward, id, c)
+		end
+	end
+end
+
+-- Pay for finished daily contracts. Only pays for contracts still held, so doing it twice pays once.
+function Contracts.settle(s: State, done: { string }, db: Db): (State, Reward)
+	local out, reward = copy(s), newReward()
+	payHeld(out, reward, done, db)
+	raise(out, reward, db)
+	return out, reward
+end
+
+-- The player got out alive: pay for everything finished and keep how far the merchants' quests are. Save the new state
+-- together with the gold and titles, and call it once for each tracker.
+function Contracts.bank(s: State, t: Tracker, items: { Carried }, how: string, db: Db): (State, Reward)
+	local out, reward = copy(s), newReward()
+	payHeld(out, reward, Contracts.finish(t, items, how, db), db)
+	local now = Contracts.progress(t, items, how, db)
+	for _, g in db.guilds do
+		local q = Contracts.quest(s, g.id, db)
+		local n = q and now[q.id]
+		if q and n then
+			if n >= q.count then
+				out.steps[g.id] = (s.steps[g.id] or 0) + 1
+				out.part[g.id] = nil
+				earn(reward, q.id, q)
+			else
+				out.part[g.id] = if n > 0 then n else nil
+			end
+		end
+	end
+	raise(out, reward, db)
 	return out, reward
 end
 
@@ -312,7 +399,7 @@ function Contracts.check(s: any, db: Db): string?
 	if type(s) ~= "table" or type(s.day) ~= "number" then
 		return "bad_state"
 	end
-	for _, field in { "offers", "held", "rep" } do
+	for _, field in { "offers", "held", "rep", "steps", "part" } do
 		if type(s[field]) ~= "table" then
 			return "bad_state"
 		end
@@ -329,9 +416,11 @@ function Contracts.check(s: any, db: Db): string?
 			seen[id] = true
 		end
 	end
-	for guild, rep in s.rep do
-		if db.ranks[guild] == nil or type(rep) ~= "number" or not (rep >= 0) or rep % 1 ~= 0 then
-			return "bad_rep"
+	for field, counts in { rep = s.rep, steps = s.steps, part = s.part } :: { [string]: any } do
+		for guild, n in counts do
+			if db.ranks[guild] == nil or type(n) ~= "number" or not (n >= 0) or n % 1 ~= 0 then
+				return "bad_" .. field
+			end
 		end
 	end
 	return nil

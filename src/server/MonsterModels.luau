@@ -4,6 +4,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Mimic = require(script.Parent:WaitForChild("Mimic"))
+
 local MonsterModels = {}
 
 local C = Color3.fromRGB
@@ -133,9 +135,49 @@ local function skeleton(glow: Color3): Model
 	return m
 end
 
+local function servant(): Model
+	local glow = C(110, 255, 140)
+	local m = skeleton(glow)
+	add(
+		m,
+		"UpperTorso",
+		Vector3.new(0.5, 0.5, 0.5),
+		CFrame.new(0, 0.1, -0.1) * A(0, 45, 45),
+		glow,
+		"Part",
+		Enum.Material.Neon
+	)
+	return m
+end
+
 local BUILD: { [string]: () -> Model } = {
+	en_mimic = Mimic,
 	en_hollowed = function()
 		return skeleton(C(255, 176, 72))
+	end,
+	-- a Necromancer's dead: a green glow in the eyes and between the ribs, so nobody takes one for a Hollowed
+	en_servant = function()
+		return servant()
+	end,
+	-- the same, broader: slabs of bone on its shoulders and fists, and horns (ServantService makes it tall)
+	en_colossus = function()
+		local m = servant()
+		local old = C(214, 206, 180)
+		for _, x in { -1, 1 } do
+			add(
+				m,
+				"UpperTorso",
+				Vector3.new(1.3, 0.7, 1.3),
+				CFrame.new(x * 1.35, 0.75, 0) * A(0, 0, -x * 16),
+				old
+			)
+			add(m, "Head", Vector3.new(0.26, 0.9, 0.26), CFrame.new(x * 0.6, 0.75, 0) * A(0, 0, -x * 28), old)
+		end
+		add(m, "UpperTorso", Vector3.new(1.9, 0.5, 1.2), CFrame.new(0, 0.3, 0.1), old)
+		for _, hand in { "LeftHand", "RightHand" } do
+			add(m, hand, Vector3.new(1.2, 0.95, 1.2), CFrame.new(0, -0.1, 0), old)
+		end
+		return m
 	end,
 	-- the archer wears a green hood and quiver, so it reads from across a hall (MonsterService adds the bow)
 	en_bonewright = function()
@@ -294,22 +336,209 @@ local BUILD: { [string]: () -> Model } = {
 	end,
 }
 
+-- A crystal that feeds Ashmaw's shell: our own blue crystals from the depths, with a light beating inside.
+BUILD.en_crystal_heart = function()
+	local m = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name, root.Size, root.Transparency = "HumanoidRootPart", Vector3.new(2, 2, 1), 1
+	root.CanCollide = false
+	root.Parent = m
+	m.PrimaryPart = root
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local props = assets and assets:FindFirstChild("Props")
+	local found = props and props:FindFirstChild("c_blue")
+	local body: BasePart
+	if found and found:IsA("BasePart") then
+		body = found:Clone()
+		body.Size *= 5.6 / body.Size.Y
+	else
+		body = Instance.new("Part")
+		body.Size = Vector3.new(2.4, 5.6, 2.4)
+		body.Color, body.Material = C(70, 200, 255), Enum.Material.Glass
+	end
+	body.Name = "UpperTorso"
+	body.Anchored, body.CanCollide, body.CanTouch, body.CanQuery = false, false, false, true
+	body.CFrame = CFrame.new(0, body.Size.Y / 2 - 3, 0) -- its foot is on the floor: hips 2, half a root 1
+	local w = Instance.new("WeldConstraint")
+	w.Part0, w.Part1 = root, body
+	w.Parent = body
+	body.Parent = m
+	add(
+		m,
+		"UpperTorso",
+		Vector3.one * 1.5,
+		CFrame.new(0, 0.4, 0),
+		C(150, 240, 255),
+		"Ball",
+		Enum.Material.Neon
+	)
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness, glow.Shadows = C(90, 210, 255), 16, 2, false
+	glow.Parent = body
+	local hum = Instance.new("Humanoid")
+	hum.RigType = Enum.HumanoidRigType.R15
+	hum.AutomaticScalingEnabled = false
+	hum.HipHeight = 2
+	hum.Parent = m
+	return m
+end
+
+-- A crown with glowing points, and light around whoever wears it.
+local function crown(m: Model, metal: Color3, gem: Color3)
+	local head = m:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then
+		return
+	end
+	local size = head.Size
+	local r, tall = math.max(size.X, size.Z) * 0.42, size.Y * 0.22
+	for i = 1, 8 do
+		local turn = CFrame.Angles(0, i / 8 * 2 * math.pi, 0)
+		local at = CFrame.new(0, size.Y * 0.46, 0) * turn * CFrame.new(0, 0, -r)
+		add(m, "Head", Vector3.new(r * 0.86, tall, 0.14), at, metal, "Part", Enum.Material.Metal)
+		if i % 2 == 0 then
+			add(m, "Head", Vector3.new(0.22, tall * 1.6, 0.18), at * CFrame.new(0, tall, 0), metal)
+			local jewel = Vector3.one * tall * 0.55
+			add(m, "Head", jewel, at * CFrame.new(0, tall * 2, 0), gem, "Ball", Enum.Material.Neon)
+		end
+	end
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness, glow.Shadows = gem, 20, 1.2, false
+	glow.Parent = m:FindFirstChild("UpperTorso") or head
+end
+
 local made: { [string]: Model } = {}
 
 -- A fresh copy of the model for this enemy id (a skeleton if it has none yet). The first call for a kind waits
 -- for Roblox to make its body.
 -- Monsters that borrow another's body: the archer is a goblin with a bow, the Little Ooze a small Ooze Cube.
-local SAME_BODY: { [string]: { as: string, scale: number } } = {
+local SAME_BODY: { [string]: { as: string, scale: number, dress: ((Model) -> ())? } } = {
+	-- the floor bosses (D-049) while their own models (OWN_BODY) are missing: the biggest of their kind, crowned
+	en_mirror = { as = "en_vampire", scale = 1.5 },
+	en_countess = {
+		as = "en_vampire",
+		scale = 1.5,
+		dress = function(m)
+			crown(m, C(196, 160, 90), C(255, 40, 72))
+		end,
+	},
+	en_troll_king = {
+		as = "en_troll",
+		scale = 1.55,
+		dress = function(m)
+			crown(m, C(240, 190, 84), C(120, 255, 130))
+		end,
+	},
+	en_archfiend = {
+		as = "en_demon_brute",
+		scale = 1.4,
+		dress = function(m)
+			crown(m, C(60, 40, 58), C(110, 226, 255))
+		end,
+	},
 	en_goblin_archer = { as = "en_goblin", scale = 1 },
 	en_ooze_small = { as = "en_ooze_cube", scale = 0.55 },
 }
 
+-- The bosses' own bodies (D-070). Where something glows, in the space of the sculpted chest: front is -Z.
+local MARK = {
+	brooch = Vector3.new(0, -0.12, -0.48),
+	hill = Vector3.new(0.2, 2, 0.8),
+	maw = Vector3.new(0.05, -1, -0.85),
+}
+local function light(m: Model, color: Color3, range: number, bright: number)
+	local chest = m:FindFirstChild("UpperTorso")
+	local glow = Instance.new("PointLight")
+	glow.Name = "BossGlow" -- goes out while she hides, with the sparks (client/BossLimbs)
+	glow.Color, glow.Range, glow.Brightness, glow.Shadows = color, range, bright, false
+	glow.Parent = chest
+end
+
+local function specks(
+	m: Model,
+	name: string,
+	at: Vector3,
+	color: Color3,
+	rate: number,
+	rise: number,
+	size: number
+)
+	local chest = m:FindFirstChild("UpperTorso")
+	local spot = Instance.new("Attachment")
+	spot.Name = name
+	spot.Position = at
+	spot.Parent = chest
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new(size, 0)
+	e.Rate = rate
+	e.Lifetime = NumberRange.new(0.8, 1.6)
+	e.Speed = NumberRange.new(rise * 0.5, rise)
+	e.SpreadAngle = Vector2.new(50, 50)
+	e.Parent = spot
+end
+
+local OWN_BODY: { [string]: { scale: number, dress: (Model) -> () } } = {
+	en_countess = {
+		scale = 1.45,
+		dress = function(m)
+			-- only the real one's jewels shine: that is how to find her in the Masquerade
+			local red = C(255, 40, 72)
+			local ruby = CFrame.new(MARK.brooch)
+			add(m, "UpperTorso", Vector3.new(0.3, 0.38, 0.16), ruby, red, "Part", Enum.Material.Neon)
+			specks(m, "Jewel", MARK.brooch, red, 7, 1.5, 0.22)
+			light(m, red, 20, 1.2)
+		end,
+	},
+	en_troll_king = {
+		scale = 1.5,
+		dress = function(m)
+			specks(m, "Spores", MARK.hill, C(120, 255, 220), 9, 1.4, 0.2)
+			light(m, C(96, 235, 205), 20, 1)
+		end,
+	},
+	en_archfiend = {
+		scale = 1.35,
+		dress = function(m)
+			local fire = C(255, 132, 36)
+			add(
+				m,
+				"UpperTorso",
+				Vector3.new(2, 0.75, 0.5),
+				CFrame.new(MARK.maw),
+				fire,
+				"Part",
+				Enum.Material.Neon
+			)
+			specks(m, "Maw", MARK.maw, fire, 16, 3.5, 0.4)
+			light(m, fire, 24, 1.8)
+		end,
+	},
+	en_mirror = { scale = 1.45, dress = function() end },
+}
+
 function MonsterModels.get(id: string): Model
+	local own = OWN_BODY[id]
+	if own then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local folder = assets and assets:FindFirstChild("Monsters")
+		local body = folder and folder:FindFirstChild(if id == "en_mirror" then "en_countess" else id)
+		if body and body:IsA("Model") then
+			local model = body:Clone()
+			model.Name = id
+			own.dress(model)
+			model:ScaleTo(own.scale)
+			return model
+		end
+	end
 	local same = SAME_BODY[id]
 	if same then
 		local model = MonsterModels.get(same.as)
 		if same.scale ~= 1 then
-			model:ScaleTo(same.scale)
+			model:ScaleTo(model:GetScale() * same.scale)
+		end
+		if same.dress then
+			same.dress(model)
 		end
 		return model
 	end

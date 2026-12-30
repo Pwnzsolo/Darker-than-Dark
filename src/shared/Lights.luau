@@ -13,6 +13,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = script.Parent
+local Cues = require(Shared:WaitForChild("Cues"))
+local SoundIds = require(Shared:WaitForChild("SoundIds"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Palettes = require(
 	Shared:WaitForChild("Data"):WaitForChild("Generated"):WaitForChild("World"):WaitForChild("LightPalettes")
@@ -83,6 +85,7 @@ local RANGE_CAP: { [string]: number } = { brazier_bowl = 0.67, chandelier = 0.95
 local SMOKELESS = { ghostfire = true, witchlight = true, arcane = true, moonlight = true }
 
 local IRON = Color3.fromRGB(42, 40, 38)
+local WROUGHT = Color3.fromRGB(98, 92, 100)
 local WOOD = Color3.fromRGB(96, 66, 40)
 local WAX = Color3.fromRGB(222, 212, 186)
 
@@ -484,6 +487,9 @@ local function tint(model: Model, kind: string, palette: Palette, burns: boolean
 				d.Color = palette.flame
 			elseif d.Name == "Glass" then
 				d.Color = palette.glass
+			elseif d.Material == Enum.Material.Metal then
+				-- real metal has nothing to mirror in a dark room and turns into a black blot
+				d.Material, d.Color = Enum.Material.SmoothPlastic, WROUGHT
 			end
 		elseif d:IsA("ParticleEmitter") then
 			if d.Name == "Fire" then
@@ -562,15 +568,16 @@ function Lights.place(
 	if burns and not (opts and opts.noSound) then
 		local f = m:FindFirstChild("Flame", true)
 		if f and f:IsA("BasePart") then
+			local own = SoundIds.fire_crackle :: { string }?
 			local s = Instance.new("Sound")
 			s.Name = "Crackle"
-			s.SoundId = Sounds.fire.id
-			s.Volume = Sounds.fire.volume
+			s.SoundId = if own then own[1] else Sounds.fire.id
+			s.Volume = Cues.cues.fire_crackle.volume
 				* (if kind == "candle_cluster" or kind == "candelabra" then 0.3 else 1)
 			s.Looped = true
 			s.RollOffMinDistance = 4
 			s.RollOffMaxDistance = 28
-			s.TimePosition = math.random() * 60
+			s.TimePosition = math.random() * (if own then 8 else 60)
 			s.Parent = f
 			s:Play()
 		end

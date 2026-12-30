@@ -5,7 +5,9 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
+local Config = require(Shared.Config)
 local AbilityService = require(script.Parent.AbilityService)
 local Combatants = require(script.Parent.Combatants)
 local RaidPlayers = require(script.Parent.RaidPlayers)
@@ -97,7 +99,9 @@ end
 
 local function toggle(player: Player, fixture: Model, spot: BasePart)
 	if reaches(player, spot) then
-		LightService.set(fixture, not LightService.isLit(fixture))
+		local on = not LightService.isLit(fixture)
+		LightService.set(fixture, on)
+		Audio.play(if on then "lamp_light" else "lamp_out", spot)
 	end
 end
 

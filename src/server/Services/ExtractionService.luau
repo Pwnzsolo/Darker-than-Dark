@@ -9,19 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Extraction = require(Shared.Core.Extraction)
 local Db = require(Shared.Data.Db)
-local Sounds = require(Shared.Sounds)
-
-local function sound(parent: Instance, s: any, maxDistance: number)
-	local snd = Instance.new("Sound")
-	snd.SoundId = s.id
-	snd.Volume = s.volume
-	snd.RollOffMaxDistance = maxDistance
-	snd.Parent = parent
-	snd:Play()
-	snd.Ended:Connect(function()
-		snd:Destroy()
-	end)
-end
+local Audio = require(Shared.Audio)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 
 type Site = { part: BasePart, point: Extraction.Point, prompt: ProximityPrompt, kind: string }
@@ -81,7 +69,13 @@ local function add(part: Instance)
 	pp.KeyboardKeyCode = Enum.KeyCode.G -- F is for loot; bodies on the platform must not steal the prompt
 	pp.GamepadKeyCode = Enum.KeyCode.ButtonY
 	pp.RequiresLineOfSight = false
-	pp.Parent = part
+	-- at eye height, or in first person it is out of sight under your own feet; for whoever stands on the platform
+	-- client/Reach keeps it in view
+	local spot = Instance.new("Attachment")
+	spot.Name = "PromptSpot"
+	spot.Position = Vector3.new(0, part.Size.Y / 2 + 4.5, 0)
+	spot.Parent = part
+	pp.Parent = spot
 	local site: Site = { part = part, point = point, prompt = pp, kind = kind }
 	pp.Triggered:Connect(function(player)
 		local rp = RaidPlayers.get(player)
@@ -108,9 +102,11 @@ local function add(part: Instance)
 			lastHp[rp] = nil -- hurt since the last climb is no reason to fall off this one
 		elseif kind == "lift" then
 			-- The lift is loud on purpose: everyone hears it coming.
-			sound(part, Sounds.liftBell, 400)
-			for other in RaidPlayers.all() do
-				RaidPlayers.notify(other, "Somewhere, a lift has been called…")
+			Audio.play("lift_bell", part)
+			for other, them in RaidPlayers.all() do
+				if them.dungeon == rp.dungeon then
+					RaidPlayers.notify(other, "Somewhere, a lift has been called…")
+				end
 			end
 		end
 	end)
@@ -124,14 +120,7 @@ local function add(part: Instance)
 end
 
 local function summary(items: { any }): string
-	local value, count = 0, 0
-	for _, it in items do
-		local t = Db.items.templates[it.templateId]
-		local r = Db.rarities[it.rarity]
-		value += (t and t.base_value or 0) * it.quantity * (if r then r.value_mult else 1)
-		count += 1
-	end
-	return string.format("Extracted with %d items worth %d gold.", count, math.floor(value))
+	return string.format("Extracted with %d items worth %d gold.", #items, RaidPlayers.worth(items))
 end
 
 -- Height a rope climb reaches, in studs above the zone (the rope part hangs from the ceiling).
@@ -180,6 +169,14 @@ local function letGo(model: Model?)
 	end
 end
 
+-- This harm (the darkness) doesn't shake a climber off the rope.
+function ExtractionService.excuse(rp: RaidPlayers.RaidPlayer, damage: number)
+	local before = lastHp[rp]
+	if before then
+		lastHp[rp] = before - damage
+	end
+end
+
 -- Every frame, so the climb is smooth (step runs a few times a second).
 function ExtractionService.hold(now: number)
 	for _, site in sites do
@@ -201,8 +198,10 @@ function ExtractionService.step(now: number)
 		for _, ev in events do
 			if ev.kind == "extracted" then
 				local function out(rp: RaidPlayers.RaidPlayer)
-					local items, gold = RaidPlayers.extract(rp)
-					local text = summary(items)
+					local items, gold = RaidPlayers.extract(rp, site.kind)
+					local text = if items
+						then summary(items)
+						else "Something went wrong with what you found. You have back what you brought."
 					if gold > 0 then
 						text ..= string.format(" %d gold went into your purse.", gold)
 					end
@@ -210,13 +209,19 @@ function ExtractionService.step(now: number)
 						text ..= " Your stash is too full: sell something before the next raid."
 					end
 					RaidPlayers.notify(rp.player, text)
-					print(string.format("[Lewter] %s extracted (%d items)", rp.player.Name, #items))
+					print(
+						string.format(
+							"[Lewter] %s extracted (%d items)",
+							rp.player.Name,
+							if items then #items else 0
+						)
+					)
 				end
 				for _, rp in ev.players or {} do
 					task.spawn(out, rp) -- it may wait for a save, and the others on the lift needn't
 				end
 			elseif ev.kind == "arrived" then
-				sound(site.part, Sounds.liftChains, 150)
+				Audio.play("lift_arrive", site.part)
 				for _, rp in inside do
 					RaidPlayers.notify(rp.player, "The lift is here. Stay on the platform.")
 				end
