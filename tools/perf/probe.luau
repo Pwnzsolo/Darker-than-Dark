@@ -1,9 +1,9 @@
 -- Where does the frame time go? Run in a play test, on the client (Studio's execute_luau, or the command bar switched to
 -- the client), standing still somewhere worth measuring. It switches one thing off at a time, measures, and puts it back.
--- A plain measurement comes before each one, because a warm PC drifts. It runs on its own for about three minutes;
--- the results are printed and kept in ReplicatedStorage.PerfReport.Value. Set WHERE to say where you stand.
+-- A plain measurement comes before each one, because a warm PC drifts. It runs on its own for about a minute;
+-- raise MEASURE for differences under 2 ms. The results are printed and kept in ReplicatedStorage.PerfReport.Value. Set WHERE to say where you stand.
 local WHERE = "here"
-local SETTLE, MEASURE = 1, 3
+local SETTLE, MEASURE = 0.4, 1.2
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -71,15 +71,6 @@ local function monsters(fn)
 end
 
 local tests = {
-	{
-		"no 3D at all (scripts, physics and windows only)",
-		function()
-			RunService:Set3dRenderingEnabled(false)
-			table.insert(undo, function()
-				RunService:Set3dRenderingEnabled(true)
-			end)
-		end,
-	},
 	{
 		"no light shadows",
 		function()
@@ -242,6 +233,17 @@ local tests = {
 			end)
 			each(game:GetService("Workspace"), "Highlight", function(h)
 				set(h, "Enabled", false)
+			end)
+		end,
+	},
+	{
+		"camera in empty sky (scripts, physics and windows only)",
+		function()
+			local kind, at = camera.CameraType, camera.CFrame
+			camera.CameraType = Enum.CameraType.Scriptable
+			camera.CFrame = CFrame.new(0, 5000, 0) * CFrame.Angles(math.rad(80), 0, 0)
+			table.insert(undo, function()
+				camera.CFrame, camera.CameraType = at, kind
 			end)
 		end,
 	},

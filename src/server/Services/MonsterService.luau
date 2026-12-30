@@ -15,6 +15,7 @@ local Creature = require(Shared.Core.Creature)
 local Dungeons = require(Shared.Core.Dungeons)
 local Impact = require(Shared.Core.Impact)
 local Pressure = require(Shared.Core.Pressure)
+local Slumber = require(Shared.Core.Slumber)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Combatants = require(script.Parent.Combatants)
@@ -51,6 +52,7 @@ type Monster = {
 	order: number, -- no two have the same (Core/Pressure)
 	prey: Model?, -- the player it was after at the last thought, and how far off they were (metres)
 	preyD: number,
+	slumber: Slumber.State, -- whether its body stands still to save work
 }
 
 local KIND = {
@@ -430,6 +432,7 @@ local function spawnOne(
 		order = seed,
 		prey = nil :: Model?,
 		preyD = 0,
+		slumber = Slumber.new(),
 	}
 	monsters[model] = m
 	model.Destroying:Connect(function()
@@ -605,6 +608,7 @@ local wallRay = RaycastParams.new()
 wallRay.FilterType = Enum.RaycastFilterType.Exclude
 wallRay.RespectCanCollide = true
 
+local EYE = Vector3.new(0, 1.5, 0)
 local function walled(from: Vector3, to: Vector3): boolean
 	return workspace:Raycast(from, to - from, wallRay) ~= nil
 end
@@ -757,6 +761,27 @@ local function shareTurns()
 	end, list)
 end
 
+-- A body nobody needs is anchored, and its Humanoid stops working things out: together they are nearly all it costs.
+local function rest(m: Monster, root: BasePart, hum: Humanoid, now: number, senses: Slumber.Senses)
+	local was = m.slumber.asleep
+	local settled = math.abs(root.AssemblyLinearVelocity.Y) < 1
+	local asleep = Slumber.step(m.slumber, Db.ai, now, senses, settled)
+	if asleep == was then
+		return
+	end
+	if asleep then
+		hum:MoveTo(root.Position)
+		hum.EvaluateStateMachine = false
+		root.Anchored = true
+	else
+		root.Anchored = false
+		hum.EvaluateStateMachine = true
+		pcall(function()
+			root:SetNetworkOwner(nil) -- being anchored made it forget
+		end)
+	end
+end
+
 function MonsterService.think(now: number)
 	shareTurns()
 	local allNoises = {}
@@ -792,9 +817,18 @@ function MonsterService.think(now: number)
 		table.insert(people, toStuds(t.pos))
 	end
 	local reach = Db.ai.rest_range_m * S
-	local function attended(at: Vector3): boolean
+	-- how far off the nearest of them is (studs), and whether one near enough to matter has a clear line to it
+	local seenReach = Db.ai.still_seen_m * S
+	local function nearest(at: Vector3): number
+		local best = math.huge
 		for _, p in people do
-			if (p - at).Magnitude < reach then
+			best = math.min(best, (p - at).Magnitude)
+		end
+		return best
+	end
+	local function inView(at: Vector3): boolean
+		for _, p in people do
+			if (p - at).Magnitude <= seenReach and not walled(p + EYE, at + EYE) then
 				return true
 			end
 		end
@@ -803,8 +837,13 @@ function MonsterService.think(now: number)
 	for model, m in monsters do
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local hum = model:FindFirstChildOfClass("Humanoid")
-		local active = visited[m.layer] and root ~= nil and attended(root.Position)
+		local off = if root and visited[m.layer] then nearest(root.Position) else math.huge
+		local active = off < reach
 		m.combatant.resting = not active
+		if not active and root and hum and not m.combatant.fighter.dead then
+			local calm = m.combatant.fighter.phase == "idle"
+			rest(m, root, hum, now, { calm = calm, nearest = off / S, seen = false })
+		end
 		if active and root and hum and not m.combatant.fighter.dead then
 			local pos = toMetres(root.Position)
 			local noises = heardBy(root, allNoises)
@@ -937,6 +976,19 @@ function MonsterService.think(now: number)
 				intent = Hollowed.step(m.brain, Db.ai, now, pos, noises, players)
 			end
 			m.thoughtAt = now
+			local calm = m.combatant.fighter.phase == "idle"
+				and intent.attack == nil
+				and (intent.state == "wander" or (intent.state == "asleep" and not intent.moveTo))
+			local close = off / S <= Db.ai.still_near_m
+			rest(m, root, hum, now, {
+				calm = calm,
+				nearest = off / S,
+				seen = calm and not close and inView(root.Position),
+			})
+			if m.slumber.asleep then
+				m.prey = nil
+				continue
+			end
 			-- a blow of its own (a charge, a burst) waits for nobody
 			local press = Db.pressure[m.layer]
 			local special = intent.attackId ~= nil
