@@ -200,6 +200,7 @@ function TouchControls.start(toggles: { inventory: () -> (), view: () -> (), emo
 		local town = player:GetAttribute("Place") == "town"
 		gui.Enabled = Screen.touch() and not open
 		buttons.Attack.Visible, buttons.Block.Visible = not town, not town
+		buttons.View.Visible = town -- a raid is first person only
 		if UserInputService.TouchEnabled then
 			GuiService.TouchControlsEnabled = not open
 		end

@@ -25,8 +25,8 @@ The kingdom of **Vael** bargained with something beneath the world for eternal l
 
 Tone: grounded dark fantasy, more dread than gore. Environmental storytelling over cutscenes.
 
-## 3b. Camera (decided, D-006)
-Players switch freely between **first-person** and **third-person over-the-shoulder**. To keep ambushes and stealth fair, third-person cannot be used to peek: an enemy is only rendered (and only replicated by the server) when the character's own eyes have line of sight, not the camera. Separate first-person-only queues can be added later if playtests show the need.
+## 3b. Camera (decided, D-100)
+Raids are **first person only**, so nobody can look round a corner without showing themselves. In the village players can pull back to **third person** to see their gear and emotes.
 
 ## 4. Core loop
 ```

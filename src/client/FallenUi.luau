@@ -15,7 +15,6 @@ local Style = require(script.Parent:WaitForChild("Style"))
 local FallenUi = {}
 local player = Players.LocalPlayer
 local SOUL = Color3.fromRGB(200, 160, 255)
-local BACK = 10 -- studs behind whoever is watched
 
 local function text(parent: Instance, size: number, color: Color3, y: number): TextLabel
 	local l = Instance.new("TextLabel")
@@ -164,12 +163,9 @@ function FallenUi.start()
 					then `{with} carries your soul to a Shrine of Return.`
 					else "Your soul lies where you fell. A teammate can pick it up."
 				whom.Text = if mate then `Watching {mate.DisplayName}` else ""
-				local hum = mate and mate.Character and mate.Character:FindFirstChildOfClass("Humanoid")
-				local camera = workspace.CurrentCamera
-				if hum and camera and camera.CameraSubject ~= hum then
-					player.CameraMode = Enum.CameraMode.Classic
-					player.CameraMinZoomDistance, player.CameraMaxZoomDistance = BACK, BACK
-					camera.CameraSubject = hum
+				local body = mate and mate.Character
+				if body then
+					Camera.through(body) -- through their eyes, so the fallen can't look round corners for them
 				end
 			elseif watching then
 				watching = false

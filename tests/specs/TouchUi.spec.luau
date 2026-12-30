@@ -3,7 +3,7 @@
 local Scene = require("../TouchScene")
 
 local CLASSES = { "warrior", "mage", "rogue", "ranger", "cleric", "necromancer", "paladin", "shadow_knight" }
-local FIGHT = { "Attack", "Block", "Dodge", "Sprint", "Bag", "View", "Emote", "JumpButton" }
+local FIGHT = { "Attack", "Block", "Dodge", "Sprint", "Bag", "Emote", "JumpButton" }
 
 local function name(v: any): string
 	return `{v.gui.Name}.{v.i.Name} "{v.i.Text}"`

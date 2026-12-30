@@ -224,7 +224,7 @@ function Hud.start()
 	Keys.watch(function()
 		local k = Keys.label
 		hint.Text = string.format(
-			"%s attack (hold: heavy) · %s block · %s sprint · %s dodge · %s view · %s use · %s rope/lift/lock · %s inventory",
+			"%s attack (hold: heavy) · %s block · %s sprint · %s dodge · %s view (village) · %s use · %s rope/lift/lock · %s inventory",
 			k("attack"),
 			k("block"),
 			k("sprint"),

@@ -1,0 +1,116 @@
+--!strict
+-- Where a blow came from: a short arc round the crosshair, on the side of whoever struck. In first person nobody sees
+-- what is behind them (D-100). It stays on the spot the blow came from as the player turns; it doesn't follow the attacker.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
+local Screen = require(script.Parent:WaitForChild("Screen"))
+
+local HitMarker = {}
+local player = Players.LocalPlayer
+
+local LASTS, FADES = 1.3, 0.5 -- seconds
+local BLOW, STOPPED = Color3.fromRGB(255, 62, 58), Color3.fromRGB(150, 190, 255)
+local COLORS: { [string]: Color3 } =
+	{ hit = BLOW, killed = BLOW, guard_broken = BLOW, blocked = STOPPED, parried = STOPPED }
+local BARS = { -13, 0, 13 } -- degrees; three straight bars make the arc
+
+type Mark = { frame: Frame, bars: { Frame }, from: Vector3, at: number }
+local marks: { [Instance]: Mark } = {}
+
+-- Degrees clockwise from straight ahead, for something at `offset` from the player: 90 is right, 180 behind.
+function HitMarker.angle(look: Vector3, offset: Vector3): number
+	local ahead = look.X * offset.X + look.Z * offset.Z
+	local right = look.X * offset.Z - look.Z * offset.X
+	return math.deg(math.atan2(right, ahead))
+end
+
+local function build(gui: ScreenGui): (Frame, { Frame })
+	local size = Screen.size()
+	local across = math.clamp(math.min(size.X, size.Y) * 0.42, 130, 300)
+	local function pivot(parent: Instance): Frame
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position, f.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
+		f.BackgroundTransparency = 1
+		f.Parent = parent
+		return f
+	end
+	local frame = pivot(gui)
+	frame.Name = "Hit"
+	frame.Size = UDim2.fromOffset(across, across)
+	local bars = {}
+	for i, turn in BARS do
+		local arm = pivot(frame)
+		arm.Rotation = turn
+		local b = Instance.new("Frame")
+		b.AnchorPoint = Vector2.new(0.5, 0)
+		b.Position = UDim2.fromScale(0.5, 0)
+		b.Size = UDim2.new(0.12, 0, 0, if turn == 0 then 9 else 6)
+		b.BorderSizePixel = 0
+		b.Parent = arm
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = b
+		bars[i] = b
+	end
+	return frame, bars
+end
+
+function HitMarker.start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "LewterHits"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	Net.get("CombatFeedback").OnClientEvent
+		:Connect(function(kind: string, _damage: number, target: Instance?, attacker: Instance?)
+			local color = COLORS[kind]
+			if
+				not color
+				or not target
+				or target ~= player.Character
+				or not attacker
+				or attacker == target
+			then
+				return -- one's own trap or fire has no direction, nor has someone too far off to be streamed in
+			end
+			local root = attacker:FindFirstChild("HumanoidRootPart")
+			if not (root and root:IsA("BasePart")) then
+				return
+			end
+			local mark = marks[attacker]
+			if not mark then
+				local frame, bars = build(gui)
+				mark = { frame = frame, bars = bars, from = root.Position, at = 0 }
+				marks[attacker] = mark
+			end
+			mark.from, mark.at = root.Position, os.clock()
+			for _, b in mark.bars do
+				b.BackgroundColor3 = color
+			end
+		end)
+
+	RunService:BindToRenderStep("LewterHits", Enum.RenderPriority.Camera.Value + 4, function()
+		local now, camera = os.clock(), workspace.CurrentCamera
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		for attacker, mark in marks do
+			local left = LASTS - (now - mark.at)
+			if left <= 0 or not camera or not (root and root:IsA("BasePart")) then
+				mark.frame:Destroy()
+				marks[attacker] = nil
+				continue
+			end
+			mark.frame.Rotation = HitMarker.angle(camera.CFrame.LookVector, mark.from - root.Position)
+			for _, b in mark.bars do
+				b.BackgroundTransparency = 1 - 0.9 * math.min(1, left / FADES)
+			end
+		end
+	end)
+end
+
+return HitMarker

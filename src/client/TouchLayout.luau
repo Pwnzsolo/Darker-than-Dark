@@ -24,7 +24,7 @@ local ARC: { [string]: Spot } = {
 	Dodge = { x = 10, y = -141, size = 54 },
 	Sprint = { x = -52, y = -167, size = 50 },
 }
-local TOP = { "Bag", "View", "Emote" } -- along the top edge, out of the fight
+local TOP = { "Bag", "Emote", "View" } -- along the top edge, out of the fight; View only in the village
 local BELT, GAP, EDGE = 44, 6, 10
 
 -- Where Roblox puts its jump button's middle: 70 px in the corner on phones, 120 px further in on tablets.

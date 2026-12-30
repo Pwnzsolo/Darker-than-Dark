@@ -9,7 +9,7 @@ Statuses: **Proposed** (awaiting Creative Director) · **Accepted** · **Superse
 | D-003 | 2026-12-20 | Source control: private GitHub repo, Git LFS with locking | Proposed | Agent-native workflow; Perforce as fallback |
 | D-004 | 2026-12-20 | Hosting for playtests: Edgegap on-demand | Proposed | ~$0.069/vCPU-hr, per-minute billing, free trial |
 | D-005 | 2026-12-20 | Work-in-progress title: **Lewter**. Final commercial title decided before any public announcement, after a trademark check | Accepted (Creative Director) | Distinct from "Darker than Dark" (R-06) |
-| D-006 | 2026-12-20 | Both perspectives: first-person and third-person over-the-shoulder, switchable by the player. Anti-peek: other players are only shown when the *character's eyes* can see them, not the camera | Accepted (Creative Director) | Player choice and gear visibility; anti-peek rule keeps stealth fair and also defeats wallhacks (R-08). Needs full-body animation quality in both views |
+| D-006 | 2026-12-20 | Both perspectives: first-person and third-person over-the-shoulder, switchable by the player. Anti-peek: other players are only shown when the *character's eyes* can see them, not the camera | Replaced by D-100. Was accepted (Creative Director) | Player choice and gear visibility; anti-peek rule keeps stealth fair and also defeats wallhacks (R-08). Needs full-body animation quality in both views |
 | D-007 | 2026-12-20 | Server crash: escrowed loadout returned, nothing gained | Proposed | Fair to players; prevents crash-exploits for loot |
 | D-008 | 2026-12-20 | Team size max 3; separate solo/duo/trio queues | Proposed | Balance and fairness |
 | D-009 | 2026-12-20 | Seasonal wipes with persistent cosmetics | Accepted (Creative Director) | Economy freshness |
@@ -335,3 +335,15 @@ The Goblin Dungeon is halfway between that and before; packs and timing in the C
 - **Boss advice on a phone** takes the place of the move's name, because there is one line of room.
 **How:** `client/TouchControls`, `TouchLayout`, `TouchPrompts`, `Look`, `Screen`. `tests/specs/TouchUi` runs the real UI code on a stand-in engine (`tests/FakeRoblox`) at six screen sizes; `lune run tools/touch/shots <folder>` draws every screen without Studio.
 **Status:** The Lead's proposal, open to change. Tested on the stand-in only, not in Studio or on a real phone: T-090
+
+## D-100 · Raids are first person only; third person is for the village (2026-12-30)
+**Asked by the Creative Director:** "This game will require being locked into first person with decent graphic for the arm rendering. I think we should be able to pull back into third person in town only." Replaces D-006.
+**Decision:**
+- **Raids are locked to first person,** the beginner dungeon included. In the village V, the touch View button or scrolling back goes to third person (5 to 14 studs, by scrolling); a raid sets that choice aside until you are home.
+- **The game starts in first person,** also in the village.
+- **Emotes** are seen from outside in the village only. In a raid others see yours, you don't.
+- **Watching a teammate after you fall** is through their eyes, so the fallen can't look round corners for the living.
+- **A hit marker** round the crosshair points to where a blow came from: red for a blow, blue for one you blocked. It keeps to that spot and doesn't follow the attacker.
+- **Still to come:** proper arms with the gloves and sleeves you wear, the missing poses (roll, rope, using an item), and boss warnings seen from first person.
+**How:** `client/Camera`, `client/HitMarker`, `client/FallenUi`; `tests/specs/FirstPerson`.
+**Status:** Accepted (Creative Director); the details are the Lead's and open to change. Never run in Studio: T-100
