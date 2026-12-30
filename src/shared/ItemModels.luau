@@ -20,6 +20,7 @@ type Spec = {
 	material: Enum.Material?,
 	neon: boolean?,
 	name: string?,
+	clear: number?, -- how see-through
 }
 
 local function p(
@@ -76,11 +77,12 @@ local function limb(x0: number, y0: number, x1: number, y1: number, thick: numbe
 	)
 end
 
-local function flame(size: number, cf: CFrame): Spec
+local function flame(size: number, cf: CFrame, glow: boolean?): Spec
 	return {
 		size = Vector3.one * size,
 		cf = cf,
-		color = Color3.fromRGB(255, 150, 60),
+		color = if glow then Color3.fromRGB(255, 96, 24) else Color3.fromRGB(255, 190, 90),
+		clear = if glow then 0.55 else nil,
 		material = Enum.Material.Neon,
 		shape = Enum.PartType.Ball,
 		name = "Flame",
@@ -283,9 +285,12 @@ local BUILDERS: { [string]: (any) -> { Spec } } = {
 		return {
 			haft(1.6),
 			p(Vector3.new(0.34, 0.45, 0.34), C(0, 1.25, 0), Color3.fromRGB(58, 44, 34), Enum.Material.Fabric),
-			flame(0.46, C(0, 1.62, 0)),
-			flame(0.3, C(0.04, 1.9, 0)),
-			flame(0.17, C(-0.02, 2.12, 0)),
+			flame(0.28, C(0, 1.58, 0)),
+			flame(0.17, C(0.02, 1.76, 0)),
+			flame(0.52, C(0, 1.62, 0), true), -- the red glow round the bright middle
+			flame(0.36, C(0.05, 1.9, 0), true),
+			flame(0.22, C(-0.02, 2.14, 0), true),
+			flame(0.12, C(0.03, 2.3, 0), true),
 		}
 	end,
 	heal = function(t)
@@ -476,6 +481,7 @@ function ItemModels.build(t: any): Model
 		part.CFrame = s.cf
 		part.Color = s.color
 		part.Material = s.material or Enum.Material.SmoothPlastic
+		part.Transparency = s.clear or 0
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false

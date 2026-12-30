@@ -327,4 +327,20 @@ return function(T: any)
 		end
 		ok(turns <= 1, `turned {turns} times`)
 	end)
+
+	T.test("the way-out arrow turns right round without a stop or a jump", function()
+		local HitMarker = start("raid").require("HitMarker")
+		for _, to in { Vector3.new(0, 0, 1), Vector3.new(0.01, 0, 1), Vector3.new(-1, 0, 0) } do
+			local way, left = Vector3.new(0, 0, -1), math.abs(HitMarker.angle(Vector3.new(0, 0, -1), to))
+			for _ = 1, 30 do
+				local before = way
+				way = HitMarker.turn(way, to, 1 / 60)
+				ok(math.abs(HitMarker.angle(before, way)) < 15.1, "no jump")
+				local now = math.abs(HitMarker.angle(way, to))
+				ok(now < left or now < 0.1, "always on its way")
+				left = now
+			end
+			ok(left < 3, `there within half a second, {left} degrees off`)
+		end
+	end)
 end

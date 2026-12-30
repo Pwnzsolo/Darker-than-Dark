@@ -30,6 +30,15 @@ function HitMarker.angle(look: Vector3, offset: Vector3): number
 	return math.deg(math.atan2(right, ahead))
 end
 
+-- The level direction `from` on its way round to `to`: quick at first, then slower, at most two and a half turns a second.
+function HitMarker.turn(from: Vector3, to: Vector3, dt: number): Vector3
+	local off = HitMarker.angle(from, to)
+	local most = 900 * dt
+	local by = math.rad(math.clamp(off * (1 - math.exp(-12 * dt)), -most, most))
+	local x, z = math.cos(by), math.sin(by)
+	return Vector3.new(from.X * x - from.Z * z, 0, from.X * z + from.Z * x).Unit
+end
+
 local function build(gui: ScreenGui): (Frame, { Frame })
 	local size = Screen.size()
 	local across = math.clamp(math.min(size.X, size.Y) * 0.42, 130, 300)
