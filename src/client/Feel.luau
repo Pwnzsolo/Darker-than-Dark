@@ -205,6 +205,8 @@ local function onPhase(a: Actor, phase: string)
 		and (m:GetAttribute("Monster") == "en_bonewright" or m:GetAttribute("Monster") == "en_goblin_archer")
 	then
 		return -- draws its bow (WeaponVisuals), no slash
+	elseif phase == "windup" and m:GetAttribute("Boss") then
+		return -- strikes with its whole body (WeaponVisuals)
 	elseif phase == "windup" and a.monster then
 		local slash = track(a, "slash")
 		if slash then

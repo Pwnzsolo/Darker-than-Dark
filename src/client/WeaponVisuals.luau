@@ -129,10 +129,55 @@ end
 local SPEED: { [string]: number } =
 	{ windup = 8, active = 30, recovery = 10, stagger = 20, idle = 10, block = 18, down = 16 }
 
+-- What a floor boss's body does (BossService sets Act); its ordinary blows are the big two-handed ones.
+local ACTS: { [string]: string } = {
+	cast_rush = "boss_ready",
+	rush = "boss_dive",
+	cast_blink = "boss_ready",
+	cast_slam = "windup_crush",
+	cast_wave = "windup_crush",
+	cast_rain = "windup_raise",
+	cast_toss = "windup_cast",
+	cast_summon = "active_raise",
+	cast_shell = "active_raise",
+	cast_mirror = "active_raise",
+	cast_ring = "boss_roar",
+	cast_beam = "boss_roar",
+	beam = "boss_roar",
+	mirror = "boss_bow",
+	exposed = "boss_slump",
+}
+local BLOWS: { [string]: string } =
+	{ en_countess = "cleave", en_troll_king = "crush", en_archfiend = "crush" }
+
+local function bossPose(m: Model, phase: string): (string?, string)
+	local id = (m:GetAttribute("Monster") :: string?) or ""
+	if id == "en_mirror" then
+		return "boss_bow", "idle"
+	end
+	local blow = BLOWS[id]
+	if blow == nil then
+		return nil, phase
+	end
+	local act = ACTS[(m:GetAttribute("Act") :: string?) or ""]
+	if act then
+		return act, if act == "windup_crush" or act == "boss_ready" then "windup" else "block"
+	elseif phase == "windup" or phase == "active" then
+		return phase .. "_" .. blow, phase
+	end
+	return nil, phase
+end
+
 local function poseKey(m: Model): (string, string)
 	local phase = (m:GetAttribute("CombatPhase") :: string?) or "idle"
 	local dir = (m:GetAttribute("SwingDir") :: string?) or "left"
 	local move, moving = Moves.current(m)
+	if m:GetAttribute("Monster") then
+		local pose, speed = bossPose(m, phase)
+		if pose then
+			return pose, speed
+		end
+	end
 	if m:GetAttribute("Climbing") then
 		return "climb", "idle"
 	elseif m:GetAttribute("Downed") then

@@ -9,7 +9,8 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "build", "models")
-HANGS = {"UpperTorso": ("LowerTorso", "Waist"), "Head": ("UpperTorso", "Neck")}
+HANGS = {"UpperTorso": ("LowerTorso", "Waist"), "Head": ("UpperTorso", "Neck"), "Jaw": ("UpperTorso", "Jaw"), "Club": ("RightHand", "Club"),
+         "LeftWing": ("UpperTorso", "LeftWing"), "RightWing": ("UpperTorso", "RightWing")}
 for s in ("Left", "Right"):
     HANGS |= {
         s + "UpperArm": ("UpperTorso", s + "Shoulder"), s + "LowerArm": (s + "UpperArm", s + "Elbow"),
@@ -17,7 +18,7 @@ for s in ("Left", "Right"):
         s + "LowerLeg": (s + "UpperLeg", s + "Knee"), s + "Foot": (s + "LowerLeg", s + "Ankle"),
     }
 BEND = {"LeftHip": 35, "RightHip": -25, "LeftKnee": -15, "RightKnee": -40, "LeftShoulder": -30, "RightShoulder": 35,
-        "LeftElbow": 20, "RightElbow": 25, "Neck": 5}
+        "LeftElbow": 20, "RightElbow": 25, "Neck": 5, "Jaw": -25}
 
 
 def pose(rig, part):

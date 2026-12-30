@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-var bossKinds = set("slam", "rain", "blink", "ring", "summon")
+var bossKinds = set("slam", "rain", "blink", "ring", "summon", "rush", "wave", "mirror", "toss", "beam", "shell")
 
 // ValidateBosses checks the special moves of the floor bosses (Data/Enemies/boss_moves.csv).
 func (d *Data) ValidateBosses(moves *Table) []string {
@@ -49,26 +49,47 @@ func (d *Data) ValidateBosses(moves *Table) []string {
 			bad("boss_moves: %s needs a health share above 0 and up to 1", id)
 		}
 		num("first_s")
-		radius, damage, count := num("radius_m"), num("damage"), num("count")
-		switch r["kind"] {
-		case "summon":
-			if e, ok := enemies[r["ref"]]; !ok || e["tier"] != "basic" || count < 1 {
+		num("expose_s")
+		num("knock_s")
+		seconds := num("time_s")
+		calls := func() {
+			if e, ok := enemies[r["ref"]]; !ok || e["tier"] != "basic" || count(r) < 1 {
 				bad("boss_moves: %s must call at least one basic enemy, got %q", id, r["ref"])
 			}
+		}
+		radius, damage := num("radius_m"), num("damage")
+		num("count")
+		switch r["kind"] {
+		case "summon", "shell":
+			calls()
 		case "ring":
-			if !missiles[r["ref"]] || count < 1 || damage <= 0 {
+			if !missiles[r["ref"]] || count(r) < 1 || damage <= 0 {
 				bad("boss_moves: %s needs a projectile, a count and damage", id)
 			}
 		default:
 			if radius <= 0 || damage <= 0 {
 				bad("boss_moves: %s needs a radius and damage", id)
 			}
-			if r["kind"] == "rain" && count < 1 {
+			if r["kind"] == "rain" && count(r) < 1 {
 				bad("boss_moves: %s needs at least one wave", id)
+			}
+			if r["kind"] == "mirror" || r["kind"] == "toss" {
+				calls()
+			}
+		}
+		switch r["kind"] {
+		case "rush", "wave", "mirror", "beam", "shell":
+			if seconds <= 0 || count(r) < 1 {
+				bad("boss_moves: %s needs a time and a count", id)
 			}
 		}
 	}
 	return errs
+}
+
+func count(r Row) float64 {
+	v, _ := strconv.ParseFloat(r["count"], 64)
+	return v
 }
 
 // LoadBossMoves reads Data/Enemies/boss_moves.csv.

@@ -205,6 +205,8 @@ function TouchScene.raid(world: any, classId: string)
 	boss:SetAttribute("Boss", "Countess Velmora")
 	boss:SetAttribute("MaxHealth", 100)
 	boss:SetAttribute("Health", 60)
+	boss:SetAttribute("Monster", "en_troll_king")
+	world.make("Part", "HumanoidRootPart", boss).Position = Vector3.new(0, 0, -20)
 	world.tags.Boss = { boss }
 	local map = world.make("Folder", "Map", world.service("Workspace"))
 	local floor = world.make("Folder", "Floor1", world.make("Folder", "Dungeon", map))
@@ -217,6 +219,8 @@ function TouchScene.raid(world: any, classId: string)
 		{ id = "c", goal = "Escape by rope", have = 1, need = 1 },
 		{ id = "d", goal = "Open chests", have = 3, need = 5 },
 	})
+	world.pass(0.1)
+	world.say("BossFx", "cast", boss, "Earthbreaker", 1.3, "quake")
 	world.say("Notice", "The Shrine of Vigour blesses you.")
 	world.pass(0.5)
 end

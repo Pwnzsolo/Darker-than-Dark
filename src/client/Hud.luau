@@ -270,7 +270,7 @@ function Hud.start()
 		weight.Size = UDim2.fromOffset(260, if touch then 14 else 18)
 		weight.TextXAlignment = if touch then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 		-- on touch, under the darkness clock and a boss's health
-		notice.Position = if touch then UDim2.new(0.3, 0, 0, 212) else UDim2.fromScale(0.2, 0.12)
+		notice.Position = if touch then UDim2.new(0.3, 0, 0, 230) else UDim2.fromScale(0.2, 0.12)
 	end
 	Screen.watch(layout)
 
