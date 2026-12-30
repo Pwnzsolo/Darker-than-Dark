@@ -73,14 +73,12 @@ local function step(dt: number)
 		for _, wing in body.wings do
 			local goal = CFrame.Angles(0, wing.side * math.rad(w[2]), -wing.side * up)
 			wing.current = wing.current:Lerp(goal, math.min(1, dt * 9))
-			wing.joint.Transform = wing.current
 		end
 		local jaw = body.jaw
 		if jaw then
 			local j = JAW[act] or JAW.fight
 			local goal = CFrame.Angles(-math.rad(j[1] + j[2] * math.sin(now * 5)), 0, 0)
 			jaw.current = jaw.current:Lerp(goal, math.min(1, dt * 12))
-			jaw.joint.Transform = jaw.current
 		end
 		local hiding = m:GetAttribute("Hiding") == true
 		if hiding ~= body.hiding then
@@ -88,6 +86,18 @@ local function step(dt: number)
 			for _, g in body.glow do
 				g.Enabled = not hiding
 			end
+		end
+	end
+end
+
+-- Joints hold only when written inside the simulation step, as in WeaponVisuals. The glow can't be switched in there.
+local function applyJoints()
+	for _, body in bodies do
+		for _, wing in body.wings do
+			wing.joint.Transform = wing.current
+		end
+		if body.jaw then
+			body.jaw.joint.Transform = body.jaw.current
 		end
 	end
 end
@@ -103,6 +113,14 @@ function BossLimbs.start()
 		maybe(inst)
 	end
 	RunService.PreSimulation:Connect(step)
+	local ok = pcall(function()
+		(RunService :: any):BindToSimulation(function()
+			applyJoints()
+		end)
+	end)
+	if not ok then
+		RunService.PreSimulation:Connect(applyJoints)
+	end
 end
 
 return BossLimbs
