@@ -403,15 +403,31 @@ local wallRay = RaycastParams.new()
 wallRay.FilterType = Enum.RaycastFilterType.Exclude
 wallRay.RespectCanCollide = true
 
--- Studs from the eyes to a wall, door or chest straight ahead; players and monsters don't count.
-local function wallAhead(eyes: CFrame, character: Model): number
-	wallRay.FilterDescendantsInstances = { character, workspace.CurrentCamera :: Instance }
-	local hit = workspace:Raycast(eyes.Position, eyes.LookVector * 4, wallRay)
+local HANDS = { Vector3.new(1.6, -0.9, -2.2), Vector3.new(-1.6, -0.9, -2.2) } -- their outsides, seen from the eyes
+
+-- The wall or door in this direction, as far as it reaches; players and monsters don't count.
+local function wall(from: Vector3, way: Vector3): RaycastResult?
+	local hit = workspace:Raycast(from, way, wallRay)
 	local body = hit and hit.Instance:FindFirstAncestorOfClass("Model")
-	if not hit or (body and body:FindFirstChildOfClass("Humanoid")) then
-		return math.huge
+	return if body and body:FindFirstChildOfClass("Humanoid") then nil else hit
+end
+
+-- How far the hands make way for a wall ahead (ArmPose.lower), and studs to the side for one beside them.
+local function room(eyes: CFrame, character: Model): (number, number)
+	wallRay.FilterDescendantsInstances = { character, workspace.CurrentCamera :: Instance }
+	local ahead = wall(eyes.Position, eyes.LookVector * ArmPose.CROWD)
+	local aside = 0
+	for _, hand in HANDS do
+		local hit = wall(eyes.Position, eyes:VectorToWorldSpace(hand))
+		if hit then
+			aside += ArmPose.aside(
+				hand,
+				eyes:PointToObjectSpace(hit.Position),
+				eyes:VectorToObjectSpace(hit.Normal)
+			)
+		end
 	end
-	return hit.Distance
+	return if ahead then ArmPose.crowd(ahead.Distance) else 0, aside
 end
 
 function ViewModel.start()
@@ -468,7 +484,7 @@ function ViewModel.start()
 			shake = math.max(0, shake - dt * 5)
 		end
 	end)
-	local bobTime, crowd = 0, 0
+	local bobTime, crowd, aside = 0, 0, 0
 	RunService:BindToRenderStep("LewterViewModel", Enum.RenderPriority.Camera.Value + 3, function(dt)
 		local character = player.Character
 		local head = character and character:FindFirstChild("Head") :: BasePart?
@@ -537,11 +553,11 @@ function ViewModel.start()
 		local eyes = (workspace.CurrentCamera :: Camera).CFrame
 		-- only hands with nothing to do make way; a blow, a block or a drawn bow stays where it is
 		local free = key == "idle" or key == "bow_idle" or key == "aim_idle"
-		crowd += ((if free then ArmPose.crowd(wallAhead(eyes, character)) else 0) - crowd) * math.min(
-			1,
-			dt * 10
-		)
-		local cam = eyes * bob * ArmPose.lower(crowd)
+		local toCrowd, toAside = room(eyes, character)
+		local ease = math.min(1, dt * 12)
+		crowd += ((if free then toCrowd else 0) - crowd) * ease
+		aside += ((if free then toAside else 0) - aside) * ease
+		local cam = eyes * bob * CFrame.new(aside, 0, 0) * ArmPose.lower(crowd)
 		local bow = shoots(character) == "bow"
 		-- the hand without the weapon: on the handle too, on a bow's string, with an item, or free
 		local using = character:GetAttribute("UsingItem") :: string?

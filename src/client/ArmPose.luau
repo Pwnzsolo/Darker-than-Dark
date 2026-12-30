@@ -120,13 +120,26 @@ function ArmPose.lantern(key: string): CFrame
 	return CFrame.new(free.X - 0.15, math.max(free.Y + 0.7, -0.6), free.Z - 0.4) * A(0, 0, rad(-90))
 end
 
--- Right against a wall or door the hands drop and draw back, or what they hold would go into it.
--- `off`: studs from the eyes to the wall ahead. How far down, 0 to 1, and where that puts them.
+-- Close to a wall or door, what the hands hold would go into it. So they first draw back and tip it upright, then sink
+-- out of sight. `off`: studs from the eyes to the wall ahead. How far along that is, 0 to 1, and where it puts them.
+ArmPose.CROWD = 4.6 -- where it starts: just past the tip of the longest blade
 function ArmPose.crowd(off: number): number
-	return math.clamp((3.6 - off) / 1.2, 0, 1)
+	return math.clamp((ArmPose.CROWD - off) / 2.4, 0, 1)
 end
+local WRISTS = CFrame.new(0, -1, -2.1)
 function ArmPose.lower(by: number): CFrame
-	return CFrame.new(0, -0.3 * by, 0.4 * by) * A(rad(-38) * by, 0, 0)
+	local tip, sink = math.min(1, by / 0.4), math.max(0, (by - 0.4) / 0.6)
+	return CFrame.new(0, -4.5 * sink, 0.9 * by) * WRISTS * A(rad(45) * tip, 0, 0) * WRISTS:Inverse()
+end
+
+-- Beside a wall they move over instead. `hand`: the outside of a hand, seen from the eyes; `at` and `normal`: the wall
+-- there, seen the same way. Studs to the side, away from the wall.
+function ArmPose.aside(hand: Vector3, at: Vector3, normal: Vector3): number
+	local deep = (at - hand):Dot(normal)
+	if deep <= 0 or math.abs(normal.X) < 0.5 then
+		return 0 -- clear of it, or it is ahead rather than beside
+	end
+	return math.clamp(deep / normal.X, -1, 1)
 end
 
 -- Hand over hand up a rope: the right and the left hand after `t` seconds, from the eyes, for someone facing the rope.

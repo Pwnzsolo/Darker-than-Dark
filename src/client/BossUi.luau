@@ -628,12 +628,16 @@ function BossUi.start()
 		arrow.Text = if jump then "JUMP" else "▲"
 		arrow.TextSize = if jump then 36 else 54
 		local look, to = (camera :: Camera).CFrame, way :: Vector3
-		if not jump and to.Magnitude >= 0.5 then -- turn to it, don't jump
-			to = if shownWay == Vector3.zero then to.Unit else HitMarker.turn(shownWay, to, dt)
+		if not jump then -- turn to it, don't jump
+			if shownWay == Vector3.zero then
+				local flat = look.LookVector * Vector3.new(1, 0, 1)
+				shownWay = if to.Magnitude >= 0.5 or flat.Magnitude < 0.01 then to.Unit else flat.Unit
+			end
+			-- right in the middle every way is as short: keep to the last one, or straight on
+			to = if to.Magnitude >= 0.5 then HitMarker.turn(shownWay, to, dt) else shownWay
 			shownWay = to
 		end
-		-- right in the middle every way is as short: straight on
-		out.Rotation = if jump or to.Magnitude < 0.5 then 0 else HitMarker.angle(look.LookVector, to)
+		out.Rotation = if jump then 0 else HitMarker.angle(look.LookVector, to)
 	end
 
 	local moveUntil = 0

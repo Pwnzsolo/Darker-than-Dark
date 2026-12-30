@@ -344,22 +344,70 @@ return function(T: any)
 		end
 	end)
 
-	T.test("against a wall the hands go down, and what they hold stays short of it", function()
+	T.test("nothing the hands hold goes into a wall ahead, however near", function()
 		local world = start("raid")
 		local ArmPose, ViewModel = world.require("ArmPose"), world.require("ViewModel")
+		local ItemModels, Db = world.shared("ItemModels"), world.shared("Data/Db")
 		eq(ArmPose.crowd(math.huge), 0)
-		eq(ArmPose.crowd(4), 0)
 		eq(ArmPose.crowd(1), 1)
-		local held = {
-			sword = ViewModel.POSE.idle * Vector3.new(0, 3.2 * ViewModel.SCALE, 0),
-			torch = ArmPose.torch("idle") * Vector3.new(0, 2.3 * ViewModel.SCALE, 0),
-		}
-		for name, tip in held do
-			for off = 1, 4, 0.1 do
-				local at = ArmPose.lower(ArmPose.crowd(off)) * tip
-				local below = math.deg(math.atan2(at.Y, -at.Z)) < -35 -- out of sight, with a view 70 degrees high
-				ok(-at.Z < off or below, `{name} in a wall {off} off: {at}`)
+		local checked = 0
+		local function clear(name: string, points: { Vector3 })
+			for off = 1, 6, 0.1 do
+				local move = ArmPose.lower(ArmPose.crowd(off))
+				for _, p in points do
+					local at = move * p
+					-- out of sight below, with a view 70 degrees high
+					local below = at.Z > -0.1 or math.deg(math.atan2(at.Y, -at.Z)) < -35
+					ok(-at.Z < off or below, `{name} in a wall {off} off: {at}`)
+				end
+			end
+			checked += 1
+		end
+		local function corners(t, at: CFrame): { Vector3 }
+			local out = {}
+			for _, p in ItemModels.build(t):GetDescendants() do
+				if p:IsA("BasePart") then
+					for _, x in { -0.5, 0.5 } do
+						for _, y in { -0.5, 0.5 } do
+							for _, z in { -0.5, 0.5 } do
+								local corner = p.CFrame * (p.Size * Vector3.new(x, y, z))
+								table.insert(out, at * (corner * ViewModel.SCALE))
+							end
+						end
+					end
+				end
+			end
+			return out
+		end
+		for id, t in Db.items.templates do
+			if string.find(id, "^wpn_") then
+				local how = t.family
+				local key = if how == "bow" or how == "bow_heavy"
+					then "bow_idle"
+					elseif how == "crossbow" then "aim_idle"
+					else "idle"
+				clear(id, corners(t, ViewModel.POSE[key]))
+				if key == "idle" then
+					clear(id .. " beside a shield", corners(t, ViewModel.POSE.guard))
+				end
 			end
 		end
+		clear("the arming sword's own model", { ViewModel.POSE.idle * Vector3.new(0, 3.35, 0) }) -- measured in Studio
+		clear("torch", corners(Db.items.templates.use_torch, ArmPose.torch("idle")))
+		ok(checked > 10, `only {checked}`)
+	end)
+
+	T.test("beside a wall the hands move over, away from it", function()
+		local ArmPose = start("raid").require("ArmPose")
+		local hand = Vector3.new(1.6, -0.9, -2.2)
+		local function wallAt(x: number): number
+			return ArmPose.aside(hand, Vector3.new(x, 0, -1), Vector3.new(-1, 0, 0))
+		end
+		eq(wallAt(2), 0)
+		ok(math.abs(wallAt(1.2) + 0.4) < 0.001, "over to the left")
+		local left =
+			ArmPose.aside(hand * Vector3.new(-1, 1, 1), Vector3.new(-1.2, 0, -1), Vector3.new(1, 0, 0))
+		ok(math.abs(left - 0.4) < 0.001, "over to the right")
+		eq(ArmPose.aside(hand, Vector3.new(0, 0, -1), Vector3.new(0, 0, 1)), 0)
 	end)
 end
