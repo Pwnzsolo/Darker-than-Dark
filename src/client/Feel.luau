@@ -16,6 +16,7 @@ local Cues = require(Shared.Cues)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Hollowed = require(Shared.Core.Hollowed)
+local MonsterMotion = require(script.Parent:WaitForChild("MonsterMotion"))
 
 local Feel = {}
 
@@ -32,6 +33,7 @@ type Actor = {
 	lastPhase: string,
 	nextStep: number,
 	monster: boolean,
+	posed: boolean, -- moved by MonsterMotion: no Roblox animations, and its steps sound when its feet land
 	voice: string?, -- whose sounds it makes (shared/Cues)
 	nextIdle: number,
 	nextHurt: number,
@@ -123,6 +125,7 @@ local function add(model: Model)
 		lastPhase = "idle",
 		nextStep = 0,
 		monster = model:GetAttribute("Monster") ~= nil,
+		posed = MonsterMotion.moves(model),
 		voice = if row then "voice_" .. row.voice else nil,
 		nextIdle = os.clock() + math.random() * 10,
 		nextHurt = 0,
@@ -138,7 +141,7 @@ local function add(model: Model)
 			end
 		end)
 	end
-	if a.monster then
+	if a.monster and not a.posed then
 		local idle = track(a, "zombieIdle")
 		if idle then
 			idle.Looped = true
@@ -207,7 +210,7 @@ local function onPhase(a: Actor, phase: string)
 		return -- draws its bow (WeaponVisuals), no slash
 	elseif phase == "windup" and m:GetAttribute("Boss") then
 		return -- strikes with its whole body (WeaponVisuals)
-	elseif phase == "windup" and a.monster then
+	elseif phase == "windup" and a.monster and not a.posed then
 		local slash = track(a, "slash")
 		if slash then
 			-- fit the 0.5 s slash to this blow's wind-up, so the arm lands when the hit does: a troll's takes twice as
@@ -295,7 +298,7 @@ function Feel.start()
 			if root then
 				local v = root.AssemblyLinearVelocity
 				local speed = Vector3.new(v.X, 0, v.Z).Magnitude
-				if a.monster then
+				if a.monster and not a.posed then
 					local walk = track(a, "zombieWalk")
 					if walk then
 						if speed > 1 and not walk.IsPlaying then
@@ -317,7 +320,8 @@ function Feel.start()
 					end
 				end
 				-- footsteps: heavier armour is louder; faster is more frequent
-				if speed > 2 and now >= a.nextStep then
+				local due = if a.posed then MonsterMotion.landed(m) else now >= a.nextStep
+				if speed > 2 and due then
 					a.nextStep = now + math.clamp(5 / speed, 0.28, 0.6)
 					local noise = (m:GetAttribute("ArmorNoise") :: number?) or 0
 					-- heard as far as the same noise rule the monsters use, times player hearing

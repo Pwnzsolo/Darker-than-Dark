@@ -349,3 +349,16 @@ The Goblin Dungeon is halfway between that and before; packs and timing in the C
 - **Shields and spell tomes** are in the left hand, for you and for others. A shield rests low on the left; raised, its rim stays under the crosshair, and the weapon waits beside it. With a weapon that takes both hands, or on the rope, it hangs on the back.
 **How:** `client/Camera`, `client/HitMarker`, `client/FallenUi`, `client/ViewModel`, `client/ArmPose`, `client/BossUi`; `tools/models/arms.py` (sets `arms_bare`, `arms_wraps`, `arms_leather`, `arms_plate`, `arms_sleeves`), `tools/models/arms_view` draws the arms as a player sees them; `tests/specs/FirstPerson`.
 **Status:** Accepted (Creative Director); the details are the Lead's and open to change. First tried in Studio with build 1.9; what is left: T-100
+
+## D-110 · Monsters move with bodies of their own (2026-12-30)
+**Asked by the Creative Director:** all enemy movement looks stiff; make it natural and fluid.
+**What caused it:** every monster played Roblox's zombie idle and walk and nearly all the same sword slash, whatever its shape or speed; the walk had a top speed below what most run at, so feet slid; the server turns a monster at once when it strikes or waits its turn.
+**Decision:**
+- **Motion is worked out in code from each body's own joints,** with a style for each kind. First the goblin (quick, nervous, bouncing), the werewolf (a low lope, claws from either hand) and the troll (heavy, rolling from foot to foot, a slam from over the head). The others follow once the style is approved.
+- **Feet stay where they stand:** steps follow the ground really covered. Above a walk it runs, with both feet off the ground between steps.
+- **Turns are smoothed on the screen only,** head first, then chest, then hips. When it winds up it turns nearly twice as quickly, so a warning still points at whoever it is meant for.
+- **Blows** are drawn back early, held, and let go so that the arm is out when the hit lands. Hits, timing, reach and speed did not change: nothing on the server did.
+- **Cheap:** full motion within 60 studs, 12 times a second beyond, nothing for monsters off the screen.
+- **Not chosen now:** models with skin that bends at the joints. They need every monster remade and uploaded again; to be decided after this step has been seen.
+**How:** `client/Gait` (styles and poses), `client/MonsterMotion`, `tests/specs/Gait`; `tools/motion/play.luau` and `draw.py` draw a motion with the real models, without Studio.
+**Status:** The Lead's proposal, open to change. Rules tested in CI and seen in rendered pictures, never run in Studio: T-110

@@ -15,6 +15,7 @@ local SwingTiming = require(script.Parent:WaitForChild("SwingTiming"))
 local Poses = require(script.Parent:WaitForChild("Poses"))
 local Moves = require(script.Parent:WaitForChild("Moves"))
 local EmotePoses = require(script.Parent:WaitForChild("EmotePoses"))
+local MonsterMotion = require(script.Parent:WaitForChild("MonsterMotion"))
 
 local WeaponVisuals = {}
 
@@ -415,7 +416,7 @@ function WeaponVisuals.start()
 		watch(p)
 	end
 	local function monster(inst: Instance)
-		if inst:IsA("Model") and inst:GetAttribute("Monster") then
+		if inst:IsA("Model") and inst:GetAttribute("Monster") and not MonsterMotion.moves(inst) then
 			task.spawn(attach, inst)
 		end
 	end
