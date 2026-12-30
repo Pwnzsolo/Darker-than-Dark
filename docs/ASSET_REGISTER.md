@@ -42,6 +42,7 @@ Made by us in Blender from the scripts in `tools/models`; no outside art used. A
 | Fireplace, portrait, window, clock, bookcase, armchair, side table, chandelier, panelling, cornice, doorcase, pillar | Mansion rooms | `assets/models/ids.json` |
 | Wallpaper, parquet, rug | Mansion walls and floors | `assets/models/ids.json` |
 | Goblin, ooze cube, gnoll, troll | Dungeon monsters | `assets/models/ids.json` |
+| Countess Velmora, Mossback, Ashmaw | Floor bosses (D-070) | `assets/models/ids.json` (velmora, mossback, ashmaw) |
 | Arch, pillar, footing stones, ceiling beams, barrel, crates, cauldron, cage, weapon rack, goblin flag, barred grate, rubble | Dungeon rooms (`tools/models/dungeon.py`) | `assets/models/ids.json` |
 | Masonry, flagstones | Dungeon walls and floors | `assets/models/ids.json` |
 | Imp, demon brute, stone golem, walking geode | Depths monsters | `assets/models/ids.json` |

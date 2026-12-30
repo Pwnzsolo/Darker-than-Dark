@@ -14,6 +14,7 @@ func TestPressure(t *testing.T) {
 		{"attackers", "0", "lets nobody attack"},
 		{"windup_mult", "0.5", "windup_mult from 1 to 2"},
 		{"strike_speed", "0", "strike_speed above 0"},
+		{"reach_mult", "0.4", "reach_mult from 0.65 to 1"},
 		{"room_max", "-1", "bad room_max"},
 	} {
 		rows, err := LoadPressure("../../../Data")

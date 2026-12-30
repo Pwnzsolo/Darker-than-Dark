@@ -374,6 +374,12 @@ function LootService.useBody(part: BasePart)
 			end
 		end
 	end
+	-- a heap of cloth, not a slab
+	part.Size = Vector3.new(2.4, 0.9, 3.6)
+	part.Color = Color3.fromRGB(116, 103, 86)
+	local heap = Instance.new("SpecialMesh")
+	heap.MeshType = Enum.MeshType.Sphere
+	heap.Parent = part
 	part.Transparency = 0
 end
 

@@ -500,7 +500,7 @@ local function welcome(rp: RaidPlayer): string
 	if Carry.needsKit(rp.hub) and RaidPlayers.level(rp) == 1 then
 		return `Welcome! You are a {name}. New here? Try The Old Cellars by the inn: the gear is lent and nothing is lost.`
 	end
-	return `You are a {name}. Open your things to play another class.`
+	return `You are a {name}. The Class Book in the village has the others.`
 end
 
 -- A character in town: no fighting, no kit; it stands by the fountain.

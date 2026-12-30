@@ -29,6 +29,10 @@ func ValidatePressure(rows, dungeons *Table) []string {
 		if m := r.Float("strike_speed"); m <= 0 || m > 1 {
 			bad("floor_pressure: floor %d needs a strike_speed above 0 and up to 1", f)
 		}
+		// below 0.65 it could miss somebody who stands still at the distance it strikes from
+		if m := r.Float("reach_mult"); m < 0.65 || m > 1 {
+			bad("floor_pressure: floor %d needs a reach_mult from 0.65 to 1", f)
+		}
 		for _, col := range []string{"entrance_pack", "pack_max", "room_max"} {
 			if r.Int(col) < 0 {
 				bad("floor_pressure: floor %d has a bad %s", f, col)
