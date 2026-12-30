@@ -15,7 +15,6 @@ local SwingTiming = require(script.Parent:WaitForChild("SwingTiming"))
 local Poses = require(script.Parent:WaitForChild("Poses"))
 local Moves = require(script.Parent:WaitForChild("Moves"))
 local EmotePoses = require(script.Parent:WaitForChild("EmotePoses"))
-local MonsterMotion = require(script.Parent:WaitForChild("MonsterMotion"))
 
 local WeaponVisuals = {}
 
@@ -138,55 +137,10 @@ end
 local SPEED: { [string]: number } =
 	{ windup = 8, active = 30, recovery = 10, stagger = 20, idle = 10, block = 18, down = 16 }
 
--- What a floor boss's body does (BossService sets Act); its ordinary blows are the big two-handed ones.
-local ACTS: { [string]: string } = {
-	cast_rush = "boss_ready",
-	rush = "boss_dive",
-	cast_blink = "boss_ready",
-	cast_slam = "windup_crush",
-	cast_wave = "windup_crush",
-	cast_rain = "windup_raise",
-	cast_toss = "windup_cast",
-	cast_summon = "active_raise",
-	cast_shell = "active_raise",
-	cast_mirror = "active_raise",
-	cast_ring = "boss_roar",
-	cast_beam = "boss_roar",
-	beam = "boss_roar",
-	mirror = "boss_bow",
-	exposed = "boss_slump",
-}
-local BLOWS: { [string]: string } =
-	{ en_countess = "cleave", en_troll_king = "crush", en_archfiend = "crush" }
-
-local function bossPose(m: Model, phase: string): (string?, string)
-	local id = (m:GetAttribute("Monster") :: string?) or ""
-	if id == "en_mirror" then
-		return "boss_bow", "idle"
-	end
-	local blow = BLOWS[id]
-	if blow == nil then
-		return nil, phase
-	end
-	local act = ACTS[(m:GetAttribute("Act") :: string?) or ""]
-	if act then
-		return act, if act == "windup_crush" or act == "boss_ready" then "windup" else "block"
-	elseif phase == "windup" or phase == "active" then
-		return phase .. "_" .. blow, phase
-	end
-	return nil, phase
-end
-
 local function poseKey(m: Model): (string, string)
 	local phase = (m:GetAttribute("CombatPhase") :: string?) or "idle"
 	local dir = (m:GetAttribute("SwingDir") :: string?) or "left"
 	local move, moving = Moves.current(m)
-	if m:GetAttribute("Monster") then
-		local pose, speed = bossPose(m, phase)
-		if pose then
-			return pose, speed
-		end
-	end
 	if m:GetAttribute("Climbing") then
 		return "climb", "idle"
 	elseif m:GetAttribute("Downed") then
@@ -203,13 +157,6 @@ local function poseKey(m: Model): (string, string)
 		return "roll", "active"
 	elseif m:GetAttribute("Blocking") then
 		return "block", "block"
-	elseif
-		(phase == "windup" or phase == "active")
-		and (m:GetAttribute("Monster") == "en_bonewright" or m:GetAttribute("Monster") == "en_goblin_archer")
-	then
-		return "draw", phase
-	elseif (phase == "windup" or phase == "active") and m:GetAttribute("Monster") then
-		return "idle", phase -- monsters use the slash animation (Feel.luau); don't fight it
 	elseif shoots(m) == "bow" and (m:GetAttribute("Drawing") or phase == "windup" or phase == "active") then
 		return "draw", "recovery"
 	elseif phase == "windup" or phase == "active" then
@@ -390,11 +337,7 @@ local function attach(character: Model)
 		rig.fall = math.max(0, hum.HipHeight + root.Size.Y / 2 + up - hips.Size.Z / 2)
 	end
 	rigs[character] = rig
-	local monster = character:GetAttribute("Monster")
-	equipWeapon(
-		rig,
-		(character:GetAttribute("WeaponTemplate") :: string?) or (if monster then nil else "wpn_arming_sword")
-	)
+	equipWeapon(rig, (character:GetAttribute("WeaponTemplate") :: string?) or "wpn_arming_sword")
 	character:GetAttributeChangedSignal("WeaponTemplate"):Connect(function()
 		equipWeapon(rig, character:GetAttribute("WeaponTemplate") :: string?)
 	end)
@@ -433,15 +376,6 @@ function WeaponVisuals.start()
 	for _, p in Players:GetPlayers() do
 		watch(p)
 	end
-	local function monster(inst: Instance)
-		if inst:IsA("Model") and inst:GetAttribute("Monster") and not MonsterMotion.moves(inst) then
-			task.spawn(attach, inst)
-		end
-	end
-	workspace.ChildAdded:Connect(monster)
-	for _, inst in workspace:GetChildren() do
-		monster(inst)
-	end
 	-- In first person Roblox hides the whole character, held weapon included; ViewModel.luau draws
 	-- the arm and weapon in front of the camera instead.
 	RunService:BindToRenderStep("LewterWeapon", Enum.RenderPriority.Camera.Value + 2, function(dt)
@@ -456,7 +390,7 @@ function WeaponVisuals.start()
 			end
 			-- the weapon is slung (hidden) while both hands are on the rope
 			local emote, since = nil :: string?, 0
-			if key == "idle" and not m:GetAttribute("Monster") then
+			if key == "idle" then
 				emote, since = emoteOf(rig, now)
 				body = emote and EmotePoses.at(emote, since) or body
 				alpha = if emote then math.min(1, dt * 14) else alpha
@@ -474,7 +408,7 @@ function WeaponVisuals.start()
 			-- the strike plays as a keyframe track (wind-up -> through -> follow-through) over the
 			-- active window, instead of snapping to one pose
 			local _, _, progress = SwingTiming.progress(m)
-			if phase == "active" and not m:GetAttribute("Monster") then
+			if phase == "active" then
 				local move, _, moved = Moves.current(m)
 				local t = SwingTiming.easeOut(if move then moved else progress)
 				local track = Poses.strike(key, t)

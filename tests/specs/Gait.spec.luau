@@ -4,23 +4,46 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
 
-local Gait = luau.load(fs.readFile("src/client/Gait.luau"), {
-	debugName = "Gait",
-	environment = { CFrame = CFrame, Vector3 = Vector3, Vector2 = roblox.Vector2 },
-})()
+local world: any = { CFrame = CFrame, Vector3 = Vector3, Vector2 = roblox.Vector2 }
+world.script = {
+	Parent = {
+		WaitForChild = function(_, name: string)
+			return name
+		end,
+	},
+}
+function world.require(name: string): any
+	return luau.load(fs.readFile(`src/client/{name}.luau`), { debugName = name, environment = world })()
+end
+local Gait, Poses = world.require("Gait"), world.require("Poses")
+local attacks: { [string]: any } = {}
+for _, row in require("../../src/shared/Data/Generated/Combat/Attacks") do
+	attacks[row.id] = row
+end
 
 local function rig(id: string): any
 	local model = roblox.deserializeModel(fs.readFile(`assets/models/monsters/{id}.rbxm`))[1]
 	local joints, foot = {}, 0
 	for key, part in Gait.KEYS do
 		local p = model:FindFirstChild(part)
-		local j = p:FindFirstChildOfClass("Motor6D")
-		joints[key] = { C0 = j.C0 or CFrame.new(), C1 = j.C1 or CFrame.new() }
-		if key == "lAnkle" then
-			foot = p.Size.Z / 2
+		local j = p and p:FindFirstChildOfClass("Motor6D")
+		if j then
+			joints[key] = { C0 = j.C0 or CFrame.new(), C1 = j.C1 or CFrame.new() }
+			if key == "lAnkle" then
+				foot = p.Size.Z / 2
+			end
 		end
 	end
-	return joints, Gait.body(joints, foot, 1)
+	return joints, Gait.body(joints, foot, 1, model:FindFirstChildOfClass("Humanoid").HipHeight + 1)
+end
+
+local SCALE = { en_countess = 1.45, en_troll_king = 1.5, en_archfiend = 1.35 } :: { [string]: number }
+local MONSTERS: { any } = {}
+for _, row in require("../../src/shared/Data/Generated/Enemies/Enemies") do
+	if fs.isFile(`assets/models/monsters/{row.id}.rbxm`) then
+		local top = row.move_speed / 100 * 3.5 / (SCALE[row.id] or 1)
+		table.insert(MONSTERS, { id = row.id, speeds = { top / 2, top } })
+	end
 end
 
 -- Where an ankle is, from the pose.
@@ -46,37 +69,61 @@ local function input(at: any, yaw: number, phase: string?, through: number?, dt:
 end
 
 return function(T: any)
-	for id, speeds in { en_goblin = { 6.5, 13 }, en_werewolf = { 6.8, 13.7 }, en_troll = { 4.5, 9.1 } } do
+	T.test("gait: every enemy has a style, a body it fits and blows with a row", function()
+		T.ok(#MONSTERS >= 17)
+		for id, style in Gait.STYLES do
+			T.ok(attacks[style.attack], `{id}: {style.attack}`)
+			for name in style.others do
+				T.ok(attacks[name], `{id}: {name}`)
+			end
+		end
+		for _, m in MONSTERS do
+			T.ok(Gait.STYLES[m.id], m.id)
+			local joints = rig(m.id)
+			for _, key in Gait.NEEDS[Gait.STYLES[m.id].kind] do
+				T.ok(joints[key], `{m.id} has no {key}`)
+			end
+		end
+	end)
+
+	for _, m in MONSTERS do
+		local id, speeds = m.id, m.speeds
 		local joints, body = rig(id)
 		local style = Gait.STYLES[id]
 
-		T.test(`gait: {id} doesn't slide on the foot it stands on, at 22 and 60 frames a second`, function()
-			for _, speed in speeds do
-				for _, rate in { 22, 60 } do
-					local s = Gait.new(0, 0.1)
-					local at, was, worst, stood = Vector3.new(), {}, 0, 0
-					for n = 1, rate * 4 do
-						at += Vector3.new(0, 0, -speed / rate)
-						local i = input(at, 0, nil, nil, 1 / rate)
-						Gait.advance(s, body, style, i)
-						local pose = Gait.pose(s, body, style, i)
-						local _, duty = Gait.stride(style, body, speed, Gait.running(style, body, speed))
-						for k, side in { "l", "r" } do
-							local p = (s.phase + (k - 1) * 0.5) % 1
-							local flat = n > rate * 2 and p > 0.02 and p < duty * 0.6
-							local now = ankle(joints, pose, CFrame.new(at), side)
-							if flat and was[side] then
-								worst = math.max(worst, math.abs(now.Z - was[side].Z) * rate)
-								stood += 1
+		if body.left then
+			T.test(
+				`gait: {id} doesn't slide on the foot it stands on, at 22 and 60 frames a second`,
+				function()
+					for _, speed in speeds do
+						for _, rate in { 22, 60 } do
+							local s = Gait.new(0, 0.1)
+							local at, was, worst, stood = Vector3.new(), {}, 0, 0
+							for n = 1, rate * 4 do
+								at += Vector3.new(0, 0, -speed / rate)
+								local i = input(at, 0, nil, nil, 1 / rate)
+								Gait.advance(s, body, style, i)
+								local pose = Gait.pose(s, body, style, i)
+								local _, duty =
+									Gait.stride(style, body, speed, Gait.running(style, body, speed))
+								for k, side in { "l", "r" } do
+									local p = (s.phase + (k - 1) * 0.5) % 1
+									local flat = n > rate * 2 and p > 0.02 and p < duty * 0.6
+									local now = ankle(joints, pose, CFrame.new(at), side)
+									if flat and was[side] then
+										worst = math.max(worst, math.abs(now.Z - was[side].Z) * rate)
+										stood += 1
+									end
+									was[side] = if flat then now else nil
+								end
 							end
-							was[side] = if flat then now else nil
+							T.ok(stood > 0 or rate == 22, "it stands on its feet")
+							T.ok(worst < speed * 0.06, `slides {worst} studs a second at {speed}`)
 						end
 					end
-					T.ok(stood > 0 or rate == 22, "it stands on its feet")
-					T.ok(worst < speed * 0.06, `slides {worst} studs a second at {speed}`)
 				end
-			end
-		end)
+			)
+		end
 
 		T.test(`gait: {id} turns smoothly, and is round before it strikes`, function()
 			local s = Gait.new(0, 0.1)
@@ -93,22 +140,56 @@ return function(T: any)
 			for _ = 1, 14 do -- under half a second: the shortest wind-up
 				Gait.advance(quick, body, style, input(at, want, "windup"))
 			end
-			T.ok(math.abs(Gait.turnOf(quick.yaw, want)) < math.rad(25), "faces whom it strikes")
+			T.ok(
+				math.abs(Gait.turnOf(quick.yaw, want)) < math.rad(if style.turn < 6 then 40 else 25),
+				"faces whom it strikes"
+			)
 		end)
 
-		T.test(`gait: {id}'s arm is out when the blow lands, whichever hand it is`, function()
-			local s = Gait.new(0, 0.1)
-			for _ = 1, 2 do
-				local pose
-				for n = 0, 15 do
-					local i = input(Vector3.new(), 0, "windup", n / 15)
-					Gait.advance(s, body, style, i)
-					pose = Gait.pose(s, body, style, i)
+		if style.kind ~= "hop" then
+			T.test(`gait: {id}'s arm is out when the blow lands, whichever hand it is`, function()
+				local s = Gait.new(0, 0.1)
+				for _ = 1, 2 do
+					local pose
+					for n = 0, 15 do
+						local i = input(Vector3.new(), 0, "windup", n / 15)
+						Gait.advance(s, body, style, i)
+						pose = Gait.pose(s, body, style, i)
+					end
+					local hand = if s.left then "lShoulder" else "rShoulder"
+					local want = style.blow.hit.rShoulder.LookVector.Y
+					T.ok(math.abs(pose[hand].LookVector.Y - want) < 0.02, "at the pose of the hit")
+					Gait.pose(s, body, style, input(Vector3.new(), 0))
 				end
-				local hand = if s.left then "lShoulder" else "rShoulder"
-				local want = style.blow.hit.rShoulder.LookVector.Y
-				T.ok(math.abs(pose[hand].LookVector.Y - want) < 0.02, "at the pose of the hit")
-				Gait.pose(s, body, style, input(Vector3.new(), 0))
+			end)
+		end
+
+		T.test(`gait: {id} goes from one thing to the next without a jerk`, function()
+			local s = Gait.new(0, 0.1)
+			local at = Vector3.new()
+			local was: any = nil
+			local function go(phase: string, act: string?, n: number)
+				for k = 1, n do
+					local i = input(at, 0, phase, k / n, 1 / 60)
+					i.act, i.actPose = act, if act then Poses.POSE[act] else nil
+					Gait.advance(s, body, style, i)
+					local pose = Gait.pose(s, body, style, i)
+					if was and phase ~= "windup" and phase ~= "active" then
+						for key, cf in pose do
+							local _, angle = (was[key]:Inverse() * cf):ToAxisAngle()
+							T.ok(math.abs(angle) < 0.6, `{key} jerks into {phase} {act}: {angle}`)
+						end
+					end
+					was = pose
+				end
+			end
+			for _ = 1, 2 do
+				go("idle", nil, 30)
+				go("windup", nil, 20)
+				go("stagger", nil, 20)
+				go("idle", "boss_roar", 10)
+				go("idle", "boss_slump", 20)
+				go("downed", nil, 40)
 			end
 		end)
 

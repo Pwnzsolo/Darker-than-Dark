@@ -1,6 +1,5 @@
 --!strict
--- Moves the bodies of the monsters that have a style of their own (Gait.STYLES), in place of Roblox's zombie walk and
--- sword slash (D-110). Reads only what the server already sends: where a monster is, which way it faces and its
+-- Moves the bodies of all monsters and servants, each in its own style (GaitStyles, D-110). Reads only what the server already sends: where a monster is, which way it faces and its
 -- combat phase. Cosmetic: nothing here changes where it can be hit or when its blow lands.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -9,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local Gait = require(script.Parent:WaitForChild("Gait"))
+local Poses = require(script.Parent:WaitForChild("Poses"))
 
 local MonsterMotion = {}
 
@@ -18,7 +18,7 @@ type Mover = {
 	style: Gait.Style,
 	body: Gait.Body,
 	state: Gait.State,
-	joints: { [string]: Motor6D }, -- by Gait.KEYS key
+	joints: { [string]: any }, -- Motor6D or AnimationConstraint, by Gait.KEYS key
 	pose: Gait.Pose?,
 	fresh: boolean, -- the pose isn't on the joints yet
 	waited: number, -- seconds since the last pose
@@ -27,6 +27,9 @@ type Mover = {
 	hitAt: number,
 	fall: number,
 	landed: boolean,
+	act: string, -- a boss's special move under way
+	letGo: string?, -- the pose it ends in, shown for a moment
+	letGoAt: number,
 }
 local movers: { [Model]: Mover } = {}
 
@@ -34,19 +37,42 @@ local FULL = 60 -- studs: nearer than this it moves every frame, further off 12 
 local CLOSE = 14 -- studs: moves even when it is behind you, for its shadow and the moment you turn round
 local seeds = 0
 
--- Does this monster move by its own style?
-function MonsterMotion.moves(m: Model): boolean
-	return Gait.STYLES[(m:GetAttribute("Monster") :: string?) or ""] ~= nil
-end
+-- What a floor boss's body does during its special moves (BossService sets Act): poses from Poses.
+local ACTS: { [string]: string } = {
+	cast_rush = "boss_ready",
+	rush = "boss_dive",
+	cast_blink = "boss_ready",
+	cast_slam = "windup_crush",
+	cast_wave = "windup_crush",
+	cast_rain = "windup_raise",
+	cast_toss = "windup_cast",
+	cast_summon = "active_raise",
+	cast_shell = "active_raise",
+	cast_mirror = "active_raise",
+	cast_ring = "boss_roar",
+	cast_beam = "boss_roar",
+	beam = "boss_roar",
+	mirror = "boss_bow",
+	exposed = "boss_slump",
+}
+-- and how a move ends when it goes off
+local ENDS: { [string]: string } = {
+	cast_slam = "active_crush",
+	cast_wave = "active_crush",
+	cast_rain = "active_raise",
+	cast_toss = "active_cast",
+}
+local END_S = 0.45
 
--- Did one of its feet come down since this was last asked?
-function MonsterMotion.landed(m: Model): boolean
+-- Did one of its feet come down since this was last asked? nil: it isn't moved from here.
+function MonsterMotion.landed(m: Model): boolean?
 	local v = movers[m]
-	if v and v.landed then
-		v.landed = false
-		return true
+	if not v then
+		return nil
 	end
-	return false
+	local landed = v.landed
+	v.landed = false
+	return landed
 end
 
 local function yawOf(root: BasePart): number
@@ -54,33 +80,75 @@ local function yawOf(root: BasePart): number
 	return math.atan2(-look.X, -look.Z)
 end
 
-local function add(m: Model)
-	local style = Gait.STYLES[(m:GetAttribute("Monster") :: string?) or ""]
-	if not style or movers[m] then
-		return
+-- Roblox's own bodies may come with AnimationConstraints instead of Motor6Ds.
+local function ends(j: any): { C0: CFrame, C1: CFrame }
+	if j:IsA("Motor6D") then
+		return j
 	end
-	local root = m:WaitForChild("HumanoidRootPart", 10)
-	local joints: { [string]: Motor6D } = {}
-	for key, name in Gait.KEYS do
-		local part = m:WaitForChild(name, 10)
-		local j = part and part:FindFirstChildOfClass("Motor6D")
-		if not j then
-			return -- not one of our bodies: it stays as it is
+	local a, b = j.Attachment0, j.Attachment1
+	return {
+		C0 = if a then a.CFrame else CFrame.identity,
+		C1 = if b then b.CFrame else CFrame.identity,
+	}
+end
+
+local KEY_OF: { [string]: string } = {}
+for key, part in Gait.KEYS do
+	KEY_OF[part] = key
+end
+
+local function jointsOf(m: Model): { [string]: any }
+	local out: { [string]: any } = {}
+	for _, j in m:GetDescendants() do
+		if j:IsA("Motor6D") or j:IsA("AnimationConstraint") then
+			local key = if j.Name == "Root" then "root" else j.Parent and KEY_OF[j.Parent.Name]
+			if key then
+				out[key] = j
+			end
 		end
-		joints[key] = j
 	end
-	if not (root and root:IsA("BasePart") and m.Parent) then
+	return out
+end
+
+local function complete(joints: { [string]: any }, kind: string): boolean
+	for _, key in Gait.NEEDS[kind] do
+		if not joints[key] then
+			return false
+		end
+	end
+	return true
+end
+
+local function add(m: Model)
+	if movers[m] then
 		return
 	end
-	local foot, hips = m:FindFirstChild("LeftFoot") :: BasePart, m:FindFirstChild("LowerTorso") :: BasePart
+	local style = Gait.styleOf((m:GetAttribute("Monster") :: string?) or "")
+	local root = m:WaitForChild("HumanoidRootPart", 10)
+	local joints = jointsOf(m)
+	local tries = 0
+	while not complete(joints, style.kind) and tries < 40 and m.Parent do
+		tries += 1
+		task.wait(0.25) -- the rest of it is still on its way
+		joints = jointsOf(m)
+	end
+	if not (root and root:IsA("BasePart") and m.Parent and complete(joints, style.kind)) then
+		return -- not a body this can move: it stays as it is
+	end
+	local where = {}
+	for key, j in joints do
+		where[key] = ends(j)
+	end
+	local foot, hips = m:FindFirstChild("LeftFoot") :: BasePart?, joints.root.Parent :: BasePart
 	local hum = m:FindFirstChildOfClass("Humanoid")
 	local up = root.CFrame:PointToObjectSpace(hips.Position).Y
+	local height = (if hum then hum.HipHeight else 2) + root.Size.Y / 2
 	seeds += 0.381966
 	movers[m] = {
 		model = m,
 		root = root,
 		style = style,
-		body = Gait.body(joints :: any, foot.Size.Z / 2, m:GetScale()),
+		body = Gait.body(where, if foot then foot.Size.Z / 2 else 0, m:GetScale(), height),
 		state = Gait.new(yawOf(root), seeds),
 		joints = joints,
 		pose = nil,
@@ -90,8 +158,11 @@ local function add(m: Model)
 		since = 0,
 		hitAt = -math.huge,
 		-- how far the hips are above where they rest when it lies on the floor
-		fall = math.max(0, (if hum then hum.HipHeight else 2) + root.Size.Y / 2 + up - hips.Size.Z / 2),
+		fall = math.max(0, height + up - hips.Size.Z / 2),
 		landed = false,
+		act = "",
+		letGo = nil,
+		letGoAt = 0,
 	}
 	m.Destroying:Connect(function()
 		movers[m] = nil
@@ -117,13 +188,26 @@ local function step(dt: number)
 		else
 			v.since += dt
 		end
-		local row = Db.combat.attacks[v.style.attack]
+		local blow = m:GetAttribute("Blow") :: string?
+		local row = Db.combat.attacks[blow or ""] or Db.combat.attacks[v.style.attack]
 		local ms = if phase == "windup"
 			then (m:GetAttribute("WindupMs") :: number?) or row.windup_ms
 			elseif phase == "active" then row.active_ms
 			elseif phase == "recovery" then row.recovery_ms
 			else 1000
 		local seconds = math.max(ms, 50) / 1000
+		local act = (m:GetAttribute("Act") :: string?) or ""
+		if m:GetAttribute("Monster") == "en_mirror" then
+			act = "mirror" -- bows to the guests, like every other Velmora in the hall
+		end
+		if act ~= v.act then
+			v.letGo, v.letGoAt = ENDS[v.act], now
+			v.act = act
+		end
+		local pose = ACTS[act]
+		if not pose and v.letGo and now - v.letGoAt < END_S then
+			pose = v.letGo
+		end
 		v.waited += dt
 		local input: Gait.Input = {
 			dt = dt,
@@ -132,6 +216,9 @@ local function step(dt: number)
 			phase = phase,
 			through = math.clamp(v.since / seconds, 0, 1),
 			seconds = seconds,
+			attack = blow,
+			act = pose,
+			actPose = if pose then Poses.POSE[pose] else nil,
 			hurt = math.clamp(1 - (now - v.hitAt) / 0.3, 0, 1),
 			fall = v.fall,
 		}
@@ -161,7 +248,10 @@ local function applyJoints()
 		if v.pose and v.fresh then
 			v.fresh = false
 			for key, j in v.joints do
-				j.Transform = v.pose[key]
+				local cf = v.pose[key]
+				if cf then
+					j.Transform = cf
+				end
 			end
 		end
 	end
@@ -175,7 +265,7 @@ function MonsterMotion.start()
 		end
 	end)
 	local function maybe(inst: Instance)
-		if inst:IsA("Model") and MonsterMotion.moves(inst) then
+		if inst:IsA("Model") and inst:GetAttribute("Monster") then
 			task.spawn(add, inst)
 		end
 	end

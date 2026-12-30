@@ -1,7 +1,7 @@
 --!strict
 -- Animations and sounds for every character, driven by the server's combat attributes. Cosmetic.
---   Light attacks play Roblox's R15 sword slash; heavies, blocks and staggers are posed in code
---   (WeaponVisuals). Hollowed use Roblox's zombie idle/walk. Footsteps, swings, hits, blocks, parries.
+--   Bodies are posed in code: players by WeaponVisuals, monsters by MonsterMotion. Here: footsteps, swings, hits,
+--   blocks, parries, voices, and the glow of a monster about to strike.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,20 +20,11 @@ local MonsterMotion = require(script.Parent:WaitForChild("MonsterMotion"))
 
 local Feel = {}
 
-local ANIM = {
-	slash = "rbxassetid://522635514",
-	zombieIdle = "rbxassetid://616158929",
-	zombieWalk = "rbxassetid://616168032",
-}
-
 type Actor = {
 	model: Model,
-	animator: Animator?,
-	tracks: { [string]: AnimationTrack },
 	lastPhase: string,
 	nextStep: number,
 	monster: boolean,
-	posed: boolean, -- moved by MonsterMotion: no Roblox animations, and its steps sound when its feet land
 	voice: string?, -- whose sounds it makes (shared/Cues)
 	nextIdle: number,
 	nextHurt: number,
@@ -88,26 +79,6 @@ local function bodyOf(m: Instance): string
 	return "hit_" .. (if row then row.body else "flesh")
 end
 
-local function track(a: Actor, name: string): AnimationTrack?
-	local existing = a.tracks[name]
-	if existing then
-		return existing
-	end
-	if not a.animator then
-		return nil
-	end
-	local anim = Instance.new("Animation")
-	anim.AnimationId = ANIM[name]
-	local ok, t = pcall(function()
-		return (a.animator :: Animator):LoadAnimation(anim)
-	end)
-	if ok and t then
-		a.tracks[name] = t
-		return t
-	end
-	return nil
-end
-
 local function add(model: Model)
 	if actors[model] then
 		return
@@ -116,16 +87,12 @@ local function add(model: Model)
 	if not hum then
 		return
 	end
-	local animator = hum:WaitForChild("Animator", 5) :: Animator?
 	local row = Cues.monsters[(model:GetAttribute("Monster") :: string?) or ""]
 	local a: Actor = {
 		model = model,
-		animator = animator,
-		tracks = {},
 		lastPhase = "idle",
 		nextStep = 0,
 		monster = model:GetAttribute("Monster") ~= nil,
-		posed = MonsterMotion.moves(model),
 		voice = if row then "voice_" .. row.voice else nil,
 		nextIdle = os.clock() + math.random() * 10,
 		nextHurt = 0,
@@ -140,13 +107,6 @@ local function add(model: Model)
 				own.Volume = 0
 			end
 		end)
-	end
-	if a.monster and not a.posed then
-		local idle = track(a, "zombieIdle")
-		if idle then
-			idle.Looped = true
-			idle:Play()
-		end
 	end
 	model.Destroying:Connect(function()
 		actors[model] = nil
@@ -201,24 +161,7 @@ local function onPhase(a: Actor, phase: string)
 		Audio.play(a.voice .. "_attack", root) -- the warning you can hear
 		a.nextIdle = os.clock() + 6 + math.random() * 8
 	end
-	-- Player characters are predicted under Server Authority, where tracks played outside the
-	-- simulation don't run, so players' swings are posed in code (WeaponVisuals) instead.
-	if
-		phase == "windup"
-		and (m:GetAttribute("Monster") == "en_bonewright" or m:GetAttribute("Monster") == "en_goblin_archer")
-	then
-		return -- draws its bow (WeaponVisuals), no slash
-	elseif phase == "windup" and m:GetAttribute("Boss") then
-		return -- strikes with its whole body (WeaponVisuals)
-	elseif phase == "windup" and a.monster and not a.posed then
-		local slash = track(a, "slash")
-		if slash then
-			-- fit the 0.5 s slash to this blow's wind-up, so the arm lands when the hit does: a troll's takes twice as
-			-- long as a goblin's
-			slash.Priority = Enum.AnimationPriority.Action
-			slash:Play(0.05, 1, 0.5 / math.max(0.2, windup * 0.9))
-		end
-	elseif phase == "active" and root then
+	if phase == "active" and root then
 		local weapon = (m:GetAttribute("WeaponTemplate") :: string?) or ""
 		local archer = m:GetAttribute("Monster") == "en_bonewright"
 			or m:GetAttribute("Monster") == "en_goblin_archer"
@@ -298,20 +241,6 @@ function Feel.start()
 			if root then
 				local v = root.AssemblyLinearVelocity
 				local speed = Vector3.new(v.X, 0, v.Z).Magnitude
-				if a.monster and not a.posed then
-					local walk = track(a, "zombieWalk")
-					if walk then
-						if speed > 1 and not walk.IsPlaying then
-							walk.Looped = true
-							walk:Play(0.2)
-						elseif speed <= 1 and walk.IsPlaying then
-							walk:Stop(0.3)
-						end
-						if walk.IsPlaying then
-							walk:AdjustSpeed(math.clamp(speed / 6, 0.5, 1.6))
-						end
-					end
-				end
 				if a.voice and now >= a.nextIdle then
 					a.nextIdle = now + 7 + math.random() * 9
 					local cam = (workspace.CurrentCamera :: Camera).CFrame.Position
@@ -320,7 +249,10 @@ function Feel.start()
 					end
 				end
 				-- footsteps: heavier armour is louder; faster is more frequent
-				local due = if a.posed then MonsterMotion.landed(m) else now >= a.nextStep
+				local due = if a.monster then MonsterMotion.landed(m) else nil -- a monster's when its foot comes down
+				if due == nil then
+					due = now >= a.nextStep
+				end
 				if speed > 2 and due then
 					a.nextStep = now + math.clamp(5 / speed, 0.28, 0.6)
 					local noise = (m:GetAttribute("ArmorNoise") :: number?) or 0

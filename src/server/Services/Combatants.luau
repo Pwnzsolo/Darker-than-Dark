@@ -694,6 +694,7 @@ local function mirror(c: Combatant)
 	m:SetAttribute("Stamina", math.floor(f.stamina))
 	if c.player == nil then
 		m:SetAttribute("WindupMs", f.windupMs) -- before the phase: the warning is timed by it (client/Feel)
+		m:SetAttribute("Blow", if f.attack then f.attack.id else nil) -- which one, for its pose (client/MonsterMotion)
 	end
 	m:SetAttribute("CombatPhase", f.phase)
 	m:SetAttribute("AttackKind", if f.attack then f.attack.kind else nil)

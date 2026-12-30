@@ -155,8 +155,8 @@ export type State = {
 	nextGlance: number,
 	blow: Pose?, -- the blow, fall or special move that shows now, and how much of it
 	blowWeight: number,
-	from: Pose?, -- what showed before that, while one becomes the other
-	fromWeight: number,
+	shown: Pose, -- hips, chest, head and arms as they were last drawn
+	from: Pose?, -- the same when it last began something else, while one becomes the other
 	fade: number, -- seconds since the change
 	doing: string,
 	loose: number, -- how far its legs have given up standing
@@ -180,8 +180,8 @@ function Gait.new(yaw: number, seed: number): State
 		nextGlance = 0,
 		blow = nil,
 		blowWeight = 0,
+		shown = {},
 		from = nil,
-		fromWeight = 0,
 		fade = 0,
 		doing = "",
 		loose = 0,
@@ -263,8 +263,7 @@ function Gait.advance(s: State, body: Body, style: Style, i: Input)
 	local old = s.phase
 	s.phase = (old + (ground + shuffle) / (stride / duty)) % 1
 	s.landed = ground + shuffle > 0
-		and style.kind ~= "glide"
-		and (s.phase < old or (style.kind == "legs" and old < 0.5 and s.phase >= 0.5))
+		and (s.phase < old or (style.kind ~= "hop" and old < 0.5 and s.phase >= 0.5))
 
 	if s.clock >= s.nextGlance then
 		local r = sin(s.clock * 91.7) * 43758.5
@@ -368,20 +367,25 @@ function Gait.over(s: State, style: Style, i: Input)
 		doing, pose, weight = "blow", if s.left then mirrored(now) else now, w
 	end
 	if fresh or doing ~= s.doing then
-		s.from, s.fromWeight, s.fade, s.doing = s.blow, s.blowWeight, 0, doing
+		s.from, s.fade, s.doing = s.shown, 0, doing
 	end
+	s.shown = {}
 	s.fade += i.dt
-	local f = smooth(s.fade / (FADE[doing] or FADE.act))
-	local before = s.from
-	if before and f < 1 then
-		if s.fromWeight > 0.01 then
-			pose = if pose then blend(before, pose, f) else before
-		end
-		weight = mix(s.fromWeight, weight, f)
-	else
+	if s.fade >= (FADE[doing] or FADE.act) then
 		s.from = nil
 	end
-	s.blow, s.blowWeight = pose, if pose then weight else 0
+	s.blow, s.blowWeight = pose, weight
+end
+
+-- A joint with the blow, fall or move laid over the walk, `cf` being the pose's part in it.
+local function layer(s: State, key: string, walk: CFrame, cf: CFrame?): CFrame
+	local now = if cf and s.blowWeight > 0 then walk:Lerp(cf, s.blowWeight) else walk
+	local from = s.from and s.from[key]
+	if from then
+		now = from:Lerp(now, smooth(s.fade / (FADE[s.doing] or FADE.act)))
+	end
+	s.shown[key] = now
+	return now
 end
 
 -- A lump that heaves itself along: gathers, leaps, lands. What floats inside it comes after.
@@ -419,22 +423,17 @@ local function heave(
 	out.waist = CFrame.new(0, clamp(late * 0.5, -0.12 * L, 0.12 * L), slosh * 0.004 * L)
 		* A(rad(slosh * 0.7 + breath * 2), rad(sin(s.clock * 0.7) * 7), rad(sin(s.clock * 0.9) * 4))
 	out.neck = CFrame.new(0, clamp(late * 0.25, -0.06 * L, 0.06 * L), 0) * A(0, rad(s.glance * 0.5), 0)
-	local over, weight = s.blow, s.blowWeight
-	if over and weight > 0 then
-		for k, cf in over do
-			if k == "root" or k == "waist" or k == "neck" then
-				local moved = cf.Rotation + cf.Position * L
-				if k == "root" then
-					if s.doing == "downed" then -- stays the right way up
-						moved = A(0, 0, rad(24)) + Vector3.new(0, -0.1 * L, 0)
-					end
-					hips = hips:Lerp(moved, weight)
-				else
-					out[k] = out[k]:Lerp(moved, weight)
-				end
-			end
+	local over: Pose = s.blow or {}
+	local function placed(k: string): CFrame?
+		local cf = over[k]
+		if k == "root" and s.doing == "downed" then -- stays the right way up
+			return A(0, 0, rad(24)) + Vector3.new(0, -0.1 * L, 0)
 		end
+		return if cf then cf.Rotation + cf.Position * L else nil
 	end
+	hips = layer(s, "root", hips, placed("root"))
+	out.waist = layer(s, "waist", out.waist, placed("waist"))
+	out.neck = layer(s, "neck", out.neck, placed("neck"))
 	if i.hurt > 0 then
 		hips *= A(rad(12 * i.hurt * i.hurt), 0, rad(8 * i.hurt * i.hurt))
 	end
@@ -492,17 +491,16 @@ function Gait.pose(s: State, body: Body, style: Style, i: Input): Pose
 	local hips = CFrame.new(x, bob * L - crouch, 0)
 		* A(0, rad(twist), 0)
 		* A(rad(-lean * inHips), 0, rad(roll + bank))
-	local over, weight = s.blow, s.blowWeight
-	local cf: CFrame? = if over then over.root else nil
+	local over: Pose = s.blow or {}
+	local cf: CFrame? = over.root
 	if cf then
-		local lying = downed or s.loose > 0.5
-		local drop = cf.Position * L - Vector3.new(0, if lying then i.fall else 0, 0)
-		-- a blow adds to the way it stands; a fall replaces it
-		hips = hips:Lerp(
-			if lying then cf.Rotation + drop else (hips.Rotation * cf.Rotation) + hips.Position + drop,
-			weight
-		)
+		-- a blow adds to the way it stands; lying down replaces it
+		local at = cf.Position * L
+		cf = if downed
+			then cf.Rotation + (at - Vector3.new(0, i.fall, 0))
+			else (hips.Rotation * cf.Rotation) + (hips.Position + at)
 	end
+	hips = layer(s, "root", hips, cf)
 
 	-- the feet
 	local out: Pose = {}
@@ -545,12 +543,8 @@ function Gait.pose(s: State, body: Body, style: Style, i: Input): Pose
 		out[k .. "Elbow"] = A(rad(max(4, bend + cos(at - 0.7) * swing * 0.45)), 0, 0)
 	end
 
-	if over and weight > 0 then
-		for _, k in ARMS_AND_CHEST do
-			if over[k] then
-				out[k] = out[k]:Lerp(over[k], weight)
-			end
-		end
+	for _, k in ARMS_AND_CHEST do
+		out[k] = layer(s, k, out[k], over[k])
 	end
 	if i.hurt > 0 then -- the hit goes through it
 		local h = i.hurt * i.hurt
