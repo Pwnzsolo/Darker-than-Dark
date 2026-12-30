@@ -135,6 +135,7 @@ type State = {
 	left: Arm,
 	off: Model?, -- a shield or a book on the other arm
 	shield: boolean,
+	light: string?, -- the torch or lantern it is instead
 	guard: CFrame, -- where the shield is
 	item: Model?,
 	itemId: string?,
@@ -294,7 +295,7 @@ end
 
 local function lookOf(character: Model): string
 	local parts = {}
-	for i, name in { "WeaponTemplate", "OffhandTemplate", "WornHands", "WornChest" } do
+	for i, name in { "WeaponTemplate", "OffhandTemplate", "TorchTemplate", "WornHands", "WornChest" } do
 		parts[i] = (character:GetAttribute(name) :: string?) or "-"
 	end
 	return table.concat(parts, " ") .. skinOf(character):ToHex()
@@ -373,10 +374,11 @@ local function build(character: Model): State
 		end
 	end
 	-- with a weapon that takes both hands it stays on the back
-	local offId = character:GetAttribute("OffhandTemplate") :: string?
+	local offId = ItemModels.offhandOf(character)
 	local o = offId and Db.items.templates[offId]
 	if o and not (t and (SHOOTS[t.family] == "bow" or ArmPose.second(t.family))) then
 		s.shield = ItemModels.isShield(o)
+		s.light = if o.family == "light" then offId else nil
 		local off = held(
 			o,
 			if o.family == "shield_light" then BUCKLER_SCALE elseif s.shield then SHIELD_SCALE else nil
@@ -567,6 +569,8 @@ function ViewModel.start()
 			if s.shield then
 				s.guard = s.guard:Lerp(ArmPose.shield(stance), math.min(1, dt * (SPEED[phase] or 9)))
 				other = s.guard * ArmPose.BAR
+			elseif s.light then
+				other = if s.light == "use_lantern" then ArmPose.lantern(key) else ArmPose.torch(key)
 			end
 		else
 			other, fist = ArmPose.free(key), false
@@ -604,13 +608,16 @@ function ViewModel.start()
 				else AWAY
 		end
 		if s.off then
-			s.off:PivotTo(
-				if using or key == "downed"
-					then AWAY
-					else cam * (if s.shield
-						then s.free * ArmPose.BAR:Inverse()
-						else s.free * ArmPose.BOOK)
-			)
+			local at = s.free * ArmPose.BOOK
+			if s.shield then
+				at = s.free * ArmPose.BAR:Inverse()
+			elseif s.light == "use_lantern" then
+				local sway = A(math.sin(bobTime) * 0.06 * (0.3 + speed), 0, math.cos(bobTime * 0.7) * 0.05)
+				at = CFrame.new(s.free.Position) * sway
+			elseif s.light then
+				at = s.free
+			end
+			s.off:PivotTo(if using or key == "downed" then AWAY else cam * at)
 		end
 		if s.item then
 			s.item:PivotTo(cam * s.free)

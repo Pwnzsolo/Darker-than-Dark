@@ -160,12 +160,12 @@ end
 
 -- A carried torch is a real light everyone can see (and a beacon for everyone hunting you).
 local function updateTorch(rp: RaidPlayer, character: Model)
-	local hasTorch = false
+	local hasTorch, carried = false, nil :: string?
 	for slot, it in rp.inventory.equipped do
 		if
 			slot:sub(1, 7) == "utility" and (it.templateId == "use_torch" or it.templateId == "use_lantern")
 		then
-			hasTorch = true
+			hasTorch, carried = true, it.templateId
 		end
 	end
 	-- a Lampwraith snuffed it: it can't be relit for a while (Core/Lampwraith)
@@ -189,6 +189,7 @@ local function updateTorch(rp: RaidPlayer, character: Model)
 		light:Destroy()
 	end
 	character:SetAttribute("TorchLit", hasTorch)
+	character:SetAttribute("TorchTemplate", if hasTorch then carried else nil) -- what the hand shows
 end
 
 -- Put out a carried torch; it can't be relit for this long.
