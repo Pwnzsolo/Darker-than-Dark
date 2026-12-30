@@ -629,8 +629,7 @@ function BossUi.start()
 		arrow.TextSize = if jump then 36 else 54
 		local look, to = (camera :: Camera).CFrame, way :: Vector3
 		if not jump and to.Magnitude >= 0.5 then -- turn to it, don't jump
-			local next_ = shownWay:Lerp(to.Unit, 1 - math.exp(-12 * dt))
-			to = if next_.Magnitude > 0.2 then next_.Unit else to.Unit
+			to = if shownWay == Vector3.zero then to.Unit else HitMarker.turn(shownWay, to, dt)
 			shownWay = to
 		end
 		-- right in the middle every way is as short: straight on

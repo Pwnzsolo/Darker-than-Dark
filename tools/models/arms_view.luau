@@ -111,6 +111,8 @@ for _, v in VIEWS do
 				at = nums(pose * (cf - cf.Position + cf.Position * ViewModel.SCALE)),
 				size = v3(p.Size * ViewModel.SCALE),
 				color = { p.Color.R, p.Color.G, p.Color.B },
+				clear = p.Transparency,
+				neon = p.Name == "Flame",
 				metal = p.Material == roblox.Enum.Material.Metal,
 				shape = if shaped and shape then shape.Name else "Block",
 			})
@@ -126,6 +128,8 @@ for _, v in VIEWS do
 				at = nums(off * (cf - cf.Position + cf.Position * scale)),
 				size = v3(p.Size * scale),
 				color = { p.Color.R, p.Color.G, p.Color.B },
+				clear = p.Transparency,
+				neon = p.Name == "Flame",
 				metal = p.Material == roblox.Enum.Material.Metal,
 				shape = if shaped and shape then shape.Name else "Block",
 			})

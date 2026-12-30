@@ -113,6 +113,10 @@ for v in views:
         b = principled(m)
         b.inputs["Base Color"].default_value = (*[c**2.2 for c in p["color"]], 1)
         b.inputs["Metallic"].default_value, b.inputs["Roughness"].default_value = (0.8, 0.35) if p["metal"] else (0, 0.8)
+        b.inputs["Alpha"].default_value = 1 - p.get("clear", 0)
+        if p.get("neon"):
+            b.inputs["Emission Color"].default_value = b.inputs["Base Color"].default_value
+            b.inputs["Emission Strength"].default_value = 1.5
         o.data.materials.append(m)
     sc.render.filepath = os.path.join(ROOT, f"view_{first}.png")
     bpy.ops.render.render(write_still=True)
