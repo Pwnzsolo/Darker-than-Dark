@@ -103,7 +103,7 @@ function ClassUi.start()
 		end)
 		place(b, 18, y, LIST_W, ROW_H - 6)
 		local open = all or earned[c.id]
-		place(text(b, c.name, 17, if open then nil else Style.DIM), 14, 0, 160, ROW_H - 6)
+		place(text(b, c.name, 17, if open or c.id == looking then nil else Style.DIM), 14, 0, 160, ROW_H - 6)
 		local side = text(
 			b,
 			if c.selected then `Playing · level {c.level}` elseif open then `Level {c.level}` else "Locked",
@@ -164,20 +164,10 @@ function ClassUi.start()
 		)
 		place(go, 20, low, 240, 42)
 		if not earned[c.id] then
-			local hint = wrapped(
-				card,
-				if all then `Open while we test. Later: {how[c.id]}.` else `{how[c.id]} to unlock it.`,
-				14,
-				Style.GOLD
-			)
-			hint.TextYAlignment = Enum.TextYAlignment.Center
-			place(
-				hint,
-				272 + (if c.selected then 132 else 0),
-				low,
-				W - 292 - (if c.selected then 132 else 0),
-				42
-			)
+			local line = if all
+				then `Open while we test. Later: {how[c.id]}.`
+				else `{how[c.id]} to unlock it.`
+			place(text(card, line, 14, Style.GOLD), 20, low - 27, W - 40, 20)
 		end
 		if c.selected then
 			place(
