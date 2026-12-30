@@ -1,7 +1,7 @@
 # Sound log
 
 All 322 files in `assets/sounds` were made with **ElevenLabs, Starter plan** (paid, commercial use allowed, see SPEC_SOUND) on 2026-12-29
-New York time (2026-12-30 UTC). They were measured and looked at as spectrograms. **Nobody has listened to them yet.**
+New York time (2026-12-30 UTC). They were measured and looked at as spectrograms. Michael listened to them outside the game on 2026-12-29 and likes them; nobody has heard them in the game yet.
 
 - **Where:** ElevenLabs flow "Lewter sound effects", `Si0zDxeObqAGMEqfnAx4`. It keeps every take with its exact prompt.
 - **Settings:** model `eleven_text_to_sound_v3`, prompt influence 0.5 (0.6 for footsteps, `ui_click` and `rog_slip`), loop on for the eight loops.

@@ -59,5 +59,5 @@ How each was made: `docs/sound/SOUND_LOG.md`. Ids: `assets/sounds/ids.json`. Upl
 approval of 2026-12-25 ("you can upload anything you need to while working on this game including the sound").
 | Asset | Used for | Made with | Licence |
 |---|---|---|---|
-| All 322 files in `assets/sounds` | Every cue in `src/shared/Cues.luau` | ElevenLabs, Starter plan (paid) | Commercial use allowed on paid plans, no credit needed. Not uploaded yet |
-| 66 placeholders of 2026-12-25 (`old` in `ids.json`) | The same cues until the new files are uploaded | 4 `hit_flesh`: ElevenLabs, free plan. The rest: our own code | `hit_flesh`: **not for commercial use**, must be gone before release |
+| All 322 files in `assets/sounds` | Every cue in `src/shared/Cues.luau` | ElevenLabs, Starter plan (paid) | Commercial use allowed on paid plans, no credit needed. Uploaded 2026-12-29, first used in build 1.4 |
+| 66 placeholders of 2026-12-25 (`old` in `ids.json`) | None since build 1.4; builds 1.1 to 1.3 still play them | 4 `hit_flesh`: ElevenLabs, free plan. The rest: our own code | `hit_flesh`: **not for commercial use**, no longer in the game |
