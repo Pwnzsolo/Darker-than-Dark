@@ -84,6 +84,30 @@ function ArmPose.second(family: string?): number?
 	return if family then SECOND[family] else nil
 end
 
+-- A shield on the left arm, in camera space: its middle, facing away from the eyes. Raised, its rim stays under the
+-- crosshair, so the attacker can still be seen.
+local function facing(x: number, y: number, z: number, pitch: number, yaw: number): CFrame
+	return CFrame.new(x, y, z) * A(rad(pitch), rad(yaw), 0)
+end
+local SHIELD: { [string]: CFrame } = {
+	idle = facing(-1.25, -1.3, -1.95, -8, 32),
+	windup = facing(-1.2, -1.15, -1.85, -8, 28),
+	active = facing(-1.5, -1.35, -1.75, -10, 45),
+	block = facing(-0.3, -0.85, -1.9, 6, 6),
+	brace = facing(-0.15, -0.8, -1.9, 8, 0),
+	charge = facing(-0.15, -0.8, -2.0, 12, 0),
+	windup_shove = facing(-0.6, -0.95, -1.5, 5, 15),
+	active_shove = facing(-0.2, -0.85, -2.6, 0, 4),
+	stagger = facing(-1.5, -1.0, -1.9, 15, 55),
+	roll = facing(-0.7, -1.2, -1.6, 20, 20),
+}
+function ArmPose.shield(key: string): CFrame
+	return SHIELD[key] or SHIELD[string.match(key, "^(%a+)_") or ""] or SHIELD.idle
+end
+-- The fist on the bar behind a shield, and a book in the hand.
+ArmPose.BAR = CFrame.new(0, 0, 0.17) * A(0, 0, rad(-90))
+ArmPose.BOOK = A(rad(-18), rad(12), rad(18))
+
 -- Hand over hand up a rope: the right and the left hand after `t` seconds, from the eyes, for someone facing the rope.
 -- The rope is half a stud thick with its middle 1.2 studs away (ExtractionService): the hands close on its near side.
 local ROPE = 0.93

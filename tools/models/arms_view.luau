@@ -25,6 +25,12 @@ local VIEWS = {
 	{ "windup_aim", "wpn_hand_crossbow", "leather", { "Leather" } },
 	{ "aim_idle", "wpn_hand_crossbow", "leather", { "Leather" } },
 	{ "active_stab", "wpn_longsword", "bare", { "Mail" } },
+	{ "idle", "wpn_arming_sword", "plate", { "Mail" }, nil, "off_heater_shield" },
+	{ "guard", "wpn_arming_sword", "plate", { "Mail" }, nil, "off_heater_shield" },
+	{ "active_left", "wpn_arming_sword", "leather", { "Leather" }, 0.5, "off_heater_shield" },
+	{ "guard", "wpn_dirk", "leather", { "Leather" }, nil, "off_buckler" },
+	{ "idle", "wpn_dirk", "leather", { "Leather" }, nil, "off_buckler" },
+	{ "idle", "wpn_cinder_rod", "wraps", { "Robe" }, nil, "off_spell_tome" },
 	{ "climb", nil, "leather", { "Gambeson" } },
 }
 
@@ -55,6 +61,14 @@ for _, v in VIEWS do
 		free, fist = pose * CFrame.new(0, second, 0), true
 	elseif bow then
 		free, fist, hold = ArmPose.STRING_DRAWN, true, -1
+	end
+	local o = v[6] and Db.items.templates[v[6]]
+	local off, scale = nil, ViewModel.SCALE
+	if o and ItemModels.isShield(o) then
+		off, scale = ArmPose.shield(if key == "guard" then "block" else key), ViewModel.SHIELD_SCALE
+		free, fist = off * ArmPose.BAR, true
+	elseif o then
+		off, fist = free * ArmPose.BOOK, true
 	end
 	local scene = { name = key .. " " .. (weapon or ""), arms = {}, parts = {} }
 	for _, h in { { pose, hold, true }, { free, -hold, fist } } do
@@ -90,6 +104,21 @@ for _, v in VIEWS do
 			table.insert(scene.parts, {
 				at = nums(pose * (cf - cf.Position + cf.Position * ViewModel.SCALE)),
 				size = v3(p.Size * ViewModel.SCALE),
+				color = { p.Color.R, p.Color.G, p.Color.B },
+				metal = p.Material == roblox.Enum.Material.Metal,
+				shape = if shaped and shape then shape.Name else "Block",
+			})
+		end
+	end
+	if o then
+		for _, p in ItemModels.build(o):GetChildren() do
+			local shaped, shape = pcall(function()
+				return p.Shape
+			end)
+			local cf = p.CFrame
+			table.insert(scene.parts, {
+				at = nums(off * (cf - cf.Position + cf.Position * scale)),
+				size = v3(p.Size * scale),
 				color = { p.Color.R, p.Color.G, p.Color.B },
 				metal = p.Material == roblox.Enum.Material.Metal,
 				shape = if shaped and shape then shape.Name else "Block",

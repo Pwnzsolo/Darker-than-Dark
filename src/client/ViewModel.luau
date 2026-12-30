@@ -26,9 +26,13 @@ local rad = math.rad
 
 -- Weapon scale in view (the view model sits about 2 studs from the eye).
 local SCALE = 0.55
+local WITH_SHIELD: { [string]: boolean } =
+	{ block = true, brace = true, charge = true, windup_shove = true, active_shove = true }
+local SHIELD_SCALE = 0.42 -- a full-size one would fill the screen
 
 -- Grip pose in camera space: X right, Y up, -Z forward. The weapon's +Y is its blade direction.
 local POSE: { [string]: CFrame } = {
+	guard = CFrame.new(1.15, -0.95, -2.1) * A(rad(-22), 0, rad(24)), -- while a shield does the blocking
 	idle = CFrame.new(1.05, -1.05, -2.2) * A(rad(-35), 0, rad(15)),
 	block = CFrame.new(0.55, -0.45, -2.1) * A(rad(-10), 0, rad(80)),
 	windup_left = CFrame.new(1.7, -0.25, -1.5) * A(rad(-20), 0, rad(-60)),
@@ -118,7 +122,7 @@ end
 
 type Arm = { fist: Limb, open: Limb, sleeves: { Limb } }
 type Limb = { part: BasePart, mid: Vector3, size: Vector3 }
-ViewModel.POSE, ViewModel.SCALE = POSE, SCALE -- for tools/models/arms_view
+ViewModel.POSE, ViewModel.SCALE, ViewModel.SHIELD_SCALE = POSE, SCALE, SHIELD_SCALE -- for tools/models/arms_view
 
 type State = {
 	root: Model,
@@ -127,6 +131,9 @@ type State = {
 	family: string?,
 	right: Arm,
 	left: Arm,
+	off: Model?, -- a shield or a book on the other arm
+	shield: boolean,
+	guard: CFrame, -- where the shield is
 	item: Model?,
 	itemId: string?,
 	itemAt: number,
@@ -262,7 +269,7 @@ local function place(arm: Arm, cam: CFrame, grip: CFrame, side: number, fist: bo
 end
 
 -- A copy of an item to hold in view.
-local function held(t: any): Model
+local function held(t: any, scale: number?): Model
 	local m = ItemModels.build(t)
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -271,13 +278,13 @@ local function held(t: any): Model
 			d:Destroy()
 		end
 	end
-	m:ScaleTo(SCALE)
+	m:ScaleTo(scale or SCALE)
 	return m
 end
 
 local function lookOf(character: Model): string
 	local parts = {}
-	for i, name in { "WeaponTemplate", "WornHands", "WornChest" } do
+	for i, name in { "WeaponTemplate", "OffhandTemplate", "WornHands", "WornChest" } do
 		parts[i] = (character:GetAttribute(name) :: string?) or "-"
 	end
 	return table.concat(parts, " ") .. skinOf(character):ToHex()
@@ -311,6 +318,8 @@ local function build(character: Model): State
 		look = lookOf(character),
 		right = buildArm(root, character, "Right"),
 		left = buildArm(root, character, "Left"),
+		shield = false,
+		guard = ArmPose.shield("idle"),
 		itemAt = 0,
 		string = {},
 		drawn = false,
@@ -353,6 +362,15 @@ local function build(character: Model): State
 			arrow.Parent = root
 			s.arrow = arrow
 		end
+	end
+	-- with a weapon that takes both hands it stays on the back
+	local offId = character:GetAttribute("OffhandTemplate") :: string?
+	local o = offId and Db.items.templates[offId]
+	if o and not (t and (SHOOTS[t.family] == "bow" or ArmPose.second(t.family))) then
+		s.shield = ItemModels.isShield(o)
+		local off = held(o, if s.shield then SHIELD_SCALE else nil)
+		off.Parent = root
+		s.off = off
 	end
 	root.Parent = workspace.CurrentCamera
 	return s
@@ -434,6 +452,10 @@ function ViewModel.start()
 		end
 		local s = state :: State
 		local key, phase = poseKey(character)
+		local stance = key -- the shield's
+		if s.shield and WITH_SHIELD[key] then
+			key = "guard" -- the shield blocks, the weapon waits beside it
+		end
 		local now = os.clock()
 		local _, _, progress = SwingTiming.progress(character)
 		local move, _, moved = Moves.current(character)
@@ -503,6 +525,9 @@ function ViewModel.start()
 			if s.weapon then
 				s.weapon:PivotTo(AWAY)
 			end
+			if s.off then
+				s.off:PivotTo(AWAY)
+			end
 			if s.trail then
 				s.trail.Enabled = false
 			end
@@ -514,6 +539,12 @@ function ViewModel.start()
 		elseif bow then
 			other = if key == "bow_draw" then ArmPose.STRING_DRAWN else ArmPose.STRING_REST
 			fist = key == "bow_draw"
+		elseif s.off and key ~= "downed" then
+			other, fist = ArmPose.free(key), true
+			if s.shield then
+				s.guard = s.guard:Lerp(ArmPose.shield(stance), math.min(1, dt * (SPEED[phase] or 9)))
+				other = s.guard * ArmPose.BAR
+			end
 		else
 			other, fist = ArmPose.free(key), false
 		end
@@ -549,6 +580,15 @@ function ViewModel.start()
 			s.arrow.CFrame = if s.drawn and way.Magnitude > 0.05
 				then cam * CFrame.lookAt(to, to + way) * CFrame.new(0, 0, s.arrow.Size.Z / 2 - 0.4)
 				else AWAY
+		end
+		if s.off then
+			s.off:PivotTo(
+				if using or key == "downed"
+					then AWAY
+					else cam * (if s.shield
+						then s.free * ArmPose.BAR:Inverse()
+						else s.free * ArmPose.BOOK)
+			)
 		end
 		if s.item then
 			s.item:PivotTo(cam * s.free)

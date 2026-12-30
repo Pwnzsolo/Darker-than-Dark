@@ -25,6 +25,10 @@ type Rig = {
 	weapon: Model?,
 	weaponId: string?,
 	trail: Trail?,
+	off: Model?,
+	offGrip: Weld?,
+	offShield: boolean?,
+	offAt: BasePart?, -- the body part it is on now
 	joints: { [string]: Joint }, -- by Poses.JOINTS key
 	lastPhase: string,
 	flinchAt: number?, -- when this character was last hit, for a short recoil
@@ -212,19 +216,8 @@ local function poseKey(m: Model): (string, string)
 	return if GRIP[phase] then phase else "idle", phase
 end
 
-local function equipWeapon(rig: Rig, templateId: string?)
-	if rig.weaponId == templateId and rig.weapon then
-		return
-	end
-	if rig.weapon then
-		rig.weapon:Destroy()
-	end
-	rig.weapon, rig.grip, rig.trail, rig.weaponId = nil, nil, nil, templateId
-	local t = templateId and Db.items.templates[templateId]
-	if not t then
-		return
-	end
-	local model = ItemModels.build(t)
+-- Join the parts of an item to its main part, ready to be welded to a body.
+local function join(model: Model): BasePart
 	local main = model.PrimaryPart :: BasePart
 	-- Rigid Welds (not WeldConstraints, which keep stale offsets when the grip moves the handle
 	-- before the model is in the world). Remove any constraints the asset brought with it.
@@ -244,6 +237,82 @@ local function equipWeapon(rig: Rig, templateId: string?)
 			part.Anchored = false
 		end
 	end
+	return main
+end
+
+-- What the other hand carries: a shield on the forearm or a book in the hand, or on the back while both hands are needed.
+local function equipOffhand(rig: Rig, templateId: string?)
+	if rig.off then
+		rig.off:Destroy()
+	end
+	rig.off, rig.offGrip = nil, nil
+	local t = templateId and Db.items.templates[templateId]
+	local torso = rig.character:FindFirstChild("UpperTorso")
+	if not (t and torso) then
+		return
+	end
+	local model = ItemModels.build(t)
+	model:ScaleTo(if ItemModels.isShield(t) then 0.85 else 0.8)
+	local main = join(model)
+	local w = Instance.new("Weld")
+	w.Part1, w.C1 = main, main.PivotOffset
+	w.Parent = main
+	model.Name = "HeldOffhand"
+	rig.off, rig.offGrip, rig.offShield = model, w, ItemModels.isShield(t)
+	rig.offAt = nil
+end
+
+local TWO_HANDS = { sword_2h = true, mace_2h = true, staff = true, bow = true, bow_heavy = true }
+local RAISED = { block = true, brace = true, charge = true, windup_shove = true, active_shove = true }
+
+-- Each frame: where the off-hand item is, and how far a shield is turned to the front.
+local function carry(rig: Rig, key: string, busy: boolean, alpha: number)
+	local model, w = rig.off, rig.offGrip
+	if not (model and w) then
+		return
+	end
+	local c = rig.character
+	local t = rig.weaponId and Db.items.templates[rig.weaponId]
+	local back = busy or (t ~= nil and TWO_HANDS[t.family] == true)
+	local part =
+		c:FindFirstChild(if back then "UpperTorso" elseif rig.offShield then "LeftLowerArm" else "LeftHand")
+	local root = c:FindFirstChild("HumanoidRootPart")
+	if not (part and part:IsA("BasePart") and root and root:IsA("BasePart")) then
+		return
+	end
+	local goal: CFrame
+	if back then
+		goal = CFrame.new(0, 0, part.Size.Z / 2 + 0.2) * A(0, math.pi, rad(12))
+	elseif not rig.offShield then
+		goal = CFrame.new(0, -0.1, -0.1) * A(rad(-70), 0, 0)
+	elseif RAISED[key] then -- faces where the character faces, however the arm is bent
+		local at = part.CFrame * Vector3.new(0, -part.Size.Y / 2, 0) + root.CFrame.LookVector * 0.45
+		goal = part.CFrame:ToObjectSpace(root.CFrame.Rotation + at)
+	else
+		goal = CFrame.new(-part.Size.X / 2 - 0.12, -0.1, 0) * A(0, rad(90), 0)
+	end
+	if rig.offAt ~= part then
+		rig.offAt, w.Part0, w.C0 = part, part, goal
+		model.Parent = c
+	else
+		w.C0 = w.C0:Lerp(goal, alpha)
+	end
+end
+
+local function equipWeapon(rig: Rig, templateId: string?)
+	if rig.weaponId == templateId and rig.weapon then
+		return
+	end
+	if rig.weapon then
+		rig.weapon:Destroy()
+	end
+	rig.weapon, rig.grip, rig.trail, rig.weaponId = nil, nil, nil, templateId
+	local t = templateId and Db.items.templates[templateId]
+	if not t then
+		return
+	end
+	local model = ItemModels.build(t)
+	local main = join(model)
 	local grip = Instance.new("Weld")
 	local left = rig.character:FindFirstChild("LeftHand")
 	rig.bow = SHOOTS[t.family] == "bow" and left ~= nil
@@ -312,6 +381,10 @@ local function attach(character: Model)
 	character:GetAttributeChangedSignal("WeaponTemplate"):Connect(function()
 		equipWeapon(rig, character:GetAttribute("WeaponTemplate") :: string?)
 	end)
+	equipOffhand(rig, character:GetAttribute("OffhandTemplate") :: string?)
+	character:GetAttributeChangedSignal("OffhandTemplate"):Connect(function()
+		equipOffhand(rig, character:GetAttribute("OffhandTemplate") :: string?)
+	end)
 	character.Destroying:Connect(function()
 		rigs[character] = nil
 	end)
@@ -319,6 +392,7 @@ local function attach(character: Model)
 		if character:GetAttribute("Hidden") and rig.weapon then
 			rig.weapon:Destroy()
 			rig.weapon, rig.grip, rig.trail = nil, nil, nil
+			equipOffhand(rig, nil)
 		end
 	end)
 end
@@ -377,6 +451,7 @@ function WeaponVisuals.start()
 					end
 				end
 			end
+			carry(rig, key, slung or key == "downed", alpha)
 			-- the strike plays as a keyframe track (wind-up -> through -> follow-through) over the
 			-- active window, instead of snapping to one pose
 			local _, _, progress = SwingTiming.progress(m)

@@ -158,25 +158,37 @@ local BUILDERS: { [string]: (any) -> { Spec } } = {
 			p(Vector3.new(1.6, 0.14, 0.14), C(0, 1.25, 0), IRON, Enum.Material.Metal),
 		}
 	end,
+	-- shields face -Z, with the hand behind them
 	shield = function()
 		return {
-			p(Vector3.new(0.2, 2.6, 2), C(0, 0, 0), WOOD, Enum.Material.Wood),
-			p(Vector3.new(0.25, 0.5, 0.5), C(0.05, 0, 0), IRON, Enum.Material.Metal, Enum.PartType.Ball),
+			p(Vector3.new(2.7, 3.2, 0.15), C(0, 0, 0), WOOD, Enum.Material.Wood),
+			p(Vector3.new(0.5, 0.5, 0.25), C(0, 0, -0.05), IRON, Enum.Material.Metal, Enum.PartType.Ball),
 		}
 	end,
 	shield_light = function()
 		return {
 			p(
-				Vector3.new(0.2, 1.6, 1.6),
-				C(0, 0, 0) * A(0, 0, R90),
+				Vector3.new(0.2, 2.1, 2.1),
+				C(0, 0, 0) * A(0, R90, 0),
 				IRON,
 				Enum.Material.Metal,
 				Enum.PartType.Cylinder
 			),
 		}
 	end,
+	-- an open book; the reader is on +Z, the hand under its spine
 	tome = function()
-		return { p(Vector3.new(1.1, 1.4, 0.35), C(0, 0, 0), Color3.fromRGB(90, 30, 30), Enum.Material.Fabric) }
+		local red, page = Color3.fromRGB(90, 30, 30), Color3.fromRGB(226, 214, 184)
+		local out = { p(Vector3.new(0.16, 1.4, 0.14), C(0, 0.75, -0.06), red, Enum.Material.Leather) }
+		for _, side in { 1, -1 } do
+			local half = C(0, 0.75, 0) * A(0, math.rad(-18 * side), 0)
+			table.insert(
+				out,
+				p(Vector3.new(1, 1.4, 0.07), half * C(0.5 * side, 0, 0), red, Enum.Material.Leather)
+			)
+			table.insert(out, p(Vector3.new(0.9, 1.26, 0.12), half * C(0.46 * side, 0, 0.08), page))
+		end
+		return out
 	end,
 	-- armour by slot
 	head = function(t)
@@ -343,6 +355,10 @@ local ARMOR_LOOK = {
 	mail = { color = IRON, material = Enum.Material.DiamondPlate },
 	plate = { color = STEEL, material = Enum.Material.Metal },
 }
+
+function ItemModels.isShield(t: any): boolean
+	return t.family == "shield" or t.family == "shield_light"
+end
 
 function ItemModels.known(t: any): boolean -- false: it would be a plain box
 	return (ARMOR_LOOK[t.family] or BUILDERS[t.family] or BUILDERS[t.slot]) ~= nil

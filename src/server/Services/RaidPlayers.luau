@@ -292,6 +292,8 @@ function RaidPlayers.refresh(rp: RaidPlayer)
 		c.model:SetAttribute("CarryKg", s.weightKg)
 		c.model:SetAttribute("ArmorNoise", s.noise)
 		c.model:SetAttribute("WeaponTemplate", if w then w.templateId else nil)
+		local off = rp.inventory.equipped.offhand
+		c.model:SetAttribute("OffhandTemplate", if off then off.templateId else nil)
 		updateTorch(rp, c.model)
 		WornGear.apply(c.model, rp.inventory.equipped)
 	end

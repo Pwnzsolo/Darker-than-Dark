@@ -32,6 +32,7 @@ local CRYSTAL = Color3.fromRGB(96, 214, 255)
 local OPEN = Color3.fromRGB(255, 214, 110)
 local S = Config.StudsPerMetre
 local RING_PARTS = 36
+local SOON = 0.4 -- seconds before an Earthbreaker ring arrives to say "jump"
 
 -- What to do about it, under the name of the move.
 local ADVICE: { [string]: string } = {
@@ -87,33 +88,39 @@ local function block(size: Vector3, at: CFrame, color: Color3, clear: number): P
 end
 
 -- In first person a warning on the floor under your own feet is out of sight (D-100). So it has a low wall of light round
--- it, and the edges of the screen glow while you stand in it.
+-- it, and while you stand in it the edges of the screen glow and an arrow shows the shortest way out.
 local WALL = 1.5 -- studs high
-type Zone = { inside: (Vector3) -> boolean, till: number }
+-- `inside` also gives the way out over the floor, or JUMP for what has to be jumped over
+local JUMP = Vector3.yAxis
+type Inside = (Vector3) -> (boolean, Vector3?)
+type Zone = { inside: Inside, till: number }
 local zones: { Zone } = {}
 
-local function zone(seconds: number, inside: (Vector3) -> boolean)
+local function zone(seconds: number, inside: Inside)
 	table.insert(zones, { inside = inside, till = os.clock() + seconds })
 end
 
 -- Does somebody at `at` stand in a place that is about to be struck?
-function BossUi.inDanger(at: Vector3): boolean
+function BossUi.inDanger(at: Vector3): (boolean, Vector3?)
 	local now = os.clock()
 	for i = #zones, 1, -1 do
 		if zones[i].till <= now then
 			table.remove(zones, i)
-		elseif zones[i].inside(at) then
-			return true
+		else
+			local inside, way = zones[i].inside(at)
+			if inside then
+				return true, way
+			end
 		end
 	end
-	return false
+	return false, nil
 end
 
 local STOREY = 9 -- studs up or down that still count as the same floor
 local function circleZone(at: Vector3, radius: number, seconds: number)
 	zone(seconds, function(p)
 		local d = p - at
-		return math.abs(d.Y) < STOREY and d.X * d.X + d.Z * d.Z <= radius * radius
+		return math.abs(d.Y) < STOREY and d.X * d.X + d.Z * d.Z <= radius * radius, Vector3.new(d.X, 0, d.Z)
 	end)
 end
 
@@ -190,7 +197,8 @@ local function lane(from: Vector3, to: Vector3, half: number, seconds: number, b
 	local fill = block(Vector3.new(half * 2, 0.1, 0.1), lie * CFrame.new(0, 0.18, 0), color, 0.35)
 	zone(seconds, function(p)
 		local o = lie:PointToObjectSpace(p)
-		return math.abs(o.X) <= half and o.Z <= 0 and o.Z >= -long and math.abs(o.Y) < STOREY
+		return math.abs(o.X) <= half and o.Z <= 0 and o.Z >= -long and math.abs(o.Y) < STOREY,
+			lie.RightVector * (if o.X < 0 then -1 else 1)
 	end)
 	local sides = {}
 	for i, x in { -half, half } do
@@ -232,6 +240,14 @@ local function wave(at: Vector3, reach: number, seconds: number, delay: number, 
 	local color = COLORS[boss] or COLORS.en_countess
 	local edge = flat(at + Vector3.new(0, 0.1, 0), reach, 0.08, color, 0.86)
 	local high, wide = Db.ai.boss_wave_jump_m * S, Db.ai.boss_wave_width_m * S
+	local starts = os.clock() + delay
+	zone(delay + seconds, function(p) -- it is almost here
+		local d = p - at
+		local far = math.sqrt(d.X * d.X + d.Z * d.Z)
+		local t = os.clock() - starts
+		local near, soon = reach * t / seconds, reach * (t + SOON) / seconds
+		return t > -SOON and math.abs(d.Y) < STOREY and far <= reach and far >= near and far <= soon, JUMP
+	end)
 	task.delay(delay, function()
 		local spot = flat(at, 1, 0.1, color, 1)
 		Audio.play("boss_blast", spot, 1, 0.8)
@@ -311,12 +327,27 @@ local function beam(model: Model, root: BasePart, a0: number, a1: number, second
 		feet -= hum.HipHeight + root.Size.Y / 2
 	end
 	Audio.play("boss_blast", root, 1, 0.6)
+	local from0, to0 = beamLine(model, root, a0)
+	local over = false
+	zone(seconds, function(p)
+		local line = Vector3.new(to0.X - from0.X, 0, to0.Z - from0.Z)
+		local d = Vector3.new(p.X - from0.X, 0, p.Z - from0.Z)
+		if over or line.Magnitude < 0.1 then
+			return false, nil
+		end
+		local along = line.Unit
+		local off = d - along * d:Dot(along)
+		local on = d:Dot(along) > 0 and d:Dot(along) < line.Magnitude + half
+		return on and off.Magnitude < half + 4 and math.abs(p.Y - from0.Y) < STOREY, off
+	end)
 	during(seconds, function(t)
 		if not root:IsDescendantOf(workspace) or (model:GetAttribute("Act") == "exposed") then
 			outer.Transparency, core.Transparency, floor.Transparency = 1, 1, 1
+			over = true
 			return
 		end
 		local from, to = beamLine(model, root, BossHazard.beamAngle(a0, a1, t))
+		from0, to0 = from, to
 		local long = math.max((to - from).Magnitude, 0.1)
 		local lie = CFrame.lookAt(from:Lerp(to, 0.5), to + (to - from))
 		local flicker = 1 + 0.12 * math.sin(t * 160)
@@ -336,6 +367,7 @@ local function beam(model: Model, root: BasePart, a0: number, a1: number, second
 end
 
 local function pool(at: Vector3, radius: number, seconds: number)
+	circleZone(at, radius, seconds)
 	local p = flat(at + Vector3.new(0, 0.14, 0), radius, 0.12, COLORS.en_archfiend, 0.25)
 	local glow = Instance.new("PointLight")
 	glow.Color, glow.Range, glow.Brightness, glow.Shadows = COLORS.en_archfiend, radius * 1.8, 1, false
@@ -507,6 +539,35 @@ function BossUi.start()
 		edges[i] = f
 	end
 
+	-- the way out of it, round the crosshair
+	local out = Instance.new("Frame")
+	out.Name = "Way"
+	out.AnchorPoint = Vector2.new(0.5, 0.5)
+	out.Position, out.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(150, 150)
+	out.BackgroundTransparency, out.Visible = 1, false
+	out.Parent = gui
+	local arrow = Instance.new("TextLabel")
+	arrow.Name = "Arrow"
+	arrow.AnchorPoint = Vector2.new(0.5, 0)
+	arrow.Position, arrow.Size = UDim2.fromScale(0.5, 0), UDim2.fromOffset(90, 34)
+	arrow.BackgroundTransparency = 1
+	arrow.Font, arrow.TextSize = Style.TITLE_FONT, 32
+	arrow.TextColor3, arrow.TextStrokeTransparency = OPEN, 0.2
+	arrow.Parent = out
+	local function showWay(danger: boolean, way: Vector3?)
+		local camera = workspace.CurrentCamera
+		out.Visible = danger and way ~= nil and camera ~= nil
+		if not out.Visible then
+			return
+		end
+		local jump = way == JUMP
+		arrow.Text = if jump then "JUMP" else "▲"
+		arrow.TextSize = if jump then 24 else 32
+		local look, to = (camera :: Camera).CFrame, way :: Vector3
+		-- right in the middle every way is as short: straight on
+		out.Rotation = if jump or to.Magnitude < 0.5 then 0 else HitMarker.angle(look.LookVector, to)
+	end
+
 	local moveUntil = 0
 	Net.get("BossFx").OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any, d: any, e: any)
 		if kind == "mark" then
@@ -524,6 +585,7 @@ function BossUi.start()
 		elseif kind == "blink" then
 			puff(a - Vector3.new(0, 3, 0), 1.2)
 			puff(b - Vector3.new(0, 3, 0), 0.9)
+			HitMarker.warn(folder, b, 1.2) -- she may be behind you now
 		elseif typeof(a) == "Instance" then
 			local root = (a :: Instance):FindFirstChild("HumanoidRootPart")
 			if not (root and root:IsA("BasePart")) then
@@ -569,9 +631,9 @@ function BossUi.start()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local best: Model?, bestD = nil, NEAR
-		local danger = false
+		local danger, way = false, nil :: Vector3?
 		if root and root:IsA("BasePart") and player:GetAttribute("Place") == "raid" then
-			danger = BossUi.inDanger(root.Position)
+			danger, way = BossUi.inDanger(root.Position)
 			for _, m in CollectionService:GetTagged("Boss") do
 				if
 					m:IsA("Model")
@@ -591,6 +653,7 @@ function BossUi.start()
 				dress(m)
 			end
 		end
+		showWay(danger, way)
 		for _, f in edges do
 			f.Visible = danger
 			f.BackgroundColor3 = OPEN:Lerp(COLORS.en_archfiend, 0.5 + 0.5 * math.sin(os.clock() * 14))

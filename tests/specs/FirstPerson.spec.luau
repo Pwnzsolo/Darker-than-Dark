@@ -235,4 +235,52 @@ return function(T: any)
 			ok((right.Position - left.Position).Magnitude > 0.42, `after {i / 100} s`)
 		end
 	end)
+
+	T.test("a raised shield leaves the crosshair free", function()
+		local world = start("raid")
+		local ArmPose, ViewModel = world.require("ArmPose"), world.require("ViewModel")
+		local half = Vector3.new(2.83, 3.4, 0) / 2 * ViewModel.SHIELD_SCALE -- assets/shield_heater
+		for _, key in { "block", "brace", "charge", "active_shove", "idle", "active_left" } do
+			for _, x in { -1, 1 } do
+				local rim = ArmPose.shield(key) * Vector3.new(half.X * x, half.Y, 0)
+				ok(rim.Z < -0.5 and rim.Y / -rim.Z < -0.04, `{key}: the rim is at {rim}`)
+			end
+			local hand = ArmPose.shield(key) * ArmPose.BAR
+			ok(hand.Position.Z > ArmPose.shield(key).Position.Z, `{key}: the hand is in front of the shield`)
+		end
+	end)
+
+	T.test("boss warnings: an arrow shows the shortest way out, and a ring says when to jump", function()
+		local world = start("raid")
+		local BossUi, HitMarker = world.require("BossUi"), world.require("HitMarker")
+		world.shared("Audio").play = function() end
+		local Impact = world.require("Impact")
+		Impact.quake, Impact.dust = function() end, function() end
+		HitMarker.start()
+		BossUi.start()
+		local at = Vector3.new()
+		world.say("BossFx", "mark", at, 10, 1, "en_countess")
+		local inside, way = BossUi.inDanger(Vector3.new(4, 0, 0))
+		ok(inside and way.Unit:Dot(Vector3.xAxis) > 0.99, "away from the middle")
+		world.pass(1.1)
+		world.say(
+			"BossFx",
+			"lane",
+			at + Vector3.new(0, 0, 20),
+			at + Vector3.new(0, 0, -20),
+			4,
+			1,
+			"en_countess"
+		)
+		inside, way = BossUi.inDanger(Vector3.new(-1, 0, 0))
+		ok(inside and way.Unit:Dot(Vector3.xAxis) < -0.99, "to the nearer side of the lane")
+		world.pass(1.1)
+		world.say("BossFx", "wave", at, 40, 2, 0, "en_troll_king") -- 20 studs a second
+		eq((BossUi.inDanger(Vector3.new(20, 0, 0))), false)
+		world.pass(0.8)
+		inside, way = BossUi.inDanger(Vector3.new(20, 0, 0))
+		ok(inside and way.Y == 1, "jump now")
+		world.pass(0.4)
+		eq((BossUi.inDanger(Vector3.new(20, 0, 0))), false)
+	end)
 end

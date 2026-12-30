@@ -632,6 +632,18 @@ function FakeRoblox.new(device: Device)
 			NumberSequence = roblox.NumberSequence,
 			NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
 			NumberRange = roblox.NumberRange,
+			Random = {
+				new = function()
+					return {
+						NextNumber = function(_, low: number?, high: number?)
+							return (low or 0) + ((high or 1) - (low or 0)) / 2
+						end,
+						NextInteger = function(_, low: number)
+							return low
+						end,
+					}
+				end,
+			},
 			RaycastParams = {
 				new = function()
 					return {}
