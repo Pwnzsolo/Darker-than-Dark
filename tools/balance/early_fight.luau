@@ -162,7 +162,7 @@ local function fight(
 					m.pos = { x = m.pos.x + x / d * s, y = 0, z = m.pos.z + z / d * s }
 				end
 			end
-			if m.f.phase == "active" and m.at and Hollowed.dist(m.pos, m.at.pos) <= 2.7 then
+			if m.f.phase == "active" and m.at and Hollowed.dist(m.pos, m.at.pos) <= 2.7 * (if row then row.reach_mult else 1) then
 				Combat.resolveHit(rules, m.f, m.at.f, {
 					weaponDamage = m.row.damage,
 					zone = "torso",

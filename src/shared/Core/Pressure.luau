@@ -17,6 +17,7 @@ export type Row = {
 	first_blow_s: number, -- a monster that has just reached a player waits this long
 	windup_mult: number, -- how much longer the wind-up of an everyday blow is
 	strike_speed: number, -- share of its speed while it strikes: stepping back is an answer
+	reach_mult: number, -- share of its reach an everyday blow has: whoever has stepped back is out of it
 	entrance_pack: number, -- most together in a room next to an entrance, one more in the rooms behind; 0 = as they come
 	pack_max: number, -- most in any pack; 0 = as layout_packs.csv says
 	room_max: number, -- most in one room, however big; 0 = no limit

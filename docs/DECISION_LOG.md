@@ -301,11 +301,11 @@ Five pieces were made side by side. Where they met, build 1.3 does this:
 - **They take turns.** At most two go for one player at a time; the others wait a few steps off and watch. Each player of a party has their own two. Werewolves and vampires go first.
 - **Blows come one after the other,** at least 0.45 s apart, and a monster that has just arrived waits half a second.
 - **You see it coming.** A monster about to strike glows orange, brighter until the blow falls. The wind-up is a quarter longer, and the arm now moves in time with it. The glow and the arm are the same on every floor, except for bosses.
-- **Stepping back works:** monsters nearly stand still while they strike.
+- **Stepping back works:** monsters nearly stand still while they strike, and an everyday blow reaches 30% less far (`reach_mult`; 15% less in the Goblin Dungeon). The first try in Studio showed that standing still alone wasn't enough: six of seven blows still hit someone walking away.
 - **Smaller crowds:** two at most in the rooms next to an entrance, with no werewolf or vampire; three in a pack anywhere; seven in a room.
 The Goblin Dungeon is halfway between that and before; packs and timing in the Crystal Depths are unchanged. The Old Cellars get the timing of the first floor, a little gentler.
 **How:** `Data/Enemies/floor_pressure.csv`, one row a floor; `Core/Pressure`, `MonsterService`, `Greybox`, `client/Feel`. `lune run tools/balance/early_fight` plays simple fights with the real rules, before and after.
-**Status:** The Lead's proposal, every number open to change. Not tried in Studio yet: T-075
+**Status:** The Lead's proposal, every number open to change. Tried alone in Studio 2026-12-29, except for the shorter reach: T-075
 
 ## D-070 · Each floor boss has its own body and its own fight (2026-12-29)
 **Asked by Michael:** "lets get some really cool boss models and mechanics going".

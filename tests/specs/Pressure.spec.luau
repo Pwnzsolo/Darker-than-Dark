@@ -128,4 +128,20 @@ return function(T)
 		Combat.update(f, rules, f.windupMs + a.active_ms + 1)
 		T.eq(f.phase, "recovery")
 	end)
+
+	T.test("pressure: whoever walks back is out of the blow, whoever stands still is not", function()
+		-- as Combatants.swing measures it: 2.57 m of box, and about 0.17 m for the arm or leg it meets
+		local BOX, PAD, STRIKES_FROM = 9 / 3.5, 0.17, 2
+		local SEES = 0.2 -- how long a player needs to answer the glow
+		for floor, r in rows do
+			local reach = BOX * r.reach_mult + PAD
+			T.ok(reach >= STRIKES_FROM * 0.95, `floor {floor}: standing still must not be a way out`)
+			if floor == 1 or floor == 4 then
+				local windup = 0.5 * r.windup_mult
+				local crept = 0.28
+				-- from the 1.08 m measured in Studio, at the 2.97 m/s of a Warrior
+				T.ok(1.08 - crept + 2.97 * (windup - SEES) > reach, `floor {floor}: stepping back must do`)
+			end
+		end
+	end)
 end

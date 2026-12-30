@@ -131,6 +131,7 @@ local MonsterService = {}
 local monsters: { [Model]: Monster } = {}
 local S = Config.StudsPerMetre
 local seed = 1
+local REACH = Db.ai.lunge_range_m * S + 2 -- how far a blow reaches, in studs
 local turns = Pressure.new() -- who of a pack may go for which player now
 local built: { [number]: number } = {} -- floor -> how often it was built anew, so nothing old turns up on it
 
@@ -258,7 +259,7 @@ local function spawnOne(
 		fighter = fighter,
 		weaponFamily = kindOf(row),
 		weaponDamage = row.damage,
-		reachStuds = if kind == "boss" then Db.ai.boss_reach_m * S + 3 else Db.ai.lunge_range_m * S + 2,
+		reachStuds = if kind == "boss" then Db.ai.boss_reach_m * S + 3 else REACH,
 		player = nil,
 		attackHeldSince = nil,
 		wantBlock = false,
@@ -978,6 +979,9 @@ function MonsterService.think(now: number)
 				m.combatant.ranged = m.kind == "bonewright" or attackId == "geode_burst"
 				local slower = if press and m.kind ~= "boss" and not special then press.windup_mult else 1
 				if Combatants.attackWith(m.combatant, attackId, "overhead", now * 1000, slower) then
+					if m.kind ~= "boss" then
+						m.combatant.reachStuds = REACH * (if press and prey then press.reach_mult else 1)
+					end
 					m.lastAttack = now
 					m.aimAt = intent.attack :: Model
 					m.chargeTo = if intent.chargeTo then toStuds(intent.chargeTo) else nil
