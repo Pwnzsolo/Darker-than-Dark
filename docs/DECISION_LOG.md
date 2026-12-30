@@ -305,7 +305,7 @@ Five pieces were made side by side. Where they met, build 1.3 does this:
 - **Smaller crowds:** two at most in the rooms next to an entrance, with no werewolf or vampire; three in a pack anywhere; seven in a room.
 The Goblin Dungeon is halfway between that and before; packs and timing in the Crystal Depths are unchanged. The Old Cellars get the timing of the first floor, a little gentler.
 **How:** `Data/Enemies/floor_pressure.csv`, one row a floor; `Core/Pressure`, `MonsterService`, `Greybox`, `client/Feel`. `lune run tools/balance/early_fight` plays simple fights with the real rules, before and after.
-**Status:** The Lead's proposal, every number open to change. Tried alone in Studio 2026-12-29, except for the shorter reach: T-075
+**Status:** The Lead's proposal, every number open to change. Tried alone in Studio 2026-12-29: T-075
 
 ## D-070 · Each floor boss has its own body and its own fight (2026-12-29)
 **Asked by Michael:** "lets get some really cool boss models and mechanics going".
