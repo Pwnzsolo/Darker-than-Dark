@@ -25,6 +25,9 @@
         },
         "Props": {
           "$path": { "optional": "assets/models/props" }
+        },
+        "Arms": {
+          "$path": { "optional": "assets/models/arms" }
         }
       }
     },

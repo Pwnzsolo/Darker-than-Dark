@@ -17,7 +17,9 @@ local COLORS: { [string]: Color3 } =
 	{ hit = BLOW, killed = BLOW, guard_broken = BLOW, blocked = STOPPED, parried = STOPPED }
 local BARS = { -13, 0, 13 } -- degrees; three straight bars make the arc
 
-type Mark = { frame: Frame, bars: { Frame }, from: Vector3, at: number }
+type Mark = { frame: Frame, bars: { Frame }, from: Vector3, till: number }
+local WARNING = Color3.fromRGB(255, 196, 70)
+local IN_VIEW = 45 -- degrees from straight ahead; nearer than this a warning needs no pointer
 local marks: { [Instance]: Mark } = {}
 
 -- Degrees clockwise from straight ahead, for something at `offset` from the player: 90 is right, 180 behind.
@@ -59,8 +61,35 @@ local function build(gui: ScreenGui): (Frame, { Frame })
 	return frame, bars
 end
 
+local gui: ScreenGui
+
+local function show(who: Instance, from: Vector3, color: Color3, seconds: number)
+	local mark = marks[who]
+	if not mark then
+		local frame, bars = build(gui)
+		mark = { frame = frame, bars = bars, from = from, till = 0 }
+		marks[who] = mark
+	end
+	mark.from, mark.till = from, os.clock() + seconds
+	for _, b in mark.bars do
+		b.BackgroundColor3 = color
+	end
+end
+
+-- Something is about to happen over there (a boss begins a move): point to it, unless the player is looking at it.
+function HitMarker.warn(who: Instance, from: Vector3, seconds: number)
+	local character, camera = player.Character, workspace.CurrentCamera
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (gui and camera and root and root:IsA("BasePart")) then
+		return
+	end
+	if math.abs(HitMarker.angle(camera.CFrame.LookVector, from - root.Position)) > IN_VIEW then
+		show(who, from, WARNING, seconds)
+	end
+end
+
 function HitMarker.start()
-	local gui = Instance.new("ScreenGui")
+	gui = Instance.new("ScreenGui")
 	gui.Name = "LewterHits"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
@@ -82,16 +111,7 @@ function HitMarker.start()
 			if not (root and root:IsA("BasePart")) then
 				return
 			end
-			local mark = marks[attacker]
-			if not mark then
-				local frame, bars = build(gui)
-				mark = { frame = frame, bars = bars, from = root.Position, at = 0 }
-				marks[attacker] = mark
-			end
-			mark.from, mark.at = root.Position, os.clock()
-			for _, b in mark.bars do
-				b.BackgroundColor3 = color
-			end
+			show(attacker, root.Position, color, LASTS)
 		end)
 
 	RunService:BindToRenderStep("LewterHits", Enum.RenderPriority.Camera.Value + 4, function()
@@ -99,7 +119,7 @@ function HitMarker.start()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		for attacker, mark in marks do
-			local left = LASTS - (now - mark.at)
+			local left = mark.till - now
 			if left <= 0 or not camera or not (root and root:IsA("BasePart")) then
 				mark.frame:Destroy()
 				marks[attacker] = nil

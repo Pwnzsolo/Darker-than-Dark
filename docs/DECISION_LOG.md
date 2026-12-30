@@ -344,6 +344,7 @@ The Goblin Dungeon is halfway between that and before; packs and timing in the C
 - **Emotes** are seen from outside in the village only. In a raid others see yours, you don't.
 - **Watching a teammate after you fall** is through their eyes, so the fallen can't look round corners for the living.
 - **A hit marker** round the crosshair points to where a blow came from: red for a blow, blue for one you blocked. It keeps to that spot and doesn't follow the attacker.
-- **Still to come:** proper arms with the gloves and sleeves you wear, the missing poses (roll, rope, using an item), and boss warnings seen from first person.
-**How:** `client/Camera`, `client/HitMarker`, `client/FallenUi`; `tests/specs/FirstPerson`.
+- **Two arms of our own models,** in the gloves and sleeves you wear: bare (in your avatar's skin colour), linen wraps, leather or steel, with a sleeve for each kind of chest armour. Both hands hold two-handed weapons, staffs and crossbows; on a bow one hand draws the string. New poses for rolling, being knocked down, the rope, and using a potion or bandage.
+- **Boss warnings:** marked circles and lanes have a low wall of light round them, the edges of the screen glow while you stand in one, and a yellow marker points to a boss that begins a move out of your view.
+**How:** `client/Camera`, `client/HitMarker`, `client/FallenUi`, `client/ViewModel`, `client/ArmPose`, `client/BossUi`; `tools/models/arms.py` (sets `arms_bare`, `arms_wraps`, `arms_leather`, `arms_plate`, `arms_sleeves`), `tools/models/arms_view` draws the arms as a player sees them; `tests/specs/FirstPerson`.
 **Status:** Accepted (Creative Director); the details are the Lead's and open to change. Never run in Studio: T-100

@@ -1,0 +1,104 @@
+--!strict
+-- Where the first-person hands and forearms go (client/ViewModel): numbers only, so tests and tools/models/arms_view can
+-- use them. A hand takes hold of a grip and its forearm comes from the elbow, just out of view.
+--
+-- Hands and sleeves are modelled as in tools/models/arms.py. A hand: thumb along +Y, wrist towards +Z, what it holds
+-- through the origin. A sleeve: the wrist at the origin, the elbow towards +Z.
+local ArmPose = {}
+
+export type Hand = { hand: CFrame, sleeve: CFrame, stretch: number }
+
+local A = CFrame.Angles
+local rad = math.rad
+
+ArmPose.SCALE = 0.42 -- of the models: a fist is this many studs high
+local WRIST = Vector3.new(0.06, 0, 1.12) -- in the models, for a right hand
+local LONG = 2.9 -- of a sleeve in the models
+local SLANT = rad(38) -- a handle can lie this far across the palm before the wrist has to bend
+ArmPose.ELBOW = Vector3.new(1.9, -2.5, -1.1) -- the right one in camera space, below and beside the screen
+
+-- `grip`: +Y runs along what is held, towards its blade; `elbow` in the same space. `side` is 1 for right, -1 for left.
+function ArmPose.solve(grip: CFrame, elbow: Vector3, side: number): Hand
+	local axis = grip.UpVector
+	local way = elbow - grip.Position
+	way = if way.Magnitude > 1e-3 then way.Unit else Vector3.new(0, -1, 0)
+	-- turn the hand on the handle, as far as it goes, until the forearm comes in square to it
+	local square = axis - way * axis:Dot(way)
+	if square.Magnitude < 0.05 then -- the handle points along the forearm: thumb up
+		square = Vector3.yAxis - way * way.Y
+	end
+	if square.Magnitude < 0.05 then
+		square = Vector3.zAxis
+	end
+	square = square.Unit
+	local apart = math.acos(math.clamp(axis:Dot(square), -1, 1))
+	local up = if apart < 1e-3 then square else axis:Lerp(square, math.min(1, SLANT / apart)).Unit
+	local back = way - up * way:Dot(up)
+	if back.Magnitude < 0.05 then
+		back = square:Cross(axis)
+	end
+	back = back.Unit
+	local hand = CFrame.fromMatrix(grip.Position, up:Cross(back), up, back)
+	local wrist = hand * (WRIST * Vector3.new(side, 1, 1) * ArmPose.SCALE)
+	local down = elbow - wrist
+	-- the outside of a left sleeve is the other side: it is the same model, turned round
+	local sleeve = CFrame.lookAt(wrist, wrist - down, up) * A(0, 0, if side < 0 then math.pi else 0)
+	return { hand = hand, sleeve = sleeve, stretch = math.max(1, down.Magnitude / (LONG * ArmPose.SCALE)) }
+end
+
+function ArmPose.elbow(side: number): Vector3
+	return ArmPose.ELBOW * Vector3.new(side, 1, 1)
+end
+
+-- What the other hand does while the right one has the weapon: the grip pose, and whether it is a fist.
+local function at(x: number, y: number, z: number, pitch: number, roll: number): CFrame
+	return CFrame.new(x, y, z) * A(rad(pitch), 0, rad(roll))
+end
+local FREE: { [string]: CFrame } = {
+	idle = at(-1.2, -1.3, -2.15, -20, -25),
+	windup = at(-1.05, -1.05, -2.0, -10, -30),
+	active = at(-1.45, -1.3, -1.8, -20, -40),
+	recovery = at(-1.25, -1.35, -2.0, -20, -30),
+	block = at(-0.75, -0.95, -2.05, -10, 20),
+	brace = at(-0.7, -0.85, -1.9, -5, 25),
+	charge = at(-0.9, -1.0, -1.8, -10, 10),
+	stagger = at(-1.55, -0.8, -2.1, 10, -50),
+	windup_cast = at(-0.85, -0.95, -1.8, 0, -15),
+	active_cast = at(-0.5, -0.5, -2.75, -5, -30),
+	windup_shove = at(-0.85, -1.1, -1.5, 0, -10),
+	active_shove = at(-0.45, -0.6, -2.8, 0, -20),
+	windup_raise = at(-0.95, -1.35, -1.9, -10, -20),
+	active_raise = at(-0.85, -0.1, -2.3, 5, -30),
+	roll = at(-0.55, -1.25, -1.5, 0, 35),
+	downed = at(-1.3, -1.45, -1.9, -10, -70),
+}
+
+-- The other hand's place for a pose key of the view model ("windup_left", "active_cast", "idle"...).
+function ArmPose.free(key: string): CFrame
+	return FREE[key] or FREE[string.match(key, "^(%a+)_") or ""] or FREE.idle
+end
+
+-- Where on a weapon the second hand holds, in studs of the drawn weapon along its handle. nil: one hand is enough.
+local SECOND: { [string]: number } = { sword_2h = -0.37, mace_2h = 0.72, staff = 0.72, crossbow = 0.55 }
+function ArmPose.second(family: string?): number?
+	return if family then SECOND[family] else nil
+end
+
+-- Hand over hand up a rope: the right and the left hand after `t` seconds.
+function ArmPose.climb(t: number): (CFrame, CFrame)
+	local swing = math.sin(t * 4) * 0.42
+	return CFrame.new(0.06, 0.1 + swing, -1.9), CFrame.new(-0.06, 0.1 - swing, -1.9)
+end
+
+-- The hand with a potion or a bandage: up from below, to the mouth, and back. `t`: seconds since it began.
+function ArmPose.item(t: number): CFrame
+	local up = math.clamp(t / 0.35, 0, 1)
+	up = up * up * (3 - 2 * up)
+	return at(-0.95, -1.7, -1.8, -10, -15):Lerp(at(-0.35, -0.62 + 0.03 * math.sin(t * 7), -1.65, 25, -20), up)
+end
+
+-- A bow's string is drawn by the other hand, back towards the cheek.
+ArmPose.STRING_REST = at(0.95, -1.35, -1.9, -20, 25)
+ArmPose.STRING_DRAWN = at(0.5, -0.55, -1.6, 0, 5)
+
+return ArmPose

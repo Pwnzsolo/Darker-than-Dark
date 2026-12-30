@@ -1,5 +1,5 @@
 --!strict
--- First-person view model: a forearm, hand and the equipped weapon drawn in front of the camera,
+-- First-person view model: both arms, in the gloves and sleeves the player wears, and the equipped weapon in front of the camera,
 -- posed in camera space from the same combat attributes as the third-person swing
 -- (CombatPhase, SwingDir, Blocking). The real arm and held weapon stay hidden in first person, as
 -- Roblox hides the whole character there. Cosmetic only; never parented under the character, so
@@ -16,6 +16,7 @@ local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local SwingTiming = require(script.Parent:WaitForChild("SwingTiming"))
 local Moves = require(script.Parent:WaitForChild("Moves"))
+local ArmPose = require(script.Parent:WaitForChild("ArmPose"))
 
 local ViewModel = {}
 
@@ -24,8 +25,6 @@ local rad = math.rad
 
 -- Weapon scale in view (the view model sits about 2 studs from the eye).
 local SCALE = 0.55
--- Where the forearm ends, below and right of the screen, in camera space.
-local ELBOW = Vector3.new(1.9, -2.5, -1.1)
 
 -- Grip pose in camera space: X right, Y up, -Z forward. The weapon's +Y is its blade direction.
 local POSE: { [string]: CFrame } = {
@@ -56,6 +55,9 @@ local POSE: { [string]: CFrame } = {
 	charge = CFrame.new(0.35, -0.65, -1.9) * A(rad(-15), 0, rad(65)),
 	recovery = CFrame.new(0.9, -1.3, -2.0) * A(rad(-60), 0, rad(20)),
 	stagger = CFrame.new(1.25, -1, -2.1) * A(rad(-25), 0, rad(-50)),
+	roll = CFrame.new(0.6, -1.25, -1.6) * A(rad(-20), 0, rad(70)),
+	downed = CFrame.new(1.3, -1.5, -1.9) * A(rad(-70), 0, rad(-50)),
+	item = CFrame.new(1.35, -1.75, -2.0) * A(rad(-50), 0, rad(20)), -- out of the way of the other hand
 }
 local SPEED: { [string]: number } =
 	{ windup = 9, active = 28, recovery = 9, stagger = 18, idle = 9, block = 16 }
@@ -72,6 +74,15 @@ end
 local function poseKey(m: Model): (string, string)
 	local move, moving = Moves.current(m)
 	local how = shoots(m)
+	if m:GetAttribute("Climbing") then
+		return "climb", "idle"
+	elseif m:GetAttribute("Downed") then
+		return "downed", "stagger"
+	elseif m:GetAttribute("Rolling") then
+		return "roll", "stagger"
+	elseif m:GetAttribute("UsingItem") then
+		return "item", "idle"
+	end
 	if how == "bow" then
 		local drawn = m:GetAttribute("Drawing")
 			or m:GetAttribute("Casting") ~= nil
@@ -97,14 +108,23 @@ local function poseKey(m: Model): (string, string)
 	return if POSE[phase] then phase else "idle", phase
 end
 
+type Arm = { fist: Limb, open: Limb, sleeves: { Limb } }
+type Limb = { part: BasePart, mid: Vector3, size: Vector3 }
+ViewModel.POSE, ViewModel.SCALE = POSE, SCALE -- for tools/models/arms_view
+
 type State = {
 	root: Model,
+	look: string, -- what the arms and the weapon were built from
 	weapon: Model?,
-	weaponId: string?,
-	arm: Part,
-	hand: Part,
+	family: string?,
+	right: Arm,
+	left: Arm,
+	item: Model?,
+	itemId: string?,
+	itemAt: number,
 	trail: Trail?,
 	pose: CFrame,
+	free: CFrame, -- the other hand
 }
 
 local state: State? = nil
@@ -138,40 +158,125 @@ local function destroy()
 	end
 end
 
-local function build(character: Model, templateId: string?): State
+-- What is worn on the hands and the chest, as sets and sleeves in assets/models/arms (tools/models/arms.py).
+local HANDS: { [string]: string } =
+	{ cloth = "wraps", leather = "leather", mail = "leather", plate = "plate" }
+local SLEEVES: { [string]: { string } } =
+	{ cloth = { "Gambeson" }, leather = { "Leather" }, mail = { "Mail" }, plate = { "Plate" } }
+
+local function familyOf(id: string?): string?
+	local t = id and Db.items.templates[id]
+	return t and t.family
+end
+
+local function skinOf(character: Model): Color3
+	local p = character:FindFirstChild("RightHand")
+	return if p and p:IsA("BasePart") then p.Color else Color3.fromRGB(204, 160, 130)
+end
+
+-- A part of the arm's models, or a plain stand-in while they are missing.
+local function limb(root: Model, set: string, name: string, skin: Color3?, plain: Vector3): Limb
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local arms = assets and assets:FindFirstChild("Arms")
+	local folder = arms and arms:FindFirstChild(set)
+	local found = folder and folder:FindFirstChild(name)
+	local p: BasePart
+	local mid = Vector3.zero
+	if found and found:IsA("BasePart") then
+		p = found:Clone()
+		mid = (found:GetAttribute("Mid") :: Vector3?) or mid
+		local surface = p:FindFirstChildOfClass("SurfaceAppearance")
+		if skin and surface then
+			surface.Color = skin
+		end
+	else
+		p = Instance.new("Part")
+		p.Size = plain
+		p.Color = skin or Color3.fromRGB(84, 70, 60)
+		p.Material = if skin then Enum.Material.SmoothPlastic else Enum.Material.Fabric
+		mid = if plain.Z > 2 then Vector3.new(0, 0, plain.Z / 2) else mid
+	end
+	p.Name = name
+	bare(p)
+	p.Parent = root
+	return { part = p, mid = mid * ArmPose.SCALE, size = p.Size * ArmPose.SCALE }
+end
+
+local function buildArm(root: Model, character: Model, side: string): Arm
+	local gloves = familyOf(character:GetAttribute("WornHands") :: string?)
+	local set = gloves and HANDS[gloves] or "bare"
+	local chest = character:GetAttribute("WornChest") :: string?
+	local cloth = familyOf(chest)
+	local skin = skinOf(character)
+	local names = if chest == "arm_robe" then { "Robe" } else cloth and SLEEVES[cloth] or { "Bare", "Rolled" }
+	local tint = if set == "bare" then skin else nil
+	local sleeves = {}
+	for _, name in names do
+		table.insert(
+			sleeves,
+			limb(root, "sleeves", name, if name == "Bare" then skin else nil, Vector3.new(0.8, 0.8, 2.9))
+		)
+	end
+	return {
+		fist = limb(root, set, side .. "Fist", tint, Vector3.new(0.8, 1, 1)),
+		open = limb(root, set, side .. "Open", tint, Vector3.new(0.4, 1, 1.4)),
+		sleeves = sleeves,
+	}
+end
+
+local AWAY = CFrame.new(0, -5000, 0)
+
+-- Put an arm at a grip in the world; `cam` turns camera space into the world.
+local function place(arm: Arm, cam: CFrame, grip: CFrame, side: number, fist: boolean)
+	local p = ArmPose.solve(grip, ArmPose.elbow(side), side)
+	for shown, l in { [true] = arm.fist, [false] = arm.open } do
+		l.part.Size = l.size
+		l.part.CFrame = if shown == fist then cam * p.hand * CFrame.new(l.mid) else AWAY
+	end
+	for _, l in arm.sleeves do
+		l.part.Size = l.size * Vector3.new(1, 1, p.stretch)
+		l.part.CFrame = cam * p.sleeve * CFrame.new(l.mid * Vector3.new(1, 1, p.stretch))
+	end
+end
+
+-- A copy of an item to hold in view.
+local function held(t: any): Model
+	local m = ItemModels.build(t)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			bare(d)
+		elseif d:IsA("WeldConstraint") or d:IsA("Weld") then
+			d:Destroy()
+		end
+	end
+	m:ScaleTo(SCALE)
+	return m
+end
+
+local function lookOf(character: Model): string
+	local parts = {}
+	for i, name in { "WeaponTemplate", "WornHands", "WornChest" } do
+		parts[i] = (character:GetAttribute(name) :: string?) or "-"
+	end
+	return table.concat(parts, " ") .. skinOf(character):ToHex()
+end
+
+local function build(character: Model): State
+	local templateId = character:GetAttribute("WeaponTemplate") :: string?
 	local root = Instance.new("Model")
 	root.Name = "LewterViewModel"
-	local function limbColor(name: string, fallback: Color3): Color3
-		local p = character:FindFirstChild(name)
-		return if p and p:IsA("BasePart") then p.Color else fallback
-	end
-	local arm = Instance.new("Part")
-	arm.Name = "Forearm"
-	arm.Size = Vector3.new(0.36, 0.36, 1)
-	arm.Color = limbColor("RightLowerArm", Color3.fromRGB(60, 52, 46))
-	arm.Material = Enum.Material.Fabric
-	bare(arm)
-	arm.Parent = root
-	local hand = Instance.new("Part")
-	hand.Name = "Hand"
-	hand.Shape = Enum.PartType.Ball
-	hand.Size = Vector3.new(0.42, 0.42, 0.42)
-	hand.Color = limbColor("RightHand", Color3.fromRGB(204, 160, 130))
-	hand.Material = Enum.Material.SmoothPlastic
-	bare(hand)
-	hand.Parent = root
-	local s: State = { root = root, arm = arm, hand = hand, pose = POSE.idle }
+	local s: State = {
+		root = root,
+		look = lookOf(character),
+		right = buildArm(root, character, "Right"),
+		left = buildArm(root, character, "Left"),
+		itemAt = 0,
+		pose = POSE.idle,
+		free = ArmPose.free("idle"),
+	}
 	local t = templateId and Db.items.templates[templateId]
 	if t then
-		local weapon = ItemModels.build(t)
-		for _, d in weapon:GetDescendants() do
-			if d:IsA("BasePart") then
-				bare(d)
-			elseif d:IsA("WeldConstraint") or d:IsA("Weld") then
-				d:Destroy()
-			end
-		end
-		weapon:ScaleTo(SCALE)
+		local weapon = held(t)
 		local main = weapon.PrimaryPart
 		if main then
 			local _, size = weapon:GetBoundingBox()
@@ -192,9 +297,8 @@ local function build(character: Model, templateId: string?): State
 			s.trail = trail
 		end
 		weapon.Parent = root
-		s.weapon = weapon
+		s.weapon, s.family = weapon, t.family
 	end
-	s.weaponId = templateId
 	root.Parent = workspace.CurrentCamera
 	return s
 end
@@ -261,10 +365,9 @@ function ViewModel.start()
 			destroy()
 			return
 		end
-		local templateId = character:GetAttribute("WeaponTemplate") :: string?
-		if not state or state.weaponId ~= templateId then
+		if not state or state.look ~= lookOf(character) then
 			destroy()
-			state = build(character, templateId)
+			state = build(character)
 		end
 		local s = state :: State
 		local key, phase = poseKey(character)
@@ -297,7 +400,7 @@ function ViewModel.start()
 				s.pose = s.pose:Lerp(POSE[key], math.min(1, dt * (SPEED[phase] or 9)))
 			end
 		else
-			s.pose = s.pose:Lerp(POSE[key], math.min(1, dt * (SPEED[phase] or 9)))
+			s.pose = s.pose:Lerp(POSE[key] or POSE.idle, math.min(1, dt * (SPEED[phase] or 9)))
 		end
 		wasActive = phase == "active" and move == nil
 		-- walk bob, stronger when moving fast
@@ -306,18 +409,59 @@ function ViewModel.start()
 		bobTime += dt * (6 + 4 * speed)
 		local bob =
 			CFrame.new(math.sin(bobTime) * 0.04 * speed, math.abs(math.cos(bobTime)) * 0.05 * speed, 0)
-		local cam = (workspace.CurrentCamera :: Camera).CFrame
-		local grip = cam * bob * s.pose
-		if s.weapon then
-			s.weapon:PivotTo(grip)
+		local cam = (workspace.CurrentCamera :: Camera).CFrame * bob
+		local bow = shoots(character) == "bow"
+		-- the hand without the weapon: on the handle too, on a bow's string, with an item, or free
+		local using = character:GetAttribute("UsingItem") :: string?
+		if using ~= s.itemId then
+			if s.item then
+				s.item:Destroy()
+			end
+			local t = using and Db.items.templates[using]
+			s.item, s.itemId, s.itemAt = nil, using, now
+			if t then
+				local item = held(t)
+				item.Parent = s.root
+				s.item = item
+			end
 		end
-		s.hand.CFrame = grip
-		local left = shoots(character) == "bow"
-		local elbow = (cam * bob) * (if left then ELBOW * Vector3.new(-1, 1, 1) else ELBOW)
-		local mid = (grip.Position + elbow) / 2
-		local len = (grip.Position - elbow).Magnitude
-		s.arm.Size = Vector3.new(0.36, 0.36, len)
-		s.arm.CFrame = CFrame.lookAt(mid, grip.Position)
+		local second = if key == "item" or key == "downed" then nil else ArmPose.second(s.family)
+		local other, fist
+		if key == "climb" then
+			local right, left = ArmPose.climb(now)
+			place(s.right, cam, right, 1, true)
+			place(s.left, cam, left, -1, true)
+			if s.weapon then
+				s.weapon:PivotTo(AWAY)
+			end
+			if s.trail then
+				s.trail.Enabled = false
+			end
+			return
+		elseif using then
+			other, fist = ArmPose.item(now - s.itemAt), true
+		elseif second then
+			other, fist = s.pose * CFrame.new(0, second, 0), true
+		elseif bow then
+			other = if key == "bow_draw" then ArmPose.STRING_DRAWN else ArmPose.STRING_REST
+			fist = key == "bow_draw"
+		else
+			other, fist = ArmPose.free(key), false
+		end
+		-- a second hand on the weapon stays on it; the rest moves there
+		s.free = if second and not using
+			then other
+			else s.free:Lerp(other, math.min(1, dt * (SPEED[phase] or 9)))
+		if s.weapon then
+			s.weapon:PivotTo(cam * s.pose)
+		end
+		if s.item then
+			s.item:PivotTo(cam * s.free)
+		end
+		local main, spare = if bow then s.left else s.right, if bow then s.right else s.left
+		local side = if bow then -1 else 1
+		place(main, cam, s.pose, side, s.weapon ~= nil)
+		place(spare, cam, s.free, -side, fist)
 		if s.trail then
 			s.trail.Enabled = phase == "active" and shoots(character) == nil
 		end

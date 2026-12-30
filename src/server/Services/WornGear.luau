@@ -194,6 +194,11 @@ function WornGear.apply(character: Model, equipped: { [string]: any })
 		return
 	end
 	worn[character] = sig
+	-- for the wearer's own first-person arms (client/ViewModel)
+	for slot, name in { hands = "WornHands", chest = "WornChest" } :: { [string]: string } do
+		local it = equipped[slot]
+		character:SetAttribute(name, if it then it.templateId else nil)
+	end
 	local old = character:FindFirstChild("WornGear")
 	if old then
 		old:Destroy()

@@ -13,6 +13,7 @@ local Config = require(Shared.Config)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local Audio = require(Shared.Audio)
+local HitMarker = require(script.Parent.HitMarker)
 local Impact = require(script.Parent.Impact)
 local Screen = require(script.Parent.Screen)
 local Style = require(script.Parent.Style)
@@ -75,19 +76,69 @@ local function tween(p: Instance, seconds: number, goal: { [string]: any }, styl
 	TweenService:Create(p, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad), goal):Play()
 end
 
+local function block(size: Vector3, at: CFrame, color: Color3, clear: number): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.Material, p.Color, p.Transparency = Enum.Material.Neon, color, clear
+	p.Size, p.CFrame = size, at
+	p.Parent = folder
+	return p
+end
+
+-- In first person a warning on the floor under your own feet is out of sight (D-100). So it has a low wall of light round
+-- it, and the edges of the screen glow while you stand in it.
+local WALL = 1.5 -- studs high
+type Zone = { inside: (Vector3) -> boolean, till: number }
+local zones: { Zone } = {}
+
+local function zone(seconds: number, inside: (Vector3) -> boolean)
+	table.insert(zones, { inside = inside, till = os.clock() + seconds })
+end
+
+-- Does somebody at `at` stand in a place that is about to be struck?
+function BossUi.inDanger(at: Vector3): boolean
+	local now = os.clock()
+	for i = #zones, 1, -1 do
+		if zones[i].till <= now then
+			table.remove(zones, i)
+		elseif zones[i].inside(at) then
+			return true
+		end
+	end
+	return false
+end
+
+local STOREY = 9 -- studs up or down that still count as the same floor
+local function circleZone(at: Vector3, radius: number, seconds: number)
+	zone(seconds, function(p)
+		local d = p - at
+		return math.abs(d.Y) < STOREY and d.X * d.X + d.Z * d.Z <= radius * radius
+	end)
+end
+
 -- The whole circle at once, and a brighter one that fills it: when they meet, it strikes.
 local function mark(at: Vector3, radius: number, seconds: number, boss: string)
 	local color = COLORS[boss] or COLORS.en_countess
 	local whole = flat(at + Vector3.new(0, 0.12, 0), radius, 0.1, color, 0.72)
 	local fill = flat(at + Vector3.new(0, 0.18, 0), 0.3, 0.1, color, 0.35)
 	tween(fill, seconds, { Size = Vector3.new(0.1, radius * 2, radius * 2) }, Enum.EasingStyle.Linear)
+	circleZone(at, radius, seconds)
+	local parts = { whole, fill }
+	local n = math.clamp(math.ceil(radius * 1.5), 8, 24)
+	for i = 1, n do
+		local long = 2 * radius * math.tan(math.pi / n)
+		local turn = CFrame.Angles(0, i / n * 2 * math.pi, 0) * CFrame.new(0, WALL / 2, -radius)
+		table.insert(parts, block(Vector3.new(long, WALL, 0.12), CFrame.new(at) * turn, color, 0.55))
+	end
 	task.delay(seconds + 0.05, function()
-		for _, p in { whole, fill } do
+		for _, p in parts do
 			tween(p, 0.2, { Transparency = 1 })
 		end
 		task.wait(0.25)
-		whole:Destroy()
-		fill:Destroy()
+		for _, p in parts do
+			p:Destroy()
+		end
 	end)
 end
 
@@ -110,16 +161,6 @@ local function puff(at: Vector3, speed: number)
 	task.delay(4, function()
 		p:Destroy()
 	end)
-end
-
-local function block(size: Vector3, at: CFrame, color: Color3, clear: number): Part
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
-	p.Material, p.Color, p.Transparency = Enum.Material.Neon, color, clear
-	p.Size, p.CFrame = size, at
-	p.Parent = folder
-	return p
 end
 
 -- Runs `draw` with 0 to 1 every frame for so long, then `done`.
@@ -147,13 +188,27 @@ local function lane(from: Vector3, to: Vector3, half: number, seconds: number, b
 	local lie = CFrame.lookAt(from, to)
 	local whole = block(Vector3.new(half * 2, 0.1, long), lie * CFrame.new(0, 0.12, -long / 2), color, 0.72)
 	local fill = block(Vector3.new(half * 2, 0.1, 0.1), lie * CFrame.new(0, 0.18, 0), color, 0.35)
+	zone(seconds, function(p)
+		local o = lie:PointToObjectSpace(p)
+		return math.abs(o.X) <= half and o.Z <= 0 and o.Z >= -long and math.abs(o.Y) < STOREY
+	end)
+	local sides = {}
+	for i, x in { -half, half } do
+		sides[i] = block(Vector3.new(0.12, WALL, long), lie * CFrame.new(x, WALL / 2, -long / 2), color, 0.55)
+	end
 	during(seconds, function(t)
 		fill.Size = Vector3.new(half * 2, 0.1, long * t)
 		fill.CFrame = lie * CFrame.new(0, 0.18, -long * t / 2)
 	end, function()
 		tween(whole, 0.4, { Transparency = 1 })
 		tween(fill, 0.4, { Transparency = 1 })
+		for _, p in sides do
+			tween(p, 0.4, { Transparency = 1 })
+		end
 		task.wait(0.45)
+		for _, p in sides do
+			p:Destroy()
+		end
 		whole:Destroy()
 		fill:Destroy()
 	end)
@@ -430,6 +485,28 @@ function BossUi.start()
 		advice.TextColor3 = if phone then Style.GOLD else Style.INK
 	end)
 
+	-- the edges of the screen while the player stands where a blow is about to land
+	local edges: { Frame } = {}
+	for i, e in
+		{
+			{ UDim2.fromScale(0, 0), UDim2.fromScale(0.09, 1), 0 },
+			{ UDim2.fromScale(0.91, 0), UDim2.fromScale(0.09, 1), 180 },
+			{ UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.12), 90 },
+			{ UDim2.fromScale(0, 0.88), UDim2.fromScale(1, 0.12), 270 },
+		} :: { any }
+	do
+		local f = Instance.new("Frame")
+		f.Name = "Danger"
+		f.Position, f.Size = e[1], e[2]
+		f.BorderSizePixel, f.ZIndex, f.Visible = 0, 0, false
+		local g = Instance.new("UIGradient")
+		g.Rotation = e[3]
+		g.Transparency = NumberSequence.new(0.35, 1)
+		g.Parent = f
+		f.Parent = gui
+		edges[i] = f
+	end
+
 	local moveUntil = 0
 	Net.get("BossFx").OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any, d: any, e: any)
 		if kind == "mark" then
@@ -452,6 +529,7 @@ function BossUi.start()
 			if not (root and root:IsA("BasePart")) then
 				return -- too far away to be streamed in
 			elseif kind == "cast" then
+				HitMarker.warn(a, root.Position, c)
 				if frame.Visible then
 					move.Text = b
 					advice.Text = ""
@@ -491,7 +569,9 @@ function BossUi.start()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local best: Model?, bestD = nil, NEAR
+		local danger = false
 		if root and root:IsA("BasePart") and player:GetAttribute("Place") == "raid" then
+			danger = BossUi.inDanger(root.Position)
 			for _, m in CollectionService:GetTagged("Boss") do
 				if
 					m:IsA("Model")
@@ -510,6 +590,10 @@ function BossUi.start()
 			if m:IsA("Model") and m:IsDescendantOf(workspace) then
 				dress(m)
 			end
+		end
+		for _, f in edges do
+			f.Visible = danger
+			f.BackgroundColor3 = OPEN:Lerp(COLORS.en_archfiend, 0.5 + 0.5 * math.sin(os.clock() * 14))
 		end
 		frame.Visible = best ~= nil
 		move.Visible = advice.Text == "" or not Screen.phone()

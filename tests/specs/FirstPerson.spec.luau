@@ -90,4 +90,73 @@ return function(T: any)
 		world.pass(2)
 		eq(#gui:GetChildren(), 0)
 	end)
+
+	T.test("hit marker: a boss that begins a move out of view is pointed to, one in view isn't", function()
+		local world = start("raid")
+		local HitMarker = world.require("HitMarker")
+		HitMarker.start()
+		local gui = world.player.PlayerGui.LewterHits
+		local ahead = body(world, "Ahead", Vector3.new(0, 0, -20))
+		HitMarker.warn(ahead, ahead.HumanoidRootPart.Position, 1)
+		eq(#gui:GetChildren(), 0)
+		local behind = body(world, "Behind", Vector3.new(0, 0, 20))
+		HitMarker.warn(behind, behind.HumanoidRootPart.Position, 1)
+		world.pass(0.1)
+		eq(#gui:GetChildren(), 1)
+		world.pass(1.1)
+		eq(#gui:GetChildren(), 0)
+	end)
+
+	T.test("boss warnings: the screen's edges glow only while you stand in a marked place", function()
+		local world = Scene.new(Scene.PC)
+		Scene.raid(world, "warrior")
+		local root = world.player.Character.HumanoidRootPart
+		local at = root.Position
+		local function glows(): boolean
+			world.pass(0.05)
+			return world.player.PlayerGui.Boss.Danger.Visible
+		end
+		eq(glows(), false)
+		world.say("BossFx", "mark", at, 6, 1, "en_countess")
+		eq(glows(), true)
+		root.Position = at + Vector3.new(7, 0, 0)
+		eq(glows(), false)
+		root.Position = at
+		world.pass(1.2)
+		eq(glows(), false)
+		world.say(
+			"BossFx",
+			"lane",
+			at + Vector3.new(0, 0, -20),
+			at + Vector3.new(0, 0, 20),
+			3,
+			1,
+			"en_countess"
+		)
+		eq(glows(), true)
+		root.Position = at + Vector3.new(4, 0, 0)
+		eq(glows(), false)
+	end)
+
+	T.test("arms: hands stay on the grip, and the forearm runs from the wrist to the elbow", function()
+		local world = start("raid")
+		local ArmPose, ViewModel = world.require("ArmPose"), world.require("ViewModel")
+		for key, pose in ViewModel.POSE do
+			for _, side in { 1, -1 } do
+				local elbow = ArmPose.elbow(side)
+				local p = ArmPose.solve(pose, elbow, side)
+				ok((p.hand.Position - pose.Position).Magnitude < 1e-3, key)
+				for _, cf in { p.hand, p.sleeve } do
+					for _, n in { cf:GetComponents() } do
+						ok(n == n and math.abs(n) < 10, `{key}: {n}`)
+					end
+				end
+				local way = (elbow - p.sleeve.Position).Unit
+				ok(-p.sleeve.LookVector:Dot(way) > 0.999, `{key}: the sleeve misses the elbow`)
+				ok(p.stretch >= 1 and p.stretch < (if side > 0 then 3.2 else 4), `{key}: stretched {p.stretch}`)
+				-- the wrist bends less than a right angle
+				ok(-p.hand.LookVector:Dot(way) > 0, `{key}: the wrist is broken`)
+			end
+		end
+	end)
 end
