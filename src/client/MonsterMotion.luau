@@ -247,6 +247,9 @@ local function step(dt: number)
 		if not pose and v.letGo and now - v.letGoAt < END_S then
 			pose = v.letGo
 		end
+		if v.turned and not v.fresh then
+			settle(v) -- the Transform has caught up. Only here: a C0 can't be written inside the simulation step
+		end
 		v.waited += dt
 		local yaw = yawOf(v.root)
 		local snapped = math.cos(yaw - v.yaw) < SNAP -- the server turned it at once
@@ -297,7 +300,6 @@ local function applyJoints()
 	for _, v in movers do
 		if v.pose and v.fresh then
 			v.fresh = false
-			settle(v)
 			v.last = v.pose.root or v.last
 			for key, j in v.joints do
 				local cf = v.pose[key]
