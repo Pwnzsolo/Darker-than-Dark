@@ -282,10 +282,11 @@ local function step(dt: number)
 		v.waited = 0
 		local shown = Gait.pose(v.state, v.body, v.style, input)
 		v.pose, v.fresh = shown, true
-		if snapped and shown.root and hips:IsA("Motor6D") then
+		local turn = shown.root
+		if snapped and turn and hips:IsA("Motor6D") then
 			-- The root has turned already, but a Transform shows only after the next simulation step. For this one
 			-- frame the joint's C0, which shows at once, makes up the difference.
-			hips.C0 = v.home * shown.root * v.last:Inverse()
+			hips.C0 = v.home * turn * v.last:Inverse()
 			v.turned = true
 		end
 	end
