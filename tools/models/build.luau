@@ -25,12 +25,20 @@ local MONSTERS = {
 	demon = "en_demon_brute",
 	golem = "en_stone_golem",
 	geode = "en_geode",
+	velmora = "en_countess",
+	mossback = "en_troll_king",
+	ashmaw = "en_archfiend",
 }
 -- R15 joints: motor name, the part it moves, the part it hangs from, and the joint it turns about
 local MOTORS = {
 	{ "Root", "LowerTorso", "HumanoidRootPart", nil },
 	{ "Waist", "UpperTorso", "LowerTorso", "Waist" },
 	{ "Neck", "Head", "UpperTorso", "Neck" },
+	-- the bosses have a little more than a body (client/BossLimbs moves these)
+	{ "Club", "Club", "RightHand", "Club" },
+	{ "Jaw", "Jaw", "UpperTorso", "Jaw" },
+	{ "LeftWing", "LeftWing", "UpperTorso", "LeftWing" },
+	{ "RightWing", "RightWing", "UpperTorso", "RightWing" },
 }
 for _, side in { "Left", "Right" } do
 	for _, m in
@@ -131,6 +139,9 @@ for name, art in ids do
 	for part, spec in rig.parts do
 		local p = meshPart(part, spec, art)
 		p.CanCollide = false
+		if string.find(part, "Wing") or part == "Club" then
+			p.CanQuery = false -- not a body: arrows and blades pass (Combatants)
+		end
 		p.Parent = model
 		parts[part], at[part] = p, v(spec.at)
 	end

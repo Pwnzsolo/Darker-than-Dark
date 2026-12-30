@@ -30,6 +30,7 @@ local SPECS = {
 	"Effects",
 	"Abbess",
 	"Boss",
+	"BossHazard",
 	"Darkness",
 	"RaidTimeline",
 	"Keybinds",

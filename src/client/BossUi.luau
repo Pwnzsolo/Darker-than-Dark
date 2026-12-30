@@ -8,6 +8,9 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossHazard = require(Shared.Core.BossHazard)
+local Config = require(Shared.Config)
+local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
 local Audio = require(Shared.Audio)
 local Impact = require(script.Parent.Impact)
@@ -24,6 +27,24 @@ local COLORS: { [string]: Color3 } = {
 	en_archfiend = Color3.fromRGB(255, 96, 40),
 }
 local SMOKE = Color3.fromRGB(120, 80, 170)
+local CRYSTAL = Color3.fromRGB(96, 214, 255)
+local OPEN = Color3.fromRGB(255, 214, 110)
+local S = Config.StudsPerMetre
+local RING_PARTS = 36
+
+-- What to do about it, under the name of the move.
+local ADVICE: { [string]: string } = {
+	rush = "Step out of the lane",
+	wave = "Jump over the ring, or roll through it",
+	rain = "Leave the circles",
+	blink = "It strikes whoever is furthest away",
+	toss = "Leave the circles",
+	mirror = "Only the real one's jewels glow",
+	ring = "Stand between the shards",
+	beam = "Run ahead of it, or get behind a pillar or crystal",
+	shell = "Break the crystals",
+	slam = "Run",
+}
 
 local folder: Folder
 
@@ -80,6 +101,255 @@ local function puff(at: Vector3, speed: number)
 	end)
 end
 
+local function block(size: Vector3, at: CFrame, color: Color3, clear: number): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.Material, p.Color, p.Transparency = Enum.Material.Neon, color, clear
+	p.Size, p.CFrame = size, at
+	p.Parent = folder
+	return p
+end
+
+-- Runs `draw` with 0 to 1 every frame for so long, then `done`.
+local function during(seconds: number, draw: (number) -> (), done: () -> ())
+	local start = os.clock()
+	local link: RBXScriptConnection
+	link = RunService.RenderStepped:Connect(function()
+		local t = (os.clock() - start) / seconds
+		if t >= 1 then
+			link:Disconnect()
+			done()
+		else
+			draw(t)
+		end
+	end)
+end
+
+-- The lane it is about to come down, filling from its end to the wall.
+local function lane(from: Vector3, to: Vector3, half: number, seconds: number, boss: string)
+	local long = (to - from).Magnitude
+	if long < 0.1 then
+		return
+	end
+	local color = COLORS[boss] or COLORS.en_countess
+	local lie = CFrame.lookAt(from, to)
+	local whole = block(Vector3.new(half * 2, 0.1, long), lie * CFrame.new(0, 0.12, -long / 2), color, 0.72)
+	local fill = block(Vector3.new(half * 2, 0.1, 0.1), lie * CFrame.new(0, 0.18, 0), color, 0.35)
+	during(seconds, function(t)
+		fill.Size = Vector3.new(half * 2, 0.1, long * t)
+		fill.CFrame = lie * CFrame.new(0, 0.18, -long * t / 2)
+	end, function()
+		tween(whole, 0.4, { Transparency = 1 })
+		tween(fill, 0.4, { Transparency = 1 })
+		task.wait(0.45)
+		whole:Destroy()
+		fill:Destroy()
+	end)
+end
+
+local function rush(root: BasePart, seconds: number, color: Color3)
+	Audio.play("boss_puff", root, 1, 1.5)
+	local last = root.Position
+	during(seconds, function()
+		if (root.Position - last).Magnitude > 5 then
+			last = root.Position
+			Impact.dust(last - Vector3.new(0, 3, 0), color, 6, 10)
+		end
+	end, function()
+		Impact.quake(root.Position, 0.9, 60)
+	end)
+end
+
+-- A low wall of light runs out over the floor, as high as you have to jump.
+local function wave(at: Vector3, reach: number, seconds: number, delay: number, boss: string)
+	local color = COLORS[boss] or COLORS.en_countess
+	local edge = flat(at + Vector3.new(0, 0.1, 0), reach, 0.08, color, 0.86)
+	local high, wide = Db.ai.boss_wave_jump_m * S, Db.ai.boss_wave_width_m * S
+	task.delay(delay, function()
+		local spot = flat(at, 1, 0.1, color, 1)
+		Audio.play("boss_blast", spot, 1, 0.8)
+		Impact.quake(at, 1.5, 80)
+		Impact.dust(at + Vector3.new(0, 0.3, 0), color, 24, 20)
+		local parts: { Part } = {}
+		for i = 1, RING_PARTS do
+			parts[i] = block(Vector3.one, CFrame.new(at), color, 0.25)
+		end
+		during(seconds, function(t)
+			local r = math.max(reach * t, 0.5)
+			local long = 2 * r * math.tan(math.pi / RING_PARTS) * 1.05
+			for i, p in parts do
+				p.Size = Vector3.new(long, high * (0.75 + 0.25 * (i % 2)), wide)
+				p.CFrame = CFrame.new(at)
+					* CFrame.Angles(0, i / RING_PARTS * 2 * math.pi, 0)
+					* CFrame.new(0, high / 2, -r)
+				p.Transparency = 0.25 + 0.35 * t
+			end
+		end, function()
+			for _, p in parts do
+				p:Destroy()
+			end
+			edge:Destroy()
+			task.wait(3)
+			spot:Destroy()
+		end)
+	end)
+end
+
+local sight = RaycastParams.new()
+sight.FilterType = Enum.RaycastFilterType.Exclude
+sight.RespectCanCollide = true
+
+-- Where the beam points at `angle`, as a line from the boss to whatever stops it.
+local function beamLine(model: Model, root: BasePart, angle: number): (Vector3, Vector3)
+	local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local from = root.Position + dir * 2
+	local skip: { Instance } = { model, folder }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(skip, p.Character)
+		end
+	end
+	sight.FilterDescendantsInstances = skip
+	local long = Db.ai.boss_beam_m * S
+	local hit = workspace:Raycast(from, dir * long, sight)
+	return from, if hit then hit.Position else from + dir * long
+end
+
+-- The warning: a thin line where the beam will start, and a ghost that shows which way it will turn.
+local function aim(model: Model, root: BasePart, a0: number, a1: number, seconds: number)
+	local color = COLORS.en_archfiend
+	local line, ghost =
+		block(Vector3.one, root.CFrame, color, 0.3), block(Vector3.one, root.CFrame, color, 0.75)
+	local function place(p: Part, angle: number, thick: number)
+		local from, to = beamLine(model, root, angle)
+		p.Size = Vector3.new(thick, thick, math.max((to - from).Magnitude, 0.1))
+		p.CFrame = CFrame.lookAt(from:Lerp(to, 0.5), to + (to - from))
+	end
+	during(seconds, function(t)
+		place(line, a0, 0.2 + 0.5 * t)
+		place(ghost, a0 + (a1 - a0) * 0.3 * ((t * 2) % 1), 0.25)
+	end, function()
+		line:Destroy()
+		ghost:Destroy()
+	end)
+end
+
+local function beam(model: Model, root: BasePart, a0: number, a1: number, seconds: number, half: number)
+	local outer = block(Vector3.one, root.CFrame, COLORS.en_archfiend, 0.45)
+	local core = block(Vector3.one, root.CFrame, Color3.fromRGB(255, 236, 170), 0.05)
+	local floor = block(Vector3.one, root.CFrame, COLORS.en_archfiend, 0.6)
+	local feet = root.Position.Y
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		feet -= hum.HipHeight + root.Size.Y / 2
+	end
+	Audio.play("boss_blast", root, 1, 0.6)
+	during(seconds, function(t)
+		if not root:IsDescendantOf(workspace) or (model:GetAttribute("Act") == "exposed") then
+			outer.Transparency, core.Transparency, floor.Transparency = 1, 1, 1
+			return
+		end
+		local from, to = beamLine(model, root, BossHazard.beamAngle(a0, a1, t))
+		local long = math.max((to - from).Magnitude, 0.1)
+		local lie = CFrame.lookAt(from:Lerp(to, 0.5), to + (to - from))
+		local flicker = 1 + 0.12 * math.sin(t * 160)
+		outer.Size, outer.CFrame = Vector3.new(half * 1.5 * flicker, half * 1.5 * flicker, long), lie
+		core.Size, core.CFrame = Vector3.new(half * 0.7, half * 0.7, long), lie
+		-- what counts is how near you stand to it on the floor
+		floor.Size = Vector3.new(half * 2, 0.1, long)
+		floor.CFrame = lie - Vector3.new(0, lie.Position.Y - feet - 0.15, 0)
+		if math.random() < 0.3 then
+			Impact.dust(to, COLORS.en_archfiend, 2, 10)
+		end
+	end, function()
+		outer:Destroy()
+		core:Destroy()
+		floor:Destroy()
+	end)
+end
+
+local function pool(at: Vector3, radius: number, seconds: number)
+	local p = flat(at + Vector3.new(0, 0.14, 0), radius, 0.12, COLORS.en_archfiend, 0.25)
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness, glow.Shadows = COLORS.en_archfiend, radius * 1.8, 1, false
+	glow.Parent = p
+	during(seconds, function(t)
+		p.Transparency = 0.3 + 0.12 * math.sin(t * seconds * 7) + 0.4 * math.max(0, t - 0.8) / 0.2
+	end, function()
+		p:Destroy()
+	end)
+end
+
+-- A stream of light from a crystal to the boss it shields: follow it to find the crystals.
+local function feed(root: BasePart, heart: Model)
+	local from = heart:WaitForChild("HumanoidRootPart", 5)
+	if not (from and from:IsA("BasePart")) then
+		return
+	end
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Parent, a1.Parent = from, root
+	local b = Instance.new("Beam")
+	b.Attachment0, b.Attachment1 = a0, a1
+	b.Color = ColorSequence.new(CRYSTAL)
+	b.Width0, b.Width1 = 0.9, 0.35
+	b.LightEmission, b.FaceCamera = 1, true
+	b.Transparency = NumberSequence.new(0.35)
+	b.Parent = from
+	heart.Destroying:Connect(function()
+		a1:Destroy()
+	end)
+end
+
+-- The shield itself, and the glow of a boss that is helpless; both follow its attributes.
+type Look = { shell: Part?, open: Highlight? }
+local shown: { [Model]: Look } = {}
+local function dress(m: Model)
+	local root = m:FindFirstChild("HumanoidRootPart")
+	local on = shown[m]
+	if not (root and root:IsA("BasePart")) then
+		return
+	elseif not on then
+		on = { shell = nil, open = nil } :: Look
+		shown[m] = on :: Look
+		m.Destroying:Connect(function()
+			local last = shown[m]
+			shown[m] = nil
+			if last and last.shell then
+				last.shell:Destroy()
+			end
+		end)
+	end
+	local now = on :: Look
+	if m:GetAttribute("Shell") then
+		local ball = now.shell
+		if not ball then
+			ball = block(Vector3.one * 15, root.CFrame, CRYSTAL, 0.2)
+			ball.Shape, ball.Material = Enum.PartType.Ball, Enum.Material.ForceField
+			now.shell = ball
+		end
+		(ball :: Part).CFrame = CFrame.new(root.Position + Vector3.new(0, 1, 0))
+	elseif now.shell then
+		now.shell:Destroy()
+		now.shell = nil
+	end
+	local left = ((m:GetAttribute("ExposedUntil") :: number?) or 0) - workspace:GetServerTimeNow()
+	if left > 0 then
+		local h = now.open
+		if not h then
+			h = Instance.new("Highlight")
+			h.FillColor, h.OutlineColor = OPEN, OPEN
+			h.DepthMode = Enum.HighlightDepthMode.Occluded
+			h.Parent = m
+			now.open = h
+		end
+		(h :: Highlight).FillTransparency = 0.7 + 0.15 * math.sin(os.clock() * 9)
+	elseif now.open then
+		now.open:Destroy()
+		now.open = nil
+	end
+end
+
 function BossUi.start()
 	folder = Instance.new("Folder")
 	folder.Name = "BossFx"
@@ -125,19 +395,26 @@ function BossUi.start()
 	Style.round(fill, 8)
 	local move = label(17, 44, 20)
 	move.TextColor3 = Style.GOLD
+	local advice = label(14, 64, 18)
 	Screen.watch(function()
 		-- under the darkness clock
 		local touch = Screen.touch()
 		frame.Position = UDim2.new(0.5, 0, 0, if touch then 144 else 46)
-		frame.Size = UDim2.new(if touch then 0.4 else 0.34, 0, 0, 66)
+		frame.Size = UDim2.new(if touch then 0.4 else 0.34, 0, 0, 84)
 	end)
 
 	local moveUntil = 0
-	Net.get("BossFx").OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any, d: any)
+	Net.get("BossFx").OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any, d: any, e: any)
 		if kind == "mark" then
 			mark(a, b, c, d)
 		elseif kind == "blast" then
 			blast(a, b, c)
+		elseif kind == "lane" then
+			lane(a, b, c, d, e)
+		elseif kind == "wave" then
+			wave(a, b, c, d, e)
+		elseif kind == "pool" then
+			pool(a, b, c)
 		elseif kind == "rise" then
 			puff(a, 0.7)
 		elseif kind == "blink" then
@@ -150,9 +427,33 @@ function BossUi.start()
 			elseif kind == "cast" then
 				if frame.Visible then
 					move.Text = b
-					moveUntil = os.clock() + c + 0.4
+					advice.Text = ""
+					for _, row in Db.bossMoves do
+						if row.boss == (a :: Instance):GetAttribute("Monster") and row.move == d then
+							advice.Text = ADVICE[row.kind] or ""
+						end
+					end
+					moveUntil = os.clock() + c + 1.5
 				end
 				Audio.play("boss_cast", root)
+			elseif kind == "rush" then
+				rush(root, c, COLORS[((a :: Instance):GetAttribute("Monster") :: string?) or ""] or SMOKE)
+			elseif kind == "aim" then
+				aim(a, root, b, c, d)
+			elseif kind == "beam" then
+				beam(a, root, b, c, d, e)
+			elseif kind == "heart" then
+				if typeof(b) == "Instance" then -- it may not have streamed in here yet
+					feed(root, b :: any)
+				end
+			elseif kind == "shatter" then
+				Impact.dust(root.Position, CRYSTAL, if b then 50 else 15, 24)
+				if b then
+					Audio.play("boss_blast", root, 1, 1.5)
+					Impact.quake(root.Position, 1.4, 80)
+				end
+			elseif kind == "exposed" then
+				Audio.play("boss_cast", root, 1, 0.6)
 			elseif kind == "wake" or kind == "rage" then
 				Impact.quake(root.Position, 1.2, 80)
 			end
@@ -173,6 +474,11 @@ function BossUi.start()
 				end
 			end
 		end
+		for _, m in CollectionService:GetTagged("Boss") do
+			if m:IsA("Model") and m:IsDescendantOf(workspace) then
+				dress(m)
+			end
+		end
 		frame.Visible = best ~= nil
 		if best then
 			local most = (best:GetAttribute("MaxHealth") :: number?) or 1
@@ -180,9 +486,21 @@ function BossUi.start()
 			name.Text = (best:GetAttribute("Boss") :: string?) or ""
 			fill.Size = UDim2.fromScale(share, 1)
 			rim.Color = COLORS[(best:GetAttribute("Monster") :: string?) or ""] or Style.GOLD
-		end
-		if os.clock() > moveUntil then
-			move.Text = ""
+			local open = ((best:GetAttribute("ExposedUntil") :: number?) or 0) > workspace:GetServerTimeNow()
+			local shell = best:GetAttribute("Shell") == true
+			fill.BackgroundColor3 = if shell then CRYSTAL elseif open then OPEN else Style.HEALTH
+			if open then
+				move.Text, advice.Text = "Exposed", "Strike now"
+				moveUntil = os.clock() + 0.2
+			elseif os.clock() > moveUntil then
+				if shell then
+					move.Text, advice.Text = "", ADVICE.shell
+				elseif best:GetAttribute("Hiding") then
+					move.Text, advice.Text = "", ADVICE.mirror
+				else
+					move.Text, advice.Text = "", ""
+				end
+			end
 		end
 	end)
 end

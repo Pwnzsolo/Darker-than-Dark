@@ -121,3 +121,16 @@ boss_minions_max,4,monsters,Never more of the monsters a boss called alive than 
 boss_rage_health,0.35,share,Below this share of its health a boss rages
 boss_rage_speed,1.2,mult,Its speed while raging
 boss_rage_every,0.7,mult,Time between its special moves while raging
+boss_exposed_mult,1.75,mult,Damage a boss takes while it is dazed or its maw hangs open
+boss_shell_mult,0.15,mult,Damage Ashmaw takes while crystals feed his shell
+boss_party_health,0.6,share,Extra health a boss is worth for each player after the first in its hall (as damage it shrugs off)
+boss_party_hold_s,20,s,How long a boss still counts someone who has left its hall or fallen
+boss_beam_m,17,m,Length of the Furnace Breath
+boss_beam_sweep_deg,200,deg,How far round the Furnace Breath sweeps
+boss_beam_lead_deg,55,deg,It starts this far to the side of whoever it is after
+boss_beam_every_s,0.6,s,Shortest time between two burns by the Furnace Breath
+boss_wave_width_m,0.8,m,Thickness of an Earthbreaker ring
+boss_wave_jump_m,0.6,m,Feet this high above the floor pass over an Earthbreaker ring
+boss_wave_gap_s,1.1,s,Between two Earthbreaker rings
+boss_pool_dps,9,health,A pool of lava burns this much a second
+boss_heart_apart_m,7,m,How far from the middle of its hall the crystals and false Velmoras stand

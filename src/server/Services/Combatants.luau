@@ -223,6 +223,8 @@ local function zoneOf(part: BasePart): string
 	return "torso"
 end
 
+-- What a boss carries or wears that a blade passes through: a hit has to reach its body.
+local NOT_BODY: { [string]: boolean } = { LeftWing = true, RightWing = true, Club = true }
 local ZONE_RANK: { [string]: number } = { torso = 3, head = 2, limb = 1 }
 
 -- Is `attackerRoot` inside the defender's frontal block cone?
@@ -572,7 +574,7 @@ local function swing(c: Combatant, now: number)
 				end
 			end
 			for _, part in target.model:GetChildren() do
-				if part:IsA("BasePart") then
+				if part:IsA("BasePart") and not NOT_BODY[part.Name] then
 					local p = box:PointToObjectSpace((shift * part.CFrame).Position)
 					local pad = part.Size.Magnitude / 4
 					if

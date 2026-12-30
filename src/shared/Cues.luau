@@ -267,6 +267,8 @@ local monsters: { [string]: Monster } = {
 	en_troll_king = m("troll", "flesh"),
 	en_archfiend = m("demon", "flesh"),
 	en_mimic = m("mimic", "wood"),
+	en_mirror = m("vampire", "flesh"),
+	en_crystal_heart = m("golem", "stone"),
 }
 for _, row in monsters do
 	if not cues["voice_" .. row.voice .. "_idle"] then

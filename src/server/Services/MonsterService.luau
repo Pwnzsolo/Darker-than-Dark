@@ -66,6 +66,8 @@ local KIND = {
 	en_troll_king = "boss",
 	en_archfiend = "boss",
 	en_mimic = "creature",
+	en_mirror = "still", -- what a boss sets up in its hall: it stands there until it is broken
+	en_crystal_heart = "still",
 }
 -- Which of Core/Creature's habits each one has.
 local HABIT: { [string]: Creature.Kind } = {
@@ -229,7 +231,7 @@ local function spawnOne(
 	end
 	local kind = kindOf(row)
 	local model = buildModel(row)
-	model:PivotTo(CFrame.new(at + Vector3.new(0, if kind == "boss" then 6 else 3, 0)))
+	model:PivotTo(CFrame.new(at + Vector3.new(0, if kind == "boss" or kind == "still" then 6 else 3, 0)))
 	model.Parent = workspace
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	pcall(function()
@@ -257,11 +259,12 @@ local function spawnOne(
 		wantBlock = false,
 		swingDir = "overhead",
 		checkedWall = true,
-		weight = Impact.weight(row.tier, Db.abilities.p),
+		weight = if kind == "still" then 0 else Impact.weight(row.tier, Db.abilities.p),
 		onDeath = function(_self, by)
 			monsters[model] = nil
 			local pos = root.Position
 			if called then
+				BossService.broken(model, pos)
 				BossService.vanish(pos)
 				model:Destroy()
 				return
@@ -292,7 +295,7 @@ local function spawnOne(
 			return BossService.outOfReach(model, from)
 		end
 		c.takenFrom = function(_self, from)
-			return if BossService.outOfReach(model, from) then 0 else 1
+			return BossService.takenMult(model, from)
 		end
 	elseif kind == "bonewright" then
 		c.ranged = true
@@ -397,6 +400,7 @@ local function spawnOne(
 			seed,
 			call
 		)
+		elseif kind == "still" then {}
 		elseif kind == "lampwraith" then Lampwraith.new(toMetres(at), seed)
 		elseif kind == "bonewright" then Bonewright.new(toMetres(at), seed, row)
 		elseif kind == "creature" then Creature.new(HABIT[row.id] or "plain", toMetres(at), seed, second)
@@ -761,6 +765,8 @@ function MonsterService.think(now: number)
 			m.combatant.weaponDamage = m.row.damage * mult
 			if m.kind == "boss" then
 				intent = BossService.think(model, m.combatant, now, pos, sensed, mult)
+			elseif m.kind == "still" then
+				intent = { state = "still", stop = true }
 			elseif m.kind == "lampwraith" then
 				-- what it senses: lights players carry (behind walls or not) and lit fixtures
 				local targets = {}
