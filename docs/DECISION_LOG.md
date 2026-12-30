@@ -362,7 +362,7 @@ The Goblin Dungeon is halfway between that and before; packs and timing in the C
 - **Cheap:** full motion within 60 studs, 12 times a second beyond, nothing for monsters off the screen.
 - **Not chosen now:** models with skin that bends at the joints. They need every monster remade and uploaded again; to be decided after this step has been seen.
 **How:** `client/GaitStyles` (a style for each kind), `client/Gait` (the poses), `client/MonsterMotion` (all monsters and servants; Roblox's zombie walk and sword slash are no longer used for them), `tests/specs/Gait`; `tools/motion/play.luau` and `draw.py` draw a motion with the real models, without Studio.
-**Status:** The Lead's proposal, open to change. Rules tested in CI and seen in rendered pictures, never run in Studio: T-110
+**Status:** The Lead's proposal, open to change. Rules tested in CI, tried in Studio by script with build 1.17: T-110
 
 ## D-120 · Monsters nobody can see or hear stand still (2026-12-30)
 **Why:** the Troll King's hall ran at about 23 frames a second in Studio on the test PC. Measured with build 1.13: the server spent about 21 ms of every step on physics there, 9 ms on the first floor of the mansion and 0.7 ms in the village. Nearly all of it was the bodies of some 210 monsters, most of them rooms away from any player. A Roblox server has the same work to do however fast the players' devices are.
