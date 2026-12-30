@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
 local ItemIcon = require(script.Parent:WaitForChild("ItemIcon"))
+local Screen = require(script.Parent:WaitForChild("Screen"))
 local Style = require(script.Parent:WaitForChild("Style"))
 local Tooltip = require(script.Parent:WaitForChild("Tooltip"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
@@ -16,6 +17,15 @@ local WIDTH, HEIGHT = 940, 500
 local COL_W = 294
 local TOP = 58
 local LIST_H = HEIGHT - TOP - 118
+
+local function measure()
+	if Screen.phone() then
+		WIDTH, HEIGHT, COL_W = Screen.PHONE.X, Screen.PHONE.Y, 220
+	else
+		WIDTH, HEIGHT, COL_W = 940, 500, 294
+	end
+	LIST_H = HEIGHT - TOP - 118
+end
 local place, text, button = Widgets.place, Widgets.text, Widgets.button
 
 local player = Players.LocalPlayer
@@ -25,7 +35,10 @@ local function act(...: any)
 end
 
 local function row(parent: Instance, v: any, onClick: (() -> ())?): TextButton
-	local b = button(parent, "", Style.SLOT, onClick or function() end)
+	local b = button(parent, "", Style.SLOT, nil)
+	if onClick then
+		Tooltip.tap(b, onClick)
+	end
 	b.AutoButtonColor = onClick ~= nil
 	b.Size = UDim2.fromOffset(COL_W - 28, 48)
 	b.LayoutOrder = #parent:GetChildren()
@@ -49,7 +62,6 @@ function TradeUi.start()
 
 	local title = text(window, "", 22)
 	title.Font = Style.TITLE_FONT
-	place(title, 18, 10, 500, 32)
 	local body = Instance.new("Frame")
 	body.BackgroundTransparency = 1
 	body.Size = UDim2.fromScale(1, 1)
@@ -102,6 +114,14 @@ function TradeUi.start()
 		return list
 	end
 
+	Screen.watch(function()
+		measure()
+		window.Size = UDim2.fromOffset(WIDTH, HEIGHT)
+		place(title, if Screen.phone() then Screen.headerLeft() else 18, 10, 500, 32)
+		if state and window.Visible then
+			draw()
+		end
+	end)
 	function draw()
 		local s = state
 		Tooltip.hide()
@@ -129,11 +149,12 @@ function TradeUi.start()
 							act("put", v.uid, n)
 						end
 				end
-				place(button(b, "-", Style.WELL, to(v.quantity - 1)), 54, 48, 44, 34)
+				local x = if Screen.phone() then 10 else 54
+				place(button(b, "-", Style.WELL, to(v.quantity - 1)), x, 48, 44, 34)
 				local n = text(b, `{v.quantity} of {v.have}`, 14)
 				n.TextXAlignment = Enum.TextXAlignment.Center
-				place(n, 100, 48, 74, 34)
-				place(button(b, "+", Style.WELL, to(v.quantity + 1)), 176, 48, 44, 34)
+				place(n, x + 46, 48, 74, 34)
+				place(button(b, "+", Style.WELL, to(v.quantity + 1)), x + 122, 48, 44, 34)
 			end
 		end
 		local get = column("get", 3, `{s.with} gives`)
@@ -176,7 +197,10 @@ function TradeUi.start()
 			elseif s.theyReady then `{s.with} agrees. Look closely before you do.`
 			else "Both of you have to agree. Any change starts over."
 		local line = text(body, status, 14, if note ~= "" or s.theyReady then Style.GOLD else Style.DIM)
-		place(line, 22, by, 420, 32)
+		if Screen.phone() then
+			line.TextSize, line.TextWrapped = 12, true
+		end
+		place(line, 22, by, WIDTH - 520, 32)
 		place(
 			button(
 				body,

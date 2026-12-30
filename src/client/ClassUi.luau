@@ -9,6 +9,7 @@ local Audio = require(Shared.Audio)
 local HubModel = require(Shared.Core.HubModel)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
+local Screen = require(script.Parent:WaitForChild("Screen"))
 local Style = require(script.Parent:WaitForChild("Style"))
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
@@ -20,6 +21,19 @@ local LIST_W = 300
 local ROW_H = 50
 local X = LIST_W + 34 -- the right page
 local W = WIDTH - X - 18
+local LOW = 44 -- under the page, for the line at the bottom
+local phone = false
+
+local function measure()
+	phone = Screen.phone()
+	if phone then
+		WIDTH, HEIGHT, TOP, LIST_W, LOW = Screen.PHONE.X, Screen.PHONE.Y, 56, 222, 28
+	else
+		WIDTH, HEIGHT, TOP, LIST_W, LOW = 880, 520, 62, 300, 44
+	end
+	X = LIST_W + 34
+	W = WIDTH - X - 18
+end
 local place, text, wrapped, button = Widgets.place, Widgets.text, Widgets.wrapped, Widgets.button
 
 local WEARS = { cloth = "cloth", leather = "leather", mail = "mail", plate = "plate" }
@@ -70,23 +84,17 @@ function ClassUi.start()
 	end
 	local title = text(window, "Class Book", 24)
 	title.Font = Style.TITLE_FONT
-	place(title, 18, 12, 300, 32)
-	place(
-		button(window, "X", Style.CLOSE, function()
-			show(false)
-		end),
-		WIDTH - 50,
-		12,
-		32,
-		32
-	)
+	Widgets.close(window, function()
+		return if Screen.phone() then Screen.PHONE.X else 880
+	end, function()
+		show(false)
+	end)
 	local body = Instance.new("Frame")
 	body.BackgroundTransparency = 1
 	body.Size = UDim2.fromScale(1, 1)
 	body.Parent = window
 	local HINT = "Changing class is free. Each class keeps its own level, abilities and gear."
 	local foot = text(window, HINT, 14, Style.DIM)
-	place(foot, 18, HEIGHT - 32, WIDTH - 36, 20)
 
 	local classes: { HubModel.ClassView } = {}
 	local how: { [string]: string }, earned: { [string]: boolean }, all = {}, {}, false
@@ -95,39 +103,59 @@ function ClassUi.start()
 	local noteUntil = 0
 	local draw: () -> ()
 
-	local function row(c: HubModel.ClassView, y: number)
-		local b = button(body, "", if c.id == looking then Style.ACCENT else Style.SLOT, function()
+	local scrolled = Vector2.zero
+	local function row(parent: Instance, c: HubModel.ClassView, x: number, y: number)
+		local b = button(parent, "", if c.id == looking then Style.ACCENT else Style.SLOT, function()
 			Audio.play("ui_click")
 			looking = c.id
 			draw()
 		end)
-		place(b, 18, y, LIST_W, ROW_H - 6)
+		place(b, x, y, LIST_W, ROW_H - 6)
 		local open = all or earned[c.id]
-		place(text(b, c.name, 17, if open or c.id == looking then nil else Style.DIM), 14, 0, 160, ROW_H - 6)
+		place(
+			text(b, c.name, 17, if open or c.id == looking then nil else Style.DIM),
+			14,
+			0,
+			if phone then 120 else 160,
+			ROW_H - 6
+		)
 		local side = text(
 			b,
-			if c.selected then `Playing · level {c.level}` elseif open then `Level {c.level}` else "Locked",
+			if c.selected
+				then (if phone then `Playing · {c.level}` else `Playing · level {c.level}`)
+				elseif open then `Level {c.level}`
+				else "Locked",
 			13,
 			if c.selected then Style.GOLD else Style.INK
 		)
 		side.TextXAlignment = Enum.TextXAlignment.Right
-		place(side, LIST_W - 134, 0, 120, ROW_H - 6)
+		place(side, LIST_W - 124, 0, 110, ROW_H - 6)
 	end
 
 	local function page(c: HubModel.ClassView)
 		local class = Db.classes[c.id]
-		local card = Widgets.well(body, X, TOP, W, HEIGHT - TOP - 44)
+		local card = Widgets.well(body, X, TOP, W, HEIGHT - TOP - LOW)
 		local name = text(card, c.name, 28)
 		name.Font = Style.TITLE_FONT
-		place(name, 20, 14, W - 40, 34)
-		place(text(card, c.role, 14, Style.GOLD), 20, 48, W - 40, 18)
-		place(wrapped(card, class.about, 16), 20, 76, W - 40, 44)
+		local role = text(card, c.role, 14, Style.GOLD)
+		if phone then -- the role beside the name, and everything closer together
+			name.TextSize = 22
+			place(name, 16, 8, 150, 28)
+			role.TextXAlignment = Enum.TextXAlignment.Right
+			role.TextSize = 13
+			place(role, 166, 8, W - 182, 28)
+			place(wrapped(card, class.about, 14), 16, 38, W - 32, 34)
+		else
+			place(name, 20, 14, W - 40, 34)
+			place(role, 20, 48, W - 40, 18)
+			place(wrapped(card, class.about, 16), 20, 76, W - 40, 44)
+		end
 
 		local toNext = if c.xpToNext > 0
 			then `Level {c.level}  ·  {c.xp} of {c.xpToNext} XP`
 			else `Level {c.level}  ·  as high as it goes`
-		place(text(card, toNext, 14, Style.DIM), 20, 128, W - 40, 18)
-		Widgets.bar(card, 20, 150, W - 40, c.progress, Style.ACCENT)
+		place(text(card, toNext, 14, Style.DIM), 20, if phone then 74 else 128, W - 40, 18)
+		Widgets.bar(card, 20, if phone then 94 else 150, W - 40, c.progress, Style.ACCENT)
 
 		local first = Db.stalls.hub.progression.starters[c.id]
 		local rules = Db.abilities.abilities
@@ -135,11 +163,11 @@ function ClassUi.start()
 		for _, id in first.abilities do
 			table.insert(bar, rules[id].name)
 		end
-		local y = 172
+		local y = if phone then 108 else 172
 		local function fact(label: string, value: string, h: number)
 			place(text(card, label, 13, Style.DIM), 20, y, 100, 18)
 			place(wrapped(card, value, 14), 122, y, W - 142, h)
-			y += h + 6
+			y += h + (if phone then 1 else 6)
 		end
 		fact("Health", `{class.base_health}`, 18)
 		fact("Starts with", table.concat(bar, ", "), 36)
@@ -147,7 +175,7 @@ function ClassUi.start()
 		fact("Wears", names(class.armor_families, WEARS), 18)
 		fact("Fights with", names(class.weapon_families, WIELDS), 36)
 
-		local low = HEIGHT - TOP - 44 - 56
+		local low = HEIGHT - TOP - LOW - (if phone then 50 else 56)
 		local go = button(
 			card,
 			if c.selected
@@ -165,9 +193,9 @@ function ClassUi.start()
 		place(go, 20, low, 240, 42)
 		if not earned[c.id] then
 			local line = if all
-				then `Open while we test. Later: {how[c.id]}.`
+				then (if phone then "Later: " else "Open while we test. Later: ") .. `{how[c.id]}.`
 				else `{how[c.id]} to unlock it.`
-			place(text(card, line, 14, Style.GOLD), 20, low - 27, W - 40, 20)
+			place(text(card, line, 14, Style.GOLD), 20, low - (if phone then 22 else 27), W - 40, 20)
 		end
 		if c.selected then
 			place(
@@ -185,14 +213,37 @@ function ClassUi.start()
 
 	function draw()
 		Widgets.clear(body)
+		local list: Instance, x, top = body, 18, TOP
+		if phone then
+			local s = Instance.new("ScrollingFrame")
+			place(s, 18, TOP, LIST_W + 8, HEIGHT - TOP - LOW)
+			s.BackgroundTransparency, s.BorderSizePixel, s.ScrollBarThickness = 1, 0, 5
+			s.ScrollingDirection = Enum.ScrollingDirection.Y
+			s.CanvasSize = UDim2.fromOffset(0, #classes * ROW_H - 6)
+			s.Parent = body
+			s.CanvasPosition = scrolled
+			s:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+				scrolled = s.CanvasPosition
+			end)
+			list, x, top = s, 0, 0
+		end
 		for i, c in classes do
-			row(c, TOP + (i - 1) * ROW_H)
+			row(list, c, x, top + (i - 1) * ROW_H)
 			if c.id == looking then
 				page(c)
 			end
 		end
 	end
 
+	Screen.watch(function()
+		measure()
+		window.Size = UDim2.fromOffset(WIDTH, HEIGHT)
+		place(title, if phone then Screen.headerLeft() else 18, if phone then 10 else 12, 300, 32)
+		place(foot, 18, HEIGHT - (if phone then 24 else 32), WIDTH - 36, 20)
+		if window.Visible then
+			draw()
+		end
+	end)
 	Net.get("TownState").OnClientEvent:Connect(function(s: any)
 		if s.stall ~= "classes" then
 			if s.show then

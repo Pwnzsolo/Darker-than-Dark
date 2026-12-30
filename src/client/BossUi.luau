@@ -45,6 +45,17 @@ local ADVICE: { [string]: string } = {
 	shell = "Break the crystals",
 	slam = "Run",
 }
+-- the ones too long for a phone
+local SHORT: { [string]: string } = {
+	wave = "Jump or roll over the ring",
+	blink = "Strikes whoever is furthest",
+	beam = "Outrun it, or hide",
+	mirror = "The real one's jewels glow",
+}
+
+local function tip(kind: string): string
+	return (if Screen.phone() then SHORT[kind] else nil) or ADVICE[kind] or ""
+end
 
 local folder: Folder
 
@@ -359,6 +370,7 @@ function BossUi.start()
 	gui.Name = "Boss"
 	gui.IgnoreGuiInset = true
 	gui.ResetOnSpawn = false
+	gui.DisplayOrder = -1 -- under the HUD, whose bag and chest windows it would cover
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0)
@@ -398,9 +410,23 @@ function BossUi.start()
 	local advice = label(14, 64, 18)
 	Screen.watch(function()
 		-- under the darkness clock
-		local touch = Screen.touch()
-		frame.Position = UDim2.new(0.5, 0, 0, if touch then 144 else 46)
-		frame.Size = UDim2.new(if touch then 0.4 else 0.34, 0, 0, 84)
+		local touch, phone = Screen.touch(), Screen.phone()
+		frame.Position = UDim2.new(0.5, 0, 0, if phone then 77 elseif touch then 144 else 46)
+		frame.Size = if phone
+			then UDim2.fromOffset(200, 44)
+			else UDim2.new(if touch then 0.4 else 0.34, 0, 0, 84)
+		-- on a phone all of it has to end above the crosshair
+		name.TextSize, move.TextSize = if phone then 14 else 20, if phone then 13 else 17
+		name.Size = UDim2.new(1, 0, 0, if phone then 15 else 22)
+		back.Position = UDim2.fromOffset(0, if phone then 17 else 25)
+		back.Size = UDim2.new(1, 0, 0, if phone then 9 else 16)
+		move.Position = UDim2.fromOffset(0, if phone then 28 else 44)
+		move.Size = UDim2.new(1, 0, 0, if phone then 14 else 20)
+		-- there is room for one line, so the advice takes the place of the move's name
+		advice.TextSize = if phone then 13 else 14
+		advice.Position = UDim2.fromOffset(0, if phone then 27 else 64)
+		advice.Size = UDim2.new(1, 0, 0, if phone then 12 else 18)
+		advice.TextColor3 = if phone then Style.GOLD else Style.INK
 	end)
 
 	local moveUntil = 0
@@ -430,7 +456,7 @@ function BossUi.start()
 					advice.Text = ""
 					for _, row in Db.bossMoves do
 						if row.boss == (a :: Instance):GetAttribute("Monster") and row.move == d then
-							advice.Text = ADVICE[row.kind] or ""
+							advice.Text = tip(row.kind)
 						end
 					end
 					moveUntil = os.clock() + c + 1.5
@@ -480,6 +506,7 @@ function BossUi.start()
 			end
 		end
 		frame.Visible = best ~= nil
+		move.Visible = advice.Text == "" or not Screen.phone()
 		if best then
 			local most = (best:GetAttribute("MaxHealth") :: number?) or 1
 			local share = math.clamp(((best:GetAttribute("Health") :: number?) or most) / most, 0, 1)
@@ -494,9 +521,9 @@ function BossUi.start()
 				moveUntil = os.clock() + 0.2
 			elseif os.clock() > moveUntil then
 				if shell then
-					move.Text, advice.Text = "", ADVICE.shell
+					move.Text, advice.Text = "", tip("shell")
 				elseif best:GetAttribute("Hiding") then
-					move.Text, advice.Text = "", ADVICE.mirror
+					move.Text, advice.Text = "", tip("mirror")
 				else
 					move.Text, advice.Text = "", ""
 				end

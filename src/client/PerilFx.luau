@@ -234,7 +234,13 @@ local function chip()
 	Style.round(l)
 	local line = Style.outline(l)
 	Screen.watch(function()
-		l.Position = if Screen.touch() then UDim2.new(0.5, 138, 0, 7) else UDim2.new(0, 294, 1, -83)
+		local phone = Screen.phone()
+		l.Size = if phone then UDim2.fromOffset(112, 18) else UDim2.fromOffset(128, 24)
+		l.TextSize = if phone then 13 else 15
+		l.Position = if phone
+			then UDim2.new(0.5, 106, 0, 55)
+			elseif Screen.touch() then UDim2.new(0.5, 138, 0, 7)
+			else UDim2.new(0, 294, 1, -83)
 	end)
 	task.spawn(function()
 		while true do
