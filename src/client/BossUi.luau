@@ -89,6 +89,7 @@ function BossUi.start()
 	gui.Name = "Boss"
 	gui.IgnoreGuiInset = true
 	gui.ResetOnSpawn = false
+	gui.DisplayOrder = -1 -- under the HUD, whose bag and chest windows it would cover
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0)
@@ -127,9 +128,18 @@ function BossUi.start()
 	move.TextColor3 = Style.GOLD
 	Screen.watch(function()
 		-- under the darkness clock
-		local touch = Screen.touch()
-		frame.Position = UDim2.new(0.5, 0, 0, if touch then 144 else 46)
-		frame.Size = UDim2.new(if touch then 0.4 else 0.34, 0, 0, 66)
+		local touch, phone = Screen.touch(), Screen.phone()
+		frame.Position = UDim2.new(0.5, 0, 0, if phone then 77 elseif touch then 144 else 46)
+		frame.Size = if phone
+			then UDim2.fromOffset(200, 44)
+			else UDim2.new(if touch then 0.4 else 0.34, 0, 0, 66)
+		-- on a phone all of it has to end above the crosshair
+		name.TextSize, move.TextSize = if phone then 14 else 20, if phone then 13 else 17
+		name.Size = UDim2.new(1, 0, 0, if phone then 15 else 22)
+		back.Position = UDim2.fromOffset(0, if phone then 17 else 25)
+		back.Size = UDim2.new(1, 0, 0, if phone then 9 else 16)
+		move.Position = UDim2.fromOffset(0, if phone then 28 else 44)
+		move.Size = UDim2.new(1, 0, 0, if phone then 14 else 20)
 	end)
 
 	local moveUntil = 0

@@ -16,14 +16,30 @@ local ItemIcon = require(script.Parent:WaitForChild("ItemIcon"))
 local Screen = require(script.Parent:WaitForChild("Screen"))
 local Style = require(script.Parent:WaitForChild("Style"))
 local Tooltip = require(script.Parent:WaitForChild("Tooltip"))
+local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local StallUi = {}
 
 local WIDTH, HEIGHT = 900, 520
 local TOP = 66 -- under the title
+local FOOT = 46 -- the line at the bottom, and the space over it
 local LIST_W = 300
 local DETAIL_X, DETAIL_W = 642, 240
+local DETAIL_Y = 194 -- where the buttons for what is picked start
 local CELL = 38 -- a stash cell
+local phone = false -- one list at a time and bigger things to tap, in a lower window
+
+local function measure()
+	phone = Screen.phone()
+	if phone then
+		WIDTH, HEIGHT, TOP, FOOT = Screen.PHONE.X, Screen.PHONE.Y, 64, 34
+		LIST_W, DETAIL_X, DETAIL_W, DETAIL_Y, CELL = 440, 468, 234, 182, 42
+	else
+		WIDTH, HEIGHT, TOP, FOOT = 900, 520, 66, 46
+		LIST_W, DETAIL_X, DETAIL_W, DETAIL_Y, CELL = 300, 642, 240, 194, 38
+	end
+end
+
 local SLOT = 56
 local GREEN = Color3.fromRGB(64, 160, 104)
 local TITLES = { merchant = "Market", smith = "Smith", crafter = "Crafter", stash = "Your things" }
@@ -125,29 +141,21 @@ function StallUi.start()
 
 	local title = text(window, "", 24)
 	title.Font = Style.TITLE_FONT
-	place(title, 18, 12, 180, 32)
 	local purse = text(window, "", 18, Style.GOLD)
 	purse.TextXAlignment = Enum.TextXAlignment.Right
-	place(purse, 640, 12, 190, 32)
-	place(
-		button(window, "X", Style.CLOSE, function()
-			show(false)
-		end),
-		WIDTH - 50,
-		12,
-		32,
-		32
-	)
+	Widgets.close(window, function()
+		return if Screen.phone() then Screen.PHONE.X else 900
+	end, function()
+		show(false)
+	end)
 	local tabs = Instance.new("Frame") -- the merchants, or the Controls button
 	tabs.BackgroundTransparency = 1
-	place(tabs, 200, 12, 430, 32)
 	tabs.Parent = window
 	local body = Instance.new("Frame")
 	body.BackgroundTransparency = 1
 	body.Size = UDim2.fromScale(1, 1)
 	body.Parent = window
 	local foot = text(window, "", 14, Style.DIM)
-	place(foot, 18, HEIGHT - 30, WIDTH - 36, 20)
 
 	local state: any = nil
 	local picked: Pick? = nil
@@ -155,6 +163,7 @@ function StallUi.start()
 	local restockAt = 0
 	local openedAt: Vector3? = nil
 	local scrolled: { [string]: Vector2 } = {}
+	local page = "" -- on a phone: which of a stall's two lists, or of the stash's two sides, shows
 	local draw: () -> ()
 
 	local function isPicked(key: string): boolean
@@ -168,10 +177,14 @@ function StallUi.start()
 
 	-- A scrolling list of item rows; wide ones get two columns.
 	local function list(id: string, heading: string, x: number, w: number): ScrollingFrame
-		local h = text(body, heading, 14, Style.DIM)
-		place(h, x + 2, TOP - 14, w, 18)
+		local top = TOP + 8
+		if heading == "" then
+			top += 24 -- under the buttons that switch lists
+		else
+			place(text(body, heading, 14, Style.DIM), x + 2, TOP - 14, w, 18)
+		end
 		local f = Instance.new("ScrollingFrame")
-		place(f, x, TOP + 8, w, HEIGHT - TOP - 46)
+		place(f, x, top, w, HEIGHT - top - FOOT + 8)
 		f.BackgroundTransparency = 1
 		f.BorderSizePixel = 0
 		f.ScrollBarThickness = 5
@@ -219,13 +232,13 @@ function StallUi.start()
 		local f = Instance.new("Frame")
 		f.BackgroundColor3 = Style.WELL
 		f.BorderSizePixel = 0
-		place(f, DETAIL_X, TOP + 8, DETAIL_W, HEIGHT - TOP - 46)
+		place(f, DETAIL_X, TOP + 8, DETAIL_W, HEIGHT - TOP - FOOT)
 		f.Parent = body
 		Style.round(f, 12)
 		if not v then
 			local l = text(f, empty, 15, Style.DIM)
 			l.TextWrapped, l.TextXAlignment = true, Enum.TextXAlignment.Center
-			place(l, 16, 0, DETAIL_W - 32, HEIGHT - TOP - 46)
+			place(l, 16, 0, DETAIL_W - 32, HEIGHT - TOP - FOOT)
 			return f, 0
 		end
 		local holder = Instance.new("Frame")
@@ -239,8 +252,8 @@ function StallUi.start()
 		place(name, 86, 12, DETAIL_W - 96, 64)
 		local rest = text(f, table.concat(lines, "\n", 2), 14, Style.DIM)
 		rest.TextWrapped, rest.TextYAlignment = true, Enum.TextYAlignment.Top
-		place(rest, 14, 84, DETAIL_W - 28, 104)
-		return f, 194
+		place(rest, 14, 84, DETAIL_W - 28, DETAIL_Y - 90)
+		return f, DETAIL_Y
 	end
 
 	-- "- 3 +" for an amount from 1 to `most`.
@@ -269,43 +282,84 @@ function StallUi.start()
 		return b
 	end
 
+	-- On a phone: two buttons that say which of two lists shows.
+	local function pages(
+		list: { { id: string, label: string } },
+		parent: Instance,
+		x: number,
+		y: number,
+		w: number,
+		h: number
+	)
+		for i, p in list do
+			local b = button(parent, p.label, if page == p.id then Style.ACCENT else nil, function()
+				page = p.id
+				draw()
+			end)
+			place(b, x + (i - 1) * (w + 6), y, w, h)
+		end
+	end
+
 	local function drawMerchant()
 		local v = state.view
 		local quests = button(tabs, "Quests", GREEN, function()
 			act("quests")
 		end)
-		place(quests, -100, 0, 90, 32)
+		if phone then
+			place(quests, 0, 0, 84, 40)
+			page = if page == "sell" then page else "buy"
+			pages(
+				{ { id = "buy", label = "For sale" }, { id = "sell", label = "Sell yours" } },
+				body,
+				18,
+				TOP - 10,
+				217,
+				36
+			)
+		else
+			place(quests, -100, 0, 90, 32)
+		end
 		for i, m in state.merchants do
 			local here = m.id == v.id
 			local b = button(tabs, m.title, if here then Style.ACCENT else nil, function()
 				picked, scrolled = nil, {}
 				act("merchant", m.id)
 			end)
-			place(b, (i - 1) * 126, 0, 120, 32)
+			if phone then
+				place(b, 90 + (i - 1) * 106, 0, 100, 40)
+			else
+				place(b, (i - 1) * 126, 0, 120, 32)
+			end
 		end
 		hint = `{v.name}: "{v.description}"`
 		restockAt = os.clock() + v.restockIn
 		local chosen: any, selling = nil, false
-		local buys = list("buy", "For sale", 18, LIST_W)
-		for _, o in v.offers do
+		local buys = if not phone
+			then list("buy", "For sale", 18, LIST_W)
+			elseif page == "buy" then list("buy", "", 18, LIST_W)
+			else nil
+		for _, o in if buys then v.offers else {} do
 			local key = "buy" .. o.index
 			local line = if o.rank
 				then `Unlocks at trust level {o.rank}`
 				elseif o.quantity == 0 then "Sold out"
 				else `{o.quantity} left  ·  {o.stats}`
-			row(buys, key, o, line, tostring(o.price), o.blocked ~= nil)
+			row(buys :: any, key, o, line, tostring(o.price), o.blocked ~= nil)
 			if isPicked(key) then
 				chosen = o
 			end
 		end
-		local sells = list("sell", "What they buy from you", 30 + LIST_W, LIST_W)
-		for _, s in v.sell do
-			row(sells, s.uid, s, (if s.inUse then "In use  ·  " else "") .. s.stats, "+" .. s.price)
+		local sells = if not phone
+			then list("sell", "What they buy from you", 30 + LIST_W, LIST_W)
+			elseif page == "sell" then list("sell", "", 18, LIST_W)
+			else nil
+		for _, s in if sells then v.sell else {} do
+			row(sells :: any, s.uid, s, (if s.inUse then "In use  ·  " else "") .. s.stats, "+" .. s.price)
 			if isPicked(s.uid) then
 				chosen, selling = s, true
 			end
 		end
-		if #v.sell == 0 then
+		if sells and #v.sell == 0 then
 			local none = text(sells, "You have nothing they want.", 15, Style.DIM)
 			none.TextXAlignment = Enum.TextXAlignment.Center
 		end
@@ -360,10 +414,10 @@ function StallUi.start()
 			local b = button(tabs, `Repair everything for {gold(cost)}`, GREEN, function()
 				act("repairAll", cost)
 			end)
-			place(b, 0, 0, 290, 32)
+			place(b, 0, 0, if phone then 268 else 290, if phone then 40 else 32)
 		end
 		local chosen: any = nil
-		local all = list("smith", "What the smith can work on", 18, LIST_W * 2 + 12)
+		local all = list("smith", "What the smith can work on", 18, if phone then LIST_W else LIST_W * 2 + 12)
 		for _, it in state.view do
 			local bits = `Condition {math.ceil(it.condition * 100)}%`
 			row(all, it.uid, it, (if it.inUse then "In use  ·  " else "") .. bits, "")
@@ -381,7 +435,7 @@ function StallUi.start()
 			return
 		end
 		local scroll = Instance.new("ScrollingFrame")
-		place(scroll, 0, y, DETAIL_W, HEIGHT - TOP - 46 - y - 8)
+		place(scroll, 0, y, DETAIL_W, HEIGHT - TOP - FOOT - y - 8)
 		scroll.BackgroundTransparency = 1
 		scroll.BorderSizePixel = 0
 		scroll.ScrollBarThickness = 5
@@ -412,7 +466,7 @@ function StallUi.start()
 	local function drawCrafter()
 		hint = "Materials come from the dungeon, or from the market."
 		local chosen: any = nil
-		local all = list("craft", "Recipes", 18, LIST_W * 2 + 12)
+		local all = list("craft", "Recipes", 18, if phone then LIST_W else LIST_W * 2 + 12)
 		for _, r in state.view do
 			local bits = {}
 			for _, input in r.inputs do
@@ -437,7 +491,7 @@ function StallUi.start()
 				15,
 				if enough then Style.STAMINA else Style.HEALTH
 			)
-			place(l, 14, 126 + i * 20, DETAIL_W - 28, 20)
+			place(l, 14, y - 68 + i * 20, DETAIL_W - 28, 20)
 		end
 		if chosen.blocked then
 			wide(f, y + 74, TownModel.explain(chosen.blocked), nil, nil)
@@ -458,18 +512,14 @@ function StallUi.start()
 	end
 
 	local function thing(parent: Instance, it: any?, empty: string, hintText: string): TextButton
-		local b = button(
-			parent,
-			if it then "" else empty,
-			Style.SLOT,
-			if it
-				then function()
-					act("use", (it :: any).uid)
-				end
-				else nil
-		)
+		local b = button(parent, if it then "" else empty, Style.SLOT, nil)
 		b.TextSize = 11
 		if it then
+			b.AutoButtonColor = true
+			Tooltip.tap(b, function()
+				Audio.play("ui_click")
+				act("use", (it :: any).uid)
+			end)
 			ItemIcon.create(b, it, it.rotated)
 			Tooltip.attach(b, function()
 				return it.tooltip .. "\n" .. hintText
@@ -480,27 +530,31 @@ function StallUi.start()
 
 	local function drawStash()
 		local v = state.view
-		place(
-			button(tabs, "Controls", nil, function()
-				show(false)
-				Hud.openControls()
-			end),
-			0,
-			0,
-			70,
-			32
-		)
+		local controls = button(tabs, "Controls", nil, function()
+			show(false)
+			Hud.openControls()
+		end)
 		local build = button(tabs, "Abilities", GREEN, function()
 			act("build")
 		end)
 		build.TextSize = 15
-		place(build, 448, 0, 80, 32)
+		local who = ""
 		for _, c in v.classes do
 			if c.selected then
-				place(text(tabs, `{c.name}, level {c.level}`, 16), 86, -4, 350, 20)
+				who = `{c.name}, level {c.level}`
 			end
 		end
-		place(text(tabs, "Change class at the Class Book in the village", 13, Style.DIM), 86, 17, 350, 18)
+		if phone then
+			page = if page == "worn" then page else "all"
+			pages({ { id = "all", label = "Stash" }, { id = "worn", label = "Worn" } }, tabs, 0, 0, 86, 40)
+			place(build, 196, 0, 96, 40)
+			place(controls, 298, 0, 90, 40)
+		else
+			place(controls, 0, 0, 70, 32)
+			place(build, 448, 0, 80, 32)
+			place(text(tabs, who, 16), 86, -4, 350, 20)
+			place(text(tabs, "Change class at the Class Book in the village", 13, Style.DIM), 86, 17, 350, 18)
+		end
 		local over = #v.overflow
 		hint = if over > 0
 			then `{over} things don't fit in your stash. Sell something at the market before your next raid.`
@@ -508,23 +562,43 @@ function StallUi.start()
 				v.kit
 			then "No weapon: you will be lent a worn kit for the raid. What you wear goes with you, the rest is safe here."
 			else "What you wear goes into the dungeon with you. The rest is safe here."
-		place(text(body, "Goes with you", 14, Style.DIM), 20, TOP - 14, 200, 18)
-		for _, s in InventoryUi.LAYOUT do
-			local slot: string, label: string, col: number, line: number =
-				s[1] :: any, s[2] :: any, s[3] :: any, s[4] :: any
-			local b = thing(body, v.equipped[slot], label, "Click to take off")
-			place(b, 40 + col * (SLOT + 4), TOP + 8 + line * SLOT, SLOT - 4, SLOT - 4)
+		-- on a phone the gear and the stash take turns, with the belt beside the gear
+		if not phone or page == "worn" then
+			local left, slot, stepX = 40, SLOT, SLOT + 4
+			if phone then
+				left, slot, stepX = 200, 48, 52
+			end
+			place(
+				text(body, if phone then `{who}  ·  Goes with you` else "Goes with you", 14, Style.DIM),
+				if phone then left else 20,
+				TOP - 14,
+				300,
+				18
+			)
+			for _, s in InventoryUi.LAYOUT do
+				local id: string, label: string, col: number, line: number =
+					s[1] :: any, s[2] :: any, s[3] :: any, s[4] :: any
+				local b = thing(body, v.equipped[id], label, "Click to take off")
+				place(b, left + col * stepX, TOP + 8 + line * slot, slot - 4, slot - 4)
+			end
+			for i = 1, 5 do
+				local b = thing(body, v.belt[i] or nil, "Belt " .. i, "Click to take off the belt")
+				if phone then
+					place(b, left + 3 * stepX + 24, TOP + 8 + (i - 1) * slot, 44, 44)
+				else
+					place(b, 18 + (i - 1) * 48, TOP + 8 + 6 * SLOT + 4, 44, 44)
+				end
+			end
 		end
-		local beltY = TOP + 8 + 6 * SLOT + 4
-		for i = 1, 5 do
-			local b = thing(body, v.belt[i] or nil, "Belt " .. i, "Click to take off the belt")
-			place(b, 18 + (i - 1) * 48, beltY, 44, 44)
+		if phone and page == "worn" then
+			return
 		end
 
 		local x0 = WIDTH - 18 - v.stash.w * CELL
 		local kept = text(
 			body,
-			if #v.keys > 0 then `Stash  ·  {#v.keys} keys on your ring` else "Stash",
+			(if phone then who .. "  ·  " else "")
+				.. (if #v.keys > 0 then `Stash  ·  {#v.keys} keys on your ring` else "Stash"),
 			14,
 			Style.DIM
 		)
@@ -534,6 +608,21 @@ function StallUi.start()
 		area.BorderSizePixel = 0
 		place(area, x0, TOP + 8, v.stash.w * CELL, v.stash.h * CELL)
 		area.Parent = body
+		if phone then -- more rows than fit
+			local scroll = Instance.new("ScrollingFrame")
+			place(scroll, x0, TOP + 8, v.stash.w * CELL + 8, HEIGHT - TOP - FOOT)
+			scroll.BackgroundTransparency, scroll.BorderSizePixel = 1, 0
+			scroll.ScrollBarThickness = 5
+			scroll.CanvasSize = UDim2.fromOffset(0, v.stash.h * CELL)
+			scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+			scroll.Parent = body
+			scroll.CanvasPosition = scrolled.stash or Vector2.zero
+			scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+				scrolled.stash = scroll.CanvasPosition
+			end)
+			area.Position = UDim2.new()
+			area.Parent = scroll
+		end
 		Style.round(area, 8)
 		for y = 0, v.stash.h - 1 do
 			for x = 0, v.stash.w - 1 do
@@ -565,7 +654,27 @@ function StallUi.start()
 		{ merchant = drawMerchant, smith = drawSmith, crafter = drawCrafter, stash = drawStash }
 
 	local noteUntil = 0
+	Screen.watch(function()
+		measure()
+		window.Size = UDim2.fromOffset(WIDTH, HEIGHT)
+		place(foot, 18, HEIGHT - (if phone then 24 else 30), WIDTH - 36, 20)
+		if state and window.Visible then
+			draw()
+		end
+	end)
 	function draw()
+		title.Visible = not phone or state.stall == "smith" or state.stall == "crafter"
+		-- beside Roblox's menu button on a phone
+		local left = Screen.headerLeft()
+		if phone then
+			place(title, left, 8, 100, 40)
+			place(tabs, if title.Visible then left + 104 else left, 8, 400, 40)
+			place(purse, WIDTH - 176, 8, 112, 40)
+		else
+			place(title, 18, 12, 180, 32)
+			place(tabs, 200, 12, 430, 32)
+			place(purse, 640, 12, 190, 32)
+		end
 		Tooltip.hide()
 		clear(body)
 		clear(tabs)
@@ -585,7 +694,7 @@ function StallUi.start()
 			return
 		end
 		if s.show then
-			picked, scrolled = nil, {}
+			picked, scrolled, page = nil, {}, ""
 			noteUntil = 0
 			openedAt = if s.stall ~= "stash" then where() else nil
 		elseif not window.Visible then

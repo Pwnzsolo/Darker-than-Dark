@@ -115,6 +115,16 @@ function Widgets.gui(name: string): ScreenGui
 	return gui
 end
 
+-- A window's X in its top right corner, bigger for a finger. `w`: the window's width now.
+function Widgets.close(parent: Instance, w: () -> number, onClick: () -> ()): TextButton
+	local b = Widgets.button(parent, "X", Style.CLOSE, onClick)
+	Screen.watch(function()
+		local side = Screen.closeSize(32)
+		Widgets.place(b, w() - side - (if side > 32 then 14 else 18), if side > 32 then 8 else 12, side, side)
+	end)
+	return b
+end
+
 -- A window in the middle of the screen that shrinks to fit it. Returns it and how to show or hide it.
 function Widgets.window(gui: ScreenGui, name: string, w: number, h: number): (Frame, (boolean) -> ())
 	local f = Instance.new("Frame")

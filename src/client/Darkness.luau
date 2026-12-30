@@ -151,7 +151,11 @@ function Darkness.start()
 
 	Screen.watch(function()
 		-- on touch the health bars are at the top
-		pill.Position = if Screen.touch() then UDim2.new(0.5, 0, 0, 112) else UDim2.new(0.5, 0, 0, 12)
+		local phone = Screen.phone()
+		pill.Size = if phone then UDim2.fromOffset(200, 20) else UDim2.fromOffset(250, 28)
+		pill.TextSize = if phone then 13 else 17
+		pill.Position = UDim2.new(0.5, 0, 0, if phone then 54 elseif Screen.touch() then 112 else 12)
+		help.Position = UDim2.fromScale(0.5, if phone then 0.62 else 0.68)
 	end)
 
 	-- on the camera, not in Lighting: Ambience takes the first grade it finds there for its own

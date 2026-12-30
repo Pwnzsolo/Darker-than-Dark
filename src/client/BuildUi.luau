@@ -13,6 +13,7 @@ local Hud = require(script.Parent:WaitForChild("Hud"))
 local Keys = require(script.Parent:WaitForChild("Keys"))
 local Screen = require(script.Parent:WaitForChild("Screen"))
 local Style = require(script.Parent:WaitForChild("Style"))
+local Widgets = require(script.Parent:WaitForChild("Widgets"))
 
 local BuildUi = {}
 
@@ -20,6 +21,18 @@ local WIDTH, HEIGHT = 980, 540
 local TOP = 62 -- under the title
 local FOOT = 56
 local SIDE_W = 290 -- what is picked, on the right
+local COLUMNS = 4 -- of ability cards
+local phone = false
+
+local function measure()
+	phone = Screen.phone()
+	if phone then
+		WIDTH, HEIGHT, SIDE_W, COLUMNS = Screen.PHONE.X, Screen.PHONE.Y, 262, 3
+	else
+		WIDTH, HEIGHT, SIDE_W, COLUMNS = 980, 540, 290, 4
+	end
+end
+
 local GREEN = Color3.fromRGB(64, 160, 104)
 local ACTIONS = { "ability1", "ability2", "ability3", "ability4", "ultimate" }
 
@@ -123,29 +136,21 @@ function BuildUi.start()
 
 	local title = text(window, "", 24)
 	title.Font = Style.TITLE_FONT
-	place(title, 18, 12, 250, 32)
 	local tabs = Instance.new("Frame")
 	tabs.BackgroundTransparency = 1
-	place(tabs, 270, 12, 420, 32)
 	tabs.Parent = window
 	local purse = text(window, "", 18, Style.GOLD)
 	purse.TextXAlignment = Enum.TextXAlignment.Right
-	place(purse, WIDTH - 270, 12, 200, 32)
-	place(
-		button(window, "X", Style.CLOSE, function()
-			show(false)
-		end),
-		WIDTH - 50,
-		12,
-		32,
-		32
-	)
+	Widgets.close(window, function()
+		return if Screen.phone() then Screen.PHONE.X else 980
+	end, function()
+		show(false)
+	end)
 	local body = Instance.new("Frame")
 	body.BackgroundTransparency = 1
 	body.Size = UDim2.fromScale(1, 1)
 	body.Parent = window
 	local foot = text(window, "", 14, Style.DIM)
-	place(foot, 18, HEIGHT - FOOT + 10, 500, 36)
 	foot.TextWrapped = true
 
 	local view: HubModel.BuildView? = nil
@@ -155,6 +160,7 @@ function BuildUi.start()
 	local draft: { [string]: boolean } = {}
 	local saved = "" -- the talents the draft started from
 	local scrolledTo = Vector2.zero
+	local cardsAt = Vector2.zero
 	local hint, noteUntil = "", 0
 	local draw: () -> ()
 
@@ -222,9 +228,10 @@ function BuildUi.start()
 		v: HubModel.BuildView,
 		a: HubModel.AbilityView,
 		x: number,
-		y: number
+		y: number,
+		W: number
 	)
-		local W, H = 150, 84
+		local H = 84
 		local b = button(parent, "", if a.known then Style.SLOT else Style.WELL, function()
 			picked, sure = a.id, false
 			draw()
@@ -279,12 +286,34 @@ function BuildUi.start()
 			16,
 			if v.choices > 0 then Style.GOLD else Style.DIM
 		)
-		place(banner, 20, TOP - 4, 620, 22)
+		banner.TextSize = if phone then 14 else 16
+		place(banner, 20, TOP - 4, WIDTH - SIDE_W - 50, 22)
 
 		local chosen: HubModel.AbilityView? = nil
 		local n = { 0, 0 }
-		place(text(body, "Abilities", 14, Style.DIM), 20, TOP + 24, 300, 18)
-		place(text(body, "Ultimates", 14, Style.DIM), 20, TOP + 248, 300, 18)
+		-- on a phone the cards scroll
+		local cards: Instance, x0, y0, step = body, 18, TOP + 24, 160
+		local plain = 0
+		for _, a in v.abilities do
+			plain += if a.ultimate then 0 else 1
+		end
+		local ultimatesAt = if phone then math.ceil(plain / COLUMNS) * 94 + 28 else 224
+		if phone then
+			local s = Instance.new("ScrollingFrame")
+			place(s, 18, TOP + 22, WIDTH - SIDE_W - 46, HEIGHT - FOOT - TOP - 20)
+			s.BackgroundTransparency, s.BorderSizePixel, s.ScrollBarThickness = 1, 0, 5
+			s.ScrollingDirection = Enum.ScrollingDirection.Y
+			s.CanvasSize =
+				UDim2.fromOffset(0, ultimatesAt + 28 + math.ceil((#v.abilities - plain) / COLUMNS) * 94)
+			s.Parent = body
+			s.CanvasPosition = cardsAt
+			s:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+				cardsAt = s.CanvasPosition
+			end)
+			cards, x0, y0, step = s, 3, 0, 135
+		end
+		place(text(cards, "Abilities", 14, Style.DIM), x0 + 2, y0, 300, 18)
+		place(text(cards, "Ultimates", 14, Style.DIM), x0 + 2, y0 + ultimatesAt, 300, 18)
 		for _, a in v.abilities do
 			if a.id == picked then
 				chosen = a
@@ -292,8 +321,8 @@ function BuildUi.start()
 			local kind = if a.ultimate then 2 else 1
 			local i = n[kind]
 			n[kind] += 1
-			local y = if a.ultimate then TOP + 272 else TOP + 48 + (i // 4) * 94
-			abilityCard(body, v, a, 18 + (i % 4) * 160, y)
+			local y = y0 + 24 + (if a.ultimate then ultimatesAt else 0) + (i // COLUMNS) * 94
+			abilityCard(cards, v, a, x0 + (i % COLUMNS) * step, y, step - 10)
 		end
 
 		local f = side()
@@ -311,12 +340,16 @@ function BuildUi.start()
 			then "Ultimate, charged by fighting"
 			else `{a.cost} {a.resource}, {a.cooldown} s to recover`
 		place(text(f, costs, 14, Style.GOLD), 16, 40, SIDE_W - 32, 18)
-		place(wrapped(f, a.description, 15, Style.INK), 16, 66, SIDE_W - 32, 140)
-		place(text(f, "Talents for it", 14, Style.DIM), 16, 212, SIDE_W - 32, 18)
-		for i, t in a.talents do
-			local y = 234 + (i - 1) * 66
-			place(text(f, t.name, 14, if t.taken then Style.ACTIVE else Style.INK), 16, y, SIDE_W - 32, 16)
-			place(wrapped(f, t.description, 13, Style.DIM), 16, y + 17, SIDE_W - 32, 46)
+		-- on a phone the talents are only on their own tab
+		place(wrapped(f, a.description, 15, Style.INK), 16, 66, SIDE_W - 32, if phone then 164 else 140)
+		if not phone then
+			place(text(f, "Talents for it", 14, Style.DIM), 16, 212, SIDE_W - 32, 18)
+			for i, t in a.talents do
+				local y = 234 + (i - 1) * 66
+				local color = if t.taken then Style.ACTIVE else Style.INK
+				place(text(f, t.name, 14, color), 16, y, SIDE_W - 32, 16)
+				place(wrapped(f, t.description, 13, Style.DIM), 16, y + 17, SIDE_W - 32, 46)
+			end
 		end
 		local y = HEIGHT - TOP - 18 - 86
 		if a.known and a.ultimate then
@@ -355,7 +388,8 @@ function BuildUi.start()
 				if here then
 					b.TextColor3 = Style.PANEL
 				end
-				place(b, 16 + (slot - 1) * 66, y + 28, 60, 44)
+				local each = (SIDE_W - 26) // 4
+				place(b, 16 + (slot - 1) * each, y + 28, each - 6, 44)
 			end
 		elseif v.choices > 0 then
 			if sure then
@@ -419,7 +453,10 @@ function BuildUi.start()
 		list.BorderSizePixel = 0
 		list.ScrollBarThickness = 6
 		list.Parent = body
-		local W, H = 384, 68
+		local W, H, nameW = 384, 68, 142
+		if phone then
+			W, H, nameW = 286, 84, 94
+		end
 		local y = 0
 
 		local function card(
@@ -445,9 +482,9 @@ function BuildUi.start()
 				Style.outline(b, Style.GOLD, 2) -- being taken back
 			end
 			local name = text(b, t.name, 15, if open then Style.INK else Style.DIM)
-			place(name, 12, 7, W - 110, 17)
+			place(name, 12, 7, W - 98, 17)
 			local d = wrapped(b, t.description, 13, if on then Style.INK else Style.DIM)
-			place(d, 12, 26, W - 24, 38)
+			place(d, 12, 26, W - 24, H - 30)
 			local mark = if on and not t.taken
 				then "New"
 				elseif on then "Taken"
@@ -455,7 +492,7 @@ function BuildUi.start()
 				else ""
 			local m = text(b, mark, 13, if on then Style.INK else Style.GOLD)
 			m.TextXAlignment = Enum.TextXAlignment.Right
-			place(m, W - 100, 7, 88, 17)
+			place(m, W - 92, 7, 80, 17)
 		end
 
 		local function heading(s: string)
@@ -465,9 +502,10 @@ function BuildUi.start()
 		local function abilityRow(a: HubModel.AbilityView)
 			local name = wrapped(list, a.name, 16, if a.known then Style.INK else Style.DIM)
 			name.TextYAlignment = Enum.TextYAlignment.Center
-			place(name, 2, y, 132, H)
+			name.TextSize = if phone then 14 else 16
+			place(name, 2, y, nameW - 10, H)
 			for i, t in a.talents do
-				card(t, 142 + (i - 1) * (W + 8), y, a.known, a.talents)
+				card(t, nameW + (i - 1) * (W + 8), y, a.known, a.talents)
 			end
 			y += H + 8
 		end
@@ -481,7 +519,7 @@ function BuildUi.start()
 		y += 6
 		heading("Always on")
 		for i, t in v.passives do
-			card(t, 142 + ((i - 1) % 2) * (W + 8), y + ((i - 1) // 2) * (H + 8), true)
+			card(t, nameW + ((i - 1) % 2) * (W + 8), y + ((i - 1) // 2) * (H + 8), true)
 		end
 		y += math.ceil(#v.passives / 2) * (H + 8) + 6
 		local locked = false
@@ -556,11 +594,38 @@ function BuildUi.start()
 		)
 	end
 
+	Screen.watch(function()
+		measure()
+		window.Size = UDim2.fromOffset(WIDTH, HEIGHT)
+		if view and window.Visible then
+			draw()
+		end
+	end)
 	function draw()
 		local v = view
 		if not v then
 			return
 		end
+		local left = Screen.headerLeft() -- beside Roblox's menu button on a phone
+		title.TextSize = if phone then 14 else 24
+		title.TextWrapped = phone
+		if phone then
+			place(title, left, 6, 94, 44)
+			place(tabs, left + 98, 8, 306, 40)
+			place(purse, WIDTH - 168, 8, 106, 40)
+		else
+			place(title, 18, 12, 250, 32)
+			place(tabs, 270, 12, 420, 32)
+			place(purse, WIDTH - 270, 12, 200, 32)
+		end
+		-- beside the points and buttons of the talents, or the picked ability
+		place(
+			foot,
+			18,
+			HEIGHT - FOOT + 10,
+			if phone then WIDTH - 462 + (if tab == "talents" then 0 else 150) else 500,
+			36
+		)
 		clear(body)
 		clear(tabs)
 		title.Text = `{v.className}, level {v.level}`
@@ -576,7 +641,12 @@ function BuildUi.start()
 				tab = t[1]
 				draw()
 			end)
-			place(b, (i - 1) * 188, 0, 180, 32)
+			if phone then
+				b.TextSize = 15
+				place(b, (i - 1) * 150, 0, 144, 40)
+			else
+				place(b, (i - 1) * 188, 0, 180, 32)
+			end
 		end
 		if tab == "talents" then
 			drawTalents(v)
@@ -612,6 +682,7 @@ function BuildUi.start()
 		end
 		if s.show then
 			noteUntil, scrolledTo, sure = 0, Vector2.zero, false
+			cardsAt = Vector2.zero
 			picked = v.abilities[1].id
 			tab = if v.choices == 0 and v.points > spent() then "talents" else "abilities"
 		end

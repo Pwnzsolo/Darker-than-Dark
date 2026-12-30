@@ -1,7 +1,8 @@
 --!strict
 -- The hotbar along the bottom of the screen (D-029): four ability slots and the ultimate on
 -- Q E R Z X, then the potion belt on 1-5. Slots show their key; abilities and belt contents fill in
--- once those systems are wired (partner tasks K-12 and K-14). On touch, slots are tapped instead.
+-- once those systems are wired (partner tasks K-12 and K-14). On touch, slots are tapped instead: the
+-- abilities lie around the Attack button and the belt beside them (TouchLayout).
 -- Other code fills a slot with Hotbar.set(kind, index, info) and hears presses with Hotbar.pressed.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -9,6 +10,8 @@ local UserInputService = game:GetService("UserInputService")
 local Screen = require(script.Parent:WaitForChild("Screen"))
 
 local Keys = require(script.Parent.Keys)
+local Look = require(script.Parent:WaitForChild("Look"))
+local TouchLayout = require(script.Parent:WaitForChild("TouchLayout"))
 local Hotbar = {}
 
 local Style = require(script.Parent:WaitForChild("Style"))
@@ -34,6 +37,7 @@ type Slot = {
 	timer: TextLabel,
 	stroke: UIStroke,
 	idle: Color3, -- the stroke when nothing is active
+	corners: { UICorner },
 }
 local slots: { [string]: { Slot } } = { ability = {}, belt = {} }
 
@@ -116,6 +120,7 @@ local function makeSlot(parent: Instance, x: number, key: string, ultimate: bool
 		timer = timer,
 		stroke = s,
 		idle = s.Color,
+		corners = { c, c2 },
 	}
 end
 
@@ -143,7 +148,9 @@ function Hotbar.progress(kind: string, index: number, wait: number, text: string
 	if not slot then
 		return
 	end
-	slot.shade.Size = UDim2.fromScale(1, math.clamp(wait, 0, 1))
+	-- a round slot is covered whole while it waits: a part of it would stick out at the corners
+	local round = kind == "ability" and Screen.touch()
+	slot.shade.Size = UDim2.fromScale(1, if round and wait > 0 then 1 else math.clamp(wait, 0, 1))
 	if slot.timer.Text ~= text then
 		slot.timer.Text = text
 	end
@@ -157,6 +164,38 @@ local function press(kind: string, index: number)
 	end
 end
 
+local bar: Frame
+local SLOT_SIZE = UDim2.fromOffset(SLOT, SLOT)
+
+-- One row at the bottom of the screen, or each slot at its own spot on a touch screen.
+function Hotbar.arrange(spots: { [string]: TouchLayout.Spot }?)
+	local step = SLOT + GAP
+	bar.Size = if spots then UDim2.fromScale(1, 1) else UDim2.fromOffset(10 * step - GAP + 18, SLOT)
+	bar.Position = UDim2.new(0.5, 0, 1, if spots then 0 else -34) -- the keyboard hint sits below
+	for kind, list in slots do
+		for i, slot in list do
+			local spot = spots and spots[kind .. i]
+			local frame = slot.frame
+			slot.key.Visible = spot == nil
+			if spot then
+				frame.AnchorPoint = Vector2.new(0.5, 0.5)
+				frame.Position = UDim2.new(1, spot.x, 1, spot.y)
+				frame.Size = UDim2.fromOffset(spot.size, spot.size)
+			else
+				frame.AnchorPoint = Vector2.zero
+				-- a wider gap between abilities and belt
+				frame.Position =
+					UDim2.fromOffset((i - 1) * step + (if kind == "belt" then 5 * step + 18 else 0), 0)
+				frame.Size = SLOT_SIZE
+			end
+			for _, corner in slot.corners do
+				corner.CornerRadius = if spot and kind == "ability" then UDim.new(1, 0) else UDim.new(0, 10)
+			end
+			showSlot(slot)
+		end
+	end
+end
+
 function Hotbar.start()
 	local player = Players.LocalPlayer
 	local gui = Instance.new("ScreenGui")
@@ -164,17 +203,16 @@ function Hotbar.start()
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.Parent = player:WaitForChild("PlayerGui")
-	local bar = Instance.new("Frame")
+	bar = Instance.new("Frame")
 	bar.BackgroundTransparency = 1
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Parent = gui
-	local scale = Instance.new("UIScale")
-	scale.Parent = bar
 	for i = 1, 5 do
 		local slot = makeSlot(bar, 0, ABILITY_LABELS[i], i == 5)
 		slot.frame.Activated:Connect(function()
 			press("ability", i)
 		end)
+		Look.attach(slot.frame)
 		slots.ability[i] = slot
 	end
 	for i = 1, 5 do
@@ -211,26 +249,7 @@ function Hotbar.start()
 			slot.key.Text = Keys.label(BELT_ACTIONS[i])
 		end
 	end)
-	-- One row; on phones two short rows (belt above abilities) between the thumbstick and the buttons.
-	Screen.watch(function()
-		local touch = Screen.touch()
-		local rows = touch and Screen.small()
-		local step = SLOT + GAP
-		for i = 1, 5 do
-			local ability, belt = slots.ability[i], slots.belt[i]
-			ability.key.Visible, belt.key.Visible = not touch, not touch
-			showSlot(ability)
-			showSlot(belt)
-			ability.frame.Position = UDim2.fromOffset((i - 1) * step, if rows then step else 0)
-			-- in one row, a wider gap between abilities and belt
-			belt.frame.Position = UDim2.fromOffset((i - 1) * step + (if rows then 0 else 5 * step + 18), 0)
-		end
-		bar.Size = if rows
-			then UDim2.fromOffset(5 * step - GAP, 2 * step - GAP)
-			else UDim2.fromOffset(10 * step - GAP + 18, SLOT)
-		scale.Scale = if rows then 0.85 else 1
-		bar.Position = UDim2.new(0.5, 0, 1, if touch then -10 else -34) -- the keyboard hint sits below
-	end)
+	Hotbar.arrange(nil) -- TouchControls has the spots for a touch screen
 	-- only in the dungeon, and not over an open window
 	local function place()
 		bar.Visible = player:GetAttribute("Place") ~= "town" and player:GetAttribute("UiOpen") ~= true
