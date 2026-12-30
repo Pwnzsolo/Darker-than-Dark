@@ -403,7 +403,7 @@ local wallRay = RaycastParams.new()
 wallRay.FilterType = Enum.RaycastFilterType.Exclude
 wallRay.RespectCanCollide = true
 
-local HANDS = { Vector3.new(1.6, -0.9, -2.2), Vector3.new(-1.6, -0.9, -2.2) } -- their outsides, seen from the eyes
+local HANDS = { Vector3.new(1.9, -0.9, -2.2), Vector3.new(-2.05, -0.9, -2.2) } -- their outsides, seen from the eyes
 
 -- The wall or door in this direction, as far as it reaches; players and monsters don't count.
 local function wall(from: Vector3, way: Vector3): RaycastResult?
@@ -415,8 +415,11 @@ end
 -- How far the hands make way for a wall ahead (ArmPose.lower), and studs to the side for one beside them.
 local function room(eyes: CFrame, character: Model): (number, number)
 	wallRay.FilterDescendantsInstances = { character, workspace.CurrentCamera :: Instance }
-	local ahead = wall(eyes.Position, eyes.LookVector * ArmPose.CROWD)
-	local aside = 0
+	local crowd, aside = 0, 0
+	for _, x in { -0.25, 0.25 } do -- either side of the middle, or the gap between two doors would look open
+		local ahead = wall(eyes * Vector3.new(x, 0, 0), eyes.LookVector * ArmPose.CROWD)
+		crowd = math.max(crowd, if ahead then ArmPose.crowd(ahead.Distance) else 0)
+	end
 	for _, hand in HANDS do
 		local hit = wall(eyes.Position, eyes:VectorToWorldSpace(hand))
 		if hit then
@@ -427,7 +430,8 @@ local function room(eyes: CFrame, character: Model): (number, number)
 			)
 		end
 	end
-	return if ahead then ArmPose.crowd(ahead.Distance) else 0, aside
+	local over, sink = ArmPose.share(aside)
+	return math.max(crowd, sink), over
 end
 
 function ViewModel.start()
@@ -554,9 +558,9 @@ function ViewModel.start()
 		-- only hands with nothing to do make way; a blow, a block or a drawn bow stays where it is
 		local free = key == "idle" or key == "bow_idle" or key == "aim_idle"
 		local toCrowd, toAside = room(eyes, character)
-		local ease = math.min(1, dt * 12)
-		crowd += ((if free then toCrowd else 0) - crowd) * ease
-		aside += ((if free then toAside else 0) - aside) * ease
+		-- out of the way of a blow or a block quickly, for a wall more calmly
+		crowd = ArmPose.ease(crowd, if free then toCrowd else 0, dt, if free then 3 else 8)
+		aside = ArmPose.ease(aside, if free then toAside else 0, dt, 6)
 		local cam = eyes * bob * CFrame.new(aside, 0, 0) * ArmPose.lower(crowd)
 		local bow = shoots(character) == "bow"
 		-- the hand without the weapon: on the handle too, on a bow's string, with an item, or free

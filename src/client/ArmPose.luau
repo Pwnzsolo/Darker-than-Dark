@@ -139,7 +139,20 @@ function ArmPose.aside(hand: Vector3, at: Vector3, normal: Vector3): number
 	if deep <= 0 or math.abs(normal.X) < 0.5 then
 		return 0 -- clear of it, or it is ahead rather than beside
 	end
-	return math.clamp(deep / normal.X, -1, 1)
+	return deep / normal.X
+end
+
+-- As far over as they go; what is still missing then makes them sink, on the same scale as `crowd`.
+ArmPose.OVER = 1.4
+function ArmPose.share(aside: number): (number, number)
+	local over = math.clamp(aside, -ArmPose.OVER, ArmPose.OVER)
+	return over, math.clamp(math.abs(aside - over) * 2, 0, 1)
+end
+
+-- Eases towards a goal, never faster than `most` a second, so a slow frame doesn't make the hands jump.
+function ArmPose.ease(from: number, goal: number, dt: number, most: number): number
+	local step = (goal - from) * (1 - math.exp(-12 * dt))
+	return from + math.clamp(step, -most * dt, most * dt)
 end
 
 -- Hand over hand up a rope: the right and the left hand after `t` seconds, from the eyes, for someone facing the rope.

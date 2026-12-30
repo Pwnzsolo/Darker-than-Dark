@@ -410,4 +410,22 @@ return function(T: any)
 		ok(math.abs(left - 0.4) < 0.001, "over to the right")
 		eq(ArmPose.aside(hand, Vector3.new(0, 0, -1), Vector3.new(0, 0, 1)), 0)
 	end)
+
+	T.test("the hands make way without a jump, also in slow frames", function()
+		local ArmPose = start("raid").require("ArmPose")
+		for _, dt in { 1 / 60, 1 / 28 } do
+			local crowd, time_ = 1, 0
+			while crowd > 0.05 do
+				local before = ArmPose.lower(crowd).Position
+				crowd = ArmPose.ease(crowd, 0, dt, 3)
+				ok((ArmPose.lower(crowd).Position - before).Magnitude < 1.1, `a jump at {dt}`)
+				time_ += dt
+			end
+			ok(time_ < 0.6, `back after {time_} s`)
+		end
+		local over, sink = ArmPose.share(-0.8)
+		ok(over == -0.8 and sink == 0, "over is enough")
+		over, sink = ArmPose.share(2)
+		ok(over == ArmPose.OVER and sink == 1, "too tight: they sink as well")
+	end)
 end
