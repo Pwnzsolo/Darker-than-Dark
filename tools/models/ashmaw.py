@@ -180,7 +180,7 @@ RIG = dict(
     joints=dict(Waist=(0, 0.1, 3.5), Neck=(0, -0.45, 6.45), Shoulder=(1.9, 0.08, 5.9), Elbow=EL, Wrist=WR, Hip=HIP, Knee=KN, Ankle=AN, Jaw=(0, -0.05, 3.95)),
     own=dict(LowerTorso=[((-0.45, 0.05, 2.95), (0.45, 0.05, 2.95), 0.75), ((0.1, 1.3, 2.5), (0.6, 2.0, 1.6), 0.55), ((0.6, 2.0, 1.6), (2.0, 1.95, 1.0), 0.6), ((2.2, 1.8, 1.1), (2.8, 1.5, 1.8), 0.7)], UpperTorso=[((0, 0, 4.4), (0, 0.3, 5.8), 1.5)],
              Head=[((0, -0.85, 6.8), (0, -0.9, 7.4), 0.6), ((0, -1.6, 6.55), (0, -1.0, 6.8), 0.45)],
-             UpperArm=[(SH, EL, 0.6)], LowerArm=[(EL, WR, 0.56)], Hand=[(WR, (2.9, -1.05, 1.8), 0.42)],
+             UpperArm=[(SH, EL, 0.6)], LowerArm=[(EL, WR, 0.56)], Hand=[(WR, (2.9, -1.05, 1.8), 0.42), ((2.4, -0.75, 2.7), (1.95, -1.1, 1.7), 0.34)],
              UpperLeg=[(HIP, KN, 0.6)], LowerLeg=[(KN, AN, 0.44)], Foot=[(AN, (1.15, -0.4, 0.15), 0.4)], Jaw=[((-0.9, -1.2, 3.7), (0.9, -1.2, 3.7), 0.6)]),
     only=dict(Eyes=("Head",), Horns=("Head",), Fangs=("Head",), JawStone=("Jaw",), JawTeeth=("Jaw",), MawTeeth=("UpperTorso",)), tris=25000, size=2048, vox=0.032, face_vox=0.02, weight=dict(Jaw=1.5, Head=0.8), pad=dict(Head=2.3, UpperTorso=2.7, LowerTorso=1.5, UpperArm=2.6, LowerArm=1.6, Hand=1.3, LowerLeg=1.2), face=-1.0)
 VIEWS = dict(views=[(-24, 3), (150, 14), (-14, 0, (0, -0.8, 5.9), 9.5)], look=(0, -0.2, 4.6), dist=24, size=(640, 640))

@@ -468,6 +468,8 @@ function Combatants.scorch(target: Combatant, by: Combatant?, amount: number, no
 		local root = by.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and target.outOfReach(target, root.Position) then
 			return
+		elseif root and target.takenFrom then
+			amount *= target.takenFrom(target, root.Position) -- its shell holds off fire as well
 		end
 	end
 	local mult = if target.caster then Abilities.takenMult(target.caster, now) else 1

@@ -306,3 +306,18 @@ Five pieces were made side by side. Where they met, build 1.3 does this:
 The Goblin Dungeon is halfway between that and before; packs and timing in the Crystal Depths are unchanged. The Old Cellars get the timing of the first floor, a little gentler.
 **How:** `Data/Enemies/floor_pressure.csv`, one row a floor; `Core/Pressure`, `MonsterService`, `Greybox`, `client/Feel`. `lune run tools/balance/early_fight` plays simple fights with the real rules, before and after.
 **Status:** The Lead's proposal, every number open to change. Not tried in Studio yet: T-075
+
+## D-070 · Each floor boss has its own body and its own fight (2026-12-29)
+**Asked by Michael:** "lets get some really cool boss models and mechanics going".
+**What was there:** the three bosses of D-049 wore the enlarged bodies of ordinary monsters, and shared circles, shards and called monsters.
+**Decision:**
+- **Three original models:** Velmora with bat wings, a crown of gold thorns and a masquerade mask; Mossback with a hill and a tree growing on his back, a crown of stolen swords and a tree for a club; Ashmaw, obsidian and crystal, with a furnace full of teeth for a belly. Wings, club and belly jaw move.
+- **Countess Velmora: find the real one.** She dives three times down lanes across the hall (Bat Swoop), steps to whoever stands furthest away, rains blood, and hides among three false Velmoras (The Masquerade). Only the real one's jewels glow. Find her and she is helpless for 5 s; break a false one and it bursts.
+- **Mossback: let him run into the wall.** Royal Charge crosses the whole hall. If it hits nobody he is dazed for 4.5 s. Earthbreaker sends a ring over the floor to jump or roll through, two when he rages. He throws rocks, and goblins, who get up and fight.
+- **Ashmaw: use what stands in the hall.** Eruption leaves lava for 5 s. Furnace Breath sweeps the hall; run ahead of it, or stand behind a pillar or crystal. Crystal Shell stops most damage until its crystals are broken, and then his belly hangs open for 6 s.
+- **Being helpless is the reward:** the boss glows gold, does nothing, and takes 75% more damage. What a player does well shows on the boss's body, not only in a number.
+- **Every move is shown first** (circle, lane, ring, line) with a short piece of advice under the health bar, and can be avoided by every class with walking, jumping or a roll. Blows that land hard knock people down.
+- **Parties:** for each extra player in the last 20 s the boss lasts 60% longer, and Ashmaw grows one more crystal. Four players are still quicker than one.
+- **What stays:** names, loot, halls, the 15 s reset, and that nothing outside the hall can hurt a boss.
+**How:** `Data/Enemies/boss_moves.csv` (kinds rush, wave, mirror, toss, beam, shell), the `boss_` rows of `ai_rules.csv`, `Core/Boss`, `Core/BossHazard`, `Services/BossService`, `client/BossUi`, `client/BossLimbs`, `tools/models/{velmora,mossback,ashmaw}.py`. Until the models are uploaded the old bodies are used.
+**Status:** The Lead's proposal; looks, moves and every number are open to change. Rules tested in CI, never run in Studio: T-080

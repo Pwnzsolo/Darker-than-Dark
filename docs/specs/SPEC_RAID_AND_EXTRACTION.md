@@ -86,3 +86,13 @@ Set `Config.DarknessSpeed = 10` to see a whole floor close in about a minute, an
 | B6 | Try the hoard before and after | Sealed before; opens with a golden glow after, and the body has 3 or 4 good items |
 | B7 | Fight it alone and as a party | About 1, 2 and 3 minutes alone on floors 1, 2 and 3 with good gear; hard but fair |
 | B8 | Two parties at once | Circles, shards and claws hurt both; either can take the loot |
+| B9 | The new bodies (D-070) from every side, walking, striking and asleep | No holes or loose pieces; feet on the floor; under the ceiling; Velmora's wings beat, Mossback's club stays in his hand, Ashmaw's belly opens |
+| B10 | Velmora: Bat Swoop | Three lanes, one after the other; she flies down the one that was shown; a side step is enough |
+| B11 | Velmora: The Masquerade, below 80% health | Four of her stand alike, only one with glowing jewels; hitting her makes her glow gold for 5 s; a false one bursts after a circle; after 9 s they all burst |
+| B12 | Mossback: Royal Charge, once hit and once missed | Missed: he hits the wall and is dazed for 4.5 s. Hit: he goes on fighting |
+| B13 | Mossback: Earthbreaker | The ring looks as high as you have to jump; a jump and a roll both clear it; two rings below the rage line |
+| B14 | Mossback: Goblin Toss | Goblins land in the circles, get up and fight, and give no loot |
+| B15 | Ashmaw: Furnace Breath | The thin line shows where it starts and which way it turns; pillars and crystals stop it, on screen and for damage |
+| B16 | Ashmaw: Crystal Shell, below 75% health | Beams of light lead to the crystals (two when alone); breaking them all opens him for 6 s; otherwise it fades after 22 s |
+| B17 | Ashmaw: Eruption | The lava hurts for as long as it is seen |
+| B18 | Leave the hall in the middle of the Masquerade, the shell and a charge; also let the boss die then | Copies, crystals, lava and beams are all gone; nothing is left standing |

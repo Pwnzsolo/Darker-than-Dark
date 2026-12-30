@@ -273,6 +273,7 @@ t.add(limb((0.055, -0.485, 5.62), (0.05, -0.495, 5.505), 0.02, 0.004), 0.001, "f
 t.mesh("Claws", lambda p, c, n: np.where((p[:, 2] > 5)[:, None], c, c * (0.45 + 0.9 * np.clip((2.9 - p[:, 2]) * 1.2, 0, 1))[:, None]), 0.12, 0, 0.3)
 eyes("Eyes", (0.185, -0.345, 5.955), 0.105, "ff6a4a", "d8001c", "2a0610", 0.22, xf=HEAD)
 
+BODY = ("Head", "UpperTorso", "LowerTorso", "UpperArm", "LowerArm", "Hand")  # nothing but the wings themselves flaps
 RIG = dict(
     root=(0, 0.02, 3.45),
     joints=dict(Waist=(0, 0, 3.75), Neck=(0, 0, 5.2), Shoulder=SH, Elbow=EL, Wrist=WR, Hip=(0.3, 0.05, 3.2), Knee=(0.35, 0.1, 1.7), Ankle=(0.38, 0.15, 0.4), Wing=tuple(map(float, W0))),
@@ -281,7 +282,7 @@ RIG = dict(
         Head=[((0, 0, 5.6), (0, 0.1, 6.6), 0.5), ((0, 0.6, 5.8), (0, 0.9, 4.3), 0.4)], UpperArm=[(SH, EL, 0.24)], LowerArm=[(EL, WR, 0.2)], Hand=[(WR, (1.68, -0.68, 2.3), 0.16)],
         Wing=[(tuple(map(float, W1)), tuple(map(float, TIPS[2])), 1.4)],
     ),
-    only=dict(Hair=("Head",), Eyes=("Head",), Lips=("Head",), Mask=("Head",), Underskirt=("LowerTorso",), Wings=("Wing",)),
+    only=dict(Hair=("Head",), Eyes=("Head",), Lips=("Head",), Mask=("Head",), Underskirt=("LowerTorso",), Wings=("Wing",), Skin=BODY, Coat=BODY, Gold=BODY),
     tris=24000, size=2048, vox=0.027, face_vox=0.016, weight=dict(LowerTorso=0.62, UpperTorso=1.7, Wing=0.45, Hand=1.3), pad=dict(Head=1.9, UpperTorso=1.5, LowerTorso=1.5, Wing=1.9), face=-0.1,
 )
 VIEWS = dict(views=[(-22, 4), (155, 12), (-16, 2, (0, 0, 5.75), 5.6)], look=(0, 0, 3.8), dist=20, size=(640, 640))
