@@ -54,11 +54,10 @@ Made by us in Blender from the scripts in `tools/models`; no outside art used. A
 
 The first upload of 12 of these was inside out; those ids are in `assets/models/replaced_ids.json`. Nothing uses them, and only the account owner can delete them.
 
-## Placeholder sounds (T-057) · 2026-12-25
-Uploaded to the same account as the models with Michael's approval of 2026-12-25 ("you can upload anything you need to while
-working on this game including the sound"). Cost 0. Ids: `assets/sounds/ids.json`; how each file was made, with prompt and
-settings: `docs/sound/SOUND_LOG.md`; how to add more: `tools/sound/upload.luau`.
+## Our own sounds (T-057) · 2026-12-29
+How each was made: `docs/sound/SOUND_LOG.md`. Ids: `assets/sounds/ids.json`. Uploading: `tools/sound/upload.luau`, under Michael's
+approval of 2026-12-25 ("you can upload anything you need to while working on this game including the sound").
 | Asset | Used for | Made with | Licence |
 |---|---|---|---|
-| `hit_flesh_1` to `hit_flesh_4` | Blows on players and living monsters | ElevenLabs, free plan | **Not for commercial use**, even after upgrading. Credited as elevenlabs.io in the asset title. Remake on a paid plan before release |
-| The other 62 files in `assets/sounds` | Swings, bow, hits on bone, stone, slime and ghosts, blocks, knockdowns, footsteps | Our own code, `tools/sound/make_placeholders.py` | Ours; to be replaced as well |
+| All 322 files in `assets/sounds` | Every cue in `src/shared/Cues.luau` | ElevenLabs, Starter plan (paid) | Commercial use allowed on paid plans, no credit needed. Not uploaded yet |
+| 66 placeholders of 2026-12-25 (`old` in `ids.json`) | The same cues until the new files are uploaded | 4 `hit_flesh`: ElevenLabs, free plan. The rest: our own code | `hit_flesh`: **not for commercial use**, must be gone before release |

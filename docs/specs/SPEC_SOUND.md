@@ -5,16 +5,16 @@ Version 0.1 · 2026-12-25 · Owner: Lead
 ## How it works
 - Code plays a **cue** by name with `shared/Audio`; `shared/Cues` lists them with volume and reach.
 - A cue plays our own takes from `shared/SoundIds`. Until it has any, it plays its stand-ins (`shared/Sounds`), or nothing.
-- To add a sound: make it, listen, upload it, put its id in `SoundIds`, and record it in `assets/ASSETS.md`.
+- To add a sound: make it, listen, upload it with `tools/sound/upload.luau` (it writes `SoundIds`), and record it in `docs/sound/SOUND_LOG.md`.
 - `client/Soundscape` runs background loops, echo for each floor, and the stings for arriving, dying and getting home.
 - `tests/specs/Cue.spec.luau` checks that the code, the cue list and this page agree.
 
-## Licence: free-plan sounds are placeholders
-ElevenLabs' help page says sounds made on the free plan can't be used commercially, even after upgrading later, and need
-credit ([source](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform), read
-2026-12-25). So until a paid plan is active, every sound made there is a placeholder: log it in `docs/ASSET_REGISTER.md`
-as "ElevenLabs, free plan" with its prompt and settings, put "elevenlabs.io" in the uploaded asset's title, and remake it
-before release.
+## Licence
+The sounds in `assets/sounds` were made on 2026-12-29 (New York) with a paid ElevenLabs plan (Starter). ElevenLabs' help page
+says all paid plans include a commercial licence, provided no Beta Services are used, and no credit is needed
+([source](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform), read
+2026-12-29). Sounds made on the free plan can't be used commercially, even after upgrading later: the four `hit_flesh`
+placeholders of 2026-12-25 were such sounds. They stay in the game only until the new ones are uploaded.
 
 ## The sound of Lewter
 Heavy, close and physical: wood, iron, stone, cloth. Bright storybook fantasy, not horror and no gore (R-15). Short
@@ -204,6 +204,18 @@ Four cues each: `voice_<name>_idle` (2 takes, 2 s), `_attack` (2, 0.8 s: the war
 | `lamp_out` | 1 | 0.5 | flame snuffed out |
 | `lamp_light` | 1 | 0.7 | torch catching fire |
 | `chest_open` | 2 | 0.9 | old wooden chest opening |
+| `trap_click` | 1 | 0.8 | hidden trap triggered, sharp click and a spring twang |
+| `trap_darts` | 1 | 1.0 | small darts shot out of a wall trap, airy thwips |
+| `trap_fire` | 1 | 1.6 | sudden jet of flame bursting out with a roar |
+| `trap_alarm` | 1 | 1.05 | small iron alarm bell rung fast and frantically |
+| `trap_disarm` | 1 | 1.0 | small gears clicking and a satisfying metal unlock |
+| `mimic_reveal` | 1 | 1.4 | chest lid slamming open, wooden crack and a wet snarl |
+| `shrine_pray` | 1 | 1.9 | ancient shrine waking, resonant drone and airy whispers without words |
+| `shrine_bless` | 1 | 2.0 | warm stone hum blooming into soft golden chimes |
+| `soul_return` | 1 | 2.7 | ghostly rush drawn in, then a hopeful bell and a warm glow |
+| `dark_toll` | 1 | 5.0 | deep distant bell tolling once, low rumble |
+| `boss_bell` | 1 | 4.0 | massive low bell with a deep drum and a menacing swell |
+| `fire_crackle` | 1 | 8, loop | small torch fire crackling steadily |
 
 ## 5. Menus and news
 

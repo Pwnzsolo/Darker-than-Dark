@@ -1,90 +1,340 @@
 # Sound log
 
-Every file here is a **placeholder**, to be replaced with paid-plan ElevenLabs sounds. Nobody had listened to the code-made ones when this was written (2026-12-25).
+All 322 files in `assets/sounds` were made with **ElevenLabs, Starter plan** (paid, commercial use allowed, see SPEC_SOUND) on 2026-12-29
+New York time (2026-12-30 UTC). They were measured and looked at as spectrograms. **Nobody has listened to them yet.**
 
-- **Replacing one:** use the same file name, then change its row below. `docs/sound/SOUND_LIST.md` has the draft prompts.
-- **Format:** MP3, mono, 44.1 kHz, 160 kbit/s. MP3 can add up to about 50 ms before the sound starts, depending on the player. If hits feel late in the game, export the final ones as Ogg, which has no such gap.
-- **Level:** the loudest 50 ms aims for -14 dB, with the peak kept near -1.5 dB. Quiet cues such as footsteps are as loud as the hits, so set their volume in `Cues`.
-- **Remaking the placeholders:** `python3 tools/sound/make_placeholders.py` writes the same sounds again. Give cue names to make only those. It overwrites files of the same name, so don't run it for cues that already have final sounds.
-
-## From ElevenLabs, free plan (no commercial use, needs credit)
-
-Source clip: `assets/sounds/source/elevenlabs_sword_hit.mp3`. Michael heard it on 2026-12-25 and likes the style.
-
-- Prompt: "Heavy steel sword striking flesh and leather armor, single meaty thud with a short metallic edge, dry, close-mic"
-- Model `eleven_text_to_sound_v3`, 0.8 seconds, prompt influence 0.5, loop off, 1 take, about 3 credits, 2026-12-25
-- Generation `DN3lip1UG5lYNR5SeUYR` in flow `Si0zDxeObqAGMEqfnAx4`
-- `hit_flesh_1` is that clip, trimmed and levelled. `hit_flesh_2` to `hit_flesh_4` are the same clip at 1.09, 0.92 and 0.85 times the pitch and speed.
-
-A second clip, for `swing_light` (about 3 credits), came out as a low thump instead of a swish and isn't used.
+- **Where:** ElevenLabs flow "Lewter sound effects", `Si0zDxeObqAGMEqfnAx4`. It keeps every take with its exact prompt.
+- **Settings:** model `eleven_text_to_sound_v3`, prompt influence 0.5 (0.6 for footsteps, `ui_click` and `rog_slip`), loop on for the eight loops.
+- **Prompts:** `tools/sound/prompts.txt`, one line each: cue, seconds asked for, prompt. The monster voices' exact prompts are only on the flow; they follow the character column in SPEC_SOUND section 2.
+- **Cost:** 1,436 of the month's 39,994 credits for everything, second tries included.
+- **Finishing:** `tools/sound/finish.py` picks the takes, trims the silence, evens the level and cuts footsteps out of a walk. Two steps are changes to the sound itself: bass-heavy sounds get some lift between 350 and 6,000 Hz so small speakers can play them, and `lift_bell` is one toll laid over itself 2.2 s later.
+- **Format:** Ogg Vorbis, mono, 44.1 kHz. Ogg because MP3 adds a short silence at the start, which delays hits and breaks loops. They are kept in git itself, not LFS (`assets/sounds/.gitattributes`).
+- **Level:** the loudest 50 ms aims for -14 dB. Very sharp sounds are a little lower. Loops are set by their average level instead. Quiet cues such as footsteps are as loud as the hits here; `Cues.luau` turns them down.
+- **Replacing one:** make it, use the same file name, change its row below, move its line in `assets/sounds/ids.json` from `done` to `old`, then run `tools/sound/upload.luau`.
 
 ## Files
 
 | File | Made with | Seconds | Sound starts after (ms) | Peak dB | Loudest 50 ms dB |
 |---|---|---|---|---|---|
-| `swing_light_1.mp3` | Code | 0.32 | 13 | -3.1 | -14.4 |
-| `swing_light_2.mp3` | Code | 0.34 | 11 | -2.6 | -14.4 |
-| `swing_light_3.mp3` | Code | 0.35 | 13 | -2.9 | -14.5 |
-| `swing_heavy_1.mp3` | Code | 0.66 | 43 | -4.6 | -14.4 |
-| `swing_heavy_2.mp3` | Code | 0.65 | 28 | -4.3 | -14.5 |
-| `swing_heavy_3.mp3` | Code | 0.65 | 23 | -4.2 | -14.5 |
-| `bow_shot_1.mp3` | Code | 0.36 | 0 | -2.3 | -14.4 |
-| `bow_shot_2.mp3` | Code | 0.36 | 0 | -2.2 | -14.4 |
-| `bow_shot_3.mp3` | Code | 0.36 | 0 | -2.1 | -14.5 |
-| `hit_flesh_1.mp3` | ElevenLabs, free plan | 0.46 | 12 | -2.0 | -15.5 |
-| `hit_flesh_2.mp3` | ElevenLabs, free plan | 0.42 | 11 | -1.7 | -15.6 |
-| `hit_flesh_3.mp3` | ElevenLabs, free plan | 0.50 | 13 | -1.9 | -15.5 |
-| `hit_flesh_4.mp3` | ElevenLabs, free plan | 0.53 | 13 | -2.0 | -15.4 |
-| `hit_bone_1.mp3` | Code | 0.35 | 0 | -1.9 | -16.1 |
-| `hit_bone_2.mp3` | Code | 0.36 | 0 | -1.9 | -16.6 |
-| `hit_bone_3.mp3` | Code | 0.36 | 0 | -2.0 | -14.8 |
-| `hit_stone_1.mp3` | Code | 0.42 | 0 | -1.9 | -16.3 |
-| `hit_stone_2.mp3` | Code | 0.40 | 0 | -1.9 | -14.9 |
-| `hit_stone_3.mp3` | Code | 0.38 | 0 | -2.0 | -15.7 |
-| `hit_slime_1.mp3` | Code | 0.33 | 0 | -5.9 | -14.4 |
-| `hit_slime_2.mp3` | Code | 0.34 | 0 | -3.8 | -14.4 |
-| `hit_slime_3.mp3` | Code | 0.26 | 0 | -7.1 | -14.4 |
-| `hit_ghost_1.mp3` | Code | 0.60 | 0 | -4.5 | -14.5 |
-| `hit_ghost_2.mp3` | Code | 0.60 | 0 | -4.2 | -14.4 |
-| `block_1.mp3` | Code | 0.36 | 0 | -3.8 | -14.4 |
-| `block_2.mp3` | Code | 0.37 | 0 | -4.1 | -14.4 |
-| `block_3.mp3` | Code | 0.38 | 0 | -2.9 | -14.4 |
-| `perfect_block_1.mp3` | Code | 1.20 | 0 | -5.1 | -14.4 |
-| `perfect_block_2.mp3` | Code | 1.20 | 0 | -5.4 | -14.4 |
-| `guard_break_1.mp3` | Code | 0.83 | 0 | -4.9 | -14.5 |
-| `guard_break_2.mp3` | Code | 0.79 | 0 | -2.9 | -14.5 |
-| `knocked_down_1.mp3` | Code | 0.50 | 0 | -4.1 | -14.4 |
-| `knocked_down_2.mp3` | Code | 0.54 | 0 | -4.8 | -14.4 |
-| `slammed_1.mp3` | Code | 0.85 | 0 | -4.0 | -14.4 |
-| `slammed_2.mp3` | Code | 0.82 | 0 | -4.6 | -14.5 |
-| `shoved_1.mp3` | Code | 0.32 | 0 | -4.5 | -14.4 |
-| `shoved_2.mp3` | Code | 0.31 | 0 | -5.4 | -14.4 |
-| `rooted_1.mp3` | Code | 0.94 | 3 | -3.3 | -14.4 |
-| `backstab_1.mp3` | Code | 0.41 | 17 | -4.5 | -14.4 |
-| `backstab_2.mp3` | Code | 0.41 | 19 | -3.3 | -14.4 |
-| `wind_up_1.mp3` | Code | 0.75 | 0 | -1.9 | -15.8 |
-| `wind_up_2.mp3` | Code | 0.75 | 0 | -2.3 | -14.4 |
-| `step_stone_1.mp3` | Code | 0.20 | 0 | -2.0 | -18.0 |
-| `step_stone_2.mp3` | Code | 0.20 | 0 | -1.9 | -15.4 |
-| `step_stone_3.mp3` | Code | 0.21 | 0 | -2.0 | -16.6 |
-| `step_stone_4.mp3` | Code | 0.23 | 0 | -2.0 | -15.8 |
-| `step_stone_5.mp3` | Code | 0.21 | 0 | -1.9 | -15.6 |
-| `step_stone_6.mp3` | Code | 0.22 | 0 | -2.0 | -16.7 |
-| `step_wood_1.mp3` | Code | 0.30 | 0 | -2.5 | -14.4 |
-| `step_wood_2.mp3` | Code | 0.30 | 0 | -5.6 | -14.4 |
-| `step_wood_3.mp3` | Code | 0.31 | 0 | -3.6 | -14.4 |
-| `step_wood_4.mp3` | Code | 0.30 | 0 | -4.0 | -14.4 |
-| `step_wood_5.mp3` | Code | 0.31 | 0 | -4.5 | -14.4 |
-| `step_wood_6.mp3` | Code | 0.29 | 0 | -3.7 | -14.4 |
-| `step_carpet_1.mp3` | Code | 0.26 | 0 | -2.0 | -14.4 |
-| `step_carpet_2.mp3` | Code | 0.25 | 0 | -4.6 | -14.4 |
-| `step_carpet_3.mp3` | Code | 0.26 | 0 | -4.0 | -14.4 |
-| `step_carpet_4.mp3` | Code | 0.26 | 0 | -4.9 | -14.5 |
-| `step_grass_1.mp3` | Code | 0.26 | 0 | -4.2 | -14.5 |
-| `step_grass_2.mp3` | Code | 0.27 | 0 | -4.3 | -14.5 |
-| `step_grass_3.mp3` | Code | 0.26 | 0 | -3.8 | -14.4 |
-| `step_grass_4.mp3` | Code | 0.27 | 0 | -2.8 | -14.4 |
-| `step_armour_1.mp3` | Code | 0.34 | 0 | -2.9 | -14.4 |
-| `step_armour_2.mp3` | Code | 0.31 | 0 | -2.2 | -14.4 |
-| `step_armour_3.mp3` | Code | 0.31 | 0 | -2.2 | -14.4 |
-| `step_armour_4.mp3` | Code | 0.34 | 0 | -2.6 | -14.4 |
+| `swing_light_1.ogg` | ElevenLabs, Starter plan | 0.23 | 0 | -3.7 | -14.1 |
+| `swing_light_2.ogg` | ElevenLabs, Starter plan | 0.58 | 0 | -2.4 | -14.3 |
+| `swing_light_3.ogg` | ElevenLabs, Starter plan | 0.21 | 0 | -4.0 | -14.0 |
+| `swing_heavy_1.ogg` | ElevenLabs, Starter plan | 0.29 | 0 | -6.4 | -14.0 |
+| `swing_heavy_2.ogg` | ElevenLabs, Starter plan | 0.30 | 2 | -6.7 | -14.0 |
+| `swing_heavy_3.ogg` | ElevenLabs, Starter plan | 0.40 | 22 | -6.4 | -14.0 |
+| `bow_shot_1.ogg` | ElevenLabs, Starter plan | 0.51 | 0 | -3.7 | -14.1 |
+| `bow_shot_2.ogg` | ElevenLabs, Starter plan | 0.72 | 8 | -2.9 | -14.0 |
+| `bow_shot_3.ogg` | ElevenLabs, Starter plan | 0.62 | 0 | -2.5 | -14.1 |
+| `hit_flesh_1.ogg` | ElevenLabs, Starter plan | 0.47 | 3 | -3.5 | -14.2 |
+| `hit_flesh_2.ogg` | ElevenLabs, Starter plan | 0.73 | 6 | -2.7 | -14.2 |
+| `hit_flesh_3.ogg` | ElevenLabs, Starter plan | 0.66 | 21 | -1.9 | -14.2 |
+| `hit_flesh_4.ogg` | ElevenLabs, Starter plan | 0.50 | 6 | -2.1 | -14.1 |
+| `hit_bone_1.ogg` | ElevenLabs, Starter plan | 0.45 | 0 | -2.1 | -14.2 |
+| `hit_bone_2.ogg` | ElevenLabs, Starter plan | 0.38 | 0 | -1.4 | -14.6 |
+| `hit_bone_3.ogg` | ElevenLabs, Starter plan | 0.65 | 43 | -1.2 | -14.7 |
+| `hit_stone_1.ogg` | ElevenLabs, Starter plan | 0.58 | 0 | -4.2 | -14.1 |
+| `hit_stone_2.ogg` | ElevenLabs, Starter plan | 0.37 | 0 | -2.4 | -14.4 |
+| `hit_stone_3.ogg` | ElevenLabs, Starter plan | 0.41 | 5 | -1.4 | -14.4 |
+| `hit_slime_1.ogg` | ElevenLabs, Starter plan | 0.41 | 0 | -2.5 | -14.3 |
+| `hit_slime_2.ogg` | ElevenLabs, Starter plan | 0.27 | 0 | -4.4 | -14.1 |
+| `hit_slime_3.ogg` | ElevenLabs, Starter plan | 0.30 | 0 | -2.2 | -14.1 |
+| `hit_wood_1.ogg` | ElevenLabs, Starter plan | 0.55 | 0 | -3.8 | -14.2 |
+| `hit_wood_2.ogg` | ElevenLabs, Starter plan | 0.47 | 0 | -2.5 | -14.1 |
+| `hit_wood_3.ogg` | ElevenLabs, Starter plan | 0.52 | 6 | -3.5 | -14.3 |
+| `hit_ghost_1.ogg` | ElevenLabs, Starter plan | 0.72 | 37 | -3.0 | -14.3 |
+| `hit_ghost_2.ogg` | ElevenLabs, Starter plan | 0.74 | 17 | -4.1 | -14.2 |
+| `block_1.ogg` | ElevenLabs, Starter plan | 0.25 | 8 | -3.5 | -14.3 |
+| `block_2.ogg` | ElevenLabs, Starter plan | 0.65 | 0 | -2.6 | -14.1 |
+| `block_3.ogg` | ElevenLabs, Starter plan | 0.64 | 6 | -4.6 | -14.2 |
+| `perfect_block_1.ogg` | ElevenLabs, Starter plan | 1.43 | 7 | -2.7 | -14.4 |
+| `perfect_block_2.ogg` | ElevenLabs, Starter plan | 1.43 | 7 | -2.2 | -14.3 |
+| `guard_break_1.ogg` | ElevenLabs, Starter plan | 0.66 | 0 | -4.6 | -14.1 |
+| `guard_break_2.ogg` | ElevenLabs, Starter plan | 0.75 | 0 | -1.4 | -14.2 |
+| `knocked_down_1.ogg` | ElevenLabs, Starter plan | 0.61 | 4 | -4.2 | -14.2 |
+| `knocked_down_2.ogg` | ElevenLabs, Starter plan | 0.71 | 16 | -3.6 | -14.3 |
+| `slammed_1.ogg` | ElevenLabs, Starter plan | 0.75 | 7 | -3.2 | -14.0 |
+| `slammed_2.ogg` | ElevenLabs, Starter plan | 0.63 | 11 | -2.4 | -14.2 |
+| `shoved_1.ogg` | ElevenLabs, Starter plan | 0.74 | 0 | -4.7 | -14.0 |
+| `shoved_2.ogg` | ElevenLabs, Starter plan | 0.70 | 0 | -2.4 | -14.1 |
+| `rooted_1.ogg` | ElevenLabs, Starter plan | 0.81 | 148 | -2.2 | -14.6 |
+| `backstab_1.ogg` | ElevenLabs, Starter plan | 0.90 | 0 | -1.9 | -14.2 |
+| `backstab_2.ogg` | ElevenLabs, Starter plan | 0.79 | 0 | -2.8 | -14.1 |
+| `wind_up_1.ogg` | ElevenLabs, Starter plan | 0.94 | 28 | -3.1 | -14.2 |
+| `wind_up_2.ogg` | ElevenLabs, Starter plan | 0.94 | 39 | -2.1 | -14.1 |
+| `step_stone_1.ogg` | ElevenLabs, Starter plan | 0.34 | 2 | -2.1 | -14.4 |
+| `step_stone_2.ogg` | ElevenLabs, Starter plan | 0.34 | 2 | -1.7 | -14.9 |
+| `step_stone_3.ogg` | ElevenLabs, Starter plan | 0.34 | 2 | -1.6 | -14.9 |
+| `step_stone_4.ogg` | ElevenLabs, Starter plan | 0.34 | 2 | -1.6 | -15.0 |
+| `step_stone_5.ogg` | ElevenLabs, Starter plan | 0.34 | 2 | -1.9 | -14.7 |
+| `step_stone_6.ogg` | ElevenLabs, Starter plan | 0.33 | 2 | -1.6 | -15.0 |
+| `step_wood_1.ogg` | ElevenLabs, Starter plan | 0.34 | 3 | -2.6 | -14.2 |
+| `step_wood_2.ogg` | ElevenLabs, Starter plan | 0.34 | 3 | -1.6 | -14.5 |
+| `step_wood_3.ogg` | ElevenLabs, Starter plan | 0.33 | 3 | -2.2 | -14.1 |
+| `step_wood_4.ogg` | ElevenLabs, Starter plan | 0.34 | 2 | -2.1 | -14.2 |
+| `step_wood_5.ogg` | ElevenLabs, Starter plan | 0.19 | 2 | -1.4 | -14.8 |
+| `step_wood_6.ogg` | ElevenLabs, Starter plan | 0.34 | 2 | -1.6 | -15.0 |
+| `step_carpet_1.ogg` | ElevenLabs, Starter plan | 0.35 | 2 | -5.3 | -13.9 |
+| `step_carpet_2.ogg` | ElevenLabs, Starter plan | 0.42 | 3 | -3.5 | -14.1 |
+| `step_carpet_3.ogg` | ElevenLabs, Starter plan | 0.42 | 3 | -4.5 | -14.0 |
+| `step_carpet_4.ogg` | ElevenLabs, Starter plan | 0.35 | 3 | -5.3 | -14.0 |
+| `step_grass_1.ogg` | ElevenLabs, Starter plan | 0.39 | 10 | -1.2 | -14.5 |
+| `step_grass_2.ogg` | ElevenLabs, Starter plan | 0.42 | 0 | -4.5 | -14.2 |
+| `step_grass_3.ogg` | ElevenLabs, Starter plan | 0.42 | 5 | -3.0 | -14.3 |
+| `step_grass_4.ogg` | ElevenLabs, Starter plan | 0.42 | 6 | -2.1 | -14.2 |
+| `step_armour_1.ogg` | ElevenLabs, Starter plan | 0.36 | 3 | -3.2 | -14.3 |
+| `step_armour_2.ogg` | ElevenLabs, Starter plan | 0.23 | 3 | -2.2 | -14.4 |
+| `step_armour_3.ogg` | ElevenLabs, Starter plan | 0.36 | 5 | -3.1 | -14.3 |
+| `step_armour_4.ogg` | ElevenLabs, Starter plan | 0.29 | 9 | -2.8 | -14.2 |
+| `war_hold_the_line_1.ogg` | ElevenLabs, Starter plan | 1.01 | 0 | -5.6 | -14.0 |
+| `war_shield_charge_1.ogg` | ElevenLabs, Starter plan | 1.07 | 8 | -2.2 | -14.0 |
+| `war_cleave_1.ogg` | ElevenLabs, Starter plan | 0.78 | 11 | -3.6 | -14.3 |
+| `war_cleave_2.ogg` | ElevenLabs, Starter plan | 0.85 | 0 | -4.2 | -14.2 |
+| `war_crush_1.ogg` | ElevenLabs, Starter plan | 0.57 | 6 | -2.1 | -14.2 |
+| `war_crush_land_1.ogg` | ElevenLabs, Starter plan | 0.90 | 6 | -4.4 | -14.1 |
+| `war_crush_land_2.ogg` | ElevenLabs, Starter plan | 0.92 | 15 | -3.3 | -14.2 |
+| `war_groundbreaker_1.ogg` | ElevenLabs, Starter plan | 0.85 | 21 | -3.8 | -14.1 |
+| `war_groundbreaker_land_1.ogg` | ElevenLabs, Starter plan | 2.43 | 0 | -5.6 | -14.2 |
+| `war_brace_1.ogg` | ElevenLabs, Starter plan | 0.99 | 11 | -2.0 | -14.1 |
+| `war_hook_1.ogg` | ElevenLabs, Starter plan | 0.85 | 31 | -2.7 | -14.2 |
+| `mag_firebolt_1.ogg` | ElevenLabs, Starter plan | 1.07 | 0 | -6.1 | -14.0 |
+| `mag_firebolt_2.ogg` | ElevenLabs, Starter plan | 1.06 | 0 | -6.0 | -14.1 |
+| `mag_firebolt_hit_1.ogg` | ElevenLabs, Starter plan | 1.31 | 0 | -5.5 | -14.3 |
+| `mag_firebolt_hit_2.ogg` | ElevenLabs, Starter plan | 1.33 | 0 | -6.2 | -14.1 |
+| `mag_kindle_1.ogg` | ElevenLabs, Starter plan | 1.17 | 204 | -4.5 | -14.1 |
+| `mag_kindle_burn_1.ogg` | ElevenLabs, Starter plan | 8.00 | 0 | -9.1 | -16.2 |
+| `mag_kindle_burst_1.ogg` | ElevenLabs, Starter plan | 1.74 | 1 | -4.7 | -14.0 |
+| `mag_flame_wall_1.ogg` | ElevenLabs, Starter plan | 1.70 | 0 | -5.0 | -14.0 |
+| `mag_flame_wall_burn_1.ogg` | ElevenLabs, Starter plan | 10.00 | 6 | -2.2 | -12.8 |
+| `mag_frost_lance_1.ogg` | ElevenLabs, Starter plan | 0.92 | 24 | -2.7 | -14.1 |
+| `mag_frost_lance_2.ogg` | ElevenLabs, Starter plan | 0.81 | 18 | -4.6 | -14.0 |
+| `mag_frost_lance_hit_1.ogg` | ElevenLabs, Starter plan | 0.80 | 10 | -1.7 | -14.2 |
+| `mag_frost_lance_hit_2.ogg` | ElevenLabs, Starter plan | 0.91 | 5 | -3.1 | -14.4 |
+| `mag_winters_hold_1.ogg` | ElevenLabs, Starter plan | 1.23 | 49 | -0.7 | -17.2 |
+| `mag_winters_hold_land_1.ogg` | ElevenLabs, Starter plan | 2.29 | 5 | -2.7 | -14.3 |
+| `mag_ward_1.ogg` | ElevenLabs, Starter plan | 0.74 | 0 | -3.0 | -14.0 |
+| `mag_ward_rise_1.ogg` | ElevenLabs, Starter plan | 1.34 | 7 | -5.3 | -14.0 |
+| `mag_blink_1.ogg` | ElevenLabs, Starter plan | 0.48 | 0 | -2.0 | -14.3 |
+| `mag_undertow_1.ogg` | ElevenLabs, Starter plan | 1.36 | 0 | -3.0 | -14.2 |
+| `mag_chain_lightning_1.ogg` | ElevenLabs, Starter plan | 0.96 | 0 | -2.2 | -14.3 |
+| `mag_chain_lightning_hit_1.ogg` | ElevenLabs, Starter plan | 0.40 | 0 | -3.5 | -14.3 |
+| `mag_chain_lightning_hit_2.ogg` | ElevenLabs, Starter plan | 0.68 | 0 | -0.1 | -15.8 |
+| `rog_slip_1.ogg` | ElevenLabs, Starter plan | 0.56 | 16 | -2.6 | -14.2 |
+| `rog_slip_2.ogg` | ElevenLabs, Starter plan | 0.67 | 6 | -2.7 | -14.2 |
+| `rog_ambush_1.ogg` | ElevenLabs, Starter plan | 0.54 | 9 | -2.3 | -14.4 |
+| `rog_ambush_2.ogg` | ElevenLabs, Starter plan | 0.62 | 0 | -2.5 | -14.4 |
+| `rog_smoke_vial_1.ogg` | ElevenLabs, Starter plan | 0.82 | 0 | -0.5 | -17.0 |
+| `rog_smoke_vial_burst_1.ogg` | ElevenLabs, Starter plan | 1.51 | 0 | -1.7 | -14.2 |
+| `rog_nightfall_1.ogg` | ElevenLabs, Starter plan | 1.65 | 255 | -7.5 | -14.0 |
+| `rog_swap_1.ogg` | ElevenLabs, Starter plan | 0.54 | 25 | -2.4 | -14.1 |
+| `rog_swap_arrive_1.ogg` | ElevenLabs, Starter plan | 0.73 | 8 | -3.9 | -14.1 |
+| `rog_caltrops_land_1.ogg` | ElevenLabs, Starter plan | 0.56 | 15 | -1.9 | -14.2 |
+| `rog_decoy_rattle_1.ogg` | ElevenLabs, Starter plan | 0.82 | 19 | -2.2 | -14.1 |
+| `rog_decoy_rattle_2.ogg` | ElevenLabs, Starter plan | 0.78 | 4 | -1.7 | -14.2 |
+| `rog_mirrorwalk_1.ogg` | ElevenLabs, Starter plan | 0.91 | 0 | -2.5 | -14.2 |
+| `rng_read_signs_1.ogg` | ElevenLabs, Starter plan | 1.09 | 22 | -4.2 | -14.2 |
+| `rng_snare_1.ogg` | ElevenLabs, Starter plan | 0.83 | 25 | -1.5 | -14.8 |
+| `rng_snare_sprung_1.ogg` | ElevenLabs, Starter plan | 0.34 | 0 | -2.3 | -14.2 |
+| `rng_break_away_1.ogg` | ElevenLabs, Starter plan | 0.75 | 31 | -5.0 | -14.1 |
+| `rng_pinning_shot_1.ogg` | ElevenLabs, Starter plan | 0.83 | 0 | -2.2 | -14.2 |
+| `rng_pinning_shot_hit_1.ogg` | ElevenLabs, Starter plan | 0.57 | 13 | -2.9 | -14.1 |
+| `rng_black_rain_1.ogg` | ElevenLabs, Starter plan | 1.35 | 13 | -2.1 | -14.1 |
+| `rng_black_rain_arrow_1.ogg` | ElevenLabs, Starter plan | 0.15 | 17 | -2.0 | -14.3 |
+| `rng_black_rain_arrow_2.ogg` | ElevenLabs, Starter plan | 0.28 | 22 | -2.1 | -14.3 |
+| `rng_black_rain_arrow_3.ogg` | ElevenLabs, Starter plan | 0.18 | 7 | -1.5 | -14.2 |
+| `rng_black_rain_arrow_4.ogg` | ElevenLabs, Starter plan | 0.15 | 22 | -2.1 | -14.4 |
+| `rng_flare_arrow_burn_1.ogg` | ElevenLabs, Starter plan | 6.00 | 0 | -9.9 | -21.1 |
+| `rng_powder_fuse_1.ogg` | ElevenLabs, Starter plan | 1.23 | 0 | -2.7 | -14.2 |
+| `rng_long_hunt_1.ogg` | ElevenLabs, Starter plan | 1.84 | 6 | -7.0 | -13.9 |
+| `cle_hallow_1.ogg` | ElevenLabs, Starter plan | 0.73 | 21 | -2.1 | -14.2 |
+| `cle_hallow_land_1.ogg` | ElevenLabs, Starter plan | 2.22 | 0 | -5.1 | -14.0 |
+| `cle_rebuke_1.ogg` | ElevenLabs, Starter plan | 1.12 | 12 | -4.8 | -14.1 |
+| `cle_lifeline_1.ogg` | ElevenLabs, Starter plan | 1.54 | 81 | -3.4 | -14.0 |
+| `cle_judgement_1.ogg` | ElevenLabs, Starter plan | 1.68 | 34 | -6.6 | -14.0 |
+| `cle_judgement_land_1.ogg` | ElevenLabs, Starter plan | 1.91 | 0 | -5.6 | -14.1 |
+| `cle_last_light_1.ogg` | ElevenLabs, Starter plan | 2.97 | 1 | -4.0 | -14.0 |
+| `cle_great_bell_1.ogg` | ElevenLabs, Starter plan | 3.95 | 2 | -3.8 | -14.1 |
+| `cle_intercede_1.ogg` | ElevenLabs, Starter plan | 0.82 | 39 | -4.7 | -14.1 |
+| `cle_kindred_ward_1.ogg` | ElevenLabs, Starter plan | 0.95 | 0 | -3.6 | -14.2 |
+| `cle_light_wall_1.ogg` | ElevenLabs, Starter plan | 0.85 | 0 | -1.8 | -14.4 |
+| `cle_light_wall_rise_1.ogg` | ElevenLabs, Starter plan | 1.56 | 120 | -7.2 | -13.9 |
+| `aftershock_1.ogg` | ElevenLabs, Starter plan | 1.13 | 0 | -5.6 | -14.2 |
+| `aftershock_2.ogg` | ElevenLabs, Starter plan | 1.02 | 0 | -6.6 | -14.0 |
+| `aftershock_ice_1.ogg` | ElevenLabs, Starter plan | 1.01 | 0 | -1.7 | -14.2 |
+| `aftershock_holy_1.ogg` | ElevenLabs, Starter plan | 1.34 | 0 | -8.3 | -14.0 |
+| `nec_raise_1.ogg` | ElevenLabs, Starter plan | 1.19 | 0 | -4.1 | -14.1 |
+| `servant_rise_1.ogg` | ElevenLabs, Starter plan | 1.15 | 2 | -1.5 | -17.0 |
+| `servant_crumble_1.ogg` | ElevenLabs, Starter plan | 0.88 | 0 | -2.5 | -14.2 |
+| `nec_grasp_1.ogg` | ElevenLabs, Starter plan | 0.65 | 6 | -1.7 | -14.2 |
+| `nec_grasp_land_1.ogg` | ElevenLabs, Starter plan | 1.44 | 3 | -1.7 | -15.1 |
+| `nec_spear_1.ogg` | ElevenLabs, Starter plan | 0.50 | 4 | -3.1 | -14.0 |
+| `nec_spear_hit_1.ogg` | ElevenLabs, Starter plan | 0.77 | 31 | -4.3 | -14.2 |
+| `nec_burst_1.ogg` | ElevenLabs, Starter plan | 0.66 | 0 | -5.2 | -14.0 |
+| `nec_burst_land_1.ogg` | ElevenLabs, Starter plan | 1.12 | 15 | -2.7 | -14.3 |
+| `nec_army_1.ogg` | ElevenLabs, Starter plan | 2.42 | 0 | -6.6 | -14.0 |
+| `nec_giant_rise_1.ogg` | ElevenLabs, Starter plan | 1.93 | 26 | -3.7 | -14.3 |
+| `nec_upon_1.ogg` | ElevenLabs, Starter plan | 0.76 | 0 | -2.6 | -14.5 |
+| `nec_step_1.ogg` | ElevenLabs, Starter plan | 0.89 | 0 | -4.4 | -14.1 |
+| `nec_miasma_1.ogg` | ElevenLabs, Starter plan | 0.82 | 0 | -2.2 | -14.2 |
+| `nec_miasma_rise_1.ogg` | ElevenLabs, Starter plan | 1.89 | 20 | -2.5 | -14.2 |
+| `nec_siphon_1.ogg` | ElevenLabs, Starter plan | 0.98 | 0 | -4.0 | -14.3 |
+| `drain_1.ogg` | ElevenLabs, Starter plan | 0.66 | 3 | -4.3 | -14.1 |
+| `pal_radiance_1.ogg` | ElevenLabs, Starter plan | 1.38 | 2 | -4.9 | -14.1 |
+| `pal_smite_1.ogg` | ElevenLabs, Starter plan | 0.71 | 0 | -2.2 | -14.4 |
+| `pal_smite_land_1.ogg` | ElevenLabs, Starter plan | 0.77 | 6 | -4.6 | -14.1 |
+| `pal_shield_1.ogg` | ElevenLabs, Starter plan | 0.89 | 18 | -4.2 | -14.1 |
+| `pal_shield_hit_1.ogg` | ElevenLabs, Starter plan | 0.56 | 0 | -3.9 | -14.1 |
+| `pal_banner_land_1.ogg` | ElevenLabs, Starter plan | 1.02 | 22 | -3.9 | -14.2 |
+| `pal_wings_1.ogg` | ElevenLabs, Starter plan | 1.38 | 1 | -3.6 | -14.1 |
+| `pal_wings_land_1.ogg` | ElevenLabs, Starter plan | 1.60 | 0 | -5.7 | -13.9 |
+| `pal_lay_1.ogg` | ElevenLabs, Starter plan | 1.47 | 9 | -2.6 | -14.3 |
+| `pal_lance_1.ogg` | ElevenLabs, Starter plan | 1.08 | 66 | -4.6 | -14.1 |
+| `pal_blind_1.ogg` | ElevenLabs, Starter plan | 0.68 | 12 | -4.2 | -14.1 |
+| `pal_hammer_1.ogg` | ElevenLabs, Starter plan | 0.81 | 0 | -3.4 | -14.1 |
+| `pal_hammer_hit_1.ogg` | ElevenLabs, Starter plan | 0.75 | 1 | -2.6 | -14.2 |
+| `pal_sanctum_1.ogg` | ElevenLabs, Starter plan | 0.91 | 61 | -6.2 | -14.0 |
+| `pal_sanctum_rise_1.ogg` | ElevenLabs, Starter plan | 2.36 | 182 | -5.1 | -14.0 |
+| `shk_dusk_1.ogg` | ElevenLabs, Starter plan | 1.25 | 48 | -5.3 | -14.1 |
+| `shk_reap_1.ogg` | ElevenLabs, Starter plan | 0.97 | 0 | -3.4 | -14.0 |
+| `shk_step_1.ogg` | ElevenLabs, Starter plan | 0.90 | 0 | -5.4 | -14.1 |
+| `shk_spikes_1.ogg` | ElevenLabs, Starter plan | 1.11 | 5 | -4.3 | -14.1 |
+| `shk_spikes_land_1.ogg` | ElevenLabs, Starter plan | 0.71 | 6 | -2.1 | -14.4 |
+| `shk_eclipse_1.ogg` | ElevenLabs, Starter plan | 1.90 | 525 | -7.1 | -14.0 |
+| `shk_price_1.ogg` | ElevenLabs, Starter plan | 0.73 | 5 | -2.7 | -14.2 |
+| `shk_lance_1.ogg` | ElevenLabs, Starter plan | 0.92 | 0 | -3.6 | -14.3 |
+| `shk_chains_1.ogg` | ElevenLabs, Starter plan | 1.16 | 298 | -3.4 | -14.2 |
+| `shk_terror_1.ogg` | ElevenLabs, Starter plan | 1.27 | 0 | -6.0 | -14.0 |
+| `shk_blade_1.ogg` | ElevenLabs, Starter plan | 1.52 | 32 | -3.8 | -14.2 |
+| `boss_cast_1.ogg` | ElevenLabs, Starter plan | 1.41 | 56 | -3.9 | -14.1 |
+| `boss_blast_1.ogg` | ElevenLabs, Starter plan | 0.91 | 0 | -5.1 | -14.0 |
+| `boss_blast_2.ogg` | ElevenLabs, Starter plan | 1.07 | 0 | -5.2 | -14.0 |
+| `boss_puff_1.ogg` | ElevenLabs, Starter plan | 0.76 | 0 | -2.5 | -14.0 |
+| `ability_1.ogg` | ElevenLabs, Starter plan | 0.43 | 7 | -2.7 | -14.3 |
+| `ability_loud_1.ogg` | ElevenLabs, Starter plan | 0.82 | 8 | -3.6 | -14.0 |
+| `ability_ultimate_1.ogg` | ElevenLabs, Starter plan | 1.26 | 0 | -3.8 | -14.1 |
+| `missile_hit_1.ogg` | ElevenLabs, Starter plan | 0.62 | 0 | -3.8 | -14.1 |
+| `amb_town_1.ogg` | ElevenLabs, Starter plan | 22.00 | 12 | -1.7 | -15.3 |
+| `amb_mansion_1.ogg` | ElevenLabs, Starter plan | 22.00 | 1 | -12.1 | -21.8 |
+| `amb_dungeon_1.ogg` | ElevenLabs, Starter plan | 22.00 | 18 | -1.4 | -18.6 |
+| `amb_depths_1.ogg` | ElevenLabs, Starter plan | 22.00 | 0 | -11.3 | -18.3 |
+| `door_open_1.ogg` | ElevenLabs, Starter plan | 0.89 | 90 | -1.9 | -14.3 |
+| `door_open_2.ogg` | ElevenLabs, Starter plan | 0.75 | 75 | -1.7 | -14.1 |
+| `door_close_1.ogg` | ElevenLabs, Starter plan | 0.67 | 4 | -2.2 | -14.3 |
+| `door_close_2.ogg` | ElevenLabs, Starter plan | 0.58 | 11 | -1.4 | -14.5 |
+| `door_lock_1.ogg` | ElevenLabs, Starter plan | 0.68 | 54 | -2.7 | -14.2 |
+| `lift_bell_1.ogg` | ElevenLabs, Starter plan | 5.20 | 11 | -5.6 | -14.0 |
+| `lift_arrive_1.ogg` | ElevenLabs, Starter plan | 4.19 | 378 | -4.6 | -14.1 |
+| `lamp_out_1.ogg` | ElevenLabs, Starter plan | 0.64 | 0 | -2.3 | -14.2 |
+| `lamp_light_1.ogg` | ElevenLabs, Starter plan | 0.74 | 4 | -4.1 | -14.1 |
+| `chest_open_1.ogg` | ElevenLabs, Starter plan | 0.88 | 7 | -0.8 | -15.1 |
+| `chest_open_2.ogg` | ElevenLabs, Starter plan | 0.64 | 18 | -1.8 | -14.5 |
+| `trap_click_1.ogg` | ElevenLabs, Starter plan | 0.66 | 0 | -3.0 | -14.2 |
+| `trap_darts_1.ogg` | ElevenLabs, Starter plan | 0.73 | 0 | -1.0 | -14.5 |
+| `trap_fire_1.ogg` | ElevenLabs, Starter plan | 1.45 | 9 | -5.5 | -14.0 |
+| `trap_alarm_1.ogg` | ElevenLabs, Starter plan | 1.05 | 11 | -1.6 | -14.1 |
+| `trap_disarm_1.ogg` | ElevenLabs, Starter plan | 0.54 | 1 | -0.9 | -14.2 |
+| `mimic_reveal_1.ogg` | ElevenLabs, Starter plan | 0.76 | 14 | -2.5 | -14.2 |
+| `shrine_bless_1.ogg` | ElevenLabs, Starter plan | 1.59 | 21 | -2.8 | -14.2 |
+| `shrine_pray_1.ogg` | ElevenLabs, Starter plan | 1.90 | 80 | -9.2 | -13.9 |
+| `soul_return_1.ogg` | ElevenLabs, Starter plan | 2.34 | 0 | -5.8 | -14.0 |
+| `dark_toll_1.ogg` | ElevenLabs, Starter plan | 4.55 | 6 | -8.3 | -14.0 |
+| `boss_bell_1.ogg` | ElevenLabs, Starter plan | 2.88 | 0 | -4.7 | -14.0 |
+| `fire_crackle_1.ogg` | ElevenLabs, Starter plan | 8.00 | 0 | -6.1 | -16.1 |
+| `ui_click_1.ogg` | ElevenLabs, Starter plan | 0.16 | 7 | -2.2 | -14.4 |
+| `bag_open_1.ogg` | ElevenLabs, Starter plan | 0.68 | 48 | -1.1 | -14.4 |
+| `bag_close_1.ogg` | ElevenLabs, Starter plan | 0.40 | 15 | -1.6 | -16.9 |
+| `coins_1.ogg` | ElevenLabs, Starter plan | 0.33 | 1 | -2.0 | -14.3 |
+| `coins_2.ogg` | ElevenLabs, Starter plan | 0.36 | 1 | -1.0 | -14.6 |
+| `floor_arrive_1.ogg` | ElevenLabs, Starter plan | 2.25 | 0 | -5.6 | -14.1 |
+| `you_died_1.ogg` | ElevenLabs, Starter plan | 2.96 | 0 | -8.1 | -14.0 |
+| `back_in_town_1.ogg` | ElevenLabs, Starter plan | 2.21 | 0 | -6.6 | -13.9 |
+| `voice_demon_attack_1.ogg` | ElevenLabs, Starter plan | 1.06 | 0 | -4.3 | -14.2 |
+| `voice_demon_attack_2.ogg` | ElevenLabs, Starter plan | 0.94 | 1 | -4.3 | -14.1 |
+| `voice_demon_death_1.ogg` | ElevenLabs, Starter plan | 1.77 | 0 | -4.4 | -14.1 |
+| `voice_demon_hurt_1.ogg` | ElevenLabs, Starter plan | 0.55 | 0 | -4.1 | -14.1 |
+| `voice_demon_hurt_2.ogg` | ElevenLabs, Starter plan | 0.50 | 0 | -4.5 | -14.1 |
+| `voice_demon_idle_1.ogg` | ElevenLabs, Starter plan | 2.01 | 68 | -4.0 | -13.9 |
+| `voice_demon_idle_2.ogg` | ElevenLabs, Starter plan | 2.03 | 104 | -5.6 | -14.0 |
+| `voice_ghost_attack_1.ogg` | ElevenLabs, Starter plan | 0.90 | 154 | -3.7 | -14.2 |
+| `voice_ghost_attack_2.ogg` | ElevenLabs, Starter plan | 0.89 | 116 | -4.0 | -14.4 |
+| `voice_ghost_death_1.ogg` | ElevenLabs, Starter plan | 1.60 | 1 | -2.2 | -14.3 |
+| `voice_ghost_hurt_1.ogg` | ElevenLabs, Starter plan | 0.44 | 0 | -3.5 | -14.1 |
+| `voice_ghost_hurt_2.ogg` | ElevenLabs, Starter plan | 0.60 | 66 | -4.7 | -14.0 |
+| `voice_ghost_idle_1.ogg` | ElevenLabs, Starter plan | 2.16 | 137 | -3.4 | -14.3 |
+| `voice_ghost_idle_2.ogg` | ElevenLabs, Starter plan | 2.12 | 136 | -5.4 | -14.0 |
+| `voice_gnoll_attack_1.ogg` | ElevenLabs, Starter plan | 0.87 | 17 | -2.0 | -14.2 |
+| `voice_gnoll_attack_2.ogg` | ElevenLabs, Starter plan | 0.93 | 8 | -6.0 | -14.0 |
+| `voice_gnoll_death_1.ogg` | ElevenLabs, Starter plan | 1.52 | 46 | -1.5 | -13.9 |
+| `voice_gnoll_hurt_1.ogg` | ElevenLabs, Starter plan | 0.54 | 10 | -4.8 | -14.2 |
+| `voice_gnoll_hurt_2.ogg` | ElevenLabs, Starter plan | 0.71 | 7 | -4.5 | -14.1 |
+| `voice_gnoll_idle_1.ogg` | ElevenLabs, Starter plan | 1.94 | 5 | -6.1 | -14.0 |
+| `voice_gnoll_idle_2.ogg` | ElevenLabs, Starter plan | 1.89 | 327 | -7.5 | -14.0 |
+| `voice_goblin_attack_1.ogg` | ElevenLabs, Starter plan | 1.03 | 0 | -2.5 | -14.3 |
+| `voice_goblin_attack_2.ogg` | ElevenLabs, Starter plan | 0.95 | 11 | -2.6 | -14.3 |
+| `voice_goblin_death_1.ogg` | ElevenLabs, Starter plan | 1.44 | 21 | -4.3 | -14.0 |
+| `voice_goblin_hurt_1.ogg` | ElevenLabs, Starter plan | 0.42 | 6 | -4.6 | -14.0 |
+| `voice_goblin_hurt_2.ogg` | ElevenLabs, Starter plan | 0.42 | 3 | -6.4 | -14.0 |
+| `voice_goblin_idle_1.ogg` | ElevenLabs, Starter plan | 1.92 | 17 | -4.3 | -14.1 |
+| `voice_goblin_idle_2.ogg` | ElevenLabs, Starter plan | 2.01 | 23 | -3.1 | -14.3 |
+| `voice_golem_attack_1.ogg` | ElevenLabs, Starter plan | 1.18 | 0 | -4.4 | -14.1 |
+| `voice_golem_attack_2.ogg` | ElevenLabs, Starter plan | 1.09 | 5 | -3.8 | -14.2 |
+| `voice_golem_death_1.ogg` | ElevenLabs, Starter plan | 1.42 | 16 | -3.7 | -14.1 |
+| `voice_golem_hurt_1.ogg` | ElevenLabs, Starter plan | 0.66 | 8 | -6.6 | -14.0 |
+| `voice_golem_hurt_2.ogg` | ElevenLabs, Starter plan | 0.56 | 25 | -7.0 | -14.0 |
+| `voice_golem_idle_1.ogg` | ElevenLabs, Starter plan | 2.04 | 111 | -3.3 | -14.0 |
+| `voice_golem_idle_2.ogg` | ElevenLabs, Starter plan | 2.10 | 166 | -5.0 | -14.1 |
+| `voice_imp_attack_1.ogg` | ElevenLabs, Starter plan | 0.80 | 16 | -2.8 | -14.2 |
+| `voice_imp_attack_2.ogg` | ElevenLabs, Starter plan | 0.95 | 13 | -3.0 | -14.3 |
+| `voice_imp_death_1.ogg` | ElevenLabs, Starter plan | 1.33 | 6 | -4.3 | -14.2 |
+| `voice_imp_hurt_1.ogg` | ElevenLabs, Starter plan | 0.39 | 17 | -3.5 | -14.4 |
+| `voice_imp_hurt_2.ogg` | ElevenLabs, Starter plan | 0.39 | 6 | -4.0 | -14.4 |
+| `voice_imp_idle_1.ogg` | ElevenLabs, Starter plan | 2.14 | 55 | -2.3 | -14.0 |
+| `voice_imp_idle_2.ogg` | ElevenLabs, Starter plan | 2.07 | 7 | -2.3 | -14.1 |
+| `voice_mimic_attack_1.ogg` | ElevenLabs, Starter plan | 0.92 | 9 | -2.6 | -14.2 |
+| `voice_mimic_attack_2.ogg` | ElevenLabs, Starter plan | 0.76 | 0 | -2.6 | -14.2 |
+| `voice_mimic_death_1.ogg` | ElevenLabs, Starter plan | 1.32 | 9 | -4.9 | -14.0 |
+| `voice_mimic_hurt_1.ogg` | ElevenLabs, Starter plan | 0.52 | 0 | -3.5 | -14.1 |
+| `voice_mimic_hurt_2.ogg` | ElevenLabs, Starter plan | 0.57 | 1 | -3.2 | -14.2 |
+| `voice_mimic_idle_1.ogg` | ElevenLabs, Starter plan | 2.02 | 8 | -1.4 | -14.0 |
+| `voice_mimic_idle_2.ogg` | ElevenLabs, Starter plan | 1.98 | 12 | -4.6 | -14.0 |
+| `voice_ooze_attack_1.ogg` | ElevenLabs, Starter plan | 0.97 | 0 | -2.0 | -14.2 |
+| `voice_ooze_attack_2.ogg` | ElevenLabs, Starter plan | 0.93 | 0 | -2.0 | -14.1 |
+| `voice_ooze_death_1.ogg` | ElevenLabs, Starter plan | 1.36 | 14 | -2.2 | -14.1 |
+| `voice_ooze_hurt_1.ogg` | ElevenLabs, Starter plan | 0.36 | 4 | -4.1 | -14.2 |
+| `voice_ooze_hurt_2.ogg` | ElevenLabs, Starter plan | 0.64 | 6 | -2.9 | -14.0 |
+| `voice_ooze_idle_1.ogg` | ElevenLabs, Starter plan | 2.22 | 210 | -2.5 | -14.2 |
+| `voice_ooze_idle_2.ogg` | ElevenLabs, Starter plan | 2.17 | 231 | -4.4 | -14.0 |
+| `voice_skeleton_attack_1.ogg` | ElevenLabs, Starter plan | 0.91 | 0 | -4.4 | -14.3 |
+| `voice_skeleton_attack_2.ogg` | ElevenLabs, Starter plan | 0.89 | 0 | -5.5 | -14.3 |
+| `voice_skeleton_death_1.ogg` | ElevenLabs, Starter plan | 1.52 | 0 | -1.7 | -14.4 |
+| `voice_skeleton_hurt_1.ogg` | ElevenLabs, Starter plan | 0.34 | 0 | -0.3 | -14.4 |
+| `voice_skeleton_hurt_2.ogg` | ElevenLabs, Starter plan | 0.48 | 8 | -4.5 | -14.3 |
+| `voice_skeleton_idle_1.ogg` | ElevenLabs, Starter plan | 1.20 | 3 | -1.7 | -19.1 |
+| `voice_skeleton_idle_2.ogg` | ElevenLabs, Starter plan | 1.49 | 6 | -1.2 | -15.3 |
+| `voice_thrall_attack_1.ogg` | ElevenLabs, Starter plan | 0.83 | 21 | -5.8 | -14.1 |
+| `voice_thrall_attack_2.ogg` | ElevenLabs, Starter plan | 0.71 | 15 | -3.2 | -14.1 |
+| `voice_thrall_death_1.ogg` | ElevenLabs, Starter plan | 1.69 | 0 | -3.6 | -14.1 |
+| `voice_thrall_hurt_1.ogg` | ElevenLabs, Starter plan | 0.59 | 2 | -3.7 | -14.1 |
+| `voice_thrall_hurt_2.ogg` | ElevenLabs, Starter plan | 0.59 | 0 | -5.7 | -14.1 |
+| `voice_thrall_idle_1.ogg` | ElevenLabs, Starter plan | 1.96 | 88 | -3.5 | -14.1 |
+| `voice_thrall_idle_2.ogg` | ElevenLabs, Starter plan | 2.09 | 51 | -6.1 | -14.0 |
+| `voice_troll_attack_1.ogg` | ElevenLabs, Starter plan | 1.22 | 0 | -6.6 | -14.0 |
+| `voice_troll_attack_2.ogg` | ElevenLabs, Starter plan | 1.10 | 25 | -4.7 | -14.1 |
+| `voice_troll_death_1.ogg` | ElevenLabs, Starter plan | 1.92 | 53 | -5.5 | -14.0 |
+| `voice_troll_hurt_1.ogg` | ElevenLabs, Starter plan | 0.74 | 1 | -4.8 | -14.0 |
+| `voice_troll_hurt_2.ogg` | ElevenLabs, Starter plan | 0.77 | 5 | -7.4 | -14.0 |
+| `voice_troll_idle_1.ogg` | ElevenLabs, Starter plan | 2.16 | 126 | -2.1 | -14.2 |
+| `voice_troll_idle_2.ogg` | ElevenLabs, Starter plan | 2.04 | 118 | -6.6 | -13.9 |
+| `voice_vampire_attack_1.ogg` | ElevenLabs, Starter plan | 1.02 | 0 | -2.5 | -14.4 |
+| `voice_vampire_attack_2.ogg` | ElevenLabs, Starter plan | 0.86 | 0 | -3.1 | -14.1 |
+| `voice_vampire_death_1.ogg` | ElevenLabs, Starter plan | 1.55 | 11 | -3.0 | -14.2 |
+| `voice_vampire_hurt_1.ogg` | ElevenLabs, Starter plan | 0.68 | 0 | -2.0 | -14.3 |
+| `voice_vampire_hurt_2.ogg` | ElevenLabs, Starter plan | 0.73 | 0 | -3.1 | -14.3 |
+| `voice_vampire_idle_1.ogg` | ElevenLabs, Starter plan | 1.86 | 8 | -4.4 | -14.0 |
+| `voice_vampire_idle_2.ogg` | ElevenLabs, Starter plan | 1.84 | 33 | -5.1 | -14.0 |
+| `voice_werewolf_attack_1.ogg` | ElevenLabs, Starter plan | 0.83 | 17 | -4.7 | -13.9 |
+| `voice_werewolf_attack_2.ogg` | ElevenLabs, Starter plan | 0.79 | 0 | -3.9 | -14.1 |
+| `voice_werewolf_death_1.ogg` | ElevenLabs, Starter plan | 1.63 | 0 | -4.6 | -14.1 |
+| `voice_werewolf_hurt_1.ogg` | ElevenLabs, Starter plan | 0.61 | 0 | -3.8 | -14.2 |
+| `voice_werewolf_hurt_2.ogg` | ElevenLabs, Starter plan | 0.56 | 0 | -4.0 | -14.2 |
+| `voice_werewolf_idle_1.ogg` | ElevenLabs, Starter plan | 2.18 | 15 | -5.8 | -13.9 |
+| `voice_werewolf_idle_2.ogg` | ElevenLabs, Starter plan | 2.05 | 33 | -5.4 | -14.1 |

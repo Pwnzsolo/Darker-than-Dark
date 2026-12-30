@@ -7,6 +7,7 @@ export type Stand = { [number]: any }
 export type Row = {
 	volume: number,
 	reach: number, -- studs until it can't be heard
+	near: number?, -- studs within which it is at full volume; 7 unless given
 	stand: { Stand }?,
 	loop: boolean?, -- plays until whatever it is attached to is gone
 	steady: boolean?, -- always the same pitch: music, bells, menus

@@ -203,6 +203,20 @@ add("lift_arrive", 0.8, 150, { { "liftChains", 1, 0.8 } }, { cut = 12 })
 add("lamp_out", 0.4, 50)
 add("lamp_light", 0.4, 50)
 add("chest_open", 0.5, 50)
+add("fire_crackle", 0.25, 28, { { "fire", 1, 0.25 } }, { loop = true, steady = true, near = 4 }) -- shared/Lights
+
+-- Traps, mimics, shrines, the closing darkness, a floor boss waking (server)
+add("trap_click", 0.9, 60, { { "lock", 1.5, 0.9 } })
+add("trap_darts", 0.9, 90, { { "swingLight", 1.6, 0.9 } })
+add("trap_fire", 1.2, 120, { { "fire", 1.5, 1.2 } }, { cut = 6 })
+add("trap_alarm", 0.9, 260, { { "liftBell", 1.7, 0.9 } }, { cut = 6, steady = true })
+add("trap_disarm", 0.6, 40, { { "lock", 0.9, 0.6 } })
+add("mimic_reveal", 1, 120, { { "swingHeavy", 0.6, 1 } })
+add("shrine_pray", 0.5, 160, { { "liftChains", 1.5, 0.5 } }, { cut = 8 })
+add("shrine_bless", 0.6, 70, { { "parry", 0.55, 0.6 } })
+add("soul_return", 1, 200, { { "liftBell", 1.4, 1 } }, { cut = 8, steady = true })
+add("dark_toll", 0.5, 80, { { "liftBell", 0.8, 0.5 } }, { cut = 6, steady = true })
+add("boss_bell", 1, 500, { { "liftBell", 0.5, 1 } }, { cut = 8, steady = true, near = 30 })
 
 -- Menus and news about yourself: heard by one player, from nowhere in particular
 local PLAIN = { steady = true }

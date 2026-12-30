@@ -44,7 +44,7 @@ function Audio.play(name: string, at: Instance?, louder: number?, faster: number
 		s.SoundId = l.id
 		s.Volume = l.volume * (louder or 1)
 		s.PlaybackSpeed = l.speed * (faster or 1)
-		s.RollOffMinDistance = 7
+		s.RollOffMinDistance = row.near or 7
 		s.RollOffMaxDistance = math.max(row.reach, 8)
 		s.Looped = row.loop == true
 		s.Parent = at or SoundService

@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
 local Combat = require(Shared.Core.Combat)
 local Dodge = require(Shared.Core.Dodge)
 local Dungeons = require(Shared.Core.Dungeons)
@@ -20,7 +21,6 @@ local Rng = require(Shared.Core.Rng)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
-local Sounds = require(Shared.Sounds)
 local Combatants = require(script.Parent.Combatants)
 local LootService = require(script.Parent.LootService)
 local MonsterService = require(script.Parent.MonsterService)
@@ -65,17 +65,6 @@ ray.RespectCanCollide = true
 
 local function rootOf(c: Combatants.Combatant): BasePart?
 	return c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-end
-
-local function sound(at: Instance, s: any, speed: number, volume: number, studs: number)
-	local snd = Instance.new("Sound")
-	snd.SoundId, snd.Volume, snd.PlaybackSpeed = s.id, volume, speed
-	snd.RollOffMaxDistance = studs
-	snd.Parent = at
-	snd:Play()
-	task.delay(6, function()
-		snd:Destroy()
-	end)
 end
 
 -- Marks ------------------------------------------------------------------------------------------
@@ -204,13 +193,13 @@ local function goOff(chest: Chest)
 	local reach = p.reach_m * S
 	fx:FireAllClients(p.id, body.CFrame, reach)
 	if p.id == "darts" then
-		sound(body, Sounds.swingLight, 1.6, 0.9, 90)
+		Audio.play("trap_darts", body)
 		harm(chest, function(root)
 			local at = body.CFrame:PointToObjectSpace(root.Position)
 			return math.abs(at.Y) < 7 and Perils.inDarts(p, (-at.Z - body.Size.Z / 2) / S, at.X / S)
 		end)
 	elseif p.id == "fire" then
-		sound(body, Sounds.fire, 1.5, 1.2, 120)
+		Audio.play("trap_fire", body)
 		harm(chest, function(root)
 			return (root.Position - body.Position).Magnitude <= reach
 		end)
@@ -220,7 +209,7 @@ local function goOff(chest: Chest)
 				if not body.Parent then
 					return
 				end
-				sound(body, Sounds.liftBell, 1.7, 0.9, 260)
+				Audio.play("trap_alarm", body)
 				Noise.emit(body.Position, p.reach_m)
 				task.wait(BELL_EVERY_S)
 			end
@@ -231,7 +220,7 @@ end
 -- The click, the moment to get away, the harm; then whoever searched it sees what is inside.
 local function spring(chest: Chest, by: Player?)
 	chest.busy = true
-	sound(chest.body, Sounds.lock, 1.5, 0.9, 60)
+	Audio.play("trap_click", chest.body)
 	fx:FireAllClients("click", chest.body.CFrame, chest.peril.reach_m * S)
 	task.delay(chest.peril.fuse_s, function()
 		if not chest.body.Parent then
@@ -271,7 +260,7 @@ local function wake(chest: Chest, by: Combatants.Combatant?, bites: boolean)
 	local now = time() * 1000
 	local root = rootOf(mimic)
 	if root then
-		sound(root, Sounds.swingHeavy, 0.6, 1, 120)
+		Audio.play("mimic_reveal", root)
 		if target and by then
 			Noise.emit(target.Position, 12, by.model) -- it knows who touched it
 		end
@@ -315,7 +304,7 @@ local function lookOver(chest: Chest, player: Player)
 	end
 	RaidPlayers.notify(player, FOUND[chest.peril.id])
 	if chest.peril.id ~= "none" then
-		sound(chest.body, Sounds.lock, 0.9, 0.6, 40)
+		Audio.play("trap_disarm", chest.body)
 		fx:FireAllClients("disarmed", chest.body.CFrame, 0)
 	end
 	over(chest)

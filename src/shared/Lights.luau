@@ -13,6 +13,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = script.Parent
+local Cues = require(Shared:WaitForChild("Cues"))
+local SoundIds = require(Shared:WaitForChild("SoundIds"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Palettes = require(
 	Shared:WaitForChild("Data"):WaitForChild("Generated"):WaitForChild("World"):WaitForChild("LightPalettes")
@@ -562,15 +564,16 @@ function Lights.place(
 	if burns and not (opts and opts.noSound) then
 		local f = m:FindFirstChild("Flame", true)
 		if f and f:IsA("BasePart") then
+			local own = SoundIds.fire_crackle :: { string }?
 			local s = Instance.new("Sound")
 			s.Name = "Crackle"
-			s.SoundId = Sounds.fire.id
-			s.Volume = Sounds.fire.volume
+			s.SoundId = if own then own[1] else Sounds.fire.id
+			s.Volume = Cues.cues.fire_crackle.volume
 				* (if kind == "candle_cluster" or kind == "candelabra" then 0.3 else 1)
 			s.Looped = true
 			s.RollOffMinDistance = 4
 			s.RollOffMaxDistance = 28
-			s.TimePosition = math.random() * 60
+			s.TimePosition = math.random() * (if own then 8 else 60)
 			s.Parent = f
 			s:Play()
 		end

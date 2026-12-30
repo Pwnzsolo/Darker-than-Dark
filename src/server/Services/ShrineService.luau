@@ -10,10 +10,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
 local Effects = require(Shared.Core.Effects)
 local Perils = require(Shared.Core.Perils)
 local Db = require(Shared.Data.Db)
-local Sounds = require(Shared.Sounds)
 local Combatants = require(script.Parent.Combatants)
 local Noise = require(script.Parent.Noise)
 local RaidPlayers = require(script.Parent.RaidPlayers)
@@ -40,17 +40,6 @@ for _, s in Db.shrines do
 	byId[s.id] = s
 end
 local blessed: { [Combatants.Combatant]: Blessing } = {}
-
-local function sound(at: Instance, s: any, speed: number, volume: number, studs: number)
-	local snd = Instance.new("Sound")
-	snd.SoundId, snd.Volume, snd.PlaybackSpeed = s.id, volume, speed
-	snd.RollOffMaxDistance = studs
-	snd.Parent = at
-	snd:Play()
-	task.delay(8, function()
-		snd:Destroy()
-	end)
-end
 
 -- Someone alive and near enough, with their character.
 local function visitor(player: Player, site: Site): (Combatants.Combatant?, BasePart?)
@@ -186,14 +175,14 @@ local function grant(site: Site, player: Player, c: Combatants.Combatant, root: 
 		if not (fallen and SoulService.raise(fallen, stand, site.layer, s.value / 100)) then
 			return
 		end
-		sound(site.spot, Sounds.liftBell, 1.4, 1, 200)
+		Audio.play("soul_return", site.spot)
 	elseif s.kind == "heal" then
 		mend(c, s, now)
 	else
 		bless(c, s, now)
 		RaidPlayers.notify(player, `The {s.name} blesses you.`)
 	end
-	sound(site.spot, Sounds.parry, 0.55, 0.6, 70)
+	Audio.play("shrine_bless", site.spot)
 	site.used[player.UserId] = true
 	site.left -= 1
 	if site.left <= 0 then
@@ -263,7 +252,7 @@ local function add(inst: Instance)
 			if time() >= nextNoise then
 				nextNoise = time() + 1.6
 				Noise.emit(site.spot.Position, s.noise_m, c.model)
-				sound(site.spot, Sounds.liftChains, 1.5, 0.5, 160)
+				Audio.play("shrine_pray", site.spot)
 			end
 			task.wait(0.1)
 		end

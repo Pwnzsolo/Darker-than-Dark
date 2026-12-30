@@ -6,11 +6,11 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
 local Boss = require(Shared.Core.Boss)
 local Config = require(Shared.Config)
 local Db = require(Shared.Data.Db)
 local Net = require(Shared.Net)
-local Sounds = require(Shared.Sounds)
 local Combatants = require(script.Parent.Combatants)
 local Noise = require(script.Parent.Noise)
 local ProjectileService = require(script.Parent.ProjectileService)
@@ -83,19 +83,11 @@ function BossService.vanish(at: Vector3)
 	fx:FireAllClients("rise", at)
 end
 
-local function bell(model: Model, speed: number)
+local function bell(model: Model, faster: number)
 	local root = model:FindFirstChild("HumanoidRootPart")
-	if not root then
-		return
+	if root then
+		Audio.play("boss_bell", root, 1, faster)
 	end
-	local x = Instance.new("Sound")
-	x.SoundId, x.Volume, x.PlaybackSpeed = Sounds.liftBell.id, 1, speed
-	x.RollOffMinDistance, x.RollOffMaxDistance = 30, 500
-	x.Parent = root
-	x:Play()
-	task.delay(8, function()
-		x:Destroy()
-	end)
 end
 
 local function alive(s: State): number
@@ -155,7 +147,7 @@ function BossService.think(
 
 	if intent.woke then
 		model:SetAttribute("Awake", true)
-		bell(model, 0.5)
+		bell(model, 1)
 		fx:FireAllClients("wake", model)
 		if now - s.toldAt >= TELL_EVERY_S then
 			s.toldAt = now
@@ -163,7 +155,7 @@ function BossService.think(
 		end
 	end
 	if intent.raged then
-		bell(model, 0.7)
+		bell(model, 1.4)
 		fx:FireAllClients("rage", model)
 	end
 	if intent.casting then

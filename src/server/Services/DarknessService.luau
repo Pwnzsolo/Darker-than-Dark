@@ -10,12 +10,12 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared.Audio)
 local Config = require(Shared.Config)
 local Darkness = require(Shared.Core.Darkness)
 local RaidTimeline = require(Shared.Core.RaidTimeline)
 local Dungeons = require(Shared.Core.Dungeons)
 local Db = require(Shared.Data.Db)
-local Sounds = require(Shared.Sounds)
 local Combatants = require(script.Parent.Combatants)
 local ExtractionService = require(script.Parent.ExtractionService)
 local LightService = require(script.Parent.LightService)
@@ -148,19 +148,12 @@ function DarknessService.reset(dungeon: Dungeons.Dungeon)
 	end
 end
 
-local function toll(f: FloorState, speed: number)
+local function toll(f: FloorState, faster: number)
 	for _, rp in RaidPlayers.all() do
 		local c = rp.combatant
 		local root = c and c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if rp.state == "alive" and root and onFloor(f, root.Position) then
-			local bell = Instance.new("Sound")
-			bell.SoundId = Sounds.liftBell.id
-			bell.Volume, bell.PlaybackSpeed = 0.5, speed
-			bell.Parent = root
-			bell:Play()
-			task.delay(6, function()
-				bell:Destroy()
-			end)
+			Audio.play("dark_toll", root, 1, faster)
 		end
 	end
 end
@@ -182,7 +175,7 @@ local function announce(f: FloorState)
 	if text and key ~= f.told then
 		f.told = key
 		RaidPlayers.tellFloor(f.layer, text)
-		toll(f, if now.state == "calm" then 0.8 else 0.55)
+		toll(f, if now.state == "calm" then 1 else 0.69)
 	end
 end
 
