@@ -296,4 +296,35 @@ return function(T: any)
 		ok(inside and way.Magnitude < 12, "a way out")
 		eq((BossUi.inDanger(Vector3.new(5, 0, 0) + way)), false)
 	end)
+
+	T.test("the left hand shows a shield or book first, else the burning torch", function()
+		local world = start("raid")
+		local ItemModels = world.shared("ItemModels")
+		local c = world.player.Character
+		eq(ItemModels.offhandOf(c), nil)
+		c:SetAttribute("TorchTemplate", "use_torch")
+		eq(ItemModels.offhandOf(c), "use_torch")
+		c:SetAttribute("OffhandTemplate", "off_buckler")
+		eq(ItemModels.offhandOf(c), "off_buckler")
+	end)
+
+	T.test("boss warnings: the arrow keeps its way while walking between circles", function()
+		local world = start("raid")
+		local BossUi, HitMarker = world.require("BossUi"), world.require("HitMarker")
+		HitMarker.start()
+		BossUi.start()
+		for _, x in { -8, 0, 8 } do
+			world.say("BossFx", "mark", Vector3.new(x, 0, 0), 10, 5, "en_countess")
+		end
+		local turns, last = 0, nil
+		for i = 0, 40 do
+			local inside, way = BossUi.inDanger(Vector3.new(-1 + i * 0.05, 0, 1 + 0.2 * math.sin(i)))
+			ok(inside and way ~= nil, "in danger, with a way out")
+			if last and last:Dot(way.Unit) < 0.99 then
+				turns += 1
+			end
+			last = way.Unit
+		end
+		ok(turns <= 1, `turned {turns} times`)
+	end)
 end

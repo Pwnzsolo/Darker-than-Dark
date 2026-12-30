@@ -103,20 +103,24 @@ local function zone(seconds: number, inside: Inside)
 end
 
 -- The nearest spot outside all of them, for where several overlap: the way there, or nil if it is far.
+local lastWay = Vector3.zero -- keep to it while it is about as short, or the arrow would flick to and fro
 local function around(at: Vector3): Vector3?
+	local function clear(way: Vector3): boolean
+		for _, z in zones do
+			local inside, out = z.inside(at + way)
+			if inside and out ~= JUMP then
+				return false
+			end
+		end
+		return true
+	end
 	for far = 2, 40, 2 do
 		for i = 0, 15 do
 			local way = CFrame.Angles(0, i / 16 * 2 * math.pi, 0).LookVector * far
-			local free = true
-			for _, z in zones do
-				local inside, out = z.inside(at + way)
-				if inside and out ~= JUMP then
-					free = false
-					break
-				end
-			end
-			if free then
-				return way
+			if clear(way) then
+				local same = lastWay * (far + 2)
+				lastWay = if lastWay ~= Vector3.zero and clear(same) then lastWay else way.Unit
+				return lastWay * far
 			end
 		end
 	end
@@ -612,16 +616,23 @@ function BossUi.start()
 	arrow.Font, arrow.TextSize = Style.TITLE_FONT, 54
 	arrow.TextColor3, arrow.TextStrokeTransparency = OPEN, 0
 	arrow.Parent = out
-	local function showWay(danger: boolean, way: Vector3?)
+	local shownWay = Vector3.zero
+	local function showWay(danger: boolean, way: Vector3?, dt: number)
 		local camera = workspace.CurrentCamera
 		out.Visible = danger and way ~= nil and camera ~= nil
 		if not out.Visible then
+			shownWay, lastWay = Vector3.zero, Vector3.zero
 			return
 		end
 		local jump = way == JUMP
 		arrow.Text = if jump then "JUMP" else "▲"
 		arrow.TextSize = if jump then 36 else 54
 		local look, to = (camera :: Camera).CFrame, way :: Vector3
+		if not jump and to.Magnitude >= 0.5 then -- turn to it, don't jump
+			local next_ = shownWay:Lerp(to.Unit, 1 - math.exp(-12 * dt))
+			to = if next_.Magnitude > 0.2 then next_.Unit else to.Unit
+			shownWay = to
+		end
 		-- right in the middle every way is as short: straight on
 		out.Rotation = if jump or to.Magnitude < 0.5 then 0 else HitMarker.angle(look.LookVector, to)
 	end
@@ -695,7 +706,7 @@ function BossUi.start()
 		end
 	end)
 
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt: number)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local best: Model?, bestD = nil, NEAR
@@ -721,7 +732,7 @@ function BossUi.start()
 				dress(m)
 			end
 		end
-		showWay(danger, way)
+		showWay(danger, way, dt)
 		for _, f in edges do
 			f.Visible = danger
 			f.BackgroundColor3 = OPEN:Lerp(COLORS.en_archfiend, 0.5 + 0.5 * math.sin(os.clock() * 14))

@@ -31,6 +31,9 @@ local VIEWS = {
 	{ "guard", "wpn_dirk", "leather", { "Leather" }, nil, "off_buckler" },
 	{ "idle", "wpn_dirk", "leather", { "Leather" }, nil, "off_buckler" },
 	{ "idle", "wpn_cinder_rod", "wraps", { "Robe" }, nil, "off_spell_tome" },
+	{ "idle", "wpn_arming_sword", "leather", { "Leather" }, nil, "use_torch" },
+	{ "idle", "wpn_dirk", "bare", { "Bare", "Rolled" }, nil, "use_lantern" },
+	{ "block", "wpn_arming_sword", "leather", { "Leather" }, nil, "use_torch" },
 	{ "climb", nil, "leather", { "Gambeson" } },
 }
 
@@ -67,6 +70,9 @@ for _, v in VIEWS do
 	if o and ItemModels.isShield(o) then
 		off, scale = ArmPose.shield(if key == "guard" then "block" else key), ViewModel.SHIELD_SCALE
 		free, fist = off * ArmPose.BAR, true
+	elseif o and o.family == "light" then
+		free, fist = if v[6] == "use_lantern" then ArmPose.lantern(key) else ArmPose.torch(key), true
+		off = if v[6] == "use_lantern" then CFrame.new(free.Position) else free
 	elseif o then
 		off, fist = free * ArmPose.BOOK, true
 	end
