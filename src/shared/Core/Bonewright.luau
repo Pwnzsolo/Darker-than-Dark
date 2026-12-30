@@ -33,6 +33,7 @@ export type Brain = {
 	markAt: number,
 	turn: number, -- radians away from "straight back"
 	corneredUntil: number,
+	deafTo: number?, -- noises up to then belong to a fight that is over
 }
 
 export type Intent = {
@@ -115,6 +116,19 @@ local function checkCornered(b: Brain, r: { [string]: number }, now: number, pos
 	end
 end
 
+-- Whoever it was after is dead: it comes looking for the nearest one in plain sight, or is done with that fight.
+function Bonewright.lost(b: Brain, r: { [string]: number }, now: number, pos: Vec, seen: { Hollowed.Target })
+	local next_ = Hollowed.nearest(r, pos, seen)
+	b.deafTo = now
+	b.target, b.lastSense = nil, now
+	if next_ then
+		b.state, b.goal = "investigate", next_.pos
+	else
+		b.state, b.goal = "wander", nil
+		b.wander.nextMove = now
+	end
+end
+
 function Bonewright.step(
 	b: Brain,
 	r: { [string]: number },
@@ -140,7 +154,11 @@ function Bonewright.step(
 		end
 		local heard: Noise? = nil
 		for _, n in noises do
-			if Hollowed.hears(r, pos, n, now) and (heard == nil or n.radius > heard.radius) then
+			if
+				n.at > (b.deafTo or -math.huge)
+				and Hollowed.hears(r, pos, n, now)
+				and (heard == nil or n.radius > heard.radius)
+			then
 				heard = n
 			end
 		end

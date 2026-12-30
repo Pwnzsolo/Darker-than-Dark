@@ -74,4 +74,54 @@ return function(T)
 		local far = Hollowed.step(b3, r, 1, v(0, 0), {}, { { id = "p1", pos = v(3, 0) } })
 		T.ok(math.abs((far.moveTo :: any).x - (3 - r.keep_distance_m)) < 1e-9, "stops short")
 	end)
+
+	local function after(target: any)
+		local b = Hollowed.new(v(0, 0))
+		Hollowed.step(b, r, 0, v(0, 0), {}, { { id = target, pos = v(1, 0) } })
+		T.eq(b.target, target)
+		return b
+	end
+
+	T.test("servant dies: turns on its master in sight at once and follows them", function()
+		local b = after("servant")
+		Hollowed.lost(b, r, 1, v(0, 0), { { id = "far", pos = v(15, 0) }, { id = "master", pos = v(0, 12) } })
+		local i = Hollowed.step(b, r, 1, v(0, 0), {}, { { id = "master", pos = v(0, 12) } })
+		T.eq(i.attack, nil, "no blow at the empty spot")
+		T.eq(b.target, "master", "the nearer of the two")
+		T.ok((i.moveTo :: any).z > 10)
+		i = Hollowed.step(b, r, 2, v(0, 3), {}, { { id = "master", pos = v(10, 12) } })
+		T.eq((b.goal :: any).x, 10, "sees them step aside without a sound")
+		b.watching = nil -- a wall between them
+		Hollowed.step(b, r, 3, v(0, 5), {}, { { id = "master", pos = v(14, 12) } })
+		T.eq((b.goal :: any).x, 10, "goes to where it last saw them")
+	end)
+
+	T.test("servant dies with nobody in sight: done with the spot, and listens again", function()
+		local b = after("servant")
+		local old = { pos = v(1, 0), radius = 15, at = 0.9, source = "servant" }
+		Hollowed.lost(b, r, 1, v(0, 0), { { id = "master", pos = v(r.hearing_range_m + 1, 0) } })
+		local i = Hollowed.step(b, r, 1, v(0, 0), { old }, {})
+		T.eq(i.state, "wander", "the noise of the old fight doesn't call it back")
+		T.eq(i.attack, nil)
+		Hollowed.step(
+			b,
+			r,
+			1.4,
+			v(0, 0),
+			{ old, { pos = v(8, 0), radius = 10, at = 1.2, source = "master" } },
+			{}
+		)
+		T.eq(b.state, "investigate")
+		T.eq(b.target, "master")
+	end)
+
+	T.test("once it has reached the next one, slipping away works as ever", function()
+		local b = after("servant")
+		Hollowed.lost(b, r, 1, v(0, 0), { { id = "master", pos = v(6, 0) } })
+		Hollowed.step(b, r, 2, v(4, 0), {}, { { id = "master", pos = v(6, 0) } })
+		Hollowed.step(b, r, 3, v(4, 0), {}, { { id = "master", pos = v(12, 0) } })
+		T.eq((b.goal :: any).x, 6)
+		Hollowed.step(b, r, 2 + r.give_up_s + 0.1, v(4, 0), {}, {})
+		T.eq(b.state, "wander")
+	end)
 end

@@ -690,6 +690,41 @@ local function charge(m: Monster, root: BasePart, hum: Humanoid, now: number): b
 	return true
 end
 
+-- Whoever it was fighting is dead, a servant or a player: it turns on the next one it can see (Hollowed.lost). It
+-- used to stand there for give_up_s, striking at the empty spot and deaf to everyone else.
+local function moveOn(m: Monster, root: BasePart, players: { Hollowed.Target }, now: number)
+	local brain = if m.kind == "creature" then m.brain.walker else m.brain
+	if m.kind ~= "hollowed" and m.kind ~= "creature" and m.kind ~= "bonewright" then
+		return -- the others choose anew at every thought
+	elseif brain.target == nil or brain.state == "wander" or brain.state == "investigate" then
+		return
+	end
+	local target = brain.target :: Model
+	local eye = root.Position + Vector3.new(0, 1.5, 0)
+	local c = Combatants.get(target)
+	if c and not c.fighter.dead then
+		if brain.watching then
+			local tRoot = target:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not tRoot or walled(eye, tRoot.Position) then
+				brain.watching = nil -- out of sight: it goes to where it last saw them, and listens
+			end
+		end
+		return
+	end
+	local seen: { Hollowed.Target } = {}
+	for _, t in players do
+		if not walled(eye, toStuds(t.pos)) then
+			table.insert(seen, t)
+		end
+	end
+	local pos = toMetres(root.Position)
+	if m.kind == "bonewright" then
+		Bonewright.lost(brain, Db.ai, now, pos, seen)
+	else
+		Hollowed.lost(brain, Db.ai, now, pos, seen)
+	end
+end
+
 -- The player a melee monster is chasing, if it is one: servants look after themselves.
 local function preyOf(m: Monster, state: string): Model?
 	if state ~= "chase" or (m.kind ~= "hollowed" and m.kind ~= "creature") then
@@ -782,7 +817,8 @@ function MonsterService.think(now: number)
 				end
 			end
 			local taunt = m.taunt
-			if taunt and now < taunt.until_ and Combatants.get(taunt.by) then
+			local caller = taunt and Combatants.get(taunt.by)
+			if taunt and now < taunt.until_ and caller and not caller.fighter.dead then
 				local by = taunt.by
 				-- it hears the taunter wherever they go, and nobody else
 				local function only(list: { Hollowed.Target }): { Hollowed.Target }
@@ -802,6 +838,7 @@ function MonsterService.think(now: number)
 					table.insert(noises, { pos = at.pos, radius = 60, at = now, source = by })
 				end
 			end
+			moveOn(m, root, players, now)
 			local intent: any
 			local mult = DarknessService.monsterMult(root.Position)
 			m.combatant.weaponDamage = m.row.damage * mult
