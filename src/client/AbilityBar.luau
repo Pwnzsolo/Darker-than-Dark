@@ -15,6 +15,7 @@ local Audio = require(Shared.Audio)
 local Cues = require(Shared.Cues)
 local Hotbar = require(script.Parent:WaitForChild("Hotbar"))
 local Impact = require(script.Parent:WaitForChild("Impact"))
+local Screen = require(script.Parent:WaitForChild("Screen"))
 local Moves = require(script.Parent:WaitForChild("Moves"))
 local Spells = require(script.Parent:WaitForChild("Spells"))
 
@@ -93,8 +94,15 @@ function AbilityBar.start()
 	gui.Name = "LewterCast"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = -1 -- under the HUD's windows
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local bar, fill, castName = castBar(gui)
+	Screen.watch(function()
+		-- on a phone, between the crosshair and the buttons for doors and chests
+		local phone = Screen.phone()
+		bar.Size = if phone then UDim2.fromOffset(100, 16) else UDim2.fromOffset(220, 18)
+		bar.Position = UDim2.new(0.5, 0, 1, if phone then -162 elseif Screen.touch() then -210 else -112)
+	end)
 
 	local shown: { [number]: string } = {}
 	local casting: string? = nil

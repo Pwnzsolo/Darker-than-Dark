@@ -3,6 +3,7 @@
 --   Left-click a bag item: equip it (or use it, for bandages and draughts).
 --   Right-click a bag item: drop it on the floor.
 --   Click an equipped item: put it back in the bag.
+--   On a touch screen a tap shows the item with buttons for all of this.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
@@ -46,6 +47,8 @@ InventoryUi.LAYOUT = LAYOUT
 local SLOT = 60
 local BELT = 50 -- belt slot size
 local BELT_ROW = BELT + 26 -- belt label and slots under the equipment
+-- on a phone: the belt stands beside the equipment, and the bag gets the rest of a lower window
+local PHONE_SLOT, PHONE_TOP, PHONE_BAG_X = 48, 56, 238
 
 local function text(parent: Instance, s: string, size: number, color: Color3?): TextLabel
 	local l = Instance.new("TextLabel")
@@ -59,11 +62,6 @@ local function text(parent: Instance, s: string, size: number, color: Color3?): 
 	return l
 end
 
-local DROP_HINT = if game:GetService("UserInputService").TouchEnabled
-		and not game:GetService("UserInputService").MouseEnabled
-	then "Hold to drop"
-	else "Right-click to drop"
-
 -- `action` replaces the click hint where a click does something else (a chest: take it).
 local function describe(it: any, action: string?): string
 	local t = Db.items.templates[it.templateId]
@@ -74,7 +72,7 @@ local function describe(it: any, action: string?): string
 		then "Click to put on your belt"
 		elseif t.slot == "loot" then "Valuable: extract with it"
 		else "Click to equip"
-	return HubModel.tooltip(it, Db.stalls.hub) .. "\n" .. (action or hint .. "  ·  " .. DROP_HINT)
+	return HubModel.tooltip(it, Db.stalls.hub) .. "\n" .. (action or hint .. "  ·  Right-click to drop")
 end
 InventoryUi.describe = describe
 
@@ -105,8 +103,6 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 	title.Size = UDim2.new(1, -60, 0, 32)
 	title.Position = UDim2.fromOffset(16, 8)
 	local close = Instance.new("TextButton")
-	close.Size = UDim2.fromOffset(30, 30)
-	close.Position = UDim2.new(1, -40, 0, 10)
 	close.BackgroundColor3 = Style.CLOSE
 	close.BorderSizePixel = 0
 	Style.round(close, 8)
@@ -119,8 +115,6 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 		onClose()
 	end)
 	local controls = Instance.new("TextButton")
-	controls.Size = UDim2.fromOffset(100, 30)
-	controls.Position = UDim2.new(1, -148, 0, 10)
 	controls.BackgroundColor3 = SLOT_BG
 	controls.BorderSizePixel = 0
 	Style.round(controls, 8)
@@ -135,7 +129,6 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 
 	local equipArea = Instance.new("Frame")
 	equipArea.BackgroundTransparency = 1
-	equipArea.Position = UDim2.fromOffset(16, 48)
 	equipArea.Size = UDim2.fromOffset(3 * SLOT + 12, 6 * SLOT)
 	equipArea.Parent = frame
 
@@ -143,32 +136,23 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 	bagArea.BackgroundColor3 = Style.WELL
 	bagArea.BorderSizePixel = 0
 	Style.round(bagArea, 8)
-	bagArea.Position = UDim2.fromOffset(3 * SLOT + 48, 48)
 	bagArea.Parent = frame
 	local bagLabel = text(frame, "Bag", 14, DIM)
-	bagLabel.Position = UDim2.fromOffset(3 * SLOT + 48, 30)
 	bagLabel.Size = UDim2.fromOffset(200, 16)
 
 	local stats = text(frame, "", 14, DIM)
 	stats.Size = UDim2.new(1, -32, 0, 18)
-	stats.Position = UDim2.new(0, 16, 1, -50)
 	local tip = text(frame, "Hover over an item for details · Tab or X to close", 14, DIM)
 	tip.Size = UDim2.new(1, -32, 0, 20)
-	tip.Position = UDim2.new(0, 16, 1, -28)
 	local keysTip = tip.Text
-	Screen.watch(function()
-		tip.Text = if Screen.touch() then "Tap an item to equip, use or take it off" else keysTip
-	end)
 
 	local action = Net.get("InventoryAction")
 
 	-- the potion belt and the keyring, under the equipment
 	local beltLabel = text(frame, "Belt", 14, DIM)
-	beltLabel.Position = UDim2.fromOffset(16, 48 + 6 * SLOT + 2)
 	beltLabel.Size = UDim2.fromOffset(200, 16)
 	local beltArea = Instance.new("Frame")
 	beltArea.BackgroundTransparency = 1
-	beltArea.Position = UDim2.fromOffset(16, 48 + 6 * SLOT + 20)
 	beltArea.Size = UDim2.fromOffset(5 * (BELT + 4) + 200, BELT)
 	beltArea.Parent = frame
 
@@ -186,9 +170,40 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 		end
 	end
 
+	-- What a click does; for a finger, a tap shows the item with buttons for it, so nobody drops a thing by accident or
+	-- has to guess what it is.
+	local function wire(button: GuiButton, it: any, click: () -> (), label: string?, drop: boolean)
+		button.Activated:Connect(function()
+			if not Screen.touch() then
+				click()
+				return
+			end
+			local list: { Tooltip.Action } = {}
+			if label then
+				table.insert(list, { label = label, color = Style.ACCENT, run = click })
+			end
+			if drop then
+				table.insert(list, {
+					label = "Drop",
+					color = Style.CLOSE,
+					run = function()
+						action:FireServer("drop", it.uid)
+					end,
+				})
+			end
+			Tooltip.card(button, HubModel.tooltip(it, Db.stalls.hub), ItemIcon.rarityColor(it.rarity), list)
+		end)
+	end
+
 	local lastSnap: any = nil
 	local function render(snap: any)
 		lastSnap = snap
+		local phone = Screen.phone()
+		local slotSize = if phone then PHONE_SLOT else SLOT
+		-- a big bag has smaller cells on a phone, so all of it shows
+		local CELL = if phone
+			then math.floor(math.min(52, (Screen.PHONE.X - 16 - PHONE_BAG_X) / snap.bagW, 286 / snap.bagH))
+			else CELL
 		clear(equipArea)
 		for _, s in LAYOUT do
 			local name: string, label: string, col: number, row: number =
@@ -199,15 +214,15 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 			b.BackgroundColor3 = SLOT_BG
 			b.BorderSizePixel = 0
 			Style.round(b, 8)
-			b.Size = UDim2.fromOffset(SLOT - 6, SLOT - 6)
-			b.Position = UDim2.fromOffset(col * (SLOT + 4), row * SLOT)
+			b.Size = UDim2.fromOffset(slotSize - 6, slotSize - 6)
+			b.Position = UDim2.fromOffset(col * (slotSize + 4), row * slotSize)
 			b.Parent = equipArea
 			local it = snap.equipped[name]
 			if it then
 				ItemIcon.create(b, it)
-				b.Activated:Connect(function()
+				wire(b, it, function()
 					action:FireServer("unequip", name)
-				end)
+				end, "Take off", false)
 			else
 				local l = text(b, label, 11, DIM)
 				l.Size = UDim2.fromScale(1, 1)
@@ -219,7 +234,9 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 		clear(bagArea)
 		bagArea.Size = UDim2.fromOffset(snap.bagW * CELL, snap.bagH * CELL)
 		-- the window is as wide as the bag needs; Screen.fit shrinks it on small screens
-		frame.Size = UDim2.fromOffset(3 * SLOT + 64 + math.max(7, snap.bagW) * CELL, HEIGHT)
+		frame.Size = if phone
+			then UDim2.fromOffset(Screen.PHONE.X, Screen.PHONE.Y)
+			else UDim2.fromOffset(3 * SLOT + 64 + math.max(7, snap.bagW) * CELL, HEIGHT)
 		for y = 0, snap.bagH - 1 do
 			for x = 0, snap.bagW - 1 do
 				local cell = Instance.new("Frame")
@@ -243,33 +260,14 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 			b.Parent = bagArea
 			local icon = ItemIcon.create(b, it, it.rotated)
 			icon.ZIndex = 2
-			-- touch has no right-click: a long press drops the item instead
-			local pressId, dropped = 0, false
-			b.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.Touch then
-					pressId += 1
-					local mine = pressId
-					dropped = false
-					task.delay(0.6, function()
-						if pressId == mine and b.Parent then
-							dropped = true
-							action:FireServer("drop", it.uid)
-						end
-					end)
-				end
-			end)
-			b.InputEnded:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.Touch then
-					pressId += 1 -- released before the long press: cancel it
-				end
-			end)
-			b.Activated:Connect(function()
-				if dropped then
-					dropped = false
-					return
-				end
+			local t = Db.items.templates[it.templateId]
+			local use = if not t or t.slot == "loot"
+				then nil
+				elseif t.belt_stack > 0 then "To belt"
+				else "Equip"
+			wire(b, it, function()
 				action:FireServer("use", it.uid)
-			end)
+			end, use, true)
 			b.MouseButton2Click:Connect(function()
 				action:FireServer("drop", it.uid)
 			end)
@@ -286,13 +284,18 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 			b.BorderSizePixel = 0
 			Style.round(b, 8)
 			b.Size = UDim2.fromOffset(BELT, BELT)
-			b.Position = UDim2.fromOffset((i - 1) * (BELT + 4), 0)
+			b.Position = if phone
+				then UDim2.fromOffset(0, (i - 1) * PHONE_SLOT)
+				else UDim2.fromOffset((i - 1) * (BELT + 4), 0)
+			if phone then
+				b.Size = UDim2.fromOffset(PHONE_SLOT - 6, PHONE_SLOT - 6)
+			end
 			b.Parent = beltArea
 			if it then
 				ItemIcon.create(b, it)
-				b.Activated:Connect(function()
+				wire(b, it, function()
 					action:FireServer("frombelt", i)
-				end)
+				end, "Back in bag", false)
 			else
 				local l = text(b, key, 14, DIM)
 				l.Size = UDim2.fromScale(1, 1)
@@ -310,9 +313,20 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 		for _, k in keys do
 			table.insert(names, ItemIcon.displayName(k))
 		end
-		local ring = text(beltArea, string.format("Keyring: %d", #keys), 14, if #keys > 0 then INK else DIM)
-		ring.Position = UDim2.fromOffset(5 * (BELT + 4) + 10, 0)
-		ring.Size = UDim2.fromOffset(180, BELT)
+		local ring = text(
+			beltArea,
+			string.format(if phone then "Keys\n%d" else "Keyring: %d", #keys),
+			if phone then 13 else 14,
+			if #keys > 0 then INK else DIM
+		)
+		if phone then
+			ring.Position = UDim2.fromOffset(0, 5 * PHONE_SLOT)
+			ring.Size = UDim2.fromOffset(PHONE_SLOT - 6, PHONE_SLOT - 6)
+			ring.TextXAlignment = Enum.TextXAlignment.Center
+		else
+			ring.Position = UDim2.fromOffset(5 * (BELT + 4) + 10, 0)
+			ring.Size = UDim2.fromOffset(180, BELT)
+		end
 		local ringButton = Instance.new("TextButton")
 		ringButton.Text = ""
 		ringButton.BackgroundTransparency = 1
@@ -335,6 +349,36 @@ function InventoryUi.create(gui: ScreenGui, onClose: () -> (), onControls: () ->
 		)
 	end
 
+	Screen.watch(function()
+		local phone, touch = Screen.phone(), Screen.touch()
+		local head = if phone then 40 else 30
+		local side = Screen.closeSize(30)
+		local y = if side > 30 then 6 else 10
+		close.Size, close.Position = UDim2.fromOffset(side, side), UDim2.new(1, -side - 10, 0, y)
+		controls.Size = UDim2.fromOffset(100, if touch then 40 else 30)
+		controls.Position = UDim2.new(1, -side - 118, 0, y)
+		title.Position = UDim2.fromOffset(if phone then Screen.headerLeft() else 16, if phone then 10 else 8)
+		local bagX, top = 3 * SLOT + 48, 48
+		if phone then
+			bagX, top = PHONE_BAG_X, PHONE_TOP
+		end
+		equipArea.Position = UDim2.fromOffset(16, top)
+		bagArea.Position = UDim2.fromOffset(bagX, top)
+		bagLabel.Position = if phone
+			then UDim2.fromOffset(Screen.headerLeft() + 130, 20)
+			else UDim2.fromOffset(bagX, head)
+		beltLabel.Visible = not phone
+		beltLabel.Position = UDim2.fromOffset(16, 48 + 6 * SLOT + 2)
+		beltArea.Position = if phone
+			then UDim2.fromOffset(16 + 3 * (PHONE_SLOT + 4) + 12, top)
+			else UDim2.fromOffset(16, 48 + 6 * SLOT + 20)
+		stats.Position = UDim2.new(0, 16, 1, if phone then -48 else -50)
+		tip.Position = UDim2.new(0, 16, 1, if phone then -26 else -28)
+		tip.Text = if touch then "Tap an item to see it and what you can do with it" else keysTip
+		if lastSnap then
+			render(lastSnap)
+		end
+	end)
 	-- the belt shows its keys
 	Keys.watch(function()
 		if lastSnap then

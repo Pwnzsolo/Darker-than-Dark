@@ -124,7 +124,8 @@ function FallenUi.start()
 	title.Font = Style.TITLE_FONT
 	title.Text = "You have fallen"
 	local where = text(panel, 16, Style.INK, 46)
-	local whom = text(panel, 15, Style.DIM, 74)
+	where.Size = UDim2.new(1, -32, 0, 38) -- two lines
+	local whom = text(panel, 15, Style.DIM, 86)
 	button(panel, "Watch another", Style.SLOT, 0, function()
 		Net.get("Fallen"):FireServer("next")
 	end)

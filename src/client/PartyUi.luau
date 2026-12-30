@@ -91,7 +91,8 @@ end
 -- A name with up to two buttons at its right end.
 local function row(list: Instance, s: string, buttons: { { label: string, color: Color3?, click: () -> () } })
 	local f = Instance.new("Frame")
-	f.Size = UDim2.new(1, -8, 0, 40)
+	local tall = if Screen.touch() then 46 else 40
+	f.Size = UDim2.new(1, -8, 0, tall)
 	f.BackgroundColor3 = Style.WELL
 	f.BorderSizePixel = 0
 	f.LayoutOrder = #list:GetChildren()
@@ -103,7 +104,7 @@ local function row(list: Instance, s: string, buttons: { { label: string, color:
 	for i, b in buttons do
 		local e = button(f, b.label, b.color, b.click)
 		e.TextSize = 14
-		e.Size = UDim2.fromOffset(78, 30)
+		e.Size = UDim2.fromOffset(78, tall - 10)
 		e.Position = UDim2.new(1, -84 * (#buttons - i + 1), 0, 5)
 	end
 end
@@ -229,7 +230,12 @@ function PartyUi.start()
 	local close = button(window, "X", Style.CLOSE, function()
 		show(window, false)
 	end)
-	close.Size, close.Position = UDim2.fromOffset(32, 32), UDim2.new(1, -44, 0, 10)
+	Screen.watch(function()
+		local side = Screen.closeSize(32)
+		close.Size, close.Position =
+			UDim2.fromOffset(side, side), UDim2.new(1, -side - 8, 0, if side > 32 then 6 else 10)
+		title.Position = UDim2.fromOffset(if Screen.phone() then Screen.headerLeft(660, 380) else 18, 10)
+	end)
 	local left, right = column(window, 18, 306), column(window, 340, 306)
 	local leave = button(window, "Leave party", nil, function()
 		act("leave")
@@ -285,10 +291,10 @@ function PartyUi.start()
 	local stop = button(strip, "Stop", nil, function()
 		act("queue")
 	end)
-	stop.Size, stop.Position = UDim2.fromOffset(76, 30), UDim2.new(1, -84, 0, 7)
+	stop.Size, stop.Position = UDim2.fromOffset(76, 36), UDim2.new(1, -82, 0, 4)
 	Screen.watch(function()
 		local touch = Screen.touch()
-		strip.Position = UDim2.new(0.5, 0, 0, if touch then 100 else 48)
+		strip.Position = UDim2.new(0.5, 0, 0, if Screen.phone() then 62 elseif touch then 100 else 48)
 		stop.Visible = touch -- with a mouse the pointer is held; the dungeon's door does the same
 	end)
 	table.insert(Hud.windows, window)

@@ -17,6 +17,16 @@ local WIDTH, HEIGHT = 940, 520
 local TOP = 62
 local LEFT_W = 540
 local CARD_H = 134
+local phone = false -- then the merchants' quests and the daily ones take turns, across the whole window
+
+local function measure()
+	phone = Screen.phone()
+	if phone then
+		WIDTH, HEIGHT, TOP, LEFT_W = Screen.PHONE.X, Screen.PHONE.Y, 58, Screen.PHONE.X - 44
+	else
+		WIDTH, HEIGHT, TOP, LEFT_W = 940, 520, 62, 540
+	end
+end
 local place, text, wrapped, button = Widgets.place, Widgets.text, Widgets.wrapped, Widgets.button
 
 local player = Players.LocalPlayer
@@ -30,8 +40,8 @@ local function hours(s: number): string
 end
 
 -- One merchant: how far they trust the player on the left, what they ask for on the right.
-local function guildCard(parent: Instance, g: QuestModel.GuildView, y: number)
-	local card = Widgets.well(parent, 18, y, LEFT_W, CARD_H)
+local function guildCard(parent: Instance, g: QuestModel.GuildView, x: number, y: number)
+	local card = Widgets.well(parent, x, y, LEFT_W, CARD_H)
 	place(text(card, g.name, 18), 16, 10, 190, 22)
 	place(text(card, `{g.title}  ·  {g.rankName}`, 13, Style.DIM), 16, 32, 190, 16)
 	local to = g.to
@@ -99,7 +109,7 @@ local function dailyCard(parent: Instance, q: QuestModel.DailyView, w: number, h
 				end
 		)
 	b.TextSize = 14
-	place(b, w - 94, 14, 84, 36)
+	place(b, w - 94, 14, 84, if Screen.touch() then 44 else 36)
 end
 
 local function startWindow()
@@ -107,18 +117,17 @@ local function startWindow()
 	local window, show = Widgets.window(gui, "Quests", WIDTH, HEIGHT)
 	local title = text(window, "Quests", 24)
 	title.Font = Style.TITLE_FONT
-	place(title, 18, 12, 200, 32)
-	local close = button(window, "X", Style.CLOSE, function()
+	Widgets.close(window, function()
+		return if Screen.phone() then Screen.PHONE.X else 940
+	end, function()
 		show(false)
 	end)
-	place(close, WIDTH - 50, 12, 32, 32)
 	local body = Instance.new("Frame")
 	body.BackgroundTransparency = 1
 	body.Size = UDim2.fromScale(1, 1)
 	body.Parent = window
 	local HINT = "Your quests go with you into the dungeon. They only count if you get out alive."
 	local foot = text(window, HINT, 14, Style.DIM)
-	place(foot, 18, HEIGHT - 30, WIDTH - 36, 20)
 
 	local resetAt, noteUntil = math.huge, 0
 	local openedAt: Vector3? = nil
@@ -128,12 +137,44 @@ local function startWindow()
 		return if root and root:IsA("BasePart") then root.Position else nil
 	end
 
+	local tab = "merchants" -- on a phone
+	local cardsAt = Vector2.zero
 	local function draw(v: QuestModel.View)
 		Widgets.clear(body)
-		for i, g in v.guilds do
-			guildCard(body, g, TOP + (i - 1) * (CARD_H + 8))
+		if phone then
+			local left = Screen.headerLeft() + 96
+			for i, t in { { "merchants", "Merchants" }, { "daily", "Daily quests" } } do
+				local b = button(body, t[2], if tab == t[1] then Style.ACCENT else nil, function()
+					tab = t[1]
+					draw(v)
+				end)
+				place(b, left + (i - 1) * 146, 8, 140, 40)
+			end
+			if tab == "merchants" then
+				local s = Instance.new("ScrollingFrame")
+				place(s, 18, TOP, LEFT_W + 8, HEIGHT - TOP - 30)
+				s.BackgroundTransparency, s.BorderSizePixel, s.ScrollBarThickness = 1, 0, 5
+				s.ScrollingDirection = Enum.ScrollingDirection.Y
+				s.CanvasSize = UDim2.fromOffset(0, #v.guilds * (CARD_H + 8) - 8)
+				s.Parent = body
+				for i, g in v.guilds do
+					guildCard(s, g, 0, (i - 1) * (CARD_H + 8))
+				end
+				s.CanvasPosition = cardsAt
+				s:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+					cardsAt = s.CanvasPosition
+				end)
+				return
+			end
+		else
+			for i, g in v.guilds do
+				guildCard(body, g, 18, TOP + (i - 1) * (CARD_H + 8))
+			end
 		end
 		local x, w = LEFT_W + 34, WIDTH - LEFT_W - 52
+		if phone then
+			x, w = 18, WIDTH - 36
+		end
 		place(text(body, `Daily quests  ·  {#v.held} of {v.most} taken`, 16), x, TOP - 2, w, 20)
 		place(
 			text(body, `Finish one in a single raid. New ones in {hours(v.resetIn)}.`, 13, Style.DIM),
@@ -142,7 +183,7 @@ local function startWindow()
 			w,
 			16
 		)
-		local list = Widgets.scroll(body, x, TOP + 42, w, HEIGHT - TOP - 80)
+		local list = Widgets.scroll(body, x, TOP + 42, w, HEIGHT - TOP - (if phone then 72 else 80))
 		for _, q in v.held do
 			dailyCard(list, q, w - 10, true, false)
 		end
@@ -160,6 +201,16 @@ local function startWindow()
 		end)
 	end
 
+	local last: QuestModel.View? = nil
+	Screen.watch(function()
+		measure()
+		window.Size = UDim2.fromOffset(WIDTH, HEIGHT)
+		place(title, if phone then Screen.headerLeft() else 18, 12, if phone then 90 else 200, 32)
+		place(foot, 18, HEIGHT - (if phone then 24 else 30), WIDTH - 36, 20)
+		if last and window.Visible then
+			draw(last)
+		end
+	end)
 	Net.get("TownState").OnClientEvent:Connect(function(s: any)
 		if s.stall ~= "quests" then
 			if s.show then
@@ -172,8 +223,10 @@ local function startWindow()
 		end
 		resetAt = os.clock() + s.view.resetIn
 		if s.show then
-			scrolled, openedAt = Vector2.zero, where()
+			scrolled, cardsAt, openedAt = Vector2.zero, Vector2.zero, where()
+			tab = "merchants"
 		end
+		last = s.view
 		draw(s.view)
 		if s.show then
 			show(true)
@@ -222,11 +275,22 @@ local function startList()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 3)
 	layout.Parent = list
-	Screen.watch(function()
+	local function placeList()
 		local small = Screen.small()
-		list.Position = UDim2.new(1, -12, 0, if small then 44 else 64)
+		if Screen.phone() then
+			-- the fight buttons have the right side; the beginners' list (Coach) can stand above it
+			local coached = player:GetAttribute("Lessons") ~= nil
+			list.AnchorPoint = Vector2.zero
+			list.Position = UDim2.fromOffset(8, if coached then 204 else 60)
+			list.Size = UDim2.fromOffset(190, 200)
+			return
+		end
+		list.AnchorPoint = Vector2.new(1, 0)
+		list.Position = UDim2.new(1, -12, 0, if small then 44 elseif Screen.touch() then 76 else 64)
 		list.Size = UDim2.fromOffset(if small then 190 else 250, 200)
-	end)
+	end
+	Screen.watch(placeList)
+	player:GetAttributeChangedSignal("Lessons"):Connect(placeList)
 	local before: { [string]: number } = {}
 	Net.get("QuestTasks").OnClientEvent:Connect(function(tasks: { QuestModel.Task })
 		Widgets.clear(list)

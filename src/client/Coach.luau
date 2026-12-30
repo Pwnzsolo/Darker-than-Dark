@@ -24,7 +24,7 @@ local STEPS: { Step } = {
 		bit = 2,
 		text = function(touch)
 			return if touch
-				then "Search a chest: hold its button"
+				then "Search a chest: hold the button that appears beside it"
 				else `Search a chest: hold {Keys.label("interact")} beside it`
 		end,
 	},
@@ -67,7 +67,7 @@ function Coach.start()
 		l.Parent = panel
 		return l
 	end
-	line(8, 22, 18).Text = "First steps"
+	line(6, 22, 18).Text = "First steps"
 	local lines = { line(32, 24, 14), line(56, 24, 14), line(80, 36, 14) }
 
 	local function draw()
@@ -75,9 +75,23 @@ function Coach.start()
 		gui.Enabled = done ~= nil and player:GetAttribute("Place") == "raid"
 		local touch = Screen.touch()
 		-- below the top bar; on a phone the thumbstick owns the lower left
-		panel.Position = UDim2.fromOffset(16, if Screen.small() then 60 else 110)
+		local phone = Screen.phone()
+		panel.Position = UDim2.fromOffset(if phone then 8 else 16, if Screen.small() then 60 else 110)
+		panel.Size = if phone
+			then UDim2.fromOffset(190, 138)
+			elseif touch then UDim2.fromOffset(280, 146)
+			else UDim2.fromOffset(330, 124)
 		for i, step in STEPS do
 			local ticked = step.bit > 0 and bit32.band(done or 0, step.bit) ~= 0
+			local y, tall = 32 + (i - 1) * 24, if i == 3 then 36 else 24
+			if phone then
+				y, tall = 28 + (i - 1) * 32, 32
+			elseif touch then
+				y, tall = 32 + (i - 1) * 36, 32 -- narrower, so every step takes two lines
+			end
+			lines[i].Position = UDim2.fromOffset(if phone then 10 else 14, y)
+			lines[i].Size = UDim2.new(1, if phone then -20 else -28, 0, tall)
+			lines[i].TextSize = if phone then 12 else 14
 			lines[i].Text = (if ticked then "✓  " else "○  ") .. step.text(touch)
 			lines[i].TextColor3 = if ticked then Style.STAMINA else Style.INK
 		end

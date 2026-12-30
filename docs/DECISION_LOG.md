@@ -321,3 +321,17 @@ The Goblin Dungeon is halfway between that and before; packs and timing in the C
 - **What stays:** names, loot, halls, the 15 s reset, and that nothing outside the hall can hurt a boss.
 **How:** `Data/Enemies/boss_moves.csv` (kinds rush, wave, mirror, toss, beam, shell), the `boss_` rows of `ai_rules.csv`, `Core/Boss`, `Core/BossHazard`, `Services/BossService`, `client/BossUi`, `client/BossLimbs`, `tools/models/{velmora,mossback,ashmaw}.py`. Until the models are uploaded the old bodies are used.
 **Status:** The Lead's proposal; looks, moves and every number are open to change. Rules tested in CI, never run in Studio: T-080
+
+## D-090 · Phones and tablets get their own controls and window layouts (2026-12-30)
+**Asked by the Creative Director:** controls that work on phones and tablets are the next step after build 1.6. Keyboard and mouse stay as they were.
+**What was wrong:** the fight buttons, the hotbar and Roblox's own buttons shared the same corner, several were smaller than a fingertip, prompts for doors and chests floated behind the buttons, and most windows were cut off on a phone.
+**Decision:**
+- **One arc round Roblox's jump button:** Attack is the biggest, then Block, Roll, Sprint, the four abilities and the ultimate. The belt stands beside it; Bag, View and Emote at the top right. Attack and Block are hidden in the village.
+- **Attack and look with one thumb:** a finger that starts on a fight button and slides turns the camera, while the button stays held.
+- **Sprint is a switch.** It goes off by itself when the player stops or is out of breath.
+- **Prompts are big buttons beside the right thumb,** at most a few at once, and fill while held. Only on touch.
+- **In the bag a tap asks first:** it shows the item with Equip, To belt, Take off and Drop. Holding a finger on anything reads it. In a chest a tap takes.
+- **Windows have a phone layout** (720 x 400, with tabs where the PC shows columns), clear of the notch and of Roblox's menu button. All touch buttons go away while a window is open.
+- **Boss advice on a phone** takes the place of the move's name, because there is one line of room.
+**How:** `client/TouchControls`, `TouchLayout`, `TouchPrompts`, `Look`, `Screen`. `tests/specs/TouchUi` runs the real UI code on a stand-in engine (`tests/FakeRoblox`) at six screen sizes; `lune run tools/touch/shots <folder>` draws every screen without Studio.
+**Status:** The Lead's proposal, open to change. Tested on the stand-in only, not in Studio or on a real phone: T-090
