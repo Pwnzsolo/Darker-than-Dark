@@ -54,6 +54,7 @@ local SPECS = {
 	"LagComp",
 	"Projectile",
 	"ShadowBudget",
+	"Slumber",
 	"Cue",
 	"TouchUi",
 	"FirstPerson",

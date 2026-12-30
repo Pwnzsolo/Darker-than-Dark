@@ -108,6 +108,18 @@ end
 ArmPose.BAR = CFrame.new(0, 0, 0.17) * A(0, 0, rad(-90))
 ArmPose.BOOK = A(rad(-18), rad(12), rad(18))
 
+-- A torch leans outwards at the edge of the view, so its flame stays out of the middle; a lantern hangs from the fist.
+-- Both stay clear of a weapon held across to block.
+local CLEAR = { block = "idle", brace = "idle", charge = "idle" }
+function ArmPose.torch(key: string): CFrame
+	local free = ArmPose.free(CLEAR[key] or key).Position
+	return CFrame.new(free + Vector3.new(-0.15, 0.05, 0)) * A(rad(-12), 0, rad(16))
+end
+function ArmPose.lantern(key: string): CFrame
+	local free = ArmPose.free(CLEAR[key] or key).Position
+	return CFrame.new(free.X - 0.15, math.max(free.Y + 0.7, -0.6), free.Z - 0.4) * A(0, 0, rad(-90))
+end
+
 -- Hand over hand up a rope: the right and the left hand after `t` seconds, from the eyes, for someone facing the rope.
 -- The rope is half a stud thick with its middle 1.2 studs away (ExtractionService): the hands close on its near side.
 local ROPE = 0.93

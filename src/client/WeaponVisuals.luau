@@ -29,6 +29,8 @@ type Rig = {
 	off: Model?,
 	offGrip: Weld?,
 	offShield: boolean?,
+	offLight: string?,
+	offId: string?,
 	offAt: BasePart?, -- the body part it is on now
 	joints: { [string]: Joint }, -- by Poses.JOINTS key
 	lastPhase: string,
@@ -243,10 +245,12 @@ end
 
 -- What the other hand carries: a shield on the forearm or a book in the hand, or on the back while both hands are needed.
 local function equipOffhand(rig: Rig, templateId: string?)
-	if rig.off then
+	if rig.off and rig.offId == templateId then
+		return
+	elseif rig.off then
 		rig.off:Destroy()
 	end
-	rig.off, rig.offGrip = nil, nil
+	rig.off, rig.offGrip, rig.offId = nil, nil, templateId
 	local t = templateId and Db.items.templates[templateId]
 	local torso = rig.character:FindFirstChild("UpperTorso")
 	if not (t and torso) then
@@ -260,6 +264,7 @@ local function equipOffhand(rig: Rig, templateId: string?)
 	w.Parent = main
 	model.Name = "HeldOffhand"
 	rig.off, rig.offGrip, rig.offShield = model, w, ItemModels.isShield(t)
+	rig.offLight = if t.family == "light" then templateId else nil
 	rig.offAt = nil
 end
 
@@ -275,6 +280,10 @@ local function carry(rig: Rig, key: string, busy: boolean, alpha: number)
 	local c = rig.character
 	local t = rig.weaponId and Db.items.templates[rig.weaponId]
 	local back = busy or (t ~= nil and TWO_HANDS[t.family] == true)
+	if back and rig.offLight then -- nobody carries a flame on their back
+		model.Parent, rig.offAt = nil, nil
+		return
+	end
 	local part =
 		c:FindFirstChild(if back then "UpperTorso" elseif rig.offShield then "LeftLowerArm" else "LeftHand")
 	local root = c:FindFirstChild("HumanoidRootPart")
@@ -284,10 +293,17 @@ local function carry(rig: Rig, key: string, busy: boolean, alpha: number)
 	local goal: CFrame
 	if back then
 		goal = CFrame.new(0, 0, part.Size.Z / 2 + 0.2) * A(0, math.pi, rad(12))
+	elseif rig.offLight then -- upright, however the arm hangs
+		local hand = part.CFrame * Vector3.new(0, -0.1, 0)
+		local lean = if rig.offLight == "use_lantern" then CFrame.identity else A(rad(-25), 0, rad(8))
+		goal = part.CFrame:ToObjectSpace(root.CFrame.Rotation * lean + hand)
 	elseif not rig.offShield then
 		goal = CFrame.new(0, -0.1, -0.1) * A(rad(-70), 0, 0)
 	elseif RAISED[key] then -- faces where the character faces, however the arm is bent
 		local at = part.CFrame * Vector3.new(0, -part.Size.Y / 2, 0) + root.CFrame.LookVector * 0.45
+		-- its rim stays under the chin
+		local _, size = model:GetBoundingBox()
+		at = Vector3.new(at.X, math.min(at.Y, root.Position.Y + 1 - size.Y / 2), at.Z)
 		goal = part.CFrame:ToObjectSpace(root.CFrame.Rotation + at)
 	else
 		goal = CFrame.new(-part.Size.X / 2 - 0.12, -0.1, 0) * A(0, rad(90), 0)
@@ -382,10 +398,12 @@ local function attach(character: Model)
 	character:GetAttributeChangedSignal("WeaponTemplate"):Connect(function()
 		equipWeapon(rig, character:GetAttribute("WeaponTemplate") :: string?)
 	end)
-	equipOffhand(rig, character:GetAttribute("OffhandTemplate") :: string?)
-	character:GetAttributeChangedSignal("OffhandTemplate"):Connect(function()
-		equipOffhand(rig, character:GetAttribute("OffhandTemplate") :: string?)
-	end)
+	equipOffhand(rig, ItemModels.offhandOf(character))
+	for _, name in { "OffhandTemplate", "TorchTemplate" } do
+		character:GetAttributeChangedSignal(name):Connect(function()
+			equipOffhand(rig, ItemModels.offhandOf(character))
+		end)
+	end
 	character.Destroying:Connect(function()
 		rigs[character] = nil
 	end)

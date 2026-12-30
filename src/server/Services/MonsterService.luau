@@ -15,6 +15,7 @@ local Creature = require(Shared.Core.Creature)
 local Dungeons = require(Shared.Core.Dungeons)
 local Impact = require(Shared.Core.Impact)
 local Pressure = require(Shared.Core.Pressure)
+local Slumber = require(Shared.Core.Slumber)
 local Db = require(Shared.Data.Db)
 local Config = require(Shared.Config)
 local Combatants = require(script.Parent.Combatants)
@@ -51,6 +52,7 @@ type Monster = {
 	order: number, -- no two have the same (Core/Pressure)
 	prey: Model?, -- the player it was after at the last thought, and how far off they were (metres)
 	preyD: number,
+	slumber: Slumber.State, -- whether its body stands still to save work
 }
 
 local KIND = {
@@ -430,6 +432,7 @@ local function spawnOne(
 		order = seed,
 		prey = nil :: Model?,
 		preyD = 0,
+		slumber = Slumber.new(),
 	}
 	monsters[model] = m
 	model.Destroying:Connect(function()
@@ -605,6 +608,7 @@ local wallRay = RaycastParams.new()
 wallRay.FilterType = Enum.RaycastFilterType.Exclude
 wallRay.RespectCanCollide = true
 
+local EYE = Vector3.new(0, 1.5, 0)
 local function walled(from: Vector3, to: Vector3): boolean
 	return workspace:Raycast(from, to - from, wallRay) ~= nil
 end
@@ -690,6 +694,41 @@ local function charge(m: Monster, root: BasePart, hum: Humanoid, now: number): b
 	return true
 end
 
+-- Whoever it was fighting is dead, a servant or a player: it turns on the next one it can see (Hollowed.lost). It
+-- used to stand there for give_up_s, striking at the empty spot and deaf to everyone else.
+local function moveOn(m: Monster, root: BasePart, players: { Hollowed.Target }, now: number)
+	local brain = if m.kind == "creature" then m.brain.walker else m.brain
+	if m.kind ~= "hollowed" and m.kind ~= "creature" and m.kind ~= "bonewright" then
+		return -- the others choose anew at every thought
+	elseif brain.target == nil or brain.state == "wander" or brain.state == "investigate" then
+		return
+	end
+	local target = brain.target :: Model
+	local eye = root.Position + Vector3.new(0, 1.5, 0)
+	local c = Combatants.get(target)
+	if c and not c.fighter.dead then
+		if brain.watching then
+			local tRoot = target:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not tRoot or walled(eye, tRoot.Position) then
+				brain.watching = nil -- out of sight: it goes to where it last saw them, and listens
+			end
+		end
+		return
+	end
+	local seen: { Hollowed.Target } = {}
+	for _, t in players do
+		if not walled(eye, toStuds(t.pos)) then
+			table.insert(seen, t)
+		end
+	end
+	local pos = toMetres(root.Position)
+	if m.kind == "bonewright" then
+		Bonewright.lost(brain, Db.ai, now, pos, seen)
+	else
+		Hollowed.lost(brain, Db.ai, now, pos, seen)
+	end
+end
+
 -- The player a melee monster is chasing, if it is one: servants look after themselves.
 local function preyOf(m: Monster, state: string): Model?
 	if state ~= "chase" or (m.kind ~= "hollowed" and m.kind ~= "creature") then
@@ -720,6 +759,27 @@ local function shareTurns()
 	Pressure.assign(turns, function(one)
 		return rowOf[one.id]
 	end, list)
+end
+
+-- A body nobody needs is anchored, and its Humanoid stops working things out: together they are nearly all it costs.
+local function rest(m: Monster, root: BasePart, hum: Humanoid, now: number, senses: Slumber.Senses)
+	local was = m.slumber.asleep
+	local settled = math.abs(root.AssemblyLinearVelocity.Y) < 1
+	local asleep = Slumber.step(m.slumber, Db.ai, now, senses, settled)
+	if asleep == was then
+		return
+	end
+	if asleep then
+		hum:MoveTo(root.Position)
+		hum.EvaluateStateMachine = false
+		root.Anchored = true
+	else
+		root.Anchored = false
+		hum.EvaluateStateMachine = true
+		pcall(function()
+			root:SetNetworkOwner(nil) -- being anchored made it forget
+		end)
+	end
 end
 
 function MonsterService.think(now: number)
@@ -757,9 +817,18 @@ function MonsterService.think(now: number)
 		table.insert(people, toStuds(t.pos))
 	end
 	local reach = Db.ai.rest_range_m * S
-	local function attended(at: Vector3): boolean
+	-- how far off the nearest of them is (studs), and whether one near enough to matter has a clear line to it
+	local seenReach = Db.ai.still_seen_m * S
+	local function nearest(at: Vector3): number
+		local best = math.huge
 		for _, p in people do
-			if (p - at).Magnitude < reach then
+			best = math.min(best, (p - at).Magnitude)
+		end
+		return best
+	end
+	local function inView(at: Vector3): boolean
+		for _, p in people do
+			if (p - at).Magnitude <= seenReach and not walled(p + EYE, at + EYE) then
 				return true
 			end
 		end
@@ -768,8 +837,13 @@ function MonsterService.think(now: number)
 	for model, m in monsters do
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local hum = model:FindFirstChildOfClass("Humanoid")
-		local active = visited[m.layer] and root ~= nil and attended(root.Position)
+		local off = if root and visited[m.layer] then nearest(root.Position) else math.huge
+		local active = off < reach
 		m.combatant.resting = not active
+		if not active and root and hum and not m.combatant.fighter.dead then
+			local calm = m.combatant.fighter.phase == "idle"
+			rest(m, root, hum, now, { calm = calm, nearest = off / S, seen = false })
+		end
 		if active and root and hum and not m.combatant.fighter.dead then
 			local pos = toMetres(root.Position)
 			local noises = heardBy(root, allNoises)
@@ -782,7 +856,8 @@ function MonsterService.think(now: number)
 				end
 			end
 			local taunt = m.taunt
-			if taunt and now < taunt.until_ and Combatants.get(taunt.by) then
+			local caller = taunt and Combatants.get(taunt.by)
+			if taunt and now < taunt.until_ and caller and not caller.fighter.dead then
 				local by = taunt.by
 				-- it hears the taunter wherever they go, and nobody else
 				local function only(list: { Hollowed.Target }): { Hollowed.Target }
@@ -802,6 +877,7 @@ function MonsterService.think(now: number)
 					table.insert(noises, { pos = at.pos, radius = 60, at = now, source = by })
 				end
 			end
+			moveOn(m, root, players, now)
 			local intent: any
 			local mult = DarknessService.monsterMult(root.Position)
 			m.combatant.weaponDamage = m.row.damage * mult
@@ -900,6 +976,19 @@ function MonsterService.think(now: number)
 				intent = Hollowed.step(m.brain, Db.ai, now, pos, noises, players)
 			end
 			m.thoughtAt = now
+			local calm = m.combatant.fighter.phase == "idle"
+				and intent.attack == nil
+				and (intent.state == "wander" or (intent.state == "asleep" and not intent.moveTo))
+			local close = off / S <= Db.ai.still_near_m
+			rest(m, root, hum, now, {
+				calm = calm,
+				nearest = off / S,
+				seen = calm and not close and inView(root.Position),
+			})
+			if m.slumber.asleep then
+				m.prey = nil
+				continue
+			end
 			-- a blow of its own (a charge, a burst) waits for nobody
 			local press = Db.pressure[m.layer]
 			local special = intent.attackId ~= nil

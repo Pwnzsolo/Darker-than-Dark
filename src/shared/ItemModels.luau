@@ -76,6 +76,17 @@ local function limb(x0: number, y0: number, x1: number, y1: number, thick: numbe
 	)
 end
 
+local function flame(size: number, cf: CFrame): Spec
+	return {
+		size = Vector3.one * size,
+		cf = cf,
+		color = Color3.fromRGB(255, 150, 60),
+		material = Enum.Material.Neon,
+		shape = Enum.PartType.Ball,
+		name = "Flame",
+	}
+end
+
 local function bottle(drink: Color3): { Spec }
 	return {
 		p(Vector3.new(0.7, 0.7, 0.7), C(0, -0.2, 0), drink, Enum.Material.Glass, Enum.PartType.Ball),
@@ -249,16 +260,32 @@ local BUILDERS: { [string]: (any) -> { Spec } } = {
 		}
 	end,
 	-- utility and loot by template id or family
-	light = function()
+	light = function(t)
+		if t.id == "use_lantern" then -- hangs from its ring, which is in the hand
+			local out = {
+				p(Vector3.new(0.5, 0.07, 0.07), C(0, 0, 0), IRON, Enum.Material.Metal),
+				p(Vector3.new(0.07, 0.45, 0.07), C(0.23, -0.2, 0), IRON, Enum.Material.Metal),
+				p(Vector3.new(0.07, 0.45, 0.07), C(-0.23, -0.2, 0), IRON, Enum.Material.Metal),
+				p(Vector3.new(0.72, 0.12, 0.72), C(0, -0.45, 0), IRON, Enum.Material.Metal),
+				p(Vector3.new(0.72, 0.12, 0.72), C(0, -1.3, 0), IRON, Enum.Material.Metal),
+				flame(0.36, C(0, -0.88, 0)),
+			}
+			for _, x in { 0.3, -0.3 } do
+				for _, z in { 0.3, -0.3 } do
+					table.insert(
+						out,
+						p(Vector3.new(0.07, 0.75, 0.07), C(x, -0.88, z), IRON, Enum.Material.Metal)
+					)
+				end
+			end
+			return out
+		end
 		return {
 			haft(1.6),
-			p(
-				Vector3.new(0.4, 0.4, 0.4),
-				C(0, 1.4, 0),
-				Color3.fromRGB(255, 150, 60),
-				Enum.Material.Neon,
-				Enum.PartType.Ball
-			),
+			p(Vector3.new(0.34, 0.45, 0.34), C(0, 1.25, 0), Color3.fromRGB(58, 44, 34), Enum.Material.Fabric),
+			flame(0.46, C(0, 1.62, 0)),
+			flame(0.3, C(0.04, 1.9, 0)),
+			flame(0.17, C(-0.02, 2.12, 0)),
 		}
 	end,
 	heal = function(t)
@@ -365,6 +392,11 @@ local ARMOR_LOOK = {
 	mail = { color = IRON, material = Enum.Material.DiamondPlate },
 	plate = { color = STEEL, material = Enum.Material.Metal },
 }
+
+-- What the left hand carries: a shield or a book, or else a burning torch or lantern.
+function ItemModels.offhandOf(character: Model): string?
+	return (character:GetAttribute("OffhandTemplate") or character:GetAttribute("TorchTemplate")) :: string?
+end
 
 function ItemModels.isShield(t: any): boolean
 	return t.family == "shield" or t.family == "shield_light"
