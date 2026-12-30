@@ -76,6 +76,7 @@ return table.freeze({
 	DarknessSpeed = 1, -- for tests: 10 closes the floors ten times as fast (Data/Raid/darkness.csv has the times)
 	DoorLockS = 3, -- seconds to lock or unlock a door
 	DoorReach = 10, -- studs from a doorway to use its door
+	ChestCheckS = 3, -- seconds to look a chest over for traps before opening it
 	LightReach = 18, -- studs to a lamp or fire that a player can put out or light
 	LightRelightS = 1, -- lighting one takes this long; putting it out is quick
 })

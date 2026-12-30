@@ -64,6 +64,7 @@ local KIND = {
 	en_countess = "boss",
 	en_troll_king = "boss",
 	en_archfiend = "boss",
+	en_mimic = "creature",
 }
 -- Which of Core/Creature's habits each one has.
 local HABIT: { [string]: Creature.Kind } = {
@@ -93,6 +94,7 @@ local ATTACK: { [string]: string } = {
 	en_countess = "countess_claws",
 	en_troll_king = "troll_king_club",
 	en_archfiend = "archfiend_fists",
+	en_mimic = "mimic_bite",
 }
 -- Shooters: the attack and the projectile (projectiles.csv) for one shot and for a volley.
 type Shots = { shot: string, volley: string, missile: string, volleyMissile: string }
@@ -218,7 +220,7 @@ local function spawnOne(
 	layer: number,
 	second: boolean?,
 	called: boolean? -- by a boss: no loot and no XP, or a fight could be milked for both
-): Model
+): Combatants.Combatant
 	local kind = kindOf(row)
 	local model = buildModel(row)
 	model:PivotTo(CFrame.new(at + Vector3.new(0, if kind == "boss" then 6 else 3, 0)))
@@ -375,7 +377,7 @@ local function spawnOne(
 		local mine = raid
 		task.defer(function() -- not while the monsters are being gone through
 			if mine == raid then
-				made(spawnOne(Db.enemies[enemyId], spot, roomCentre, roomHalf, layer, false, true))
+				made(spawnOne(Db.enemies[enemyId], spot, roomCentre, roomHalf, layer, false, true).model)
 			end
 		end)
 	end
@@ -415,7 +417,17 @@ local function spawnOne(
 		monsters[model] = nil
 	end)
 	Combatants.add(c)
-	return model
+	return c
+end
+
+-- One monster that isn't part of a pack, with its feet at `at` and facing the way that does (ChestService: a mimic).
+-- Its floor must be awake.
+function MonsterService.place(enemyId: string, at: CFrame, layer: number): Combatants.Combatant
+	local c = spawnOne(Db.enemies[enemyId], at.Position, nil, nil, layer)
+	local hum = c.model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart
+	c.model:PivotTo(at + Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0))
+	return c
 end
 
 -- A floor's monsters appear when its first visitor does; until then their spawn points wait here.

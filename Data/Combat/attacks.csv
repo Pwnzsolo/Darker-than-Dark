@@ -50,3 +50,4 @@ staff_light,staff,light,260,100,340,0,6,1.00,0
 focus_light,focus,light,200,100,280,0,5,1.00,0
 servant_claw,servant,heavy,420,180,520,0,0,1.00,0
 colossus_fists,servant,heavy,750,220,800,0,0,1.00,600
+mimic_bite,mimic,heavy,450,180,650,0,0,1.00,0

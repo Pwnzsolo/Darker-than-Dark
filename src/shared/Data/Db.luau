@@ -115,6 +115,8 @@ return table.freeze({
 	darkness = g("Raid", "Darkness"), -- when each floor closes (Core/Darkness)
 	murk = RaidTimeline.rules({}, g("Raid", "RaidRules"), 0), -- what the darkness does to people in it
 	bossMoves = g("Enemies", "BossMoves"),
+	shrines = g("Raid", "Shrines"), -- Core/Perils
+	chestPerils = g("Raid", "ChestPerils"),
 	classes = classes,
 	enemies = enemies,
 	ai = Hollowed.rules(g("Enemies", "AiRules")),

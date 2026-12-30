@@ -9,7 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
-local Sounds = require(Shared.Sounds)
+local Audio = require(Shared.Audio)
 local Impact = require(script.Parent.Impact)
 local Screen = require(script.Parent.Screen)
 local Style = require(script.Parent.Style)
@@ -63,7 +63,7 @@ local function blast(at: Vector3, radius: number, boss: string)
 	local color = COLORS[boss] or COLORS.en_countess
 	local column = flat(at + Vector3.new(0, 3, 0), radius * 0.92, 6, color, 0.35)
 	tween(column, 0.35, { Transparency = 1, Size = Vector3.new(9, radius * 1.5, radius * 1.5) })
-	Impact.sound(Sounds.block, column, 0.45, 1.1)
+	Audio.play("boss_blast", column)
 	Impact.dust(at + Vector3.new(0, 0.2, 0), color, 14, 14)
 	Impact.quake(at, math.clamp(radius / 14, 0.5, 1.6), 60)
 	task.delay(4, function()
@@ -74,7 +74,7 @@ end
 local function puff(at: Vector3, speed: number)
 	local p = flat(at + Vector3.new(0, 0.2, 0), 1, 0.2, SMOKE, 1)
 	Impact.dust(at + Vector3.new(0, 0.3, 0), SMOKE, 24, 12)
-	Impact.sound(Sounds.swingHeavy, p, speed, 0.8)
+	Audio.play("boss_puff", p, 1, speed)
 	task.delay(4, function()
 		p:Destroy()
 	end)
@@ -152,7 +152,7 @@ function BossUi.start()
 					move.Text = b
 					moveUntil = os.clock() + c + 0.4
 				end
-				Impact.sound(Sounds.equip, root, 0.45, 1)
+				Audio.play("boss_cast", root)
 			elseif kind == "wake" or kind == "rage" then
 				Impact.quake(root.Position, 1.2, 80)
 			end

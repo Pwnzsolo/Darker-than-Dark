@@ -29,6 +29,8 @@ local NAMES = {
 	"TownAction", -- C->S (action, ...) the stalls and the stash; see TownService
 	"TownState", -- S->C (what the open stall shows)
 	"PartyAction", -- C->S (action, user id | party id | yes or no)
+	"Peril", -- S->C ("click" | "darts" | "fire" | "alarm" | "disarmed", chest's CFrame, reach in studs): client/PerilFx
+	"Fallen", -- C->S ("next" | "leave"): a fallen player watches another teammate, or goes home (SoulService)
 	"PartyState", -- S->C (Core/TownModel.partyView with names, people in town and the queue; see MatchService)
 }
 

@@ -34,6 +34,9 @@ type Box = {
 local LEFT = "RaidLeftover" -- tag on what lies outside the map folder
 local LootService = {}
 LootService.BODY = "Body" -- the tag on every body that nobody has raised yet
+-- Set by ChestService: someone searches the chest this part belongs to. False if it doesn't open just now (a trap goes
+-- off first, or it was never a chest).
+LootService.onSearch = nil :: ((BasePart, Player) -> boolean)?
 local boxes: { [string]: Box } = {}
 local rng = Rng.new(math.floor(os.clock() * 1e6) % 2 ^ 31)
 local opened = Net.get("LootOpened")
@@ -116,6 +119,33 @@ local function floorAt(position: Vector3): number
 	return if hit then hit.Position.Y else position.Y - 3
 end
 
+local function boxOf(anchor: BasePart): Box?
+	for _, box in boxes do
+		if box.anchor == anchor then
+			return box
+		end
+	end
+	return nil
+end
+
+-- Show what is inside to a living player beside it.
+function LootService.open(anchor: BasePart, player: Player)
+	local box = boxOf(anchor)
+	local rp = RaidPlayers.get(player)
+	if box and rp and rp.state == "alive" and inRange(player, box) then
+		contents(box)
+		show(box, player)
+	end
+end
+
+-- The chest this part belongs to, for ChestService: its loot is rolled as if it lay `more` floors deeper.
+function LootService.enrich(anchor: BasePart, more: number)
+	local box = boxOf(anchor)
+	if box and box.container == nil then
+		box.layer += more
+	end
+end
+
 local function register(anchor: BasePart, title: string, prompt: string, container: Inventory.Container?): Box
 	local id = RaidPlayers.newUid()
 	local box: Box = {
@@ -138,14 +168,15 @@ local function register(anchor: BasePart, title: string, prompt: string, contain
 	pp.RequiresLineOfSight = false
 	pp.Parent = anchor
 	pp.Triggered:Connect(function(player)
-		local rp = RaidPlayers.get(player)
 		local owner = anchor.Parent
-		if rp and owner and owner:GetAttribute("Sealed") then
+		if owner and owner:GetAttribute("Sealed") then
 			RaidPlayers.notify(player, "Sealed. It opens when its owner falls.") -- a boss's hoard (BossService)
-		elseif rp and rp.state == "alive" and inRange(player, box) then
-			contents(box)
-			show(box, player)
+			return
 		end
+		if container == nil and LootService.onSearch and not LootService.onSearch(anchor, player) then
+			return
+		end
+		LootService.open(anchor, player)
 	end)
 	anchor.Destroying:Connect(function()
 		boxes[id] = nil

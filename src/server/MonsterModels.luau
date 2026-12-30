@@ -4,6 +4,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Mimic = require(script.Parent:WaitForChild("Mimic"))
+
 local MonsterModels = {}
 
 local C = Color3.fromRGB
@@ -149,6 +151,7 @@ local function servant(): Model
 end
 
 local BUILD: { [string]: () -> Model } = {
+	en_mimic = Mimic,
 	en_hollowed = function()
 		return skeleton(C(255, 176, 72))
 	end,

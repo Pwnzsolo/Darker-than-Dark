@@ -41,6 +41,7 @@ min  0      6        10      14            18   20      22   24   26     28
 
 ## 4. Death, downed state and bodies
 - **Decided (D-020):** in duos and trios, a player reaching 0 HP is **downed** for 60 s (crawl, no actions); a teammate revives with an 8 s channel. Finishing a downed player takes one heavy attack. Solo queue: no downed state.
+- **After that (D-050):** a dead player's soul can be carried to a Shrine of Return (SPEC_SHRINES_AND_CHESTS §2). The downed state above is not built yet.
 - Bodies keep all gear, lootable by anyone, until the layer is swallowed or the raid ends.
 - Extraction commit happens at the moment of extraction (SPEC_ITEM_LEDGER §3); a player who extracts can't be affected by anything later in the raid.
 

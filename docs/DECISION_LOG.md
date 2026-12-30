@@ -205,6 +205,7 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **The five earlier classes are unchanged.**
 **How:** SPEC_CLASSES §7, `Core/Servant`, `Services/ServantService`, `Services/AbilityService`, `client/SpellsOaths`.
 **Status:** Michael chose the classes; everything they do is the Lead's proposal and open to change. Not played yet: T-061
+
 ## D-049 · The closing darkness, and a boss on each floor (2026-12-29)
 **Asked by Michael:** yes to a darkness that slowly swallows each floor and pushes parties together and towards the ropes and stairs, and to a boss on each floor guarding loot worth fighting over.
 **Decision:**
@@ -219,3 +220,14 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 **Not used:** the Abbess (K-19) stays in `Core` for a later floor; her fight needs braziers and belongs to the old abbey.
 **How:** `Core/Darkness`, `Core/Boss`, `Services/DarknessService`, `Services/BossService`, `client/Darkness`, `client/BossUi`. Numbers in `Data/Raid/darkness.csv`, `raid_rules.csv`, `Data/Enemies/boss_moves.csv` and `enemies.csv`.
 **Status:** Accepted for the features; names, times and every number are the Lead's and open to change. Not played yet (T-062)
+
+## D-050 · Shrines, bringing a teammate back, and chests that bite (2026-12-29)
+**Asked by Michael:** shrines that heal, bless or revive a fallen teammate; trapped and mimic chests that make looting a gamble.
+**Decision:**
+- **Shrines** are rare, shared and run dry: seven on a floor, four uses each, once per player. Blessings are things you can see (D-043): speed, a shell of light, blows that burn.
+- **Coming back is a journey.** A fallen player's soul has to be carried to a Shrine of Return, as a light every rival can see. They come back with half their health and nothing in their hands; the gear stays on the body. So death still costs something, and a rescue is a risk for the team.
+- **Every danger can be seen, answered or avoided.** Each trap has a mark, clicks before it goes off, and can be taken apart with three quiet seconds. The server never tells clients which chest is which.
+- **Traps pay:** the loot in them is from one floor deeper.
+- **Never for sale:** shrines and revives have nothing to do with money.
+**How:** specs/SPEC_SHRINES_AND_CHESTS.md
+**Status:** The Lead's proposal; every number is open to change. Not tried in Studio yet. The downed state of D-020 stays planned

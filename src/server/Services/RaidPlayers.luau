@@ -37,7 +37,8 @@ export type RaidPlayer = {
 	player: Player,
 	inventory: Inventory.Inventory,
 	combatant: Combatants.Combatant?,
-	state: "alive" | "dead" | "extracted" | "town" | "closed", -- closed: the server is closing
+	-- fallen: dead, but a teammate may still bring them back (SoulService); closed: the server is closing
+	state: "alive" | "fallen" | "dead" | "extracted" | "town" | "closed",
 	place: "town" | "raid", -- where the next character spawns
 	party: string?, -- who they are in the raid with: no harm between them (MatchService)
 	corner: number, -- which corner entrance their party uses, on every floor
@@ -54,6 +55,8 @@ export type RaidPlayer = {
 	nextStep: number,
 	speed: number?,
 	enteredAt: number, -- when this raid began for them
+	fellAt: number?, -- when they fell; the time spent waiting for help earns nothing
+	returning: { at: CFrame, floor: number, health: number }?, -- brought back: where, and with what share of health
 	kills: { [string]: number }, -- enemy id -> how many they or a teammate beside them killed
 	news: string?, -- what the raid was worth, told in town
 }
@@ -67,6 +70,8 @@ local notice = Net.get("Notice")
 
 -- Hooks set by other services (avoids require cycles).
 RaidPlayers.onDeath = nil :: ((RaidPlayer, Model) -> ())?
+-- Set by SoulService: they died here. True if they stay for a teammate to bring them back.
+RaidPlayers.onFall = nil :: ((RaidPlayer, Model) -> boolean)?
 
 function RaidPlayers.newUid(): string
 	return HttpService:GenerateGUID(false)
@@ -464,7 +469,37 @@ function RaidPlayers.inRaid(): boolean
 	return false
 end
 
+-- Nobody will bring this fallen player back, or they don't want to wait: their raid ends as any death does.
+function RaidPlayers.giveUp(rp: RaidPlayer, why: string)
+	if rp.state ~= "fallen" then
+		return
+	end
+	rp.state = "dead"
+	rp.enteredAt += time() - (rp.fellAt or time())
+	rp.fellAt = nil
+	settle(rp, nil)
+	RaidPlayers.notify(rp.player, why)
+	sendToTown(rp, 1.5)
+end
+
+-- A teammate brought them back: they stand up at `at` with a share of their health and empty hands. What they carried
+-- lies on their body, still marked as theirs. Waits for the new character.
+function RaidPlayers.bringBack(rp: RaidPlayer, at: CFrame, floor: number, health: number): boolean
+	if rp.state ~= "fallen" or not rp.player.Parent then
+		return false
+	end
+	rp.enteredAt += time() - (rp.fellAt or time())
+	rp.fellAt = nil
+	rp.entering = Inventory.new(Db.items, Db.classes[rp.hub.classId])
+	rp.returning = { at = at, floor = floor, health = health }
+	rp.state = "dead" -- until the new character stands: nobody can bring them back twice
+	rp.player:LoadCharacter()
+	return true
+end
+
 local function onCharacter(rp: RaidPlayer, character: Model)
+	local back = rp.returning
+	rp.returning = nil
 	if rp.place == "town" then
 		inTown(rp, character)
 		return
@@ -472,7 +507,9 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	local classId = rp.hub.classId
 	local class = Db.classes[classId]
 	character:SetAttribute("ArrivedAt", time())
-	if RaidPlayers.onEnter then
+	if back then
+		rp.player:SetAttribute("Floor", back.floor)
+	elseif RaidPlayers.onEnter then
 		RaidPlayers.onEnter(rp)
 	end
 	rp.player:SetAttribute("Place", "raid") -- monsters give a fresh arrival a moment (MonsterService)
@@ -482,7 +519,9 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	rp.inventory = rp.entering or Inventory.new(Db.items, class)
 	rp.entering = nil
 	rp.gearStamina = 0
-	rp.enteredAt, rp.kills = time(), {}
+	if not back then
+		rp.enteredAt, rp.kills = time(), {}
+	end
 	rp.state = "alive"
 	local now = time() * 1000
 	local c: Combatants.Combatant = {
@@ -501,6 +540,10 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 			if RaidPlayers.onDeath then
 				RaidPlayers.onDeath(rp, character)
 			end
+			if RaidPlayers.onFall and RaidPlayers.onFall(rp, character) then
+				rp.state, rp.fellAt = "fallen", time()
+				return -- what they brought is settled once it is clear whether they come back
+			end
 			settle(rp, nil)
 			RaidPlayers.notify(rp.player, "You died. Everything you carried stays on your body.")
 			sendToTown(rp, Config.RespawnDelayS)
@@ -516,6 +559,9 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	rp.roll = nil
 	rp.combatant = c
 	character:WaitForChild("HumanoidRootPart", 10)
+	if back then
+		character:PivotTo(back.at)
+	end
 	local hum = character:FindFirstChildOfClass("Humanoid")
 	if hum then
 		-- Death is decided by Combat, never by Roblox's default health handling.
@@ -527,6 +573,9 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 	Combatants.add(c)
 	RaidPlayers.refresh(rp)
 	c.fighter.health, c.fighter.stamina = c.fighter.maxHealth, c.fighter.maxStamina -- with what the gear adds
+	if back then
+		c.fighter.health *= back.health
+	end
 end
 
 -- End this character's raid without dying (extraction). Returns what came out and the gold among it. May wait for

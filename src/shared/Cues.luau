@@ -27,6 +27,7 @@ add("bow_shot", 0.6, 80, { { "swingLight", 1, 0.6 } })
 add("hit_flesh", 0.8, 80, { { "hit", 1, 0.8 } })
 add("hit_bone", 0.8, 80, { { "hit", 1, 0.8 } })
 add("hit_stone", 0.8, 80, { { "hit", 1, 0.8 } })
+add("hit_wood", 0.8, 80, { { "door", 1.6, 0.6 }, { "hit", 1, 0.5 } })
 add("hit_slime", 0.8, 80, { { "hit", 1, 0.8 } })
 add("hit_ghost", 0.7, 80, { { "hit", 1, 0.8 } })
 add("block", 0.6, 80, { { "block", 1, 0.6 } })
@@ -185,6 +186,11 @@ add("shk_chains", 0.9, 110, { { "liftChains", 1.3, 0.9 } })
 add("shk_terror", 1, 110, { { "door", 0.4, 1 }, { "swingHeavy", 0.4, 0.7 } })
 add("shk_blade", 1, 110, { { "parry", 0.5, 0.9 }, { "swingHeavy", 0.5, 0.7 } })
 
+-- Floor bosses (client/BossUi)
+add("boss_cast", 1, 110, { { "equip", 0.45, 1 } })
+add("boss_blast", 1.1, 110, { { "block", 0.45, 1.1 } })
+add("boss_puff", 0.8, 110, { { "swingHeavy", 1, 0.8 } })
+
 -- An ability's missile landing, when it has no sound of its own
 add("missile_hit", 0.8, 110, { { "block", 1.2, 0.8 } })
 
@@ -243,6 +249,10 @@ local monsters: { [string]: Monster } = {
 	en_geode = m("golem", "stone"),
 	en_stone_golem = m("golem", "stone"),
 	en_demon_brute = m("demon", "flesh"),
+	en_countess = m("vampire", "flesh"),
+	en_troll_king = m("troll", "flesh"),
+	en_archfiend = m("demon", "flesh"),
+	en_mimic = m("mimic", "wood"),
 }
 for _, row in monsters do
 	if not cues["voice_" .. row.voice .. "_idle"] then

@@ -42,6 +42,9 @@ type OnStop = (Vector3, number) -> ()
 -- Set by AbilityService: does a dome or wall of light stop this shooter's missile between two points?
 ProjectileService.blocked = nil :: ((Combatants.Combatant, Vector3, Vector3) -> boolean)?
 
+-- Set by ChestService: a player's missile strikes something that isn't a character.
+ProjectileService.onWorldHit = nil :: ((BasePart, Combatants.Combatant) -> ())?
+
 local flights: { Flight } = {}
 local folder: Folder? = nil
 local ray = RaycastParams.new()
@@ -297,6 +300,9 @@ function ProjectileService.step(now: number, dt: number)
 				else
 					if f.onStop then
 						f.onStop(hit.Position + hit.Normal, now)
+					end
+					if ProjectileService.onWorldHit and f.shooter.player and hit.Instance:IsA("BasePart") then
+						ProjectileService.onWorldHit(hit.Instance, f.shooter)
 					end
 					finish(f, true) -- stuck in a wall or the floor
 				end

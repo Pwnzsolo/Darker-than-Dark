@@ -22,3 +22,4 @@ en_demon_brute,Demon Brute,melee,elite,200,8,4,290,24,2.4,sound,neutral,flank|st
 en_countess,Countess Velmora,boss,boss,900,4,8,330,24,1.8,all,neutral,fire,lt_countess,boss,150,Boss of the Cursed Mansion; her claws heal her
 en_troll_king,Mossback the Troll King,boss,boss,1400,8,4,280,32,2.6,all,neutral,fire,lt_troll_king,boss,300,Boss of the Goblin Dungeon; slow and heavy
 en_archfiend,Ashmaw the Crystal Fiend,boss,boss,2000,10,8,320,36,2.2,all,neutral,flank|stagger,lt_archfiend,boss,500,Boss of the Crystal Depths
+en_mimic,Mimic,ambusher,elite,130,6,0,300,16,1.7,sound,neutral,fire,lt_mimic,monster_elite,40,Any floor; waits as a chest (chest_perils.csv) and is never placed as a pack

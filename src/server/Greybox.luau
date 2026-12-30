@@ -12,9 +12,11 @@ local Floors = require(Shared:WaitForChild("Floors"))
 local Layout = require(Shared:WaitForChild("Core"):WaitForChild("Layout"))
 local Art = require(Shared:WaitForChild("Art"))
 local Props = require(script.Parent:WaitForChild("Props"))
-local function gen(name: string): any
+local Perils = require(Shared:WaitForChild("Core"):WaitForChild("Perils"))
+local ShrineModels = require(script.Parent:WaitForChild("ShrineModels"))
+local function gen(name: string, from: string?): any
 	return (require :: any)(
-		Shared:WaitForChild("Data"):WaitForChild("Generated"):WaitForChild("World"):WaitForChild(name)
+		Shared:WaitForChild("Data"):WaitForChild("Generated"):WaitForChild(from or "World"):WaitForChild(name)
 	)
 end
 
@@ -309,20 +311,23 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 	end
 end
 
--- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container.
--- `boss`: this is the hoard that boss guards, sealed until it falls (BossService).
+-- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container. A `safe` one is
+-- never trapped or a mimic (ChestService decides about the others, so nothing here gives it away).
+-- `boss`: this is the hoard that boss guards, sealed until it falls (BossService); always safe.
 local function chest(
 	parent: Instance,
 	pos: Vector3,
 	large: boolean,
 	yaw: number?,
 	layer: number?,
+	safe: boolean?,
 	boss: string?
 )
 	local w, h, d = if large then 4.6 else 3.4, if large then 2.4 else 1.9, if large then 2.8 else 2.2
 	local model = Instance.new("Model")
 	model.Name = if large then "LargeChest" else "Chest"
 	model:SetAttribute("Layer", layer) -- deeper floors hold better loot
+	model:SetAttribute("Safe", safe or boss ~= nil)
 	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
 	local wood = if boss
 		then Color3.fromRGB(64, 46, 92)
@@ -1180,7 +1185,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			local hx, hz = room.w * half, room.d * half
 			local wide = room.w > 1
 			local at = centre + Vector3.new(if wide then 0 else -hx + 4, 0, -hz + 4)
-			chest(map, at, true, if wide then math.pi else math.atan2(-1, -1), layer, look.boss)
+			chest(map, at, true, if wide then math.pi else math.atan2(-1, -1), layer, true, look.boss)
 			if wide then
 				for _, x in { -6, 6 } do
 					Lights.place("brazier_bowl", theme, CFrame.new(at + Vector3.new(x, 0, 0)), map)
@@ -1228,7 +1233,8 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 		end
 		local usedCorners: { [string]: boolean } = {}
 		for _, ch in room.chests do
-			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large, ch.yaw, layer)
+			local safe = spawnRooms[room.id] ~= nil
+			chest(map, centre + Vector3.new(ch.x, 0, ch.z), ch.large, ch.yaw, layer, safe)
 			-- chests half-way along a hall's wall leave the corners free
 			if math.abs(ch.x) > room.w * half - 8 and math.abs(ch.z) > room.d * half - 8 then
 				usedCorners[(if ch.x < 0 then "w" else "e") .. (if ch.z < 0 then "n" else "s")] = true
@@ -1376,6 +1382,11 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 				end
 			end
 		end
+	end
+	for _, placed in Perils.shrines(seed, layout, gen("Shrines", "Raid")) do
+		breathe()
+		local x, z = Layout.centre(layout, layout.rooms[placed.room])
+		ShrineModels.build(map, placed.shrine, world(x, z), layer)
 	end
 	for _, l in map:GetDescendants() do
 		if l:IsA("Light") then

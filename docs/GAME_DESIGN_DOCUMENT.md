@@ -144,6 +144,7 @@ Design goal: five different *verbs*, not five damage types. The kits as built ar
 - **Sets:** 2-piece and 4-piece bonuses, rare, map-specific.
 - **Durability:** gear wears; repair at the Lanternhold costs gold (main currency sink).
 - **Gear score cap per queue tier** ⚑: "Low Delve" lobbies cap total gear value so new players are protected; "Deep Delve" is uncapped.
+- **Risky chests and shrines (D-050):** a chest may be trapped or a mimic, and careful players can tell. Shrines heal, bless or bring back a fallen teammate.
 - **Loot sources:** monsters, bosses, chests, hidden rooms, puzzles, Sealed Gate caches, other players. Loot quality scales with layer depth and risk.
 - **Economy guardrails:** items exit through death and durability; currency exits through repairs, crafting fees, contracts; trading is in-person at the Lanternhold first (no global market at launch ⚑).
 

@@ -34,6 +34,7 @@ Add to every prompt: *"dry, close, game sound effect, no music, no voice"* (mons
 | `hit_bone` | 3 | 0.5 | blade cracking dry bones, clatter |
 | `hit_stone` | 3 | 0.6 | sword chipping solid rock, sharp clack |
 | `hit_slime` | 3 | 0.5 | blade slapping into thick jelly, wet squelch |
+| `hit_wood` | 3 | 0.5 | blade biting into an old oak chest, splintering |
 | `hit_ghost` | 2 | 0.6 | blade passing through a spirit, airy hiss with a faint chime |
 | `block` | 3 | 0.6 | sword stopped by a wooden shield with an iron rim |
 | `perfect_block` | 2 | 1.2 | ringing steel deflection, bright clang that sings out |
@@ -60,14 +61,15 @@ Four cues each: `voice_<name>_idle` (2 takes, 2 s), `_attack` (2, 0.8 s: the war
 | `ghost` | Candle Ghost | airy moan with a flickering candle flame |
 | `thrall` | Cursed Thrall | hoarse, tired human groan |
 | `werewolf` | Werewolf | deep wolf growl, snarl, short howl |
-| `vampire` | Vampire | cold hiss, cloak flutter, sharp inhale |
+| `vampire` | Vampire, Countess Velmora | cold hiss, cloak flutter, sharp inhale |
 | `goblin` | Goblin, Goblin Archer | small raspy cackle and yelp |
 | `ooze` | Ooze Cube, Little Ooze | thick bubbling, gloopy stretch and pop |
 | `gnoll` | Gnoll | hyena laugh and bark |
-| `troll` | Troll | huge slow grunt and bellow |
+| `troll` | Troll, Mossback the Troll King | huge slow grunt and bellow |
 | `imp` | Imp | tiny shrill chitter with crackling embers |
 | `golem` | Geode, Stone Golem | grinding boulders with a crystal ring |
-| `demon` | Demon Brute | massive bull-like roar, furnace breath |
+| `demon` | Demon Brute, Ashmaw the Crystal Fiend | massive bull-like roar, furnace breath |
+| `mimic` | Mimic | creaking lid, snapping wooden teeth, wet growl |
 
 ## 3. Abilities
 
@@ -178,6 +180,9 @@ Four cues each: `voice_<name>_idle` (2 takes, 2 s), `_attack` (2, 0.8 s: the war
 | `shk_chains` | 1 | 1.2 | black iron chains whipping out of the floor and snapping tight |
 | `shk_terror` | 1 | 1.4 | monstrous shadow rearing up, dreadful low roar, no words |
 | `shk_blade` | 1 | 1.8 | sword drinking in darkness, ringing low steel |
+| `boss_cast` | 1 | 1.5 | huge creature drawing breath, power gathering |
+| `boss_blast` | 2 | 1.2 | magical circle on a stone floor bursting upwards, deep crack |
+| `boss_puff` | 1 | 0.9 | body turning to smoke, thick rush of air |
 | `ability` | 1 | 0.6 | short magical activation, neutral |
 | `ability_loud` | 1 | 0.8 | forceful activation, low thump |
 | `ability_ultimate` | 1 | 1.5 | great power released |

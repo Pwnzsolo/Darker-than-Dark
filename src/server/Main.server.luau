@@ -24,6 +24,9 @@ local DoorService = require(Services.DoorService)
 local LightService = require(Services.LightService)
 local MatchService = require(Services.MatchService)
 local TownService = require(Services.TownService)
+local ChestService = require(Services.ChestService)
+local SoulService = require(Services.SoulService)
+local ShrineService = require(Services.ShrineService)
 
 Greybox.light()
 if workspace:GetAttribute("BuildGreybox") ~= false and not workspace:FindFirstChild("Map") then
@@ -48,6 +51,9 @@ MatchService.onNewDungeon = function()
 end
 
 LootService.start()
+ChestService.start()
+SoulService.start()
+ShrineService.start()
 DoorService.start()
 LightService.start()
 ExtractionService.start()
@@ -85,11 +91,14 @@ local function after()
 	Combatants.post()
 	RaidPlayers.post()
 	ExtractionService.hold(now)
+	ChestService.step(now)
 	if now - lastExtractionStep >= 0.2 then
 		lastExtractionStep = now
 		ExtractionService.step(now)
 		FloorService.step()
 		DarknessService.step(now)
+		SoulService.step(now)
+		ShrineService.step(now)
 	end
 	if now - lastThink >= 0.2 then
 		lastThink = now

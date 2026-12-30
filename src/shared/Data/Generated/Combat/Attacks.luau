@@ -53,4 +53,5 @@ return table.freeze({
 	table.freeze({ id = "focus_light", family = "focus", kind = "light", windup_ms = 200, active_ms = 100, recovery_ms = 280, chain_window_ms = 0, stamina = 5, damage_mult = 1.00, stagger_ms = 0 }),
 	table.freeze({ id = "servant_claw", family = "servant", kind = "heavy", windup_ms = 420, active_ms = 180, recovery_ms = 520, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
 	table.freeze({ id = "colossus_fists", family = "servant", kind = "heavy", windup_ms = 750, active_ms = 220, recovery_ms = 800, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 600 }),
+	table.freeze({ id = "mimic_bite", family = "mimic", kind = "heavy", windup_ms = 450, active_ms = 180, recovery_ms = 650, chain_window_ms = 0, stamina = 0, damage_mult = 1.00, stagger_ms = 0 }),
 })

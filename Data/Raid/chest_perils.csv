@@ -1,0 +1,6 @@
+id,weight_small,weight_large,fuse_s,damage,over_time,over_time_s,reach_m,layer_bonus,notes
+none,72,52,0,0,0,0,0,0,An ordinary chest
+darts,7,10,0.6,12,3,5,5,1,Poison darts out of the front; damage at once and poison a second
+fire,7,12,0.7,14,4,3,2.8,1,A burst of flame all round; damage at once and burning a second
+alarm,7,8,0,0,0,0,45,1,A bell that every monster within reach_m hears
+mimic,7,18,0,0,0,0,0,0,It was never a chest: en_mimic bites whoever opens it (mimic_bite in attacks.csv) and drops the loot when beaten

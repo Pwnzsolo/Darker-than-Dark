@@ -39,6 +39,7 @@ Rarity columns are gear pieces per full clear (consumables, valuables and curren
 | Countess Velmora | 2026 |
 | Mossback the Troll King | 1426 |
 | Ashmaw the Crystal Fiend | 2108 |
+| Mimic | 445 |
 | Small container | 81 |
 | Large container | 367 |
 | Sealed cache | 1123 |

@@ -45,6 +45,17 @@ function CameraView.toggle()
 	apply()
 end
 
+-- Back to the player's own character after watching someone else (FallenUi).
+function CameraView.own()
+	local character = player.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	local camera = workspace.CurrentCamera
+	if hum and camera then
+		camera.CameraSubject = hum
+	end
+	apply()
+end
+
 function CameraView.start()
 	setRotation(Enum.RotationType.CameraRelative)
 	player.CharacterAdded:Connect(function(character)
