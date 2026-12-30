@@ -153,7 +153,10 @@ return function(T: any)
 				end
 				local way = (elbow - p.sleeve.Position).Unit
 				ok(-p.sleeve.LookVector:Dot(way) > 0.999, `{key}: the sleeve misses the elbow`)
-				ok(p.stretch >= 1 and p.stretch < (if side > 0 then 3.2 else 4), `{key}: stretched {p.stretch}`)
+				ok(
+					p.stretch >= 1 and p.stretch < (if side > 0 then 3.2 else 4),
+					`{key}: stretched {p.stretch}`
+				)
 				-- the wrist bends less than a right angle
 				ok(-p.hand.LookVector:Dot(way) > 0, `{key}: the wrist is broken`)
 			end
