@@ -1,7 +1,7 @@
 --!strict
 -- Procedural item models built from parts, so every item has a recognisable look without uploaded
 -- assets (D-023). Used for inventory icons (in ViewportFrames) and for weapons held in hand.
--- Each model is centred on its pivot, with its longest side along Y.
+-- Each model has its pivot where a hand holds it, with its longest side along +Y.
 local ItemModels = {}
 
 local IRON = Color3.fromRGB(150, 150, 158)
@@ -19,6 +19,7 @@ type Spec = {
 	color: Color3,
 	material: Enum.Material?,
 	neon: boolean?,
+	name: string?,
 }
 
 local function p(
@@ -46,6 +47,20 @@ end
 
 local function haft(len: number): Spec
 	return p(Vector3.new(0.2, len, 0.2), C(0, len / 2 - 0.4, 0), WOOD, Enum.Material.Wood)
+end
+
+-- Where a bow's string is tied: the upper end, from the grip. The arrow flies towards +X.
+ItemModels.BOW_TIP = Vector3.new(-0.38, 1.55, 0)
+
+-- A piece of a bow from one point to another, in the plane the string is in.
+local function limb(x0: number, y0: number, x1: number, y1: number, thick: number): Spec
+	local way = Vector3.new(x1 - x0, y1 - y0, 0)
+	return p(
+		Vector3.new(thick, way.Magnitude, thick * 1.3),
+		C((x0 + x1) / 2, (y0 + y1) / 2, 0) * A(0, 0, math.atan2(-way.X, way.Y)),
+		WOOD,
+		Enum.Material.Wood
+	)
 end
 
 local BUILDERS: { [string]: (any) -> { Spec } } = {
@@ -95,8 +110,26 @@ local BUILDERS: { [string]: (any) -> { Spec } } = {
 	end,
 	bow = function()
 		return {
-			p(Vector3.new(0.16, 3.2, 0.16), C(0.3, 0, 0), WOOD, Enum.Material.Wood),
-			p(Vector3.new(0.04, 3, 0.04), C(-0.2, 0, 0), CLOTH),
+			p(Vector3.new(0.2, 0.7, 0.26), C(0, 0, 0), LEATHER, Enum.Material.Leather),
+			limb(0.02, 0.3, 0.02, 0.95, 0.17),
+			limb(0.02, 0.92, -0.18, 1.32, 0.14),
+			limb(-0.17, 1.28, -0.4, 1.6, 0.11),
+			limb(0.02, -0.3, 0.02, -0.95, 0.17),
+			limb(0.02, -0.92, -0.18, -1.32, 0.14),
+			limb(-0.17, -1.28, -0.4, -1.6, 0.11),
+			-- the string in two halves, which the archer's own view pulls back (client/ViewModel)
+			{
+				size = Vector3.new(0.05, ItemModels.BOW_TIP.Y, 0.05),
+				cf = C(ItemModels.BOW_TIP.X, ItemModels.BOW_TIP.Y / 2, 0),
+				color = CLOTH,
+				name = "StringUp",
+			},
+			{
+				size = Vector3.new(0.05, ItemModels.BOW_TIP.Y, 0.05),
+				cf = C(ItemModels.BOW_TIP.X, -ItemModels.BOW_TIP.Y / 2, 0),
+				color = CLOTH,
+				name = "StringDown",
+			},
 		}
 	end,
 	crossbow = function()
@@ -360,7 +393,7 @@ function ItemModels.build(t: any): Model
 	local root: BasePart? = nil
 	for i, s in specsFor(t) do
 		local part = Instance.new("Part")
-		part.Name = if i == 1 then "Main" else "Part" .. i
+		part.Name = if i == 1 then "Main" else s.name or "Part" .. i
 		if s.shape then
 			part.Shape = s.shape
 		end
@@ -375,7 +408,11 @@ function ItemModels.build(t: any): Model
 		part.Anchored = true
 		part.CastShadow = false
 		part.Parent = model
-		root = root or part
+		if not root then
+			root = part
+			-- the grip is at the origin, not in the middle of the first part, which may be the blade
+			part.PivotOffset = s.cf:Inverse()
+		end
 	end
 	model.PrimaryPart = root
 	return model

@@ -162,4 +162,59 @@ return function(T: any)
 			end
 		end
 	end)
+
+	T.test("weapons are held by the grip, not by the middle of the blade", function()
+		local world = start("raid")
+		local ItemModels, Db = world.shared("ItemModels"), world.shared("Data/Db")
+		local n = 0
+		for id, t in Db.items.templates do
+			if t.slot == "primary" or t.slot == "secondary" or string.sub(id, 1, 4) == "wpn_" then
+				local model = ItemModels.build(t)
+				local main = model.PrimaryPart
+				local grip = main.CFrame * main.PivotOffset
+				ok(grip.Position.Magnitude < 1e-3, `{id}: the grip is at {grip.Position}`)
+				n += 1
+			end
+		end
+		ok(n > 5, "too few weapons were checked")
+	end)
+
+	T.test("a drawn bow: both halves of the string end in the hand, and the arrow points ahead", function()
+		local world = start("raid")
+		local ArmPose, ItemModels = world.require("ArmPose"), world.shared("ItemModels")
+		local bow, nock = ArmPose.BOW_DRAWN, ArmPose.STRING_DRAWN.Position
+		ok(bow.RightVector.Z < -0.9, "the arrow points away from the eyes")
+		ok((nock - bow.Position).Unit:Dot(bow.RightVector) < -0.999, "the hand is straight behind the grip")
+		for _, half in { 1, -1 } do
+			local tip = ItemModels.BOW_TIP * Vector3.new(1, half, 1)
+			local mid, long = ArmPose.string(bow, tip, nock)
+			local ends = { mid * Vector3.new(0, long / 2, 0), mid * Vector3.new(0, -long / 2, 0) }
+			local function reaches(p: Vector3): boolean
+				return (ends[1] - p).Magnitude < 1e-3 or (ends[2] - p).Magnitude < 1e-3
+			end
+			ok(reaches(bow * tip) and reaches(nock), "a gap in the string")
+		end
+	end)
+
+	T.test("the way out: its prompt stays in view while you stand on the platform", function()
+		local world = start("raid")
+		local platform = world.make("Part", "Rope", world.service("Workspace"))
+		platform.Size, platform.CFrame = Vector3.new(8, 1, 8), CFrame.new(0, -3.5, 0)
+		platform.Position = platform.CFrame.Position
+		world.tags.Extraction = { platform }
+		local spot = world.make("Attachment", "PromptSpot", platform)
+		world.require("Reach").start()
+		local root = world.player.Character.HumanoidRootPart
+		local camera = world.service("Workspace").CurrentCamera
+		for _, turn in { 0, 90, 180 } do
+			camera.CFrame = CFrame.new(3, 1.5, 0) * CFrame.Angles(0, math.rad(turn), 0)
+			world.pass(0.05)
+			local seen = camera.CFrame:PointToObjectSpace(platform.CFrame * spot.Position)
+			ok(seen.Z < -4 and math.abs(seen.X) < 0.1, `turned {turn}: the prompt is at {seen}`)
+		end
+		root.Position = Vector3.new(20, 0, 0)
+		root.CFrame = CFrame.new(root.Position)
+		world.pass(0.05)
+		ok((spot.Position - Vector3.new(0, 5, 0)).Magnitude < 1e-3, "above the middle for the others")
+	end)
 end

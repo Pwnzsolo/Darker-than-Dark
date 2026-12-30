@@ -6,6 +6,7 @@
 -- it can't touch hits or physics.
 --
 -- "left" swings wind up on the right and sweep leftwards; "right" swings the opposite.
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -50,7 +51,7 @@ local POSE: { [string]: CFrame } = {
 	active_shove = CFrame.new(0.35, -0.7, -2.8) * A(rad(-20), 0, rad(55)),
 	-- bows: in the left hand, the string towards the eye
 	bow_idle = CFrame.new(-0.95, -1.15, -2.2) * A(0, 0, rad(24)) * A(0, rad(90), 0),
-	bow_draw = CFrame.new(-0.3, -0.4, -2.0) * A(0, 0, rad(-8)) * A(0, rad(90), 0),
+	bow_draw = ArmPose.BOW_DRAWN,
 	brace = CFrame.new(0.1, -0.75, -1.8) * A(rad(-5), 0, rad(72)),
 	charge = CFrame.new(0.35, -0.65, -1.9) * A(rad(-15), 0, rad(65)),
 	recovery = CFrame.new(0.9, -1.3, -2.0) * A(rad(-60), 0, rad(20)),
@@ -122,6 +123,9 @@ type State = {
 	item: Model?,
 	itemId: string?,
 	itemAt: number,
+	string: { [number]: BasePart }, -- a bow's, the upper half (1) and the lower (-1)
+	arrow: BasePart?,
+	drawn: boolean,
 	trail: Trail?,
 	pose: CFrame,
 	free: CFrame, -- the other hand
@@ -271,6 +275,8 @@ local function build(character: Model): State
 		right = buildArm(root, character, "Right"),
 		left = buildArm(root, character, "Left"),
 		itemAt = 0,
+		string = {},
+		drawn = false,
 		pose = POSE.idle,
 		free = ArmPose.free("idle"),
 	}
@@ -298,6 +304,17 @@ local function build(character: Model): State
 		end
 		weapon.Parent = root
 		s.weapon, s.family = weapon, t.family
+		local up, down = weapon:FindFirstChild("StringUp"), weapon:FindFirstChild("StringDown")
+		if up and down and up:IsA("BasePart") and down:IsA("BasePart") then
+			s.string = { [1] = up, [-1] = down }
+			local arrow = Instance.new("Part")
+			arrow.Name, arrow.Color, arrow.Material =
+				"Arrow", Color3.fromRGB(150, 112, 70), Enum.Material.Wood
+			arrow.Size = Vector3.new(0.035, 0.035, 1.3)
+			bare(arrow)
+			arrow.Parent = root
+			s.arrow = arrow
+		end
 	end
 	root.Parent = workspace.CurrentCamera
 	return s
@@ -336,6 +353,14 @@ function ViewModel.start()
 				shake = math.max(shake, 0.5)
 			end
 		end)
+	-- ready before the first glove is put on, or it would show white for a moment
+	task.spawn(function()
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local arms = assets and assets:FindFirstChild("Arms")
+		if arms then
+			ContentProvider:PreloadAsync({ arms })
+		end
+	end)
 	-- camera shake runs in every view, after the camera has updated
 	RunService:BindToRenderStep("LewterShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		if shake > 0.01 then
@@ -428,9 +453,15 @@ function ViewModel.start()
 		local second = if key == "item" or key == "downed" then nil else ArmPose.second(s.family)
 		local other, fist
 		if key == "climb" then
+			-- on the rope, wherever the player looks
+			local body = character:FindFirstChild("HumanoidRootPart")
+			local from = if body and body:IsA("BasePart") then body.CFrame.Rotation + cam.Position else cam
 			local right, left = ArmPose.climb(now)
-			place(s.right, cam, right, 1, true)
-			place(s.left, cam, left, -1, true)
+			place(s.right, from, right, 1, true)
+			place(s.left, from, left, -1, true)
+			if s.arrow then
+				s.arrow.CFrame = AWAY
+			end
 			if s.weapon then
 				s.weapon:PivotTo(AWAY)
 			end
@@ -448,12 +479,30 @@ function ViewModel.start()
 		else
 			other, fist = ArmPose.free(key), false
 		end
+		if bow and key == "bow_draw" and not s.drawn then
+			s.free = s.pose * CFrame.new(ItemModels.BOW_TIP.X * SCALE, 0, 0) * A(0, rad(-90), 0) -- takes the string
+		end
+		s.drawn = key == "bow_draw"
 		-- a second hand on the weapon stays on it; the rest moves there
 		s.free = if second and not using
 			then other
 			else s.free:Lerp(other, math.min(1, dt * (SPEED[phase] or 9)))
 		if s.weapon then
 			s.weapon:PivotTo(cam * s.pose)
+		end
+		for half, p in s.string do
+			local tip = ItemModels.BOW_TIP * Vector3.new(1, half, 1) * SCALE
+			local nock = if s.drawn then s.free.Position else s.pose * Vector3.new(tip.X, 0, 0)
+			local mid, long = ArmPose.string(s.pose, tip, nock)
+			p.Size = Vector3.new(p.Size.X, long, p.Size.Z)
+			p.CFrame = cam * mid
+		end
+		if s.arrow then
+			local to = s.pose.Position
+			local way = to - s.free.Position
+			s.arrow.CFrame = if s.drawn and way.Magnitude > 0.05
+				then cam * CFrame.lookAt(to, to + way) * CFrame.new(0, 0, s.arrow.Size.Z / 2 - 0.4)
+				else AWAY
 		end
 		if s.item then
 			s.item:PivotTo(cam * s.free)

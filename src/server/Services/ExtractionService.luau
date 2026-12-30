@@ -69,7 +69,13 @@ local function add(part: Instance)
 	pp.KeyboardKeyCode = Enum.KeyCode.G -- F is for loot; bodies on the platform must not steal the prompt
 	pp.GamepadKeyCode = Enum.KeyCode.ButtonY
 	pp.RequiresLineOfSight = false
-	pp.Parent = part
+	-- at eye height, or in first person it is out of sight under your own feet; for whoever stands on the platform
+	-- client/Reach keeps it in view
+	local spot = Instance.new("Attachment")
+	spot.Name = "PromptSpot"
+	spot.Position = Vector3.new(0, part.Size.Y / 2 + 4.5, 0)
+	spot.Parent = part
+	pp.Parent = spot
 	local site: Site = { part = part, point = point, prompt = pp, kind = kind }
 	pp.Triggered:Connect(function(player)
 		local rp = RaidPlayers.get(player)

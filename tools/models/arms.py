@@ -43,7 +43,7 @@ def palm(c, fist, g=0.0, k=0.12):
     c.add(ball((x + 0.12, 0.5, 0.26), (0.24 + g, 0.36 + g, 0.24 + g)), k)  # ball of the thumb
     c.add(ball((x + 0.12, 0.48, -0.25), (0.2 + g, 0.36 + g, 0.22 + g)), k)
     c.add(limb((x + 0.04, 0.6, 0.0), WRIST, 0.33 + g, 0.27 + g), 0.16)
-    c.add(limb(WRIST, (-0.06, 1.55, 0), 0.27 + g, 0.21 + g), 0.05)  # narrower at its end, inside the forearm
+    c.add(limb(WRIST, (-0.06, 1.55, 0), 0.27 + g, 0.17 + g), 0.05)  # narrower at its end, inside the forearm
 
 
 def hand(c, fist, g=0.0):
@@ -162,7 +162,7 @@ def cuff(part, colour="5c3820"):
 
 def gauntlet(fist, part):
     leather(fist, part, "Under", "4a3022", 0.03)
-    c = Clay(LO, HI, 0.012, "aeb6c4")
+    c = Clay(LO, HI, 0.012, "868e9e")
     fingers, thumb = (fist_bones if fist else open_bones)()
 
     def lame(a, b, r0, r1, out, w=0.9):
@@ -182,7 +182,7 @@ def gauntlet(fist, part):
             out = V(mid[0], mid[1], 0) - V(0.02, -0.02, 0) if fist else V(-1, -0.15, 0)
             lame(a, b, r0, r1, out)
         k = V(*f[0][0])
-        c.add(ball(k + V(-0.1, -0.05, 0), (0.115, 0.13, 0.11)), 0.015, "c9d0dc")  # knuckle
+        c.add(ball(k + V(-0.1, -0.05, 0), (0.115, 0.13, 0.11)), 0.015, "a2aabb")  # knuckle
     for a, b, r0, r1 in thumb[1:]:
         lame(a, b, r0, r1, V(0.55, -0.1, 0.85))
     # the back of the hand: three plates, each over the next
@@ -197,9 +197,9 @@ def gauntlet(fist, part):
     hole, *_ = limb((-0.06, 0.8, 0), (-0.06, 1.6, 0), 0.29, 0.47)
     c.add(((lambda p: np.maximum.reduce([bell(p), -hole(p), 0.86 - p[..., 1], p[..., 1] - 1.44])), lo, hi), 0.004)
     c.add(ring((-0.06, 1.42, 0), 0.485, 0.04, rot(90)), 0.01, "e0b45c")
-    c.add(ring((-0.06, 0.9, 0), 0.365, 0.035, rot(90)), 0.01, "c9d0dc")
+    c.add(ring((-0.06, 0.9, 0), 0.365, 0.035, rot(90)), 0.01, "a2aabb")
     steel = lambda p, col, n: col * (0.72 + 0.2 * noise(p, 5) + 0.14 * noise(p, (30, 5, 30)))[:, None]
-    both(c, "Steel", steel, 0.36, 0.85, part=part)
+    both(c, "Steel", steel, 0.46, 0.85, part=part)
 
 
 # ---------------------------------------------------------------- sleeves: +Y is towards the elbow
@@ -218,7 +218,7 @@ def sleeve(name, colour, radius, y0, y1, paint, rough, metal=0.0, extra=None, vo
     c.mesh(PART + name, paint, rough, metal)
 
 
-muscle = lambda P: 0.27 - 0.09 * np.clip(-P[..., 1] / 0.25, 0, 1) + 0.17 * np.sin(np.clip(T(P) * 1.15, 0, 1) * math.pi * 0.62) ** 1.4
+muscle = lambda P: 0.275 - 0.12 * np.clip((0.1 - P[..., 1]) / 0.35, 0, 1) ** 1.5 + 0.17 * np.sin(np.clip(T(P) * 1.15, 0, 1) * math.pi * 0.62) ** 1.4
 
 
 def forearm(kind):
@@ -285,7 +285,7 @@ def forearm(kind):
                 for z in (-1, 1):
                     c.add(ball((-0.2 - 0.07 * y, y, z * (0.3 + 0.09 * y)), 0.04), 0.004, "e0b45c")
         steel = lambda p, c, n: c * (0.72 + 0.2 * noise(p, 5) + 0.14 * noise(p, (30, 5, 30)))[:, None]
-        sleeve("Steel", "aeb6c4", lambda P: muscle(P) + 0.11, 0.05, 1.8, steel, 0.36, 0.85, extra=trim)
+        sleeve("Steel", "868e9e", lambda P: muscle(P) + 0.11, 0.05, 1.8, steel, 0.46, 0.85, extra=trim)
         sleeve("Under", "3f3442", lambda P: muscle(P) + 0.05 + 0.02 * np.sin(P[..., 1] * 16), 0.0, 3.0, weave, 0.9)
 
 
@@ -307,5 +307,5 @@ def make(kind):
             else:
                 gauntlet(fist, part)
         tris = dict(bare=6400, wraps=6400, leather=7600, plate=11000)[kind]
-    rig = dict(solo={k: list(v) for k, v in SETS.items()}, clear={}, tris=tris, weight=dict(Mail=0.5, Plate=1.3), root=(0, 0, 0), joints={}, vox=0.05, size=1024)
+    rig = dict(solo={k: list(v) for k, v in SETS.items()}, clear={}, tris=tris, weight=dict(Mail=0.5, Plate=1.3), root=(0, 0, 0), joints={}, vox=0.05, size=1024, cage=(0.05, 0.11), uv=45)  # a wider angle folds curled fingers over each other on the texture
     return rig

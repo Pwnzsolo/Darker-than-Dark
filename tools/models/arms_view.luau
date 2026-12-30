@@ -71,6 +71,19 @@ for _, v in VIEWS do
 				return p.Shape
 			end)
 			local cf = p.CFrame
+			local half = if p.Name == "StringUp" then 1 elseif p.Name == "StringDown" then -1 else nil
+			if half then -- the string runs to the hand that holds it
+				local tip = ItemModels.BOW_TIP * Vector3.new(1, half, 1) * ViewModel.SCALE
+				local mid, long = ArmPose.string(pose, tip, free.Position)
+				table.insert(scene.parts, {
+					at = nums(mid),
+					size = { 0.03, long, 0.03 },
+					color = { 0.8, 0.8, 0.7 },
+					metal = false,
+					shape = "Block",
+				})
+				continue
+			end
 			table.insert(scene.parts, {
 				at = nums(pose * (cf - cf.Position + cf.Position * ViewModel.SCALE)),
 				size = v3(p.Size * ViewModel.SCALE),

@@ -251,7 +251,7 @@ def run(name):
     pick(L, L[0])
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.003)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(rig.get("uv", 62)), island_margin=0.003)
     bpy.ops.object.mode_set(mode="OBJECT")
     for b, o in lows.items():
         k = {"Head": 1.7, "UpperTorso": 1.1}.get(b, 0.85 if "Leg" in b else 1.0)
@@ -269,7 +269,7 @@ def run(name):
     sc.cycles.samples, sc.cycles.device = 4, "CPU"
     bk = sc.render.bake
     bk.use_selected_to_active, bk.use_clear, bk.margin = True, False, 6
-    bk.cage_extrusion, bk.max_ray_distance = 0.03, 0.07
+    bk.cage_extrusion, bk.max_ray_distance = rig.get("cage", (0.03, 0.07))
     target = bpy.data.materials.new("target")
     target.use_nodes = True
     tn = target.node_tree.nodes.new("ShaderNodeTexImage")

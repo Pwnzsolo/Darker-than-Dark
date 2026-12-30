@@ -58,6 +58,24 @@ local function lampOn(from: Vector3, way: Vector3, cone: number): ProximityPromp
 	return best
 end
 
+-- The way out has its prompt in the middle of a platform. For a player who stands on it, it stays where they look.
+local HIGH, AHEAD, LOW = 4.5, 5, 2 -- studs: above the platform for the others; from the eyes, clear of the crosshair
+local function wayOut(camera: Camera)
+	local root = rootOf()
+	for _, part in CollectionService:GetTagged("Extraction") do
+		local spot = part:FindFirstChild("PromptSpot")
+		if root and part:IsA("BasePart") and spot and spot:IsA("Attachment") then
+			local p, half = part.CFrame:PointToObjectSpace(root.Position), part.Size / 2
+			local on = math.abs(p.X) <= half.X and math.abs(p.Z) <= half.Z and p.Y > 0 and p.Y < half.Y + 10
+			spot.Position = if on
+				then part.CFrame:PointToObjectSpace(
+					camera.CFrame.Position + camera.CFrame.LookVector * AHEAD - camera.CFrame.UpVector * LOW
+				)
+				else Vector3.new(0, half.Y + HIGH, 0)
+		end
+	end
+end
+
 function Reach.start()
 	-- the server keeps every light prompt on; each client shows only the one in view
 	local function hide(pp: Instance)
@@ -69,6 +87,13 @@ function Reach.start()
 		hide(pp)
 	end
 	CollectionService:GetInstanceAddedSignal("LightPrompt"):Connect(hide)
+
+	RunService.RenderStepped:Connect(function()
+		local camera = workspace.CurrentCamera
+		if camera and player:GetAttribute("Place") == "raid" then
+			wayOut(camera)
+		end
+	end)
 
 	local shown: ProximityPrompt? = nil
 	local nextLook = 0

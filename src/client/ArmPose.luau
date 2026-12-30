@@ -84,10 +84,12 @@ function ArmPose.second(family: string?): number?
 	return if family then SECOND[family] else nil
 end
 
--- Hand over hand up a rope: the right and the left hand after `t` seconds.
+-- Hand over hand up a rope: the right and the left hand after `t` seconds, from the eyes, for someone facing the rope.
+-- The rope is half a stud thick with its middle 1.2 studs away (ExtractionService): the hands close on its near side.
+local ROPE = 0.93
 function ArmPose.climb(t: number): (CFrame, CFrame)
-	local swing = math.sin(t * 4) * 0.42
-	return CFrame.new(0.06, 0.1 + swing, -1.9), CFrame.new(-0.06, 0.1 - swing, -1.9)
+	local swing = math.sin(t * 4) * 0.27
+	return CFrame.new(0.05, swing, -ROPE), CFrame.new(-0.05, -swing, -ROPE)
 end
 
 -- The hand with a potion or a bandage: up from below, to the mouth, and back. `t`: seconds since it began.
@@ -99,6 +101,18 @@ end
 
 -- A bow's string is drawn by the other hand, back towards the cheek.
 ArmPose.STRING_REST = at(0.95, -1.35, -1.9, -20, 25)
-ArmPose.STRING_DRAWN = at(0.5, -0.55, -1.6, 0, 5)
+local DRAWN, NOCK = Vector3.new(0.1, -0.42, -2.3), Vector3.new(0.3, -0.52, -1.45)
+local ahead = (DRAWN - NOCK).Unit
+local upright = Vector3.new(0.28, 0.96, 0)
+upright = (upright - ahead * upright:Dot(ahead)).Unit
+ArmPose.BOW_DRAWN = CFrame.fromMatrix(DRAWN, ahead, upright) -- the arrow, +X, points away from the string hand
+ArmPose.STRING_DRAWN = ArmPose.BOW_DRAWN.Rotation * A(0, rad(-90), 0) + NOCK
+
+-- One half of a bow's string, from its tip to where it is held: the middle of the part and its length.
+function ArmPose.string(bow: CFrame, tip: Vector3, nock: Vector3): (CFrame, number)
+	local from = bow * tip
+	local way = nock - from
+	return CFrame.lookAt(from + way / 2, nock) * A(rad(90), 0, 0), way.Magnitude
+end
 
 return ArmPose
