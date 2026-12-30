@@ -35,6 +35,8 @@ local FONT = Style.FONT
 local INK = Style.INK
 local PANEL = Style.PANEL
 
+local NOTICE_Y = 136 -- below the boss's name, bar and advice (client/BossUi)
+
 local function label(parent: Instance, text: string, size: UDim2, pos: UDim2): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
@@ -205,7 +207,7 @@ function Hud.start()
 	powerFrame.Visible = false
 	local weight = label(gui, "", UDim2.fromOffset(260, 18), UDim2.new(0, 24, 1, -30))
 	weight.TextXAlignment = Enum.TextXAlignment.Left
-	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.fromScale(0.2, 0.12))
+	local notice = label(gui, "", UDim2.new(0.6, 0, 0, 30), UDim2.new(0.2, 0, 0, NOTICE_Y))
 	local hint = label(
 		gui,
 		"LMB attack (hold: heavy) · RMB block · Shift sprint · C dodge · V view · F use · G rope/lift/lock · Tab inventory",
@@ -270,7 +272,7 @@ function Hud.start()
 		weight.Size = UDim2.fromOffset(260, if touch then 14 else 18)
 		weight.TextXAlignment = if touch then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 		-- on touch, under the darkness clock and a boss's health
-		notice.Position = if touch then UDim2.new(0.3, 0, 0, 230) else UDim2.fromScale(0.2, 0.12)
+		notice.Position = if touch then UDim2.new(0.3, 0, 0, 230) else UDim2.new(0.2, 0, 0, NOTICE_Y)
 	end
 	Screen.watch(layout)
 
