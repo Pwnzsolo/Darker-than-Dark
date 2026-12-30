@@ -333,12 +333,57 @@ local BUILD: { [string]: () -> Model } = {
 	end,
 }
 
+-- A crown with glowing points, and light around whoever wears it.
+local function crown(m: Model, metal: Color3, gem: Color3)
+	local head = m:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then
+		return
+	end
+	local size = head.Size
+	local r, tall = math.max(size.X, size.Z) * 0.42, size.Y * 0.22
+	for i = 1, 8 do
+		local turn = CFrame.Angles(0, i / 8 * 2 * math.pi, 0)
+		local at = CFrame.new(0, size.Y * 0.46, 0) * turn * CFrame.new(0, 0, -r)
+		add(m, "Head", Vector3.new(r * 0.86, tall, 0.14), at, metal, "Part", Enum.Material.Metal)
+		if i % 2 == 0 then
+			add(m, "Head", Vector3.new(0.22, tall * 1.6, 0.18), at * CFrame.new(0, tall, 0), metal)
+			local jewel = Vector3.one * tall * 0.55
+			add(m, "Head", jewel, at * CFrame.new(0, tall * 2, 0), gem, "Ball", Enum.Material.Neon)
+		end
+	end
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness, glow.Shadows = gem, 20, 1.2, false
+	glow.Parent = m:FindFirstChild("UpperTorso") or head
+end
+
 local made: { [string]: Model } = {}
 
 -- A fresh copy of the model for this enemy id (a skeleton if it has none yet). The first call for a kind waits
 -- for Roblox to make its body.
 -- Monsters that borrow another's body: the archer is a goblin with a bow, the Little Ooze a small Ooze Cube.
-local SAME_BODY: { [string]: { as: string, scale: number } } = {
+local SAME_BODY: { [string]: { as: string, scale: number, dress: ((Model) -> ())? } } = {
+	-- the floor bosses (D-049) until they are sculpted: the biggest of their kind, crowned and glowing
+	en_countess = {
+		as = "en_vampire",
+		scale = 1.5,
+		dress = function(m)
+			crown(m, C(196, 160, 90), C(255, 40, 72))
+		end,
+	},
+	en_troll_king = {
+		as = "en_troll",
+		scale = 1.55,
+		dress = function(m)
+			crown(m, C(240, 190, 84), C(120, 255, 130))
+		end,
+	},
+	en_archfiend = {
+		as = "en_demon_brute",
+		scale = 1.4,
+		dress = function(m)
+			crown(m, C(60, 40, 58), C(110, 226, 255))
+		end,
+	},
 	en_goblin_archer = { as = "en_goblin", scale = 1 },
 	en_ooze_small = { as = "en_ooze_cube", scale = 0.55 },
 }
@@ -348,7 +393,10 @@ function MonsterModels.get(id: string): Model
 	if same then
 		local model = MonsterModels.get(same.as)
 		if same.scale ~= 1 then
-			model:ScaleTo(same.scale)
+			model:ScaleTo(model:GetScale() * same.scale)
+		end
+		if same.dress then
+			same.dress(model)
 		end
 		return model
 	end

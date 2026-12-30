@@ -21,6 +21,9 @@ local NAMES = {
 	-- "raised" (at, a giant?), "crumble" (at): a servant comes and goes; "drain" (whom, health): life taken from someone
 	-- "spotted" (models), to the team only, without a character: enemies The Long Hunt shows for a moment
 	"AbilityFx",
+	-- S->C (what happened, ...) the floor bosses: "wake" | "rage" (model); "cast" (model, name, seconds);
+	-- "mark" (at, radius, seconds, boss id) | "blast" (at, radius, boss id); "blink" (from, to); "rise" (at)
+	"BossFx",
 	"Tracks", -- S->C ({ { at, age in seconds, a player's?, bleeding? } }, seconds to show them, oldest age)
 	"Tapped", -- C->S (a doorway or a light fixture, touched on the screen)
 	"TownAction", -- C->S (action, ...) the stalls and the stash; see TownService

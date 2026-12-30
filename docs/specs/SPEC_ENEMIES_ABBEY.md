@@ -49,6 +49,8 @@ Stats: `Data/Enemies/enemies.csv` · Implementation target: UE StateTree + AI Pe
 - **Attacks:** shield slam (stagger), overhead cleave (1 s wind-up, 26 damage), shield charge (8 m, telegraphed by scraping).
 - **Weakness:** back and sides take ×1.5; a parried slam leaves it open for 2 s. **Counter:** Warrior War Cry holds its attention while others flank.
 
+> The bosses in the game are the three of D-049 (`Core/Boss`, `boss_moves.csv`). The Abbess is not in it.
+
 ### The Abbess Below (boss, layer 3)
 - **Idea:** a fight about light. Needs preparation (light sources, a Mage or Ranger) and coordination.
 - **Phase 1 (100–60%):** melee with a censer flail and summons 4 Hollowed every 30 s. The arena is lit by six braziers.

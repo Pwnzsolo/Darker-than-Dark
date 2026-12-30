@@ -15,6 +15,7 @@ local HubModel = require(Core:WaitForChild("HubModel"))
 local Merchant = require(Core:WaitForChild("Merchant"))
 local Profile = require(Core:WaitForChild("Profile"))
 local Progression = require(Core:WaitForChild("Progression"))
+local RaidTimeline = require(Core:WaitForChild("RaidTimeline"))
 
 local function g(folder: string, name: string): any
 	return (require :: any)(Generated:WaitForChild(folder):WaitForChild(name)) -- path built at runtime
@@ -111,6 +112,9 @@ return table.freeze({
 	affixes = affixes,
 	stalls = stalls,
 	extractions = Extraction.rows(g("Raid", "Extractions")),
+	darkness = g("Raid", "Darkness"), -- when each floor closes (Core/Darkness)
+	murk = RaidTimeline.rules({}, g("Raid", "RaidRules"), 0), -- what the darkness does to people in it
+	bossMoves = g("Enemies", "BossMoves"),
 	classes = classes,
 	enemies = enemies,
 	ai = Hollowed.rules(g("Enemies", "AiRules")),

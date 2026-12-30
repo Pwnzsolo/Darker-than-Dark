@@ -22,6 +22,7 @@ export type Floor = {
 	haze: Color3,
 	light: number, -- every fixture's strength is multiplied by this: bright ambient needs softer lamps
 	enemies: { [string]: boolean },
+	boss: string, -- enemies.csv id: who holds the big hall (Core/Boss)
 }
 
 local Floors: { Floor } = {
@@ -49,6 +50,7 @@ local Floors: { Floor } = {
 			en_werewolf = true,
 			en_vampire = true,
 		},
+		boss = "en_countess",
 	},
 	{
 		name = "The Goblin Dungeon",
@@ -73,6 +75,7 @@ local Floors: { Floor } = {
 			en_gnoll = true,
 			en_troll = true,
 		},
+		boss = "en_troll_king",
 	},
 	{
 		name = "The Crystal Depths",
@@ -91,6 +94,7 @@ local Floors: { Floor } = {
 		haze = C(120, 74, 112),
 		light = 0.4,
 		enemies = { en_imp = true, en_geode = true, en_stone_golem = true, en_demon_brute = true },
+		boss = "en_archfiend",
 	},
 }
 

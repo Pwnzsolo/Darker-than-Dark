@@ -310,13 +310,24 @@ local function wall(parent: Instance, a: Vector3, b: Vector3, door: number?, doo
 end
 
 -- A chest model: planked body, domed lid, iron bands and a lock plate. Tagged as a loot container.
-local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number?, layer: number?)
+-- `boss`: this is the hoard that boss guards, sealed until it falls (BossService).
+local function chest(
+	parent: Instance,
+	pos: Vector3,
+	large: boolean,
+	yaw: number?,
+	layer: number?,
+	boss: string?
+)
 	local w, h, d = if large then 4.6 else 3.4, if large then 2.4 else 1.9, if large then 2.8 else 2.2
 	local model = Instance.new("Model")
 	model.Name = if large then "LargeChest" else "Chest"
 	model:SetAttribute("Layer", layer) -- deeper floors hold better loot
 	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
-	local wood = if large then Color3.fromRGB(150, 74, 150) else Color3.fromRGB(176, 112, 62)
+	local wood = if boss
+		then Color3.fromRGB(64, 46, 92)
+		elseif large then Color3.fromRGB(150, 74, 150)
+		else Color3.fromRGB(176, 112, 62)
 	local iron = Color3.fromRGB(240, 190, 84)
 	local body = part(
 		model,
@@ -374,6 +385,13 @@ local function chest(parent: Instance, pos: Vector3, large: boolean, yaw: number
 	model:SetAttribute("Title", if large then "Iron-bound chest" else "Chest")
 	model:SetAttribute("LootTable", if large then "lt_container_large" else "lt_container_small")
 	model:SetAttribute("SourceTier", if large then "container_large" else "container_small")
+	if boss then
+		model.Name = "Hoard"
+		model:SetAttribute("Title", "The hoard")
+		model:SetAttribute("LootTable", "lt_sealed_cache")
+		model:SetAttribute("SourceTier", "sealed_cache")
+		model:SetAttribute("Sealed", boss)
+	end
 	model.Parent = parent
 	CollectionService:AddTag(model, "LootContainer")
 end
@@ -928,6 +946,7 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 		rules = rules,
 		noLift = layer > 1,
 		stairs = layer < #Floors,
+		boss = true,
 	})
 	local cell = layout.cell
 	local W, H = layout.width * cell, layout.height * cell
@@ -935,6 +954,10 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 	local function world(x: number, z: number, y: number?): Vector3
 		return origin + Vector3.new(x, y or 0, z)
 	end
+	-- for the closing darkness (DarknessService)
+	map:SetAttribute("Middle", world(W / 2, H / 2))
+	map:SetAttribute("Half", math.max(W, H) / 2)
+	map:SetAttribute("Cell", cell)
 
 	local well: Vector3? = nil
 	for _, room in layout.rooms do
@@ -1152,6 +1175,35 @@ local function buildFloor(parent: Instance, layer: number, seed: number, breathe
 			)
 		end
 
+		if room.kind == "boss" then
+			-- the hoard in the middle of a wall, where a hall has no doorway, with fires beside it and pillars around
+			local hx, hz = room.w * half, room.d * half
+			local wide = room.w > 1
+			local at = centre + Vector3.new(if wide then 0 else -hx + 4, 0, -hz + 4)
+			chest(map, at, true, if wide then math.pi else math.atan2(-1, -1), layer, look.boss)
+			if wide then
+				for _, x in { -6, 6 } do
+					Lights.place("brazier_bowl", theme, CFrame.new(at + Vector3.new(x, 0, 0)), map)
+				end
+			end
+			for _, sx in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					if wide and room.d > 1 then
+						pillar(map, centre + Vector3.new(sx * (hx - 12), 0, sz * (hz - 12)))
+					end
+				end
+			end
+			local sp =
+				part(map, "MonsterSpawn", Vector3.new(2, 1, 2), CFrame.new(centre + Vector3.new(0, 0.5, 0)))
+			sp.Transparency = 1
+			sp.CanCollide, sp.CanQuery = false, false
+			sp:SetAttribute("Enemy", look.boss)
+			sp:SetAttribute("Count", 1)
+			sp:SetAttribute("Layer", layer)
+			sp:SetAttribute("RoomCentre", centre)
+			sp:SetAttribute("RoomHalf", Vector3.new(hx - 3, 0, hz - 3))
+			CollectionService:AddTag(sp, "MonsterSpawn")
+		end
 		for _, pk in room.packs do
 			local sp = part(
 				map,

@@ -22,6 +22,8 @@ local RaidPlayers = require(script.Parent.RaidPlayers)
 local ProjectileService = require(script.Parent.ProjectileService)
 local AbilityService = require(script.Parent.AbilityService)
 local LightService = require(script.Parent.LightService)
+local BossService = require(script.Parent.BossService)
+local DarknessService = require(script.Parent.DarknessService)
 local Tracks = require(script.Parent.Tracks)
 local Abilities = require(Shared.Core.Abilities)
 local MonsterModels = require(script.Parent.Parent.MonsterModels)
@@ -31,6 +33,7 @@ type Monster = {
 	model: Model,
 	row: any,
 	kind: string, -- "hollowed" | "lampwraith" | "bonewright" (every archer and thrower) | "creature" (Core/Creature)
+	-- | "boss" (Core/Boss, BossService)
 	brain: any,
 	combatant: Combatants.Combatant,
 	lastAttack: number,
@@ -58,6 +61,9 @@ local KIND = {
 	en_demon_brute = "creature",
 	en_stone_golem = "creature",
 	en_geode = "creature",
+	en_countess = "boss",
+	en_troll_king = "boss",
+	en_archfiend = "boss",
 }
 -- Which of Core/Creature's habits each one has.
 local HABIT: { [string]: Creature.Kind } = {
@@ -84,6 +90,9 @@ local ATTACK: { [string]: string } = {
 	en_demon_brute = "demon_fists",
 	en_stone_golem = "golem_pound",
 	en_geode = "geode_bite",
+	en_countess = "countess_claws",
+	en_troll_king = "troll_king_club",
+	en_archfiend = "archfiend_fists",
 }
 -- Shooters: the attack and the projectile (projectiles.csv) for one shot and for a volley.
 type Shots = { shot: string, volley: string, missile: string, volleyMissile: string }
@@ -207,10 +216,12 @@ local function spawnOne(
 	roomCentre: Vector3?,
 	roomHalf: Vector3?,
 	layer: number,
-	second: boolean?
-)
+	second: boolean?,
+	called: boolean? -- by a boss: no loot and no XP, or a fight could be milked for both
+): Model
+	local kind = kindOf(row)
 	local model = buildModel(row)
-	model:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
+	model:PivotTo(CFrame.new(at + Vector3.new(0, if kind == "boss" then 6 else 3, 0)))
 	model.Parent = workspace
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	pcall(function()
@@ -232,7 +243,7 @@ local function spawnOne(
 		fighter = fighter,
 		weaponFamily = kindOf(row),
 		weaponDamage = row.damage,
-		reachStuds = Db.ai.lunge_range_m * S + 2,
+		reachStuds = if kind == "boss" then Db.ai.boss_reach_m * S + 3 else Db.ai.lunge_range_m * S + 2,
 		player = nil,
 		attackHeldSince = nil,
 		wantBlock = false,
@@ -241,8 +252,14 @@ local function spawnOne(
 		weight = Impact.weight(row.tier, Db.abilities.p),
 		onDeath = function(_self, by)
 			monsters[model] = nil
-			RaidPlayers.credit(by, row.id)
 			local pos = root.Position
+			if called then
+				BossService.vanish(pos)
+				model:Destroy()
+				return
+			end
+			RaidPlayers.credit(by, row.id)
+			BossService.fell(model)
 			LootService.dropBody(
 				row.name,
 				pos,
@@ -262,8 +279,14 @@ local function spawnOne(
 			end
 		end,
 	}
-	local kind = kindOf(row)
-	if kind == "bonewright" then
+	if kind == "boss" then
+		c.outOfReach = function(_self, from)
+			return BossService.outOfReach(model, from)
+		end
+		c.takenFrom = function(_self, from)
+			return if BossService.outOfReach(model, from) then 0 else 1
+		end
+	elseif kind == "bonewright" then
 		c.ranged = true
 		-- the arrow leaves when the draw turns active, aimed at the target as it stands then
 		c.onActive = function(self, _now)
@@ -291,7 +314,7 @@ local function spawnOne(
 					rowId,
 					from,
 					CFrame.Angles(0, spread, 0):VectorToWorldSpace(dir),
-					row.damage,
+					self.weaponDamage,
 					skip
 				)
 			end
@@ -329,20 +352,44 @@ local function spawnOne(
 			for i = 1, Db.ai.geode_shards do
 				local a = i / Db.ai.geode_shards * 2 * math.pi
 				local dir = Vector3.new(math.cos(a), 0.05, math.sin(a))
-				ProjectileService.fire(self, "crystal_shard", root.Position + dir, dir, row.damage, skip)
+				ProjectileService.fire(
+					self,
+					"crystal_shard",
+					root.Position + dir,
+					dir,
+					self.weaponDamage,
+					skip
+				)
 			end
 		end
 	end
-	if row.id == "en_vampire" then
-		c.onHit = function(self, _target, result)
+	if row.id == "en_vampire" or row.id == "en_countess" then
+		c.onHit = function(self: Combatants.Combatant, _target, result)
 			if result == "hit" and not self.fighter.dead then
 				self.fighter.health =
-					math.min(self.fighter.maxHealth, self.fighter.health + row.damage * DRAIN)
+					math.min(self.fighter.maxHealth, self.fighter.health + self.weaponDamage * DRAIN)
 			end
 		end
 	end
-	local brain: any = if kind == "lampwraith"
-		then Lampwraith.new(toMetres(at), seed)
+	local function call(enemyId: string, spot: Vector3, made: (Model) -> ())
+		local mine = raid
+		task.defer(function() -- not while the monsters are being gone through
+			if mine == raid then
+				made(spawnOne(Db.enemies[enemyId], spot, roomCentre, roomHalf, layer, false, true))
+			end
+		end)
+	end
+	local brain: any = if kind == "boss"
+		then BossService.add(
+			model,
+			row,
+			layer,
+			roomCentre or at,
+			roomHalf or Vector3.new(30, 0, 30),
+			seed,
+			call
+		)
+		elseif kind == "lampwraith" then Lampwraith.new(toMetres(at), seed)
 		elseif kind == "bonewright" then Bonewright.new(toMetres(at), seed, row)
 		elseif kind == "creature" then Creature.new(HABIT[row.id] or "plain", toMetres(at), seed, second)
 		else Hollowed.new(toMetres(at), seed)
@@ -364,7 +411,11 @@ local function spawnOne(
 		layer = layer,
 	}
 	monsters[model] = m
+	model.Destroying:Connect(function()
+		monsters[model] = nil
+	end)
 	Combatants.add(c)
+	return model
 end
 
 -- A floor's monsters appear when its first visitor does; until then their spawn points wait here.
@@ -671,7 +722,11 @@ function MonsterService.think(now: number)
 				end
 			end
 			local intent: any
-			if m.kind == "lampwraith" then
+			local mult = DarknessService.monsterMult(root.Position)
+			m.combatant.weaponDamage = m.row.damage * mult
+			if m.kind == "boss" then
+				intent = BossService.think(model, m.combatant, now, pos, sensed, mult)
+			elseif m.kind == "lampwraith" then
 				-- what it senses: lights players carry (behind walls or not) and lit fixtures
 				local targets = {}
 				for _, t in sensed do -- it senses carried light through walls
@@ -795,6 +850,7 @@ function MonsterService.think(now: number)
 				* (if intent.state == "wander" then 0.5 else 1)
 				* Effects.modifiers(m.combatant.statuses or {}, now * 1000).speed
 				* (if charging then Db.ai.demon_charge_speed else 1)
+				* (if m.kind == "boss" then intent.speedMult or 1 else 1)
 			if f.phase == "stagger" then -- reeling or on the floor: it goes nowhere
 				hum:MoveTo(root.Position)
 				hum.WalkSpeed = 0

@@ -15,7 +15,7 @@ Inspiration is the genre (extraction, class-based melee, dungeon atmosphere). We
 
 Our identity is built on three original pillars that the genre leader does not have:
 1. **Light & Dark** as a core system (stealth, enemy behaviour, player detection, magic).
-2. **The Rising Murk** instead of a shrinking circle: darkness floods the dungeon from the deepest layer upward.
+2. **The closing darkness** (D-049): each floor's light shrinks towards a real way out, floor by floor from the top. It puts out lamps on its way and drives parties down the stairs or up a rope.
 3. **Physical extractions** with distinct trade-offs (noise, time, weight, keys) rather than portals that just appear.
 
 ## 3. Setting (accepted as starting point, D-016)
@@ -41,7 +41,8 @@ Lanternhold (hub)            Raid (20–30 min)                     Outcome
 ## 5. Raid structure
 - **Players:** up to 16 per raid: four parties of up to 4, each starting in its own corner (D-041).
 - **Layers:** each map has 3 vertical layers. Deeper = darker, richer, deadlier. Going down is easy (drops, collapsed floors, one-way slides). Coming up is the hard part.
-- **The Rising Murk:** at fixed intervals the deepest active layer is swallowed. Being in the Murk drains health and lures stronger monsters. This pushes survivors upward toward each other and toward the extractions. Late raid = tense convergence.
+- **The closing darkness** replaces the Rising Murk below (D-049): the floors go dark one after another from the top, each closing on its stairs or a rope.
+- **The Rising Murk (old plan):** at fixed intervals the deepest active layer is swallowed. Being in the Murk drains health and lures stronger monsters. This pushes survivors upward toward each other and toward the extractions. Late raid = tense convergence.
 - **Extraction types** (all present in each map, evaluated in playtests):
 
 | Type | How it works | Trade-off |

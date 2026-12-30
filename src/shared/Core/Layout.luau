@@ -7,13 +7,13 @@
 -- along +x and +z. Room contents are room-local: (0, 0) is the middle of that room's floor.
 --
 -- Steps: halls and rooms fill the grid -> one party entrance in each corner -> doors (a spanning tree, so
--- every room is reachable, plus loops) -> stairs far from the entrances, ropes far from the stairs -> room
--- kinds -> contents.
+-- every room is reachable, plus loops) -> stairs far from the entrances, ropes far from the stairs, the
+-- boss's hall near the middle -> room kinds -> contents.
 local Rng = require("./Rng")
 
 local Layout = {}
 
-export type Kind = "spawn" | "combat" | "loot" | "shrine" | "corridor" | "lift" | "rope" | "stairs"
+export type Kind = "spawn" | "combat" | "loot" | "shrine" | "corridor" | "lift" | "rope" | "stairs" | "boss"
 
 export type Pack = { x: number, z: number, enemy: string, count: number }
 export type Chest = { x: number, z: number, yaw: number, large: boolean } -- yaw in radians, front faces the room
@@ -51,6 +51,7 @@ export type Layout = {
 	rooms: { Room },
 	doors: { Door },
 	spawns: { number }, -- room ids of the corner entrances, one per party; the first two are diagonal
+	boss: number?, -- room id of the boss's hall
 	exits: { number }, -- room ids: the stairs, the Lift, then the ropes (those the map has)
 }
 
@@ -68,6 +69,7 @@ export type Params = {
 	rules: Rules,
 	noLift: boolean?, -- floors below the first have no Lift
 	stairs: boolean?, -- a stairwell down to the next floor, as far from the entrances as the map allows
+	boss: boolean?, -- a hall for the floor's boss
 	weights: { [string]: number }?, -- overrides the weight column of layout_kinds.csv
 }
 
@@ -445,6 +447,27 @@ local function assignKinds(rng: Rng.Rng, layout: Layout, params: Params, toSpawn
 		end
 	end
 
+	-- The boss holds the biggest hall, away from the entrances and near the middle, so every party passes by it.
+	if params.boss then
+		local mx, mz = layout.width * layout.cell / 2, layout.height * layout.cell / 2
+		local best: number?, bestScore = nil, -math.huge
+		for _, i in order do
+			local r = layout.rooms[i]
+			if kindOf[i] == nil then
+				local x, z = Layout.centre(layout, r)
+				local off = math.sqrt((x - mx) ^ 2 + (z - mz) ^ 2) / layout.cell
+				local s = math.min(toSpawn[i], p.boss_hops_from_spawn) * 1000 + r.w * r.d * 100 - off
+				if s > bestScore then
+					best, bestScore = i, s
+				end
+			end
+		end
+		if best then
+			kindOf[best] = "boss"
+			layout.boss = best
+		end
+	end
+
 	local doorCount: { [number]: number } = {}
 	for _, d in layout.doors do
 		doorCount[d.a] = (doorCount[d.a] or 0) + 1
@@ -461,6 +484,7 @@ local function assignKinds(rng: Rng.Rng, layout: Layout, params: Params, toSpawn
 					or kind == "lift"
 					or kind == "rope"
 					or kind == "stairs"
+					or kind == "boss"
 					or r.w * r.d > row.max_cells
 				then
 					w = 0
@@ -595,6 +619,7 @@ function Layout.generate(seed: number, params: Params): Layout
 		rooms = rooms,
 		doors = openDoors(rng, rooms, links, spawns, cell, p),
 		spawns = spawns,
+		boss = nil,
 		exits = {},
 	}
 

@@ -1,0 +1,11 @@
+boss,move,name,kind,cast_s,every_s,first_s,health_share,radius_m,damage,count,ref,notes
+en_countess,mist,Mist Step,blink,1.0,13,9,1,3.5,26,0,,Appears where the furthest player stood
+en_countess,blood_rain,Blood Rain,rain,1.5,10,5,1,2.8,24,2,,Two waves of circles under everyone
+en_countess,thralls,Rise and Serve,summon,1.5,30,12,0.75,0,0,3,en_thrall,
+en_troll_king,stomp,Ground Stomp,slam,1.5,8,4,1,4.2,34,0,,All round him; step back or roll through
+en_troll_king,boulders,Falling Rocks,rain,1.6,12,7,1,2.6,28,2,,
+en_troll_king,warband,Call the Warband,summon,1.5,30,14,0.75,0,0,3,en_goblin,
+en_archfiend,cataclysm,Cataclysm,slam,2.4,18,14,0.5,7,52,0,,Run
+en_archfiend,eruption,Eruption,rain,1.4,10,5,1,3,32,3,,Three waves
+en_archfiend,shards,Crystal Burst,ring,1.2,12,9,1,0,34,14,crystal_shard,A ring of shards; stand between two of them
+en_archfiend,imps,Open the Rift,summon,1.5,32,18,0.7,0,0,2,en_imp,

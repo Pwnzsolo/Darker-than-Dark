@@ -205,3 +205,17 @@ The Warrior's abilities get a rework after these changes; Michael will describe 
 - **The five earlier classes are unchanged.**
 **How:** SPEC_CLASSES §7, `Core/Servant`, `Services/ServantService`, `Services/AbilityService`, `client/SpellsOaths`.
 **Status:** Michael chose the classes; everything they do is the Lead's proposal and open to change. Not played yet: T-061
+## D-049 · The closing darkness, and a boss on each floor (2026-12-29)
+**Asked by Michael:** yes to a darkness that slowly swallows each floor and pushes parties together and towards the ropes and stairs, and to a boss on each floor guarding loot worth fighting over.
+**Decision:**
+- **The light shrinks, floor by floor from the top.** Each floor closes in three stages, with a pause after each, and is then gone. The next floor starts at least a minute later. This replaces the older plan where the deepest floor fell first and pushed people up (D-015, `raid_timeline.csv`), because the stairs only lead down now (D-041).
+- **The last light is at a way out:** the stairs on floors 1 and 2, one of the two ropes on floor 3. The first ring usually holds a second way out as well.
+- **In the dark** you lose 5 health a second, 1 more for every 10 s you stay. Lamps go out, torches reach half as far, monsters hit 30% harder. It doesn't shake anyone off a rope.
+- **Times:** floor 1 from 3:30 to 10:30, floor 2 from 12:00 to 19:00, floor 3 from 20:30 to 29:00.
+- **Bosses:** Countess Velmora (mansion), Mossback the Troll King (dungeon), Ashmaw the Crystal Fiend (depths). Each holds a big hall near the middle of its floor, sleeps until someone comes in, never leaves, and starts over when the hall has been empty for 15 s.
+- **Every special move shows a circle first,** and a test proves that each circle can be walked out of in time. A guard or a roll works too. Nothing outside the hall can hurt a boss.
+- **Loot:** 3 or 4 boss-quality items on the body, and a hoard chest that opens only when the boss falls. The whole floor hears it wake and fall.
+- **What a boss calls gives no loot and no XP,** so a fight can't be milked.
+**Not used:** the Abbess (K-19) stays in `Core` for a later floor; her fight needs braziers and belongs to the old abbey.
+**How:** `Core/Darkness`, `Core/Boss`, `Services/DarknessService`, `Services/BossService`, `client/Darkness`, `client/BossUi`. Numbers in `Data/Raid/darkness.csv`, `raid_rules.csv`, `Data/Enemies/boss_moves.csv` and `enemies.csv`.
+**Status:** Accepted for the features; names, times and every number are the Lead's and open to change. Not played yet (T-062)
