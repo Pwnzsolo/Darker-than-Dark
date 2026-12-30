@@ -50,7 +50,7 @@ Made by us in Blender from the scripts in `tools/models`; no outside art used. A
 | Village houses and inn (ground floors, upper floors, roofs) | Town Square (`tools/models/town.py`) | `assets/models/ids.json` |
 | Market stalls, awnings and goods, party board, frog wizard fountain, trees, bush, lamp, bench, well, hay cart, fence, the Cursed Mansion's front and tower | Town Square (`tools/models/market.py`) | `assets/models/ids.json` |
 | Cobbles, meadow, lane | Town ground | `assets/models/ids.json` |
-| Jack-o'-lantern, gravestone, cobweb with spider, cellar hatch | Halloween floor and Town Square (`tools/models/halloween.py`) | not uploaded yet (T-071); picture in `docs/screens/originals/halloween-props.jpg` |
+| Jack-o'-lantern, gravestone, cobweb with spider, cellar hatch | Halloween floor and Town Square (`tools/models/halloween.py`) | uploaded 2026-12-29 (ids in `assets/models/ids.json`); picture in `docs/screens/originals/halloween-props.jpg` |
 
 The first upload of 12 of these was inside out; those ids are in `assets/models/replaced_ids.json`. Nothing uses them, and only the account owner can delete them.
 
