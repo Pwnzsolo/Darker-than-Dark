@@ -70,8 +70,9 @@ def merge(layers, box=None, vox=VOX):
     return g
 
 
-def no_crumbs(p, quads):
-    """Drop the loose chips that a cut through torn cloth leaves in the air."""
+def no_crumbs(p, quads, near=None):
+    """Drop the loose chips that a cut through torn cloth leaves in the air. With `near` (each point's distance to the
+    bone) only the piece round the bone stays."""
     lab = np.arange(len(p))
     while True:
         new = lab.copy()
@@ -82,7 +83,10 @@ def no_crumbs(p, quads):
         lab = new
     face = lab[quads[:, 0]]
     ids, count = np.unique(face, return_counts=True)
-    quads = quads[np.isin(face, ids[count > 0.03 * count.max()])]
+    keep = ids[count > 0.03 * count.max()]
+    if near is not None:
+        keep = keep[[np.argmin([np.percentile(near[lab == i], 20) for i in keep])]]
+    quads = quads[np.isin(face, keep)]
     used = np.unique(quads)
     to = np.zeros(len(p), quads.dtype)
     to[used] = np.arange(len(used))
@@ -102,8 +106,10 @@ def part(g, layers, rig, name, segs_all):
     p = g.pts(sl)
     mine = np.min([seg(p, *s) for s in segs], 0)
     other = np.full(mine.shape, 9.0, np.float32)
+    arm = base in ("Hand", "LowerArm")
     for k, ss in segs_all.items():
-        if k != name:
+        # finger tips that hang beside a thigh are the hand's, not the leg's: there is air between them
+        if k != name and not (arm and "Leg" in k):
             for s in ss:
                 other = np.minimum(other, seg(p, *s))
     t = (mine - other) * 0.5
@@ -127,7 +133,9 @@ def part(g, layers, rig, name, segs_all):
     p = pts.astype(np.float32) * c.v + c.lo
     if base in ("Foot", "Hand") and p[:, 0].min() < -0.12 and p[:, 0].max() > 0.12:
         raise SystemExit(f"Error: {name} reaches across the middle: it carries a piece of the other side")
-    if base not in ("Head", "Hand"):
+    if arm or base == "UpperLeg":
+        p, quads = no_crumbs(p, quads, np.min([seg(p, *s) for s in segs], 0))
+    elif base != "Head":
         p, quads = no_crumbs(p, quads)
     return p, quads[:, ::-1], c
 

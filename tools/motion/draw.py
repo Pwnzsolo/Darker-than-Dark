@@ -8,12 +8,13 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 MODELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "build", "models")
-NAMES = dict(en_goblin="goblin", en_werewolf="werewolf", en_troll="troll")
+NAMES = dict(en_lampwraith="ghost", en_ooze_cube="ooze", en_demon_brute="demon", en_stone_golem="golem", en_countess="velmora",
+             en_troll_king="mossback", en_archfiend="ashmaw", en_goblin_archer="goblin")  # else: the id without en_
 a = sys.argv[sys.argv.index("--") + 1:]
 motion, out = json.load(open(a[0])), os.path.abspath(a[1])
 view, nth = a[2] if len(a) > 2 else "three", int(a[3]) if len(a) > 3 else 1
 os.makedirs(out, exist_ok=True)
-d = os.path.join(MODELS, NAMES[motion["id"]])
+d = os.path.join(MODELS, NAMES.get(motion["id"], motion["id"][3:]))
 rig, data = json.load(open(os.path.join(d, "rig.json"))), json.load(open(os.path.join(d, "meshes.json")))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -78,6 +79,8 @@ sc.render.resolution_x = sc.render.resolution_y = 400
 sc.render.use_persistent_data = True
 for i, f in enumerate(motion["frames"][::nth]):
     for part, o in parts.items():
+        if part not in f["parts"]:
+            continue
         x, y, z, *r = f["parts"][part]
         m = Matrix((r[0:3], r[3:6], r[6:9])).to_4x4()
         m.translation = (x, y, z)

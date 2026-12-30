@@ -9,10 +9,19 @@ local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
 
 local id, what, out, rate =
 	process.args[1], process.args[2], process.args[3], tonumber(process.args[4] or "30") or 30
-local Gait = luau.load(fs.readFile("src/client/Gait.luau"), {
-	debugName = "Gait",
-	environment = { CFrame = CFrame, Vector3 = Vector3, Vector2 = roblox.Vector2 },
-})()
+local world = { CFrame = CFrame, Vector3 = Vector3, Vector2 = roblox.Vector2 }
+local function load(name: string): any
+	return luau.load(fs.readFile(`src/client/{name}.luau`), { debugName = name, environment = world })()
+end
+world.script = {
+	Parent = {
+		WaitForChild = function(_, name)
+			return name
+		end,
+	},
+}
+world.require = load
+local Gait, Poses = load("Gait"), load("Poses")
 local model = roblox.deserializeModel(fs.readFile(`assets/models/monsters/{id}.rbxm`))[1]
 local joints, order = {}, {}
 for _, d in model:GetDescendants() do
@@ -39,16 +48,24 @@ local function visit(from: string)
 end
 visit("HumanoidRootPart")
 local style = Gait.STYLES[id]
-local body = Gait.body(byKey, joints.LeftFoot.size.Z / 2, 1)
+local tall = model:FindFirstChildOfClass("Humanoid").HipHeight + 1
+local body = Gait.body(byKey, if joints.LeftFoot then joints.LeftFoot.size.Z / 2 else 0, 1, tall)
 local state = Gait.new(0, 0.1)
-local hip = -body.left.rest.Y
-local BLOWS = { -- windup, active, recovery in seconds, from attacks.csv with floor 1's longer wind-up
-	en_goblin = { 0.475, 0.14, 0.42 },
-	en_werewolf = { 0.5, 0.18, 0.45 },
-	en_troll = { 1.1875, 0.22, 1 },
-}
-local SPEED = { en_goblin = 12.95, en_werewolf = 13.65, en_troll = 9.1 }
-local top = SPEED[id]
+local rows, speeds = {}, {}
+for _, row in require("../../src/shared/Data/Generated/Combat/Attacks") do
+	rows[row.id] = row
+end
+for _, row in require("../../src/shared/Data/Generated/Enemies/Enemies") do
+	speeds[row.id] = row.move_speed / 100 * 3.5
+end
+local special = string.match(what, "^attack:(.+)$") -- another of its blows
+local act = string.match(what, "^act:(.+)$") -- a pose from client/Poses
+local row = rows[special or style.attack]
+local BLOW = { row.windup_ms / 1000, row.active_ms / 1000, row.recovery_ms / 1000 }
+local top = speeds[id] / tonumber(process.args[5] or "1") -- a boss's size: its own body is drawn unscaled
+if special or act then
+	what = if special then "attack" else "act"
+end
 local at, yaw = Vector3.new(0, 0, 0), 0
 local frames = {}
 local parts = { root = {} }
@@ -64,7 +81,8 @@ local function step(t: number, dt: number)
 		speed = top
 		yaw = if t < 0.7 then 0 elseif t < 1.5 then math.rad(100) else math.rad(-60) -- the server turns it at once
 	elseif what == "attack" then
-		local b = BLOWS[id]
+		speed = if special == "demon_charge" and t > 1.1 and t < 2 then top * 2 else 0
+		local b = BLOW
 		local u = t - 0.3
 		if u < 0 then
 			phase = "idle"
@@ -91,7 +109,7 @@ local function step(t: number, dt: number)
 	return Gait.pose(state, body, style, input), input
 end
 local warm = if what == "run" or what == "walk" then 2 else 0
-local length = if what == "attack" then 0.6 + BLOWS[id][1] + BLOWS[id][2] + BLOWS[id][3] else 2.2
+local length = if what == "attack" then 0.6 + BLOW[1] + BLOW[2] + BLOW[3] else 2.2
 local t = -warm
 local slip, low = 0, math.huge
 local last = {}
@@ -114,7 +132,7 @@ while t < length do
 		frame[part] = { world[part]:GetComponents() }
 	end
 	-- how far a standing foot slides, and how deep a foot goes into the floor
-	for n, side in { "Left", "Right" } do
+	for n, side in if body.left then { "Left", "Right" } else {} do
 		local ankle = (world[side .. "Foot"] * joints[side .. "Foot"].C1).Position
 		local _, duty =
 			Gait.stride(style, body, state.way.Magnitude, Gait.running(style, body, state.way.Magnitude))
@@ -128,4 +146,4 @@ while t < length do
 	table.insert(frames, { parts = frame, x = at.X, z = at.Z })
 end
 print(id, what, "standing foot moves at most", slip, "studs a frame; ankle at lowest", low)
-fs.writeFile(out, serde.encode("json", { id = id, what = what, floor = -hip, frames = frames, rate = rate }))
+fs.writeFile(out, serde.encode("json", { id = id, what = what, frames = frames, rate = rate }))
