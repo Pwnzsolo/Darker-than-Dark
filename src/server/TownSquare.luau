@@ -69,9 +69,10 @@ local function ground(
 	size: Vector3,
 	at: Vector3,
 	pattern: string,
-	tile: number
+	tile: number,
+	color: Color3? -- shows where the pattern isn't drawn yet
 )
-	local p = part(parent, name, size, CFrame.new(ORIGIN + at), Color3.fromRGB(92, 142, 70))
+	local p = part(parent, name, size, CFrame.new(ORIGIN + at), color or Color3.fromRGB(92, 142, 70))
 	local t = Instance.new("Texture")
 	t.Texture = pattern
 	t.Face = Enum.NormalId.Top
@@ -192,6 +193,28 @@ local function trade(counter: BasePart, id: string, title: string, height: numbe
 			TownSquare.onStall(player, id)
 		end
 	end)
+end
+
+-- The Class Book: a great open book on a stone pedestal, lit from its pages. The reader stands at -Z.
+local function classBook(parent: Instance, cf: CFrame)
+	if not put(parent, "t_book", cf * CFrame.new(0, 0, 1.6)) then
+		local stone, gold = Color3.fromRGB(150, 146, 158), Color3.fromRGB(226, 184, 96)
+		part(parent, "BookFoot", Vector3.new(3.2, 0.6, 3.2), cf * CFrame.new(0, 0.3, 0), stone)
+		part(parent, "BookPost", Vector3.new(1.5, 2.6, 1.5), cf * CFrame.new(0, 1.9, 0), stone)
+		local top = cf * CFrame.new(0, 3.5, 0) * CFrame.Angles(math.rad(-24), 0, 0) -- leans towards the reader
+		part(parent, "BookRest", Vector3.new(3.4, 0.3, 2.6), top, stone)
+		part(parent, "BookCover", Vector3.new(3.8, 0.12, 2.5), top * CFrame.new(0, 0.2, 0), gold)
+		for _, x in { -1, 1 } do
+			local page = top * CFrame.new(x * 0.9, 0.4, 0) * CFrame.Angles(0, 0, math.rad(x * -6))
+			part(parent, "BookPage", Vector3.new(1.75, 0.22, 2.25), page, Color3.fromRGB(246, 232, 200))
+		end
+	end
+	local body = blocker(parent, Vector3.new(3.4, 4.4, 3.4), cf * CFrame.new(0, 2.2, 0))
+	body.Name = "Class Book"
+	local shine = Instance.new("PointLight")
+	shine.Color, shine.Range, shine.Brightness, shine.Shadows = Color3.fromRGB(255, 214, 130), 12, 1.6, false
+	shine.Parent = blocker(parent, Vector3.one * 0.2, cf * CFrame.new(0, 5.2, -0.6))
+	trade(body, "classes", "Class Book", 5)
 end
 
 -- The Cursed Mansion at the end of the road: a tall front between two leaning towers, with a doorway full of
@@ -356,9 +379,33 @@ function TownSquare.build(): Model
 	m.Name = "Town"
 	-- meadow, the cobbled square, and a ring of low hills so the world doesn't end at the edge
 	ground(m, "Meadow", Vector3.new(700, 2, 700), Vector3.new(0, -1.05, 0), Art.meadow, 26)
-	ground(m, "Square", Vector3.new(SQUARE, 0.4, SQUARE), Vector3.new(0, -0.1, 0), Art.cobbles, 14)
-	ground(m, "Road", Vector3.new(14, 0.3, 112), Vector3.new(0, -0.1, SQUARE / 2 + 54), Art.lane, 14)
-	ground(m, "Road", Vector3.new(14, 0.3, 14), Vector3.new(0, -0.1, -SQUARE / 2 - 6), Art.lane, 14)
+	ground(
+		m,
+		"Square",
+		Vector3.new(SQUARE, 0.4, SQUARE),
+		Vector3.new(0, -0.1, 0),
+		Art.cobbles,
+		14,
+		Color3.fromRGB(176, 164, 146)
+	)
+	ground(
+		m,
+		"Road",
+		Vector3.new(14, 0.3, 112),
+		Vector3.new(0, -0.1, SQUARE / 2 + 54),
+		Art.lane,
+		14,
+		Color3.fromRGB(214, 186, 134)
+	)
+	ground(
+		m,
+		"Road",
+		Vector3.new(14, 0.3, 14),
+		Vector3.new(0, -0.1, -SQUARE / 2 - 6),
+		Art.lane,
+		14,
+		Color3.fromRGB(214, 186, 134)
+	)
 	-- always loaded: the hills are beyond the streaming radius
 	local hills = Instance.new("Model")
 	hills.Name = "Hills"
@@ -467,6 +514,10 @@ function TownSquare.build(): Model
 		local board = blocker(m, Vector3.new(8, 8, 1.2), cf * CFrame.new(0, 4, 0))
 		board.Name = "Training Board"
 		trade(board, "build", "Training Board", 7.4)
+	end
+	do -- choosing a class (client/ClassUi): the first thing on the right for whoever arrives
+		local at = ORIGIN + Vector3.new(19, 0, 6)
+		classBook(m, CFrame.lookAt(at, Vector3.new(spawnAt.X, 0, spawnAt.Z)))
 	end
 	do -- the merchants' quests and the daily ones (client/QuestUi)
 		local at = ORIGIN + Vector3.new(-13, 0, -36)

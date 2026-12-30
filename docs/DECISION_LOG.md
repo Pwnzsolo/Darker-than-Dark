@@ -283,3 +283,13 @@ Five pieces were made side by side. Where they met, build 1.3 does this:
 - **Bosses and mimics have voices** from the sound cues; the bosses borrow the vampire's, troll's and demon's.
 - **Coming back from the dead keeps** a player's quest counts and First steps list for that raid.
 **Status:** The Lead's proposal, open to change. Checked by the automatic tests only until T-072
+
+## D-060 · A Class Book in the village, and classes that are earned (2026-12-29)
+**Asked by Michael:** move the classes to a book on a pedestal in town; later players unlock classes, with a few starters and a variety of ways to earn the others.
+**Decision:**
+- **The book** (`client/ClassUi`, `tools/models/book.py`) stands to the right of where players arrive. It shows every class, what it is good at, what it starts with and how it is earned. The stash window only names the current class now.
+- **Three starters:** Warrior, Ranger and Cleric.
+- **The others:** Mage for level 4 with any class; Rogue for carrying 500 gold worth of things out of one raid; Paladin for 3 of Oda's quests; Necromancer for beating Countess Velmora and getting out; Shadow Knight for a level 10 Warrior.
+- **One table to change it:** `Data/Classes/unlocks.csv` (`Core/Unlocks`). What was earned stays earned (`Profile.unlocked`, save version 5), and whoever played a class before keeps it.
+- **Test builds leave every class open** (`Config.AllClasses`). It has to be off before the game is published.
+**Status:** The starters and deeds are the Lead's proposal, open to change by Michael

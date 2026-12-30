@@ -69,6 +69,7 @@ A higher level gives **more options**, not bigger numbers. Rules in `Core/Progre
 - **Talents:** one point a level (`talent_points_per_level`), 26 talents per class, 208 in all. Each ability has 2, of which one can be active, and only once the ability is known. 6 passives per class are always on. A talent changes what an ability does, and usually takes something in return.
 - **Taking a talent back** costs 3 gold x the class's level (`talent_change_gold`) from the stash. Spending a free point costs nothing.
 - **Only in the village.** The server refuses every change during a raid. The window (`client/BuildUi`) opens from the Training Board and from the stash window.
+- **Earning classes** (D-060): three are open from the start, the others are opened by a deed in `Data/Classes/unlocks.csv`. `Config.AllClasses` opens them all for test builds.
 - **Testing:** `Config.StartLevel` starts every class at a higher level, in Studio only.
 
 ## 7. Ability rules (`Core/Abilities.luau`)

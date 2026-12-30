@@ -1332,10 +1332,12 @@ local function buildFloor(
 
 		if workspace:GetAttribute("Season") == "halloween" and layer == 1 then
 			for _, c in { { -1, 1 }, { 1, -1 } } do
+				-- below the moulding and just clear of the wall, or both would swallow the outer threads
+				local clear = WALL_T / 2 + 0.2
 				local at = world(
-					cx + c[1] * (room.w * half - WALL_T / 2),
-					cz + c[2] * (room.d * half - WALL_T / 2),
-					WALL_H
+					cx + c[1] * (room.w * half - clear),
+					cz + c[2] * (room.d * half - clear),
+					WALL_H - (if kit then kit.topDrop else 0)
 				)
 				Seasonal.cobweb(map, CFrame.lookAt(at, Vector3.new(centre.X, at.Y, centre.Z)))
 			end

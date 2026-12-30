@@ -32,6 +32,7 @@ local Progression = require(Shared.Core.Progression)
 local QuestModel = require(Shared.Core.QuestModel)
 local RaidClaims = require(Shared.Core.RaidClaims)
 local Trophies = require(Shared.Core.Trophies)
+local Unlocks = require(Shared.Core.Unlocks)
 local Saves = require(Shared.Core.Saves)
 local Upgrade = require(Shared.Core.Upgrade)
 local TownSquare = require(script.Parent.Parent.TownSquare)
@@ -386,6 +387,25 @@ local function award(rp: RaidPlayer, inv: Inventory.Inventory, healthPct: number
 	rp.trophyNews = `New on your trophy wall: {table.concat(names, ", ")}!`
 end
 
+-- Classes that open now: `raid` is what they did, if they got out.
+local function unlock(rp: RaidPlayer, raid: Unlocks.Raid?)
+	local won = Unlocks.earned(Db.unlocks, rp.hub.profile, raid)
+	if #won == 0 then
+		return
+	end
+	local profile = table.clone(rp.hub.profile)
+	profile.unlocked = table.clone(profile.unlocked)
+	local names = {}
+	for _, id in won do
+		profile.unlocked[id] = true
+		table.insert(names, Db.classes[id].name)
+	end
+	rp.hub = table.clone(rp.hub)
+	rp.hub.profile = profile
+	local text = `New in the Class Book: {table.concat(names, " and ")}!`
+	rp.news = if rp.news then `{text} {rp.news}` else text
+end
+
 -- What the raid taught the class they played (Core/Progression).
 local function learnFrom(rp: RaidPlayer, extracted: boolean)
 	local classId = rp.hub.classId
@@ -441,6 +461,7 @@ local function settle(rp: RaidPlayer, inv: Inventory.Inventory?, how: string?, h
 	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant, onLoan(rp))
 	if hub then
 		rp.hub = hub
+		local raid = if inv then { kills = rp.kills, value = RaidPlayers.worth(ownItems(inv)) } else nil
 		if inv then
 			award(rp, inv, healthPct or 100)
 		end
@@ -452,6 +473,7 @@ local function settle(rp: RaidPlayer, inv: Inventory.Inventory?, how: string?, h
 				rp.news = if rp.news then `{text} {rp.news}` else text
 			end
 		end
+		unlock(rp, raid)
 	else
 		warn("[Lewter] raid result refused for", rp.player.Name, why)
 	end
@@ -510,6 +532,9 @@ end
 function RaidPlayers.pickClass(rp: RaidPlayer, classId: string): string?
 	if rp.state ~= "town" or rp.place ~= "town" then
 		return "not_in_town"
+	end
+	if not (Config.AllClasses or Unlocks.isOpen(Db.unlocks, rp.hub.profile.unlocked, classId)) then
+		return "class_locked"
 	end
 	local hub, why = HubModel.pickClass(rp.hub, classId)
 	if not hub then

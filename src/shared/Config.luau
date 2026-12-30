@@ -63,6 +63,9 @@ return table.freeze({
 			{ template = "use_bandage", quantity = 2 },
 		},
 	}),
+	-- Every class can be played without earning it, for test builds. The Class Book still says how each one will be earned.
+	-- Switch it off before the game is published.
+	AllClasses = true,
 	StartLevel = 1, -- in Studio only: the level every class starts at, to try abilities and talents
 	-- New players start in the Town Square and enter the dungeon through the raid gate.
 	StartInTown = true,

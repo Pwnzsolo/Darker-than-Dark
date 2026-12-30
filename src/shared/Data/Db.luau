@@ -130,6 +130,7 @@ return table.freeze({
 	town = townRules, -- town_rules.csv: parties and prices
 	dungeons = Dungeons.byId(g("Raid", "Dungeons")),
 	dungeonRows = g("Raid", "Dungeons") :: { Dungeons.Dungeon }, -- in floor order
+	unlocks = g("Classes", "Unlocks") :: { any }, -- how each class is opened (Core/Unlocks)
 	seasons = g("World", "Seasons") :: { any },
 	trophies = g("Town", "Trophies") :: { any }, -- in the order of the wall
 	consumables = consumables, -- by item template id (consumables.csv)

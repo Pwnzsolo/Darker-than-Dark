@@ -60,6 +60,7 @@ var LuauSources = map[string]string{
 	"Items/Consumables.luau":     "Items/consumables.csv",
 	"World/Seasons.luau":         "World/seasons.csv",
 	"Town/Trophies.luau":         "Town/trophies.csv",
+	"Classes/Unlocks.luau":       "Classes/unlocks.csv",
 	"World/Locks.luau":           "World/locks.csv",
 	"Town/Merchants.luau":        "Town/merchants.csv",
 	"Town/Stock.luau":            "Town/stock.csv",

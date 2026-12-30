@@ -120,6 +120,13 @@ return function(T)
 			"deal":{"id":"d1","give":{"a":1},"gold":-20,
 				"get":[{"uid":"z","templateId":"use_bandage","rarity":1,"quantity":2}]},
 			"cosmetics":{"cos_title_splicer":true},"settings":{}}]],
+		[5] = [[{"version":5,"userId":7,"gold":120,
+			"items":{"a":{"uid":"a","templateId":"wpn_arming_sword","rarity":2,"quantity":1}},
+			"stash":{"a":{"x":1,"y":1,"rotated":false}},"overflow":[],
+			"classes":{"mage":{"level":1,"xp":0,"learned":[]}},"classId":"mage","unlocked":{"mage":true},
+			"loadouts":{},"lineage":"hearthkin:100","looks":[],"bought":{"period":-1,"count":{}},
+			"contracts":{"day":-1,"offers":[],"held":[],"rep":{},"steps":{},"part":{}},
+			"cosmetics":{},"settings":{}}]],
 	}
 
 	T.test("profile: every past version migrates to a valid current profile", function()
@@ -147,7 +154,9 @@ return function(T)
 			end
 		end
 		for field, value in fresh do
-			if raw[field] == nil then
+			if field == "unlocked" then
+				T.eq(dump(p.unlocked), dump({ ranger = true }), "a class with progress stays open")
+			elseif raw[field] == nil then
 				T.eq(dump(p[field]), dump(value), field)
 			end
 		end

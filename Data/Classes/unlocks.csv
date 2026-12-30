@@ -1,0 +1,9 @@
+class,deed,ref,count,how,notes
+warrior,start,,1,Open from the start,The three starters: one up close and one from afar and one who heals
+ranger,start,,1,Open from the start,
+cleric,start,,1,Open from the start,
+mage,level,,4,Reach level 4 with any class,An empty ref means any class
+rogue,loot,,500,Carry 500 gold worth of things out of one raid,Same mark as the Deep Pockets trophy
+paladin,quests,wickwardens,3,Finish 3 of Oda's quests,Counts the merchant's own quests and not the daily ones
+necromancer,kill,en_countess,1,Beat Countess Velmora and get out alive,
+shadow_knight,level,warrior,10,Reach level 10 with the Warrior,

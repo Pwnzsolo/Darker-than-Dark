@@ -495,16 +495,12 @@ function StallUi.start()
 		end)
 		build.TextSize = 15
 		place(build, 448, 0, 80, 32)
-		for i, c in v.classes do -- two rows of four
-			local b = button(tabs, c.name, if c.selected then Style.ACCENT else nil, function()
-				act("class", c.id)
-			end)
-			b.TextSize = 13
-			place(b, 76 + (i - 1) % 4 * 92, if i <= 4 then -8 else 16, 90, 22)
-			Tooltip.attach(b, function()
-				return `{c.name}, level {c.level}\n{c.role}`
-			end)
+		for _, c in v.classes do
+			if c.selected then
+				place(text(tabs, `{c.name}, level {c.level}`, 16), 86, -4, 350, 20)
+			end
 		end
+		place(text(tabs, "Change class at the Class Book in the village", 13, Style.DIM), 86, 17, 350, 18)
 		local over = #v.overflow
 		hint = if over > 0
 			then `{over} things don't fit in your stash. Sell something at the market before your next raid.`
@@ -582,9 +578,9 @@ function StallUi.start()
 	end
 
 	Net.get("TownState").OnClientEvent:Connect(function(s: any)
-		if s.stall == "build" or s.stall == "quests" then
+		if s.stall == "build" or s.stall == "quests" or s.stall == "classes" then
 			if s.show then
-				show(false) -- client/BuildUi or QuestUi takes over
+				show(false) -- client/BuildUi, QuestUi or ClassUi takes over
 			end
 			return
 		end
