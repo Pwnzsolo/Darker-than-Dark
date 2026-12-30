@@ -182,9 +182,15 @@ function Combatants.releaseAttack(c: Combatant, now: number)
 	end
 end
 
--- Start a specific attack (monsters).
-function Combatants.attackWith(c: Combatant, attackId: string, dir: string, now: number): boolean
-	local ok = Combat.startAttack(c.fighter, rules, attackId, now)
+-- Start a specific attack (monsters). `slower`: how many times as long its wind-up takes.
+function Combatants.attackWith(
+	c: Combatant,
+	attackId: string,
+	dir: string,
+	now: number,
+	slower: number?
+): boolean
+	local ok = Combat.startAttack(c.fighter, rules, attackId, now, slower)
 	if ok then
 		c.swingDir = dir
 		c.checkedWall = true -- monster swings don't bounce
@@ -282,8 +288,10 @@ end
 Combatants.hitInfo = hitInfo
 
 -- In the beginners' dungeon players can't hurt each other at all (dungeons.csv friendly_fire).
+-- Their servants keep the peace as well.
 function Combatants.truce(a: Combatant, b: Combatant): boolean
-	return a.truce == true and a ~= b and a.player ~= nil and b.player ~= nil
+	local x, y = a.master or a, b.master or b
+	return x.truce == true and x ~= y and x.player ~= nil and y.player ~= nil
 end
 
 local function judge(
@@ -558,9 +566,10 @@ local function swing(c: Combatant, now: number)
 	local best: { [Combatant]: string } = {}
 	for _, target in byModel do
 		-- monsters don't hurt each other, and nobody's blade catches on their own side's servants
-		local spared = (c.player == nil or target.master ~= nil)
-			and c.fighter.team ~= nil
-			and c.fighter.team == target.fighter.team
+		local spared = Combatants.truce(c, target)
+			or (c.player == nil or target.master ~= nil)
+				and c.fighter.team ~= nil
+				and c.fighter.team == target.fighter.team
 		local tRoot = target.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if target ~= c and not target.fighter.dead and not spared and tRoot then
 			-- where the attacker saw this target: shift its body by (then * now^-1)
@@ -679,6 +688,9 @@ local function mirror(c: Combatant)
 	m:SetAttribute("Drawing", if Combatants.drawing(c) then true else nil)
 	m:SetAttribute("Health", math.floor(f.health * 10 + 0.5) / 10)
 	m:SetAttribute("Stamina", math.floor(f.stamina))
+	if c.player == nil then
+		m:SetAttribute("WindupMs", f.windupMs) -- before the phase: the warning is timed by it (client/Feel)
+	end
 	m:SetAttribute("CombatPhase", f.phase)
 	m:SetAttribute("AttackKind", if f.attack then f.attack.kind else nil)
 	m:SetAttribute("SwingDir", c.swingDir)

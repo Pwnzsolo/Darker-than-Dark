@@ -41,6 +41,7 @@ local LOW_HEALTH, LOW_REACH_M = 0.25, 5 -- when Last Stand and its kin go off, a
 local WALLS = { mag_flame_wall = true, cle_light_wall = true } -- places that are a wall, not a circle
 local LINGER_S = 0.5 -- how long a place's slow or healing stays on someone who has left it
 local TALL = 10 -- studs above the floor that such a place reaches
+local SERVANT_FIRST = 2 -- studs from the crosshair at which a servant is burst although a body lies near
 local ALLY_CONE = 0.75 -- how near the crosshair a teammate has to be to be picked (cosine)
 
 -- Set by MonsterService: turn a monster on a player for some seconds. False if it can't see them.
@@ -64,6 +65,8 @@ export type Servants = {
 	of: (Combatants.Combatant) -> { Combatants.Combatant },
 	bodies: () -> { BasePart }, -- where every body lies that hasn't been used
 	use: (Body) -> (),
+	worth: (Combatants.Combatant, number, number) -> boolean, -- would one of this strength, for so long, be a gain?
+	fetch: (Combatants.Combatant) -> (), -- back to its master's side
 }
 AbilityService.servants = nil :: Servants?
 
@@ -194,7 +197,9 @@ local function flat(v: Vector3): Vector3?
 end
 
 local function enemies(a: Combatants.Combatant, b: Combatants.Combatant): boolean
-	return a ~= b and (a.fighter.team == nil or a.fighter.team ~= b.fighter.team)
+	return a ~= b
+		and (a.fighter.team == nil or a.fighter.team ~= b.fighter.team)
+		and not Combatants.truce(a, b)
 end
 
 -- Give a fresh combatant the abilities and talents of its loadout, checked by Core/HubModel.
@@ -642,29 +647,40 @@ local function enemyAhead(u: Unit, metres: number): Vector3?
 	return best
 end
 
--- The body nearest the aim, for a Necromancer to raise or burst. One of their servants will do as well for `burst`.
+-- The body nearest the aim, for a Necromancer to raise or burst. One of their servants will do as well for `burst`,
+-- but a body goes first unless they aim right at the servant.
 local function bodyAimedAt(u: Unit, metres: number, burst: boolean): Body?
 	local root, servants = rootOf(u.c), AbilityService.servants
 	if not (root and servants) then
 		return nil
 	end
 	local at = spot(u, root, metres) + Vector3.new(0, 1.5, 0)
-	local best: Body?, bestD = nil, rules.p.body_reach_m * S
-	local function try(where: Vector3, body: Body)
-		local d = (where - at).Magnitude
-		if d <= bestD and workspace:Raycast(at, where - at, ray) == nil then
-			best, bestD = body, d
-		end
-	end
+	local reach = rules.p.body_reach_m * S
+	local best: Body?, bestD = nil, reach
 	worldOnly()
 	for _, part in servants.bodies() do
-		try(part.Position + Vector3.new(0, 1.2, 0), { part = part, servant = nil })
+		local where = part.Position + Vector3.new(0, 1.2, 0)
+		local d = (where - at).Magnitude
+		if d <= bestD and workspace:Raycast(at, where - at, ray) == nil then
+			best, bestD = { part = part, servant = nil } :: Body, d
+		end
 	end
 	if burst then
+		-- the crosshair looks past a player's own servants (client/Aim), so what counts is how near the line they are
+		local eye = eyeOf(root)
+		local line = at - eye
+		local way, far = line.Unit, line.Magnitude
+		if best then
+			bestD = math.min(bestD, SERVANT_FIRST)
+		end
 		for _, c in servants.of(u.c) do
 			local sRoot = rootOf(c)
 			if sRoot then
-				try(sRoot.Position, { part = nil, servant = c })
+				local to = sRoot.Position - eye
+				local d = (to - way * math.clamp(to:Dot(way), 0, far)).Magnitude
+				if d <= bestD and to.Magnitude <= metres * S and workspace:Raycast(eye, to, ray) == nil then
+					best, bestD = { part = nil, servant = c } :: Body, d
+				end
 			end
 		end
 	end
@@ -1126,12 +1142,20 @@ local function raise(u: Unit, e: Abilities.Effect, at: Vector3, look: Vector3, b
 		return
 	end
 	table.insert(later, function()
-		if body then
+		local strength, seconds = e.value, e.duration
+		if body and whereIs(body) then
 			servants.use(body)
+		elseif body then
+			-- somebody else has used it meanwhile: bare bones come up instead
+			for _, other in Abilities.effects(u.caster, rules, e.ability, "bones") do
+				if other.stat == e.stat then
+					strength, seconds = other.value, other.duration
+				end
+			end
 		end
 		if e.stat ~= "raise_all" then
 			local what: "raised" | "giant" = if e.stat == "raise_giant" then "giant" else "raised"
-			servants.raise(u.c, at, e.value, e.duration, what)
+			servants.raise(u.c, at, strength, seconds, what)
 			table.insert(fx, { u.c.model, e.ability, "raised", at, what == "giant" })
 			return
 		end
@@ -1470,6 +1494,14 @@ local function pointless(u: Unit, id: string): string?
 	local range = Abilities.field(u.caster, rules, id, "range_m")
 	if root and id == "war_brace" and AbilityService.barDoor then
 		return AbilityService.barDoor(root.Position, range * S)
+	end
+	local servants = AbilityService.servants
+	if servants and id == "nec_raise" and not bodyAimedAt(u, range, false) then
+		for _, e in Abilities.effects(u.caster, rules, id, "bones") do
+			if e.stat == "raise" and not servants.worth(u.c, e.value, e.duration) then
+				return "No body there, and bare bones would only replace a better servant."
+			end
+		end
 	end
 	for _, e in rules.effects[id] do
 		if e.stat == "chain_targets" and not enemyInSight(u, range) then

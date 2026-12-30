@@ -31,6 +31,7 @@ var LuauSources = map[string]string{
 	"Loot/Families.luau":         "Loot/families.csv",
 	"Enemies/Enemies.luau":       "Enemies/enemies.csv",
 	"Enemies/AiRules.luau":       "Enemies/ai_rules.csv",
+	"Enemies/FloorPressure.luau": "Enemies/floor_pressure.csv",
 	"Enemies/BossMoves.luau":     "Enemies/boss_moves.csv",
 	"Combat/Attacks.luau":        "Combat/attacks.csv",
 	"Combat/Projectiles.luau":    "Combat/projectiles.csv",

@@ -1,6 +1,7 @@
 --!strict
 -- Tells the server which point in the world the crosshair is on, so arrows and spells go where the player aims.
 -- The server only takes it as a direction: how far and through what is up to it (AbilityService).
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,6 +29,12 @@ function Aim.point(): Vector3?
 		local folder = workspace:FindFirstChild(name)
 		if folder then
 			table.insert(skip, folder)
+		end
+	end
+	-- a Necromancer aims past their own servants, or every spell would land at their backs
+	for _, servant in CollectionService:GetTagged("Servant") do
+		if servant:GetAttribute("MasterId") == player.UserId then
+			table.insert(skip, servant)
 		end
 	end
 	ray.FilterDescendantsInstances = skip

@@ -80,6 +80,102 @@ return function(T)
 		T.eq((run(Servant.new(1, 0), v(1.5, -1), v(0, 0), {}, 6, true)).recall, nil)
 	end)
 
+	T.test(
+		"servant: follows its master's footsteps round a corner instead of walking into the wall",
+		function()
+			local b = Servant.new(1, 0)
+			Servant.step(b, p, 0, v(0, 0), v(2, 0), {}, REACH, false, true)
+			-- the master goes on along x, then turns into a side passage and is out of sight
+			local at, t = v(0, 0), 0
+			local turned = false
+			for _, m in { v(4, 0), v(6, 0), v(6, 2), v(6, 4), v(6, 6), v(6, 8), v(6, 8), v(6, 8), v(6, 8) } do
+				for _ = 1, 3 do
+					t += 0.2
+					local i = Servant.step(b, p, t, at, m, {}, REACH, false, m.z == 0 or at.x > 5.2)
+					T.eq(i.recall, nil)
+					local to = i.moveTo
+					if to then
+						local d = gap(to, at)
+						local s = math.min(d, p.servant_speed_m / 5)
+						if d > 1e-6 then
+							at = v(at.x + (to.x - at.x) / d * s, at.z + (to.z - at.z) / d * s)
+						end
+					end
+					if at.x < 5 then
+						T.ok(math.abs(at.z) < 1.8, "cut the corner at " .. at.x .. ", " .. at.z)
+					else
+						turned = true
+					end
+				end
+			end
+			T.ok(turned and gap(at, v(6, 8)) < 4.5, `caught up: {at.x}, {at.z}`)
+		end
+	)
+
+	T.test("servant: goes on to where its target was last seen, then gives up", function()
+		local b = Servant.new(1, 0)
+		Servant.step(b, p, 0, v(0, 0), v(0, 0), { { id = "a", pos = v(6, 0) } }, REACH, false)
+		local i = Servant.step(b, p, 0.4, v(1, 0), v(0, 0), {}, REACH, false)
+		T.eq((i.moveTo :: any).x, 6)
+		Servant.step(b, p, Servant.MEMORY_S + 0.5, v(3, 0), v(0, 0), {}, REACH, false)
+		T.eq(b.target, nil)
+	end)
+
+	T.test("servant: leaves an enemy it can't get to alone for a while, unless they come to it", function()
+		local b = Servant.new(1, 0)
+		local foes = { { id = "a", pos = v(6, 0) } }
+		local i: any
+		local t = 0
+		repeat
+			t += 0.2
+			i = Servant.step(b, p, t, v(0, 0), v(0, 1), foes, REACH, false)
+		until i.recall or t > 5
+		T.eq(i.recall, true)
+		i = Servant.step(b, p, t + 0.2, v(0, 0), v(0, 1), foes, REACH, false)
+		T.eq(b.target, nil, "not at it again at once")
+		i = Servant.step(b, p, t + 0.4, v(0, 0), v(0, 1), { { id = "a", pos = v(1, 0) } }, REACH, false)
+		T.eq(i.attack, "a", "but it defends itself")
+		Servant.step(b, p, t + Servant.SHUN_S + 1, v(0, 0), v(0, 1), foes, REACH, false)
+		T.eq(b.target, "a")
+	end)
+
+	T.test(
+		"servant: stands behind a master who walks, never in their line of aim, and then stays put",
+		function()
+			for place = 1, 12 do
+				local b = Servant.new(place, 0)
+				local at = v(-3, 0)
+				for i = 1, 40 do
+					local master = v(math.min(i, 20) * 0.5, 0)
+					local step = Servant.step(b, p, i / 5, at, master, {}, REACH, false)
+					if step.moveTo then
+						local d = gap(step.moveTo, at)
+						local s = math.min(d, p.servant_speed_m / 5)
+						if d > 1e-6 then
+							at = v(
+								at.x + (step.moveTo.x - at.x) / d * s,
+								at.z + (step.moveTo.z - at.z) / d * s
+							)
+						end
+					end
+				end
+				T.ok(at.x < 10 + Servant.FOLLOW_M * 0.4 + Servant.SLACK_M, "in front: " .. at.x - 10)
+				T.eq(b.settled, true)
+				T.eq(
+					Servant.step(b, p, 9, at, v(10, 0.5), {}, REACH, false).stop,
+					true,
+					"a small step moves nobody"
+				)
+			end
+		end
+	)
+
+	T.test("servant: the one with the least left in it makes room, not a better one", function()
+		T.eq(Servant.weakest({}), nil)
+		T.eq(Servant.weakest({ { strength = 1, left = 20 }, { strength = 0.6, left = 25 } }), 2)
+		T.eq(Servant.weakest({ { strength = 1, left = 5 }, { strength = 0.6, left = 25 } }), 1)
+	end)
+
 	T.test("servant: the numbers fit each other", function()
 		T.ok(p.servant_sight_m < p.servant_leash_m and p.servant_leash_m < p.servant_lost_m)
 		T.ok(p.max_servants >= 1 and p.servant_charge_mult < 1)

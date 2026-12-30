@@ -15,6 +15,7 @@ local Crafting = require(Core:WaitForChild("Crafting"))
 local Dungeons = require(Core:WaitForChild("Dungeons"))
 local HubModel = require(Core:WaitForChild("HubModel"))
 local Merchant = require(Core:WaitForChild("Merchant"))
+local Pressure = require(Core:WaitForChild("Pressure"))
 local Profile = require(Core:WaitForChild("Profile"))
 local Progression = require(Core:WaitForChild("Progression"))
 local RaidTimeline = require(Core:WaitForChild("RaidTimeline"))
@@ -120,6 +121,7 @@ return table.freeze({
 	extractions = Extraction.rows(g("Raid", "Extractions")),
 	darkness = g("Raid", "Darkness"), -- when each floor closes (Core/Darkness)
 	murk = RaidTimeline.rules({}, g("Raid", "RaidRules"), 0), -- what the darkness does to people in it
+	pressure = Pressure.rows(g("Enemies", "FloorPressure")), -- by floor: how hard its monsters press a player
 	bossMoves = g("Enemies", "BossMoves"),
 	shrines = g("Raid", "Shrines"), -- Core/Perils
 	chestPerils = g("Raid", "ChestPerils"),

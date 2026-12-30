@@ -172,19 +172,35 @@ local function swing(site: Site, from: Vector3?)
 	label(site)
 end
 
--- Somebody standing in the opening?
-local function blocked(site: Site): boolean
+-- Somebody standing in the opening? A Necromancer's servants don't count: the door shuts on them, and they come out of
+-- the floor beside their master (`shutOn`). They follow so close that no door behind their master could be shut else.
+local function blocked(site: Site): (boolean, { Combatants.Combatant })
 	local half = (site.spot:GetAttribute("Width") :: number) / 2 + 0.6
+	local dead: { Combatants.Combatant } = {}
 	for _, c in Combatants.all() do
 		local root = c.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and not c.fighter.dead then
 			local p = site.spot.CFrame:PointToObjectSpace(root.Position)
 			if math.abs(p.X) < half and math.abs(p.Z) < 1.8 and math.abs(p.Y) < 12 then
-				return true
+				if not c.master then
+					return true, {}
+				end
+				table.insert(dead, c)
 			end
 		end
 	end
-	return false
+	return false, dead
+end
+
+local function shutOn(dead: { Combatants.Combatant })
+	local servants = AbilityService.servants
+	if servants and #dead > 0 then
+		task.delay(SWING_S, function() -- once the leaves are where they will be
+			for _, c in dead do
+				servants.fetch(c)
+			end
+		end)
+	end
 end
 
 -- The player may use this door: alive, free to move and near it.
@@ -207,15 +223,21 @@ local function useDoor(player: Player, site: Site)
 	if not rp or not root or time() < site.busyUntil then
 		return
 	end
-	if site.door.open and blocked(site) then
-		RaidPlayers.notify(player, "Something is in the doorway.")
-		return
+	local dead: { Combatants.Combatant } = {}
+	if site.door.open then
+		local somebody
+		somebody, dead = blocked(site)
+		if somebody then
+			RaidPlayers.notify(player, "Something is in the doorway.")
+			return
+		end
 	end
 	if not Door.use(site.door) then
 		RaidPlayers.notify(player, if site.door.barred then "It's barred." else "It's locked.")
 		return
 	end
 	swing(site, root.Position)
+	shutOn(dead)
 	Noise.emit(site.spot.Position, Db.ai.door_noise_m, (rp.combatant :: Combatants.Combatant).model)
 end
 
@@ -248,7 +270,9 @@ local function bar(at: Vector3, studs: number, seconds: number?): string?
 		local wasOpen = site.door.open
 		Door.bar(site.door)
 		if wasOpen then
+			local _, dead = blocked(site)
 			swing(site)
+			shutOn(dead)
 		else
 			label(site)
 		end

@@ -293,3 +293,16 @@ Five pieces were made side by side. Where they met, build 1.3 does this:
 - **One table to change it:** `Data/Classes/unlocks.csv` (`Core/Unlocks`). What was earned stays earned (`Profile.unlocked`, save version 5), and whoever played a class before keeps it.
 - **Test builds leave every class open** (`Config.AllClasses`). It has to be off before the game is published.
 **Status:** The starters and deeds are the Lead's proposal, open to change by Michael
+
+## D-062 · Monsters press less hard on the first floor, and give more warning (2026-12-29)
+**Asked by the Creative Director:** after builds 1.3 and 1.4, "mobs are a bit rough early on yet".
+**What was wrong:** a pack struck all at once and without a pause, monsters walked along with their own blow so stepping back didn't help, and every monster's arm moved at the same speed whatever its wind-up, so slow blows landed long after the swing. Large halls two doors from an entrance could hold 16 monsters, and werewolves could stand next door to it.
+**Decision:** no monster lost health or damage. On the first floor instead:
+- **They take turns.** At most two go for one player at a time; the others wait a few steps off and watch. Each player of a party has their own two. Werewolves and vampires go first.
+- **Blows come one after the other,** at least 0.45 s apart, and a monster that has just arrived waits half a second.
+- **You see it coming.** A monster about to strike glows orange, brighter until the blow falls. The wind-up is a quarter longer, and the arm now moves in time with it. The glow and the arm are the same on every floor, except for bosses.
+- **Stepping back works:** monsters nearly stand still while they strike.
+- **Smaller crowds:** two at most in the rooms next to an entrance, with no werewolf or vampire; three in a pack anywhere; seven in a room.
+The Goblin Dungeon is halfway between that and before; packs and timing in the Crystal Depths are unchanged. The Old Cellars get the timing of the first floor, a little gentler.
+**How:** `Data/Enemies/floor_pressure.csv`, one row a floor; `Core/Pressure`, `MonsterService`, `Greybox`, `client/Feel`. `lune run tools/balance/early_fight` plays simple fights with the real rules, before and after.
+**Status:** The Lead's proposal, every number open to change. Not tried in Studio yet: T-075

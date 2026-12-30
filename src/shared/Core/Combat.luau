@@ -30,6 +30,7 @@ export type Fighter = {
 	phaseEnd: number,
 	attack: any?,
 	chain: number,
+	windupMs: number, -- how long the wind-up of the attack in progress is
 	hitThisSwing: { [any]: boolean },
 
 	blocking: boolean,
@@ -90,6 +91,7 @@ function Combat.newFighter(classRow: any, opts: FighterOpts?): Fighter
 		phaseEnd = 0,
 		attack = nil,
 		chain = 0,
+		windupMs = 0,
 		hitThisSwing = {},
 		blocking = false,
 		blockSince = 0,
@@ -148,7 +150,14 @@ function Combat.update(f: Fighter, rules: Rules, now: number)
 end
 
 -- Start an attack by id (e.g. "sword_light"). Lights chain from the end of another light's recovery.
-function Combat.startAttack(f: Fighter, rules: Rules, attackId: string, now: number): (boolean, string?)
+-- `slower`: the wind-up takes this many times as long (Core/Pressure).
+function Combat.startAttack(
+	f: Fighter,
+	rules: Rules,
+	attackId: string,
+	now: number,
+	slower: number?
+): (boolean, string?)
 	local a = rules.attacks[attackId]
 	if not a then
 		return false, "unknown attack"
@@ -183,7 +192,8 @@ function Combat.startAttack(f: Fighter, rules: Rules, attackId: string, now: num
 	local riposte = now <= f.riposteUntil
 	f.riposteAttack = if riposte then a else nil
 	f.riposteUntil = if riposte then -math.huge else f.riposteUntil
-	enter(f, "windup", now + a.windup_ms * (if riposte then rules.p.riposte_windup_mult or 1 else 1))
+	f.windupMs = a.windup_ms * (if riposte then rules.p.riposte_windup_mult or 1 else 1) * (slower or 1)
+	enter(f, "windup", now + f.windupMs)
 	return true, nil
 end
 
