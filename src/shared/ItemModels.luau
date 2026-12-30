@@ -36,12 +36,25 @@ local C = CFrame.new
 local A = CFrame.Angles
 local R90 = math.rad(90)
 
-local function blade(len: number, width: number, metal: Color3): { Spec }
+-- `long`: how far the handle runs below the middle of the hand that holds it.
+local function blade(len: number, width: number, metal: Color3, long: number): { Spec }
 	return {
 		p(Vector3.new(width, len, 0.12), C(0, len / 2 + 0.55, 0), metal, Enum.Material.Metal),
 		p(Vector3.new(width * 3.2, 0.16, 0.25), C(0, 0.5, 0), IRON, Enum.Material.Metal),
-		p(Vector3.new(0.18, 0.8, 0.18), C(0, 0, 0), LEATHER, Enum.Material.Fabric, Enum.PartType.Cylinder),
-		p(Vector3.new(0.3, 0.3, 0.3), C(0, -0.45, 0), IRON, Enum.Material.Metal, Enum.PartType.Ball),
+		p(
+			Vector3.new(long + 0.5, 0.25, 0.25), -- a cylinder's length is its X
+			C(0, (0.5 - long) / 2, 0) * A(0, 0, R90),
+			LEATHER,
+			Enum.Material.Leather,
+			Enum.PartType.Cylinder
+		),
+		p(
+			Vector3.new(0.36, 0.36, 0.36),
+			C(0, -long - 0.08, 0),
+			IRON,
+			Enum.Material.Metal,
+			Enum.PartType.Ball
+		),
 	}
 end
 
@@ -63,15 +76,22 @@ local function limb(x0: number, y0: number, x1: number, y1: number, thick: numbe
 	)
 end
 
+local function bottle(drink: Color3): { Spec }
+	return {
+		p(Vector3.new(0.7, 0.7, 0.7), C(0, -0.2, 0), drink, Enum.Material.Glass, Enum.PartType.Ball),
+		p(Vector3.new(0.22, 0.5, 0.22), C(0, 0.35, 0), Color3.fromRGB(200, 200, 210), Enum.Material.Glass),
+	}
+end
+
 local BUILDERS: { [string]: (any) -> { Spec } } = {
 	sword = function()
-		return blade(3, 0.3, STEEL)
+		return blade(3, 0.3, STEEL, 0.52)
 	end,
 	sword_2h = function()
-		return blade(4.2, 0.36, STEEL)
+		return blade(4.2, 0.36, STEEL, 1.35)
 	end,
 	dagger = function()
-		return blade(1.4, 0.24, STEEL)
+		return blade(1.4, 0.24, STEEL, 0.5)
 	end,
 	axe = function()
 		return { haft(3), p(Vector3.new(1, 0.9, 0.12), C(0.45, 2.3, 0), IRON, Enum.Material.Metal) }
@@ -134,8 +154,8 @@ local BUILDERS: { [string]: (any) -> { Spec } } = {
 	end,
 	crossbow = function()
 		return {
-			p(Vector3.new(0.25, 1.8, 0.25), C(0, 0, 0), WOOD, Enum.Material.Wood),
-			p(Vector3.new(1.6, 0.14, 0.14), C(0, 0.6, 0), IRON, Enum.Material.Metal),
+			p(Vector3.new(0.25, 2, 0.25), C(0, 0.5, 0), WOOD, Enum.Material.Wood),
+			p(Vector3.new(1.6, 0.14, 0.14), C(0, 1.25, 0), IRON, Enum.Material.Metal),
 		}
 	end,
 	shield = function()
@@ -225,27 +245,18 @@ local BUILDERS: { [string]: (any) -> { Spec } } = {
 				p(
 					Vector3.new(0.7, 0.9, 0.7),
 					C(0, 0, 0) * A(0, 0, R90),
-					Color3.fromRGB(230, 225, 210),
-					Enum.Material.Fabric,
+					Color3.fromRGB(236, 231, 218),
+					Enum.Material.SmoothPlastic,
 					Enum.PartType.Cylinder
 				),
 			}
 		end
-		return {
-			p(
-				Vector3.new(0.7, 0.7, 0.7),
-				C(0, -0.2, 0),
-				Color3.fromRGB(200, 40, 50),
-				Enum.Material.Glass,
-				Enum.PartType.Ball
-			),
-			p(
-				Vector3.new(0.22, 0.5, 0.22),
-				C(0, 0.35, 0),
-				Color3.fromRGB(200, 200, 210),
-				Enum.Material.Glass
-			),
-		}
+		return bottle(Color3.fromRGB(200, 40, 50))
+	end,
+	potion = function(t)
+		return bottle(
+			if t.id == "use_antidote" then Color3.fromRGB(130, 70, 190) else Color3.fromRGB(80, 180, 60)
+		)
 	end,
 	fuel = function()
 		return { p(Vector3.new(0.6, 0.9, 0.6), C(0, 0, 0), Color3.fromRGB(140, 110, 40), Enum.Material.Glass) }
@@ -324,12 +335,18 @@ local BUILDERS: { [string]: (any) -> { Spec } } = {
 	end,
 }
 
+BUILDERS.ammo_special, BUILDERS.bow_heavy = BUILDERS.ammo, BUILDERS.bow
+
 local ARMOR_LOOK = {
 	cloth = { color = CLOTH, material = Enum.Material.Fabric },
 	leather = { color = LEATHER, material = Enum.Material.Leather },
 	mail = { color = IRON, material = Enum.Material.DiamondPlate },
 	plate = { color = STEEL, material = Enum.Material.Metal },
 }
+
+function ItemModels.known(t: any): boolean -- false: it would be a plain box
+	return (ARMOR_LOOK[t.family] or BUILDERS[t.family] or BUILDERS[t.slot]) ~= nil
+end
 
 local function specsFor(t: any): { Spec }
 	local look = ARMOR_LOOK[t.family]

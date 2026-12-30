@@ -217,4 +217,22 @@ return function(T: any)
 		world.pass(0.05)
 		ok((spot.Position - Vector3.new(0, 5, 0)).Magnitude < 1e-3, "above the middle for the others")
 	end)
+
+	T.test("every item has a shape of its own, not a plain box", function()
+		local world = start("raid")
+		local ItemModels, Db = world.shared("ItemModels"), world.shared("Data/Db")
+		for id, t in Db.items.templates do
+			if t.slot ~= "material" and string.sub(id, 1, 4) ~= "mat_" then
+				ok(ItemModels.known(t), id)
+			end
+		end
+	end)
+
+	T.test("the rope: the hands pass each other without touching", function()
+		local ArmPose = start("raid").require("ArmPose")
+		for i = 0, 160 do
+			local right, left = ArmPose.climb(i / 100)
+			ok((right.Position - left.Position).Magnitude > 0.42, `after {i / 100} s`)
+		end
+	end)
 end

@@ -22,6 +22,9 @@ local VIEWS = {
 	{ "active_cast", "wpn_ash_staff", "wraps", { "Robe" } },
 	{ "active_raise", "wpn_arming_sword", "bare", { "Bare", "Rolled" } },
 	{ "bow_draw", "wpn_short_bow", "leather", { "Leather" } },
+	{ "windup_aim", "wpn_hand_crossbow", "leather", { "Leather" } },
+	{ "aim_idle", "wpn_hand_crossbow", "leather", { "Leather" } },
+	{ "active_stab", "wpn_longsword", "bare", { "Mail" } },
 	{ "climb", nil, "leather", { "Gambeson" } },
 }
 

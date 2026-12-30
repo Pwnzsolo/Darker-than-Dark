@@ -79,7 +79,7 @@ function ArmPose.free(key: string): CFrame
 end
 
 -- Where on a weapon the second hand holds, in studs of the drawn weapon along its handle. nil: one hand is enough.
-local SECOND: { [string]: number } = { sword_2h = -0.37, mace_2h = 0.72, staff = 0.72, crossbow = 0.55 }
+local SECOND: { [string]: number } = { sword_2h = -0.47, mace_2h = 0.72, staff = 0.72 }
 function ArmPose.second(family: string?): number?
 	return if family then SECOND[family] else nil
 end
@@ -88,8 +88,10 @@ end
 -- The rope is half a stud thick with its middle 1.2 studs away (ExtractionService): the hands close on its near side.
 local ROPE = 0.93
 function ArmPose.climb(t: number): (CFrame, CFrame)
-	local swing = math.sin(t * 4) * 0.27
-	return CFrame.new(0.05, swing, -ROPE), CFrame.new(-0.05, -swing, -ROPE)
+	local swing, rising = math.sin(t * 4) * 0.27, math.cos(t * 4)
+	-- the hand on its way up goes round the outside of the other
+	return CFrame.new(0.05 + 0.42 * math.max(0, rising), swing, -ROPE),
+		CFrame.new(-0.05 - 0.42 * math.max(0, -rising), -swing, -ROPE)
 end
 
 -- The hand with a potion or a bandage: up from below, to the mouth, and back. `t`: seconds since it began.

@@ -52,6 +52,10 @@ local POSE: { [string]: CFrame } = {
 	-- bows: in the left hand, the string towards the eye
 	bow_idle = CFrame.new(-0.95, -1.15, -2.2) * A(0, 0, rad(24)) * A(0, rad(90), 0),
 	bow_draw = ArmPose.BOW_DRAWN,
+	-- a crossbow: level, pointing ahead
+	aim_idle = CFrame.new(0.85, -0.95, -1.8) * A(rad(-62), 0, rad(14)),
+	windup_aim = CFrame.new(0.4, -0.66, -1.75) * A(rad(-78), 0, rad(6)),
+	active_aim = CFrame.new(0.42, -0.6, -1.6) * A(rad(-60), 0, rad(6)), -- kicks back
 	brace = CFrame.new(0.1, -0.75, -1.8) * A(rad(-5), 0, rad(72)),
 	charge = CFrame.new(0.35, -0.65, -1.9) * A(rad(-15), 0, rad(65)),
 	recovery = CFrame.new(0.9, -1.3, -2.0) * A(rad(-60), 0, rad(20)),
@@ -64,7 +68,7 @@ local SPEED: { [string]: number } =
 	{ windup = 9, active = 28, recovery = 9, stagger = 18, idle = 9, block = 16 }
 
 local SHOOTS: { [string]: string } =
-	{ bow = "bow", bow_heavy = "bow", crossbow = "cast", staff = "cast", focus = "cast" }
+	{ bow = "bow", bow_heavy = "bow", crossbow = "aim", staff = "cast", focus = "cast" }
 
 local function shoots(m: Model): string?
 	local id = m:GetAttribute("WeaponTemplate") :: string?
@@ -106,6 +110,9 @@ local function poseKey(m: Model): (string, string)
 		local key = phase .. "_" .. (how or dir)
 		return if POSE[key] then key else "idle", phase
 	end
+	if how == "aim" and phase ~= "stagger" then
+		return "aim_idle", phase
+	end
 	return if POSE[phase] then phase else "idle", phase
 end
 
@@ -125,7 +132,8 @@ type State = {
 	itemAt: number,
 	string: { [number]: BasePart }, -- a bow's, the upper half (1) and the lower (-1)
 	arrow: BasePart?,
-	drawn: boolean,
+	drawn: boolean, -- the hand has the string
+	warm: { BasePart },
 	trail: Trail?,
 	pose: CFrame,
 	free: CFrame, -- the other hand
@@ -178,6 +186,15 @@ local function skinOf(character: Model): Color3
 	return if p and p:IsA("BasePart") then p.Color else Color3.fromRGB(204, 160, 130)
 end
 
+-- The steel was painted too pale for torchlight; and each set's plain colour.
+local TINT: { [string]: Color3 } = { plate = Color3.fromRGB(176, 180, 192) }
+local PLAIN: { [string]: Color3 } = {
+	wraps = Color3.fromRGB(196, 186, 160),
+	leather = Color3.fromRGB(112, 66, 36),
+	plate = Color3.fromRGB(96, 102, 112),
+	sleeves = Color3.fromRGB(110, 96, 78),
+}
+
 -- A part of the arm's models, or a plain stand-in while they are missing.
 local function limb(root: Model, set: string, name: string, skin: Color3?, plain: Vector3): Limb
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -190,9 +207,10 @@ local function limb(root: Model, set: string, name: string, skin: Color3?, plain
 		p = found:Clone()
 		mid = (found:GetAttribute("Mid") :: Vector3?) or mid
 		local surface = p:FindFirstChildOfClass("SurfaceAppearance")
-		if skin and surface then
-			surface.Color = skin
+		if surface then
+			surface.Color = skin or TINT[set] or surface.Color
 		end
+		p.Color = skin or PLAIN[set] or p.Color -- until the pictures are there
 	else
 		p = Instance.new("Part")
 		p.Size = plain
@@ -265,6 +283,25 @@ local function lookOf(character: Model): string
 	return table.concat(parts, " ") .. skinOf(character):ToHex()
 end
 
+-- Roblox loads a SurfaceAppearance only once it is drawn, whatever PreloadAsync was given, and gloves would be white
+-- for a second when first put on. So a speck of each set is always drawn, inside the handle in the right hand.
+local function warmUp(root: Model): { BasePart }
+	local out = {}
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local arms = assets and assets:FindFirstChild("Arms")
+	for _, set in if arms then arms:GetChildren() else {} do
+		local found = set:FindFirstChildWhichIsA("BasePart")
+		if found then
+			local p = found:Clone()
+			p.Name, p.Size = "Warm", Vector3.one * 0.04
+			bare(p)
+			p.Parent = root
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
 local function build(character: Model): State
 	local templateId = character:GetAttribute("WeaponTemplate") :: string?
 	local root = Instance.new("Model")
@@ -277,6 +314,7 @@ local function build(character: Model): State
 		itemAt = 0,
 		string = {},
 		drawn = false,
+		warm = warmUp(root),
 		pose = POSE.idle,
 		free = ArmPose.free("idle"),
 	}
@@ -353,7 +391,7 @@ function ViewModel.start()
 				shake = math.max(shake, 0.5)
 			end
 		end)
-	-- ready before the first glove is put on, or it would show white for a moment
+	-- the shapes; warmUp sees to the pictures
 	task.spawn(function()
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local arms = assets and assets:FindFirstChild("Arms")
@@ -479,16 +517,24 @@ function ViewModel.start()
 		else
 			other, fist = ArmPose.free(key), false
 		end
-		if bow and key == "bow_draw" and not s.drawn then
-			s.free = s.pose * CFrame.new(ItemModels.BOW_TIP.X * SCALE, 0, 0) * A(0, rad(-90), 0) -- takes the string
+		local pace = SPEED[phase] or 9
+		if key ~= "bow_draw" then
+			s.drawn = false
+		elseif not s.drawn then -- first to the string, then back with it
+			local string = s.pose * CFrame.new(ItemModels.BOW_TIP.X * SCALE, 0, 0) * A(0, rad(-90), 0)
+			if (s.free.Position - string.Position).Magnitude < 0.12 then
+				s.drawn = true
+			else
+				other, pace = string, 24
+			end
 		end
-		s.drawn = key == "bow_draw"
 		-- a second hand on the weapon stays on it; the rest moves there
-		s.free = if second and not using
-			then other
-			else s.free:Lerp(other, math.min(1, dt * (SPEED[phase] or 9)))
+		s.free = if second and not using then other else s.free:Lerp(other, math.min(1, dt * pace))
 		if s.weapon then
 			s.weapon:PivotTo(cam * s.pose)
+		end
+		for _, p in s.warm do
+			p.CFrame = cam * s.pose
 		end
 		for half, p in s.string do
 			local tip = ItemModels.BOW_TIP * Vector3.new(1, half, 1) * SCALE
