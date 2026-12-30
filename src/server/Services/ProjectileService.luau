@@ -186,10 +186,9 @@ function ProjectileService.fire(
 	local list = table.clone(skip or {})
 	table.insert(list, shooter.model)
 	for model, other in Combatants.all() do
-		if other.master and shooter.fighter.team == other.fighter.team then
-			table.insert(list, model) -- it flies past its own side's servants
-		elseif shooter.truce and other.player then
-			table.insert(list, model) -- and past friends
+		local servant = other.master ~= nil and shooter.fighter.team == other.fighter.team
+		if servant or (shooter.truce and other.player) then
+			table.insert(list, model) -- it flies past its own side's servants, and past friends
 		end
 	end
 	table.insert(flights, {
