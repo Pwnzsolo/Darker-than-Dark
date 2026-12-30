@@ -92,7 +92,12 @@ for name, art in ids do
 	if name == "patterns" then
 		continue
 	end
-	local rig = serde.decode("json", fs.readFile("build/models/" .. name .. "/rig.json"))
+	local sculpt = "build/models/" .. name .. "/rig.json"
+	local made = if MONSTERS[name] then `{OUT}/monsters/{MONSTERS[name]}.rbxm` else `{OUT}/props/{name}.rbxm`
+	if not fs.isFile(sculpt) and fs.isFile(made) then
+		continue -- built before, and its sculpt isn't on this computer
+	end
+	local rig = serde.decode("json", fs.readFile(sculpt))
 	for part in rig.parts do
 		if not art.meshes or not art.meshes[part] then
 			table.insert(missing, name .. "." .. part)
