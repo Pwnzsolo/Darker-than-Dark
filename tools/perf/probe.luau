@@ -277,9 +277,13 @@ local function measure()
 			end
 		end
 	end
-	local out = { string.format("%5.1f fps %5.1f ms worst %5.1f", frames / time, time / frames * 1000, worst * 1000) }
+	local out =
+		{ string.format("%5.1f fps %5.1f ms worst %5.1f", frames / time, time / frames * 1000, worst * 1000) }
 	for _, f in FIELDS do
-		table.insert(out, if sums[f[2]] then string.format("%s=%.4g", f[2], sums[f[2]] / frames) else f[2] .. "=?")
+		table.insert(
+			out,
+			if sums[f[2]] then string.format("%s=%.4g", f[2], sums[f[2]] / frames) else f[2] .. "=?"
+		)
 	end
 	return table.concat(out, " ")
 end
@@ -308,13 +312,15 @@ task.spawn(function()
 		meshes += if p:IsA("MeshPart") then 1 else 0
 	end)
 	local v = camera.ViewportSize
-	say(`{WHERE}: view {v.X}x{v.Y}, lights on {on}, casting {casting}, emitters {emitters}, parts {parts}, meshes {meshes}`)
+	say(
+		`{WHERE}: view {v.X}x{v.Y}, lights on {on}, casting {casting}, emitters {emitters}, parts {parts}, meshes {meshes}`
+	)
 	pcall(function()
 		say(`quality {tostring(UserSettings():GetService("UserGameSettings").SavedQualityLevel)}`)
 	end)
 	for _, t in tests do
 		task.wait(SETTLE)
-		say("  plain".. string.rep(" ", 47) .. measure())
+		say("  plain" .. string.rep(" ", 47) .. measure())
 		local ok, why = pcall(t[2])
 		task.wait(SETTLE)
 		say(string.format("%-54s", t[1]) .. measure() .. (if ok then "" else " ERROR " .. tostring(why)))
