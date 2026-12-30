@@ -30,6 +30,7 @@ type Mover = {
 	act: string, -- a boss's special move under way
 	letGo: string?, -- the pose it ends in, shown for a moment
 	letGoAt: number,
+	yaw: number, -- the way its root faced in the last frame
 	young: number, -- seconds since it came in, up to YOUNG
 }
 local movers: { [Model]: Mover } = {}
@@ -38,6 +39,7 @@ local FULL = 60 -- studs: nearer than this it moves every frame, further off 12 
 local CLOSE = 14 -- studs: moves even when it is behind you, for its shadow and the moment you turn round
 local LOOK = 0.4 -- seconds between looks for bodies that have come in
 local YOUNG = 6 -- seconds in which limbs may still follow
+local SNAP = math.cos(math.rad(6)) -- a turn of more than this in one frame
 local seeds = 0
 local sinceLook = LOOK
 
@@ -163,6 +165,7 @@ local function add(m: Model)
 		act = "",
 		letGo = nil,
 		letGoAt = 0,
+		yaw = yawOf(root),
 		young = 0,
 	}
 end
@@ -230,10 +233,13 @@ local function step(dt: number)
 			pose = v.letGo
 		end
 		v.waited += dt
+		local yaw = yawOf(v.root)
+		local snapped = math.cos(yaw - v.yaw) < SNAP -- the server turned it at once
+		v.yaw = yaw
 		local input: Gait.Input = {
 			dt = dt,
 			at = v.root.Position,
-			yaw = yawOf(v.root),
+			yaw = yaw,
 			phase = phase,
 			through = math.clamp(v.since / seconds, 0, 1),
 			seconds = seconds,
@@ -247,7 +253,7 @@ local function step(dt: number)
 		v.landed = v.landed or v.state.landed
 
 		local far = (input.at - cam.CFrame.Position).Magnitude
-		if far > FULL and v.waited < 1 / 12 then
+		if far > FULL and v.waited < 1 / 12 and not snapped then
 			continue
 		elseif far > CLOSE then
 			-- the middle of the body, with room for its arms round the edge of the screen
@@ -259,7 +265,11 @@ local function step(dt: number)
 		end
 		input.dt = math.min(v.waited, 0.25)
 		v.waited = 0
-		v.pose, v.fresh = Gait.pose(v.state, v.body, v.style, input), true
+		local shown = Gait.pose(v.state, v.body, v.style, input)
+		v.pose, v.fresh = shown, true
+		if snapped and shown.root then
+			hips.Transform = shown.root -- the joints are written after this frame is drawn: too late for a turn like this
+		end
 	end
 end
 

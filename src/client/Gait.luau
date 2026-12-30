@@ -18,6 +18,8 @@ local clamp, max, min = math.clamp, math.max, math.min
 export type Pose = Styles.Pose
 
 type Leg = {
+	knee: CFrame, -- from the hip, and the ankle from the knee, with the leg as it rests
+	ankle: Vector3,
 	hip: Vector3, -- from the middle of the hips
 	rest: Vector3, -- the ankle at rest, from the root
 	thigh: number, -- lengths, and the angles they have at rest
@@ -129,6 +131,8 @@ function Gait.body(j: { [string]: Ends }, toe: number, scale: number, height: nu
 		return {
 			hip = hip.C0.Position,
 			rest = hip.C0.Position - pivot + whole, -- seen from the hip joint, as everything in a pose is
+			knee = CFrame.new(thigh),
+			ankle = shin,
 			thigh = Vector2.new(thigh.Y, thigh.Z).Magnitude,
 			shin = Vector2.new(shin.Y, shin.Z).Magnitude,
 			thighAt = math.atan2(-thigh.Z, -thigh.Y),
@@ -304,8 +308,10 @@ end
 -- Bends a leg so that its ankle is at `to` (from the root). `hips` is where the hips are.
 local function reach(leg: Leg, pivot: Vector3, hips: CFrame, to: Vector3): (number, number, number)
 	local v = hips:PointToObjectSpace(to) - (leg.hip - pivot)
-	local down = -math.sqrt(v.X * v.X + v.Y * v.Y)
-	local side = math.atan2(v.X, -v.Y) - leg.side
+	-- a foot pulled up as high as the hip is as good as beside it: the leg must not swing out sideways for that
+	local out = math.atan2(v.X, max(-v.Y, (leg.thigh + leg.shin) * 0.5))
+	local down = v.Y * math.cos(out) - v.X * sin(out)
+	local side = out - leg.side
 	local far = math.sqrt(down * down + v.Z * v.Z)
 	local a, b = leg.thigh, leg.shin
 	far = clamp(far, math.abs(a - b) + 0.02 * a, (a + b) * 0.995)
@@ -521,6 +527,18 @@ function Gait.pose(s: State, body: Body, style: Style, i: Input): Pose
 		out[k .. "Hip"] = A(0, 0, side * keep) * A(hip * keep, 0, 0)
 		out[k .. "Knee"] = A(knee * keep, 0, 0)
 		out[k .. "Ankle"] = A((-rad(toes) - tip - hip - knee) * keep, 0, 0)
+	end
+
+	-- while it falls and gets up its legs stick out: the hips stay so high that no foot goes through the floor
+	if s.loose > 0.001 then
+		local sunk = 0
+		for n, leg in if left and right then { left, right } else {} do
+			local k = if n == 1 then "l" else "r"
+			local thigh, shin = CFrame.new(leg.hip - body.pivot) * out[k .. "Hip"], out[k .. "Knee"]
+			local at = hips * (thigh * leg.knee * shin * leg.ankle)
+			sunk = max(sunk, leg.rest.Y - 0.06 * L - at.Y)
+		end
+		hips += Vector3.new(0, sunk, 0)
 	end
 
 	-- the chest, the head and the arms follow a little late

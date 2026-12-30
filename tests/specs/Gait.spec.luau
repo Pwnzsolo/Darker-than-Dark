@@ -125,6 +125,9 @@ return function(T: any)
 								local _, duty =
 									Gait.stride(style, body, speed, Gait.running(style, body, speed))
 								for k, side in { "l", "r" } do
+									local across = pose[side .. "Hip"].RightVector
+									local swung = math.abs(math.deg(math.atan2(across.Y, across.X)))
+									T.ok(swung < 50, `the {side} leg swings out sideways: {swung}`)
 									local p = (s.phase + (k - 1) * 0.5) % 1
 									local flat = n > rate * 2 and p > 0.02 and p < duty * 0.6
 									local now = ankle(joints, pose, CFrame.new(at), side)
@@ -210,6 +213,25 @@ return function(T: any)
 				go("downed", nil, 40)
 			end
 		end)
+
+		if body.left then
+			T.test(`gait: {id}'s feet stay above the floor when it falls and gets up`, function()
+				local s = Gait.new(0, 0.1)
+				for n = 1, 150 do
+					local i =
+						input(Vector3.new(), 0, if n > 30 and n < 90 then "downed" else "idle", 0, 1 / 60)
+					i.fall = -body.left.rest.Y * 0.95
+					Gait.advance(s, body, style, i)
+					local pose = Gait.pose(s, body, style, i)
+					for _, side in { "l", "r" } do
+						local leg = if side == "l" then body.left else body.right
+						local floor = joints.root.C0.Position.Y + leg.rest.Y
+						local deep = floor - ankle(joints, pose, CFrame.new(), side).Y
+						T.ok(deep < 0.15 * body.length, `{side} foot {deep} under the floor at {n}`)
+					end
+				end
+			end)
+		end
 
 		T.test(`gait: {id} survives a long frame, a jump to another place and a fall`, function()
 			local s = Gait.new(0, 0.1)
