@@ -718,6 +718,7 @@ function FakeRoblox.new(device: Device)
 		local rect = world.rect(on)
 		local finger: any = {
 			UserInputType = Enum.UserInputType.Touch,
+			UserInputState = Enum.UserInputState.Begin,
 			KeyCode = { Value = 0, Name = "Unknown" },
 			Position = Vector3.new(rect.x + rect.w / 2, rect.y + rect.h / 2 - TOPBAR, 0),
 		}
@@ -725,8 +726,13 @@ function FakeRoblox.new(device: Device)
 		input.InputBegan:Fire(finger, true)
 		return finger
 	end
-	function world.slide(finger: any, x: number, y: number)
+	-- `onto`: a button it slides onto. Roblox fires that button's InputBegan too, with the state Change.
+	function world.slide(finger: any, x: number, y: number, onto: any?)
+		finger.UserInputState = Enum.UserInputState.Change
 		finger.Position += Vector3.new(x, y, 0)
+		if onto then
+			onto.InputBegan:Fire(finger)
+		end
 		input.TouchMoved:Fire(finger, true)
 	end
 	function world.lift(finger: any)

@@ -100,7 +100,7 @@ local function make(prompt: ProximityPrompt): Pill
 		end
 	end
 	b.InputBegan:Connect(function(input)
-		if input.UserInputType ~= Enum.UserInputType.Touch or finger then
+		if not Screen.pressed(input) or finger then
 			return
 		end
 		finger = input

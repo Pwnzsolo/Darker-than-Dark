@@ -5,9 +5,12 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Screen = require(script.Parent:WaitForChild("Screen"))
+
 local Look = {}
 
-local TURN = Vector2.new(1, 0.66) * math.rad(1) -- a pixel turns as far as with Roblox's own touch camera
+local TURN = Vector2.new(1, 0.66) * math.rad(1) -- a pixel turns as far as with Roblox's own touch camera.
+-- That camera has to be "Classic" (default.project.json): "Follow" turns back behind the player.
 local SLACK = 8 -- pixels a tap may slip before it counts as a slide
 local STEEP = math.rad(78)
 
@@ -21,7 +24,7 @@ end
 
 function Look.attach(button: GuiButton)
 	button.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch then
+		if Screen.pressed(input) then
 			local at = flat(input.Position)
 			fingers[input] = { last = at, start = at, sliding = false }
 		end

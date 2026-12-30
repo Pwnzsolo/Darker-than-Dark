@@ -424,6 +424,7 @@ function BossUi.start()
 		move.Size = UDim2.new(1, 0, 0, if phone then 14 else 20)
 		-- there is room for one line, so the advice takes the place of the move's name
 		advice.TextSize = if phone then 13 else 14
+		advice.TextStrokeTransparency = if phone then 0 else 0.4
 		advice.Position = UDim2.fromOffset(0, if phone then 27 else 64)
 		advice.Size = UDim2.new(1, 0, 0, if phone then 12 else 18)
 		advice.TextColor3 = if phone then Style.GOLD else Style.INK

@@ -74,7 +74,7 @@ local function hold(b: GuiButton, name: string)
 			end
 		end
 		b.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.Touch and not finger then
+			if Screen.pressed(input) and not finger then
 				finger = input
 				set(true)
 			end

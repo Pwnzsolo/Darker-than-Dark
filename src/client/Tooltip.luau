@@ -196,7 +196,7 @@ function Tooltip.attach(button: GuiButton, text: () -> string, color: Color3?)
 		end
 	end)
 	button.InputBegan:Connect(function(input)
-		if input.UserInputType ~= Enum.UserInputType.Touch then
+		if not Screen.pressed(input) then
 			return
 		end
 		press += 1
@@ -231,6 +231,7 @@ function Tooltip.tap(button: GuiButton, fn: () -> ())
 	button.Activated:Connect(function()
 		if looked == button then
 			looked = nil
+			Tooltip.hide(button) -- the tap can come before the finger's own end
 			return
 		end
 		fn()

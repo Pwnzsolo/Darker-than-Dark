@@ -30,6 +30,12 @@ local function probes(): (ScreenGui, ScreenGui)
 	return s, t
 end
 
+-- A finger that comes down here. One that slides in from elsewhere begins on a button too, but isn't pressing it.
+function Screen.pressed(input: InputObject): boolean
+	return input.UserInputType == Enum.UserInputType.Touch
+		and input.UserInputState == Enum.UserInputState.Begin
+end
+
 function Screen.touch(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
 end

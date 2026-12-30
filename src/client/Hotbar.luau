@@ -83,7 +83,7 @@ local function makeSlot(parent: Instance, x: number, key: string, ultimate: bool
 	local count = Instance.new("TextLabel")
 	count.BackgroundTransparency = 1
 	count.Size = UDim2.fromOffset(20, 14)
-	count.Position = UDim2.new(1, -22, 1, -16)
+	count.Position = UDim2.new(1, -23, 0, 3) -- opposite the key, clear of the name
 	count.Font = FONT
 	count.TextSize = 13
 	count.TextXAlignment = Enum.TextXAlignment.Right

@@ -46,7 +46,8 @@
         }
       },
       "$properties": {
-        "EnableMouseLockOption": false
+        "EnableMouseLockOption": false,
+        "DevTouchCameraMovementMode": "Classic"
       }
     },
     "Workspace": {
