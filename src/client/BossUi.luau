@@ -278,6 +278,28 @@ local function wave(at: Vector3, reach: number, seconds: number, delay: number, 
 	end)
 end
 
+-- Before an Earthbreaker: how far it will run, and the ground breaking up under his feet.
+local function stomp(model: Model, root: BasePart, reach: number, seconds: number)
+	local color = COLORS[(model:GetAttribute("Monster") :: string?) or ""] or COLORS.en_troll_king
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	local floor = root.Position - Vector3.new(0, root.Size.Y / 2 + (if hum then hum.HipHeight else 2), 0)
+	local parts = { flat(floor + Vector3.new(0, 0.1, 0), reach, 0.08, color, 0.86) }
+	local middle = flat(floor + Vector3.new(0, 0.16, 0), reach, 0.1, color, 0.7)
+	table.insert(parts, middle)
+	-- it closes in on him; when it is gone, the ring runs out
+	tween(middle, seconds, { Size = Vector3.new(0.1, 2, 2) }, Enum.EasingStyle.Linear)
+	for i = 1, RING_PARTS do
+		local long = 2 * reach * math.tan(math.pi / RING_PARTS)
+		local turn = CFrame.Angles(0, i / RING_PARTS * 2 * math.pi, 0) * CFrame.new(0, 0.4, -reach)
+		table.insert(parts, block(Vector3.new(long, 0.8, 0.12), CFrame.new(floor) * turn, color, 0.6))
+	end
+	task.delay(seconds, function()
+		for _, p in parts do
+			p:Destroy()
+		end
+	end)
+end
+
 local sight = RaycastParams.new()
 sight.FilterType = Enum.RaycastFilterType.Exclude
 sight.RespectCanCollide = true
@@ -353,6 +375,12 @@ local function beam(model: Model, root: BasePart, a0: number, a1: number, second
 		local flicker = 1 + 0.12 * math.sin(t * 160)
 		outer.Size, outer.CFrame = Vector3.new(half * 1.5 * flicker, half * 1.5 * flicker, long), lie
 		core.Size, core.CFrame = Vector3.new(half * 0.7, half * 0.7, long), lie
+		-- close to the eyes it would be a white screen
+		local eyes = (workspace.CurrentCamera :: Camera).CFrame.Position
+		local o = lie:PointToObjectSpace(eyes)
+		local away = Vector3.new(o.X, o.Y, math.max(0, math.abs(o.Z) - long / 2)).Magnitude
+		local clear = 1 - math.clamp((away - half) / 10, 0, 1)
+		outer.Transparency, core.Transparency = 0.45 + 0.4 * clear, 0.05 + 0.65 * clear
 		-- what counts is how near you stand to it on the floor
 		floor.Size = Vector3.new(half * 2, 0.1, long)
 		floor.CFrame = lie - Vector3.new(0, lie.Position.Y - feet - 0.15, 0)
@@ -569,6 +597,7 @@ function BossUi.start()
 	end
 
 	local moveUntil = 0
+	local lastPhase: any = nil -- of the boss whose bar shows
 	Net.get("BossFx").OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any, d: any, e: any)
 		if kind == "mark" then
 			mark(a, b, c, d)
@@ -591,7 +620,7 @@ function BossUi.start()
 			if not (root and root:IsA("BasePart")) then
 				return -- too far away to be streamed in
 			elseif kind == "cast" then
-				HitMarker.warn(a, root.Position, c)
+				HitMarker.warn(a, root.Position, c, true)
 				if frame.Visible then
 					move.Text = b
 					advice.Text = ""
@@ -601,6 +630,15 @@ function BossUi.start()
 						end
 					end
 					moveUntil = os.clock() + c + 1.5
+				end
+				for _, row in Db.bossMoves do
+					if
+						row.kind == "wave"
+						and row.move == d
+						and row.boss == (a :: Instance):GetAttribute("Monster")
+					then
+						stomp(a, root, row.radius_m * S, c)
+					end
 				end
 				Audio.play("boss_cast", root)
 			elseif kind == "rush" then
@@ -668,6 +706,11 @@ function BossUi.start()
 			rim.Color = COLORS[(best:GetAttribute("Monster") :: string?) or ""] or Style.GOLD
 			local open = ((best:GetAttribute("ExposedUntil") :: number?) or 0) > workspace:GetServerTimeNow()
 			local shell = best:GetAttribute("Shell") == true
+			local phase = best:GetAttribute("CombatPhase")
+			if phase == "windup" and lastPhase ~= phase then -- an ordinary blow
+				HitMarker.warn(best, best:GetPivot().Position, 0.5, true)
+			end
+			lastPhase = phase
 			fill.BackgroundColor3 = if shell then CRYSTAL elseif open then OPEN else Style.HEALTH
 			if open then
 				move.Text, advice.Text = "Exposed", "Strike now"

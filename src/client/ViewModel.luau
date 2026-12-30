@@ -26,6 +26,7 @@ local rad = math.rad
 
 -- Weapon scale in view (the view model sits about 2 studs from the eye).
 local SCALE = 0.55
+local REACH = 9 -- studs a second, of a hand on its way to the bow's string
 local WITH_SHIELD: { [string]: boolean } =
 	{ block = true, brace = true, charge = true, windup_shove = true, active_shove = true }
 local SHIELD_SCALE = 0.42 -- a full-size one would fill the screen
@@ -194,7 +195,7 @@ local function skinOf(character: Model): Color3
 end
 
 -- The steel was painted too pale for torchlight; and each set's plain colour.
-local TINT: { [string]: Color3 } = { plate = Color3.fromRGB(176, 180, 192) }
+local TINT: { [string]: Color3 } = { plate = Color3.fromRGB(182, 181, 182) }
 local PLAIN: { [string]: Color3 } = {
 	wraps = Color3.fromRGB(196, 186, 160),
 	leather = Color3.fromRGB(112, 66, 36),
@@ -256,7 +257,8 @@ end
 local AWAY = CFrame.new(0, -5000, 0)
 
 -- Put an arm at a grip in the world; `cam` turns camera space into the world.
-local function place(arm: Arm, cam: CFrame, grip: CFrame, side: number, fist: boolean)
+-- Returns a place inside the wrist.
+local function place(arm: Arm, cam: CFrame, grip: CFrame, side: number, fist: boolean): CFrame
 	local p = ArmPose.solve(grip, ArmPose.elbow(side), side)
 	for shown, l in { [true] = arm.fist, [false] = arm.open } do
 		l.part.Size = l.size
@@ -265,6 +267,13 @@ local function place(arm: Arm, cam: CFrame, grip: CFrame, side: number, fist: bo
 	for _, l in arm.sleeves do
 		l.part.Size = l.size * Vector3.new(1, 1, p.stretch)
 		l.part.CFrame = cam * p.sleeve * CFrame.new(l.mid * Vector3.new(1, 1, p.stretch))
+	end
+	return cam * p.sleeve * CFrame.new(0, 0, 0.06)
+end
+
+local function keepWarm(s: State, wrist: CFrame)
+	for _, p in s.warm do
+		p.CFrame = wrist
 	end
 end
 
@@ -291,14 +300,13 @@ local function lookOf(character: Model): string
 end
 
 -- Roblox loads a SurfaceAppearance only once it is drawn, whatever PreloadAsync was given, and gloves would be white
--- for a second when first put on. So a speck of each set is always drawn, inside the handle in the right hand.
+-- for a second when first put on. So a speck of every piece is always drawn, inside the wrist.
 local function warmUp(root: Model): { BasePart }
 	local out = {}
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local arms = assets and assets:FindFirstChild("Arms")
-	for _, set in if arms then arms:GetChildren() else {} do
-		local found = set:FindFirstChildWhichIsA("BasePart")
-		if found then
+	for _, found in if arms then arms:GetDescendants() else {} do
+		if found:IsA("BasePart") then
 			local p = found:Clone()
 			p.Name, p.Size = "Warm", Vector3.one * 0.04
 			bare(p)
@@ -517,7 +525,7 @@ function ViewModel.start()
 			local body = character:FindFirstChild("HumanoidRootPart")
 			local from = if body and body:IsA("BasePart") then body.CFrame.Rotation + cam.Position else cam
 			local right, left = ArmPose.climb(now)
-			place(s.right, from, right, 1, true)
+			keepWarm(s, place(s.right, from, right, 1, true))
 			place(s.left, from, left, -1, true)
 			if s.arrow then
 				s.arrow.CFrame = AWAY
@@ -548,24 +556,23 @@ function ViewModel.start()
 		else
 			other, fist = ArmPose.free(key), false
 		end
-		local pace = SPEED[phase] or 9
+		local toward: number = math.min(1, dt * (SPEED[phase] or 9))
 		if key ~= "bow_draw" then
 			s.drawn = false
 		elseif not s.drawn then -- first to the string, then back with it
 			local string = s.pose * CFrame.new(ItemModels.BOW_TIP.X * SCALE, 0, 0) * A(0, rad(-90), 0)
-			if (s.free.Position - string.Position).Magnitude < 0.12 then
+			local far: number = (s.free.Position - string.Position).Magnitude
+			if far < 0.12 then
 				s.drawn = true
 			else
-				other, pace = string, 24
+				other = string
+				toward = math.min(1, dt * REACH / far) -- a steady speed, or it would seem to jump
 			end
 		end
 		-- a second hand on the weapon stays on it; the rest moves there
-		s.free = if second and not using then other else s.free:Lerp(other, math.min(1, dt * pace))
+		s.free = if second and not using then other else s.free:Lerp(other, toward)
 		if s.weapon then
 			s.weapon:PivotTo(cam * s.pose)
-		end
-		for _, p in s.warm do
-			p.CFrame = cam * s.pose
 		end
 		for half, p in s.string do
 			local tip = ItemModels.BOW_TIP * Vector3.new(1, half, 1) * SCALE
@@ -595,7 +602,7 @@ function ViewModel.start()
 		end
 		local main, spare = if bow then s.left else s.right, if bow then s.right else s.left
 		local side = if bow then -1 else 1
-		place(main, cam, s.pose, side, s.weapon ~= nil)
+		keepWarm(s, place(main, cam, s.pose, side, s.weapon ~= nil))
 		place(spare, cam, s.free, -side, fist)
 		if s.trail then
 			s.trail.Enabled = phase == "active" and shoots(character) == nil

@@ -99,6 +99,12 @@ return function(T: any)
 		local ahead = body(world, "Ahead", Vector3.new(0, 0, -20))
 		HitMarker.warn(ahead, ahead.HumanoidRootPart.Position, 1)
 		eq(#gui:GetChildren(), 0)
+		HitMarker.warn(ahead, Vector3.new(0, 0, -20), 0.05, true) -- a boss in full view
+		eq(#gui:GetChildren(), 0)
+		HitMarker.warn(ahead, Vector3.new(0, 0, -6), 0.05, true) -- too close to see its arms
+		eq(#gui:GetChildren(), 1)
+		world.pass(0.1)
+		eq(#gui:GetChildren(), 0)
 		local behind = body(world, "Behind", Vector3.new(0, 0, 20))
 		HitMarker.warn(behind, behind.HumanoidRootPart.Position, 1)
 		world.pass(0.1)

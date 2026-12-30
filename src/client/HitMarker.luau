@@ -20,6 +20,7 @@ local BARS = { -13, 0, 13 } -- degrees; three straight bars make the arc
 type Mark = { frame: Frame, bars: { Frame }, from: Vector3, till: number }
 local WARNING = Color3.fromRGB(255, 196, 70)
 local IN_VIEW = 45 -- degrees from straight ahead; nearer than this a warning needs no pointer
+local CLOSE = 10 -- studs
 local marks: { [Instance]: Mark } = {}
 
 -- Degrees clockwise from straight ahead, for something at `offset` from the player: 90 is right, 180 behind.
@@ -76,14 +77,19 @@ local function show(who: Instance, from: Vector3, color: Color3, seconds: number
 	end
 end
 
--- Something is about to happen over there (a boss begins a move): point to it, unless the player is looking at it.
-function HitMarker.warn(who: Instance, from: Vector3, seconds: number)
+-- Something is about to happen over there (a boss begins a move): point to it, unless the player is looking at it. So close
+-- to something big that its arms are out of sight, point to it all the same.
+function HitMarker.warn(who: Instance, from: Vector3, seconds: number, big: boolean?)
 	local character, camera = player.Character, workspace.CurrentCamera
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not (gui and camera and root and root:IsA("BasePart")) then
 		return
 	end
-	if math.abs(HitMarker.angle(camera.CFrame.LookVector, from - root.Position)) > IN_VIEW then
+	local way = (from - root.Position) * Vector3.new(1, 0, 1)
+	if
+		(big and way.Magnitude < CLOSE)
+		or math.abs(HitMarker.angle(camera.CFrame.LookVector, way)) > IN_VIEW
+	then
 		show(who, from, WARNING, seconds)
 	end
 end
