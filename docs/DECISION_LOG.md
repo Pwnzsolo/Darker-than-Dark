@@ -350,3 +350,12 @@ The Goblin Dungeon is halfway between that and before; packs and timing in the C
 - **Shields and spell tomes** are in the left hand, for you and for others. A shield rests low on the left; raised, its rim stays under the crosshair, and the weapon waits beside it. With a weapon that takes both hands, or on the rope, it hangs on the back.
 **How:** `client/Camera`, `client/HitMarker`, `client/FallenUi`, `client/ViewModel`, `client/ArmPose`, `client/BossUi`; `tools/models/arms.py` (sets `arms_bare`, `arms_wraps`, `arms_leather`, `arms_plate`, `arms_sleeves`), `tools/models/arms_view` draws the arms as a player sees them; `tests/specs/FirstPerson`.
 **Status:** Accepted (Creative Director); the details are the Lead's and open to change. First tried in Studio with build 1.9; what is left: T-100
+
+## D-120 · Monsters nobody can see or hear stand still (2026-12-30)
+**Why:** the Troll King's hall ran at about 23 frames a second in Studio on the test PC. Measured with build 1.13: the server spent about 21 ms of every step on physics there, 9 ms on the first floor of the mansion and 0.7 ms in the village. Nearly all of it was the bodies of some 210 monsters, most of them rooms away from any player. A Roblox server has the same work to do however fast the players' devices are.
+**Decision:** a monster with nothing to do stands still, unless a player or servant is within 14 m, or within 40 m with a clear line to it. It wakes at the next thought (five a second) when somebody comes near, when it hears something or is after someone. Its brain never stops, so what it notices has not changed. What did change: monsters no longer wander in rooms nobody can look into.
+**Also:** only lamps within 90 studs of the camera flicker.
+**How:** `Core/Slumber`, the `still_` rows of `ai_rules.csv`, `MonsterService`, `client/Flicker`. `tools/perf/probe.luau` (client) and `tools/perf/server.luau` (server) measure in a play test.
+**Result** (build 1.14 against 1.13, same layout): 22.5 to 8.1 ms a step in the hall, 9.1 to 3.7 ms in a mansion room; frames in Studio 22.7 to 25.1 and 26.0 to 27.5.
+**Good to know when measuring:** Studio on the test PC doesn't get past about 31 frames a second even with an empty view, and below 50 the shadow budget switches all shadows off, so the cost of graphics can't be measured there. That needs the Roblox player, or a phone. Look at the milliseconds, not only the frames.
+**Status:** The Lead's proposal, open to change: T-120
