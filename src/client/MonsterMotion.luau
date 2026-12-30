@@ -31,6 +31,9 @@ type Mover = {
 	letGo: string?, -- the pose it ends in, shown for a moment
 	letGoAt: number,
 	yaw: number, -- the way its root faced in the last frame
+	home: CFrame, -- the C0 of its Root joint, and whether that is turned for this one frame
+	turned: boolean,
+	last: CFrame, -- the Transform its Root joint got last
 	young: number, -- seconds since it came in, up to YOUNG
 }
 local movers: { [Model]: Mover } = {}
@@ -166,6 +169,9 @@ local function add(m: Model)
 		letGo = nil,
 		letGoAt = 0,
 		yaw = yawOf(root),
+		home = where.root.C0,
+		turned = false,
+		last = CFrame.identity,
 		young = 0,
 	}
 end
@@ -186,6 +192,14 @@ local function look()
 	end
 end
 
+local function settle(v: Mover)
+	local hips = v.joints.root
+	if v.turned and hips then
+		hips.C0 = v.home
+	end
+	v.turned = false
+end
+
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
 	if not cam then
@@ -200,6 +214,7 @@ local function step(dt: number)
 	for m, v in movers do
 		local hips = v.joints.root
 		if not (v.root:IsDescendantOf(workspace) and hips and hips:IsDescendantOf(workspace)) then
+			settle(v)
 			movers[m] = nil -- gone, or out of range: look() takes it on again when it comes back
 			continue
 		end
@@ -267,8 +282,11 @@ local function step(dt: number)
 		v.waited = 0
 		local shown = Gait.pose(v.state, v.body, v.style, input)
 		v.pose, v.fresh = shown, true
-		if snapped and shown.root then
-			hips.Transform = shown.root -- the joints are written after this frame is drawn: too late for a turn like this
+		if snapped and shown.root and hips:IsA("Motor6D") then
+			-- The root has turned already, but a Transform shows only after the next simulation step. For this one
+			-- frame the joint's C0, which shows at once, makes up the difference.
+			hips.C0 = v.home * shown.root * v.last:Inverse()
+			v.turned = true
 		end
 	end
 end
@@ -278,6 +296,8 @@ local function applyJoints()
 	for _, v in movers do
 		if v.pose and v.fresh then
 			v.fresh = false
+			settle(v)
+			v.last = v.pose.root or v.last
 			for key, j in v.joints do
 				local cf = v.pose[key]
 				if cf then
