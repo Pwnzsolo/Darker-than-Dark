@@ -157,6 +157,27 @@ return function(T)
 		T.eq(find(Carry.leave(inside, inv, db, shop), "use_bandage"), nil, "the last one was used up")
 	end)
 
+	T.test(
+		"carry: a hoard bigger than a stack comes home whole, and one bad item doesn't cost the rest",
+		function()
+			local hub = wear(owning(1, { "wpn_longsword" }), "wpn_longsword")
+			local inside: any, inv: any = Carry.enter(hub, "r1", KIT, db, uid)
+			T.ok(Inventory.addToBag(inv, item("val_gold_coins", 140)))
+			T.ok(Inventory.addToBag(inv, item("arm_barbute", 1, 3)))
+			local broken = item("arm_hauberk")
+			T.ok(Inventory.addToBag(inv, broken))
+			broken.rarity = 99
+			local home: any, gold, why, faults = Carry.leave(inside, inv, db, shop)
+			T.eq(why, nil)
+			T.eq(gold, 140)
+			T.eq(#faults, 1)
+			T.ok(find(home, "arm_barbute"))
+			T.ok(find(home, "wpn_longsword"))
+			T.eq(find(home, "arm_hauberk"), nil)
+			valid(T, home)
+		end
+	)
+
 	T.test("carry: a looted sword belongs to one player only, in either order", function()
 		for _, victimFirst in { true, false } do
 			local a: any, invA: any =

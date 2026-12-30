@@ -193,7 +193,9 @@ function ExtractionService.step(now: number)
 			if ev.kind == "extracted" then
 				local function out(rp: RaidPlayers.RaidPlayer)
 					local items, gold = RaidPlayers.extract(rp, site.kind)
-					local text = summary(items)
+					local text = if items
+						then summary(items)
+						else "Something went wrong with what you found. You have back what you brought."
 					if gold > 0 then
 						text ..= string.format(" %d gold went into your purse.", gold)
 					end
@@ -201,7 +203,13 @@ function ExtractionService.step(now: number)
 						text ..= " Your stash is too full: sell something before the next raid."
 					end
 					RaidPlayers.notify(rp.player, text)
-					print(string.format("[Lewter] %s extracted (%d items)", rp.player.Name, #items))
+					print(
+						string.format(
+							"[Lewter] %s extracted (%d items)",
+							rp.player.Name,
+							if items then #items else 0
+						)
+					)
 				end
 				for _, rp in ev.players or {} do
 					task.spawn(out, rp) -- it may wait for a save, and the others on the lift needn't

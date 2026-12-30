@@ -456,9 +456,14 @@ local function giveBack(rp: RaidPlayer)
 end
 
 -- The raid is over for this player: with what they carry, the way they got out and how healthy they were, or with
--- nothing. Returns the gold banked.
-local function settle(rp: RaidPlayer, inv: Inventory.Inventory?, how: string?, healthPct: number?): number
-	local hub, gold, why = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant, onLoan(rp))
+-- nothing. Returns the gold banked, and whether it went well: if not, they have back what they brought.
+local function settle(
+	rp: RaidPlayer,
+	inv: Inventory.Inventory?,
+	how: string?,
+	healthPct: number?
+): (number, boolean)
+	local hub, gold, why, faults = Carry.leave(rp.hub, inv, Db.stalls.hub, Db.stalls.merchant, onLoan(rp))
 	if hub then
 		rp.hub = hub
 		local raid = if inv then { kills = rp.kills, value = RaidPlayers.worth(ownItems(inv)) } else nil
@@ -476,10 +481,16 @@ local function settle(rp: RaidPlayer, inv: Inventory.Inventory?, how: string?, h
 		unlock(rp, raid)
 	else
 		warn("[Lewter] raid result refused for", rp.player.Name, why)
+		if inv then -- they got out: our mistake must not cost them their own things too
+			giveBack(rp)
+		end
+	end
+	for _, fault in faults do
+		warn("[Lewter] left out of the raid result for", rp.player.Name, fault)
 	end
 	rp.quests = nil
 	task.spawn(save, rp)
-	return gold
+	return gold, hub ~= nil
 end
 
 -- Back to the Town Square after a raid ends (extracted or dead).
@@ -773,9 +784,9 @@ local function onCharacter(rp: RaidPlayer, character: Model)
 end
 
 -- End this character's raid without dying (extraction). `how`: a type in extractions.csv. Returns what came
--- out and the gold among it. May wait for
+-- out and the gold among it; nothing if it could not be brought home. May wait for
 -- SaveService.claim, but the character is out of the raid at once.
-function RaidPlayers.extract(rp: RaidPlayer, how: string): ({ Inventory.Item }, number)
+function RaidPlayers.extract(rp: RaidPlayer, how: string): ({ Inventory.Item }?, number)
 	rp.state, rp.settling = "extracted", true
 	local c = rp.combatant
 	local healthPct = if c then c.fighter.health / c.fighter.maxHealth * 100 else 100
@@ -789,10 +800,10 @@ function RaidPlayers.extract(rp: RaidPlayer, how: string): ({ Inventory.Item }, 
 		RaidPlayers.notify(rp.player, "Some things that belonged to others could not be saved and are gone.")
 	end
 	local items = ownItems(rp.inventory)
-	local gold = settle(rp, rp.inventory, how, healthPct)
+	local gold, home = settle(rp, rp.inventory, how, healthPct)
 	rp.settling = nil
 	sendToTown(rp, 1.5)
-	return items, gold
+	return if home then items else nil, gold
 end
 
 -- May they go on a raid? A stash that is too full has to be cleared first.

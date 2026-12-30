@@ -445,6 +445,11 @@ local function checkItem(uid: any, item: any, db: Db): string?
 	return nil
 end
 
+-- Why this item can't be saved, or nil if it can.
+function Profile.fault(item: any, db: Db): string?
+	return checkItem(item.uid, item, db)
+end
+
 -- Only a deal that can still be carried out in full.
 local function checkDeal(p: any, db: Db): string?
 	local d = p.deal

@@ -466,7 +466,12 @@ function BossUi.start()
 		local best: Model?, bestD = nil, NEAR
 		if root and root:IsA("BasePart") and player:GetAttribute("Place") == "raid" then
 			for _, m in CollectionService:GetTagged("Boss") do
-				if m:IsA("Model") and m:GetAttribute("Awake") and m:IsDescendantOf(workspace) then
+				if
+					m:IsA("Model")
+					and m:GetAttribute("Awake")
+					and ((m:GetAttribute("Health") :: number?) or 1) > 0
+					and m:IsDescendantOf(workspace)
+				then
 					local dist = (m:GetPivot().Position - root.Position).Magnitude
 					if dist < bestD then
 						best, bestD = m, dist

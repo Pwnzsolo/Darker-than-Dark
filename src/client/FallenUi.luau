@@ -3,6 +3,7 @@
 -- Also the souls of your own party lying in the dungeon: only their teammates see the prompt and the name.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
@@ -150,6 +151,7 @@ function FallenUi.start()
 			local fallen = player:GetAttribute("Fallen") == true
 			if fallen then
 				watching = true
+				ProximityPromptService.Enabled = false -- the fallen take nothing, not even their own soul
 				if not panel.Visible then -- also after Esc or another window closed it
 					panel.Visible = true
 					Hud.windowsChanged()
@@ -170,6 +172,7 @@ function FallenUi.start()
 				end
 			elseif watching then
 				watching = false
+				ProximityPromptService.Enabled = true
 				panel.Visible = false
 				Hud.windowsChanged()
 				Camera.own()
