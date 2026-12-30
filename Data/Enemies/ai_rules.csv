@@ -111,6 +111,9 @@ geode_burst_every_s,6,s,Shortest time between two bursts
 geode_shards,10,shards,Shards in the ring
 door_noise_m,8,m,How far a door opening or closing is heard
 rest_range_m,60,m,Monsters further than this from every player rest: they neither think nor fight
+still_near_m,14,m,A monster with nothing to do keeps moving while a player is this near; also behind a wall because steps are heard
+still_seen_m,40,m,And this near while a player has a clear line to it. Otherwise it stands still which saves the server work (Core/Slumber)
+still_after_s,1.5,s,It has to be left alone this long before it stands still
 boss_reset_s,15,s,With nobody left in its room for this long a boss goes home and the fight starts over
 boss_first_blow_s,1.5,s,A boss roars this long before its first blow
 boss_move_gap_s,2.5,s,Shortest time between two of a boss's special moves
